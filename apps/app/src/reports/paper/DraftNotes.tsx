@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { deputyDoneWords, formatDate, interpolate, isolate, isolateName, personName, pluralise, reportPaperWords, typedFigure, type Locale, type Messages } from '@almodeer/i18n';
-import { Act, Acts, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type PartNote } from '../../kit';
+import { Act, Acts, Demo, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type PartNote } from '../../kit';
 import { NoteCard } from '../../kit/sheet';
 import { useSaid } from '../../plan/said';
 import { useDid } from '../../state/history';
@@ -231,10 +231,13 @@ function Opening({ page, laid, paper, steps: { write }, settling, onWords }: Dra
   const all = none ? [] : [has.summary, ...has.points].flatMap((x) => (x ? [x] : []));
   const hand = all.filter((x) => x.origin && x.origin !== 'deputy');
   const by = hand.find((x) => x.by)?.by ?? null;
-  const wrote = has?.handWritten ? [w.byHand, by ? interpolate(w.changedBy, { name: personName(locale, by) }) : null].filter(Boolean).join(' ') : hand.length === all.length && by ? interpolate(w.wroteOwn, { name: personName(locale, by) }) : by ? interpolate(w.wrotePart, { name: personName(locale, by) }) : w.wrote;
+  const deputys = hand.length < all.length;
+  const wrote = !deputys && by ? interpolate(w.wroteOwn, { name: personName(locale, by) }) : by ? interpolate(w.wrotePart, { name: personName(locale, by) }) : w.wrote;
   const whose = (
     <>
-      <Quiet>{none ? (paper.head ? w.noneButSaid : w.none) : wrote}</Quiet>
+      <Quiet>
+        {none ? (paper.head ? w.noneButSaid : w.none) : wrote} {has?.handWritten && deputys ? <Demo /> : null}
+      </Quiet>
       {has && !none && has.dropped > 0 ? <Quiet>{pluralise(locale, w.kept, has.dropped)}</Quiet> : null}
       {unwritten}
     </>

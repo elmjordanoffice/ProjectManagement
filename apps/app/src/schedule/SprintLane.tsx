@@ -12,6 +12,7 @@ import { sprintLabel } from '../sprints/words';
 import { Tooltip } from '../ui/Tooltip';
 import { web } from '../ui/web';
 import type { Ground } from './layout';
+import { mark } from './mark';
 
 /** The sprints of a project that runs them, over the days of its work. */
 export interface Lane {
@@ -36,7 +37,7 @@ export function SprintLane({ lane, ground, pane, height, w, quiet }: { lane: Lan
   });
   const narrow = drawn.some(({ width }) => width < PRESSED);
   return (
-    <View style={{ height, flexDirection: 'row', borderBottomWidth: 1, borderColor: c.hair }}>
+    <View {...mark({ lane: '' })} style={{ height, flexDirection: 'row', borderBottomWidth: 1, borderColor: c.hair }}>
       <View style={[{ width: pane, flexDirection: 'row', alignItems: 'center', gap: 12, paddingEnd: 12, backgroundColor: c.paper, zIndex: 4 }, web({ position: 'sticky', insetInlineStart: 0 })]}>
         {narrow ? (
           <Menu
@@ -59,13 +60,13 @@ export function SprintLane({ lane, ground, pane, height, w, quiet }: { lane: Lan
           </Act>
         ) : null}
       </View>
-      <View role="list" aria-label={w.sprints.lane} aria-hidden={narrow} style={{ width: ground.width }}>
+      <View role="list" aria-label={w.sprints.lane} aria-hidden={narrow} style={[{ width: ground.width }, web({ overflowX: 'clip' })]}>
         {drawn.map(({ s, from, width, name, days }) => {
           // Over a whole year a sprint is too narrow for any words: it says its name when it is pointed at.
           const words = width >= 74 * scale ? name : width >= String(s.number).length * 9 * scale + 6 ? String(s.number) : null;
           const closed = s.state === 'closed';
           return (
-            <View key={s.id} role="listitem" style={{ position: 'absolute', top: 6, height: height - 13, start: from + 1, width }}>
+            <View key={s.id} role="listitem" {...mark({ lies: String(from + 1 + width / 2) })} style={{ position: 'absolute', top: 6, height: height - 13, start: from + 1, width }}>
               <Target
                 to={{ href: sprintHref(s) }}
                 ring="inside"

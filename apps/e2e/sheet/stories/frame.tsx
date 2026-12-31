@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { frameWords, interpolate, isolate, keptDroppedText, messages } from '@almodeer/i18n';
+import { askSource, formatNumber, frameWords, interpolate, isolate, keptOf, messages } from '@almodeer/i18n';
 import {
   AccountMenu,
   Band,
@@ -141,7 +141,7 @@ function draftsOf(say: Say): Draft[] {
     { id: 'issue', kind: say('An issue', 'مشكلة'), words: 'The booking flow needs a further design round with the clinicians.', open },
     { id: 'need', kind: say('A dependency', 'اعتمادية'), words: 'The interface specification of the hospital information system.', open },
     { id: 'lesson', kind: say('A lesson', 'درس'), words: 'Solution design accepted was due on 7 March (Annex B, M2) and was not accepted by then.', open },
-    { id: 'charter', kind: say('Second opinion on the charter', 'رأي ثانٍ في الميثاق'), words: say('3 points to answer', '3 ملاحظات بانتظار الرد'), open },
+    { id: 'charter', kind: say('Charter', 'ميثاق المشروع'), words: say('3 points to answer', '3 ملاحظات بانتظار الرد'), open },
   ];
 }
 
@@ -281,16 +281,19 @@ function Log() {
   const { locale, m } = useLook();
   const log = m.deputyLog;
   const open = { onPress: () => undefined };
-  const by = (became?: string) => [interpolate(log.askedBy, { name: isolate('Salma Haddad') }), became].filter(Boolean).join(' · ');
+  const by = (...said: string[]) => [interpolate(log.askedBy, { name: isolate('Salma Haddad') }), ...said].join(' · ');
+  const opinion = (id: string, plan: 'charter' | 'scope' | 'risks', dropped = 0) => ({ id, words: m.planKinds[plan], note: keptOf(locale, 6, dropped), open });
   return (
     <DeputyDid
+      demo
       days={[
-        { day: say('Today', 'اليوم'), did: [{ id: 'question', words: log.tasks.answer_question, note: by(), end: keptDroppedText(locale, 1, 0) }] },
+        { day: say('Today', 'اليوم'), did: [{ id: 'question', words: log.tasks.answer_question, note: by(keptOf(locale, 1, 0)) }] },
         {
           day: say('17 February 2027', '17 فبراير 2027'),
           did: [
-            { id: 'documents', words: log.tasks.read_documents, note: by(log.waiting), end: keptDroppedText(locale, 40, 2), open },
-            { id: 'plan', words: log.tasks.draft_plan, note: by(log.outcomes.approved), end: keptDroppedText(locale, 11, 0), open },
+            { id: 'opinions', words: interpolate(log.several, { what: log.many.challenge_plan, count: formatNumber(locale, 3) }), note: by(), did: [opinion('charter', 'charter'), opinion('scope', 'scope', 1), opinion('risks', 'risks')] },
+            { id: 'documents', words: log.tasks.read_documents, note: by(log.waiting, keptOf(locale, 40, 2)), open },
+            { id: 'plan', words: log.tasks.draft_plan, note: by(log.outcomes.approved, keptOf(locale, 11, 0)), open },
           ],
         },
       ]}
@@ -360,13 +363,23 @@ const lately = (say: Say): FoundGroup[] => [
     found: [{ id: 'q1', name: say('When is go-live due?', 'ما موعد التشغيل في العقد؟'), mark: 'deputy', note: say('Asked today', 'سؤال اليوم'), open }],
   },
   {
+    id: 'goTo',
+    title: say('Go to', 'انتقال'),
+    found: [
+      { id: 'g1', name: say('Plan', 'الخطة'), mark: { icon: MapTrifoldIcon }, open },
+      { id: 'g2', name: say('Run', 'التنفيذ'), mark: { icon: KanbanIcon }, open },
+      { id: 'g3', name: say('Report', 'التقارير'), mark: { icon: PresentationChartIcon }, open },
+      { id: 'g4', name: frameWords(say('en', 'ar') as 'en' | 'ar').search.everyPage, mark: { icon: ListBulletsIcon }, note: say('Knowledge, About the contract, Documents and 19 other pages', 'المعرفة وعن العقد والمستندات و19 صفحةً أخرى'), open },
+    ],
+  },
+  {
     id: 'do',
     title: frameWords(say('en', 'ar') as 'en' | 'ar').search.do,
     found: [
       { id: 'a1', name: say('Add a risk', 'إضافة خطر'), mark: { icon: WarningIcon }, open },
       { id: 'a2', name: say('Add a question to decide', 'إضافة سؤال للبتّ فيه'), mark: { icon: ScalesIcon }, open },
       { id: 'a3', name: say('Add someone', 'إضافة شخص'), mark: { icon: UserPlusIcon }, open },
-      { id: 'a4', name: say('Every action', 'كل الإجراءات'), mark: { icon: ListBulletsIcon }, note: say('Add a task, a milestone or a document, prepare a meeting, and 8 more', 'إضافة مهمة أو مَعلَم أو مستند، والتحضير لاجتماع، و8 إجراءات أخرى'), open },
+      { id: 'a4', name: say('Every action', 'كل الإجراءات'), mark: { icon: ListBulletsIcon }, note: say('Add task, Add milestone, Add a document and 8 other actions', 'إضافة مهمة وإضافة مَعلَم وإضافة مستند و8 إجراءات أخرى'), open },
     ],
   },
 ];
@@ -394,17 +407,18 @@ const hosting = (say: Say): FoundGroup[] => [
   },
 ];
 
-const answered = (say: Say, judged: 'helped' | null) => (
+const answered = (say: Say, judged: 'helped' | null, locale = say('en', 'ar') as 'en' | 'ar') => (
   <SearchAnswer
-    language={say('en', 'ar') as 'en' | 'ar'}
+    language={locale}
     sentences={[
-      { words: say('The agreement gave Qamar ten working days, about two weeks, to approve the hosting.', 'منحت الاتفاقية العميل عشرة أيام عمل، أي نحو أسبوعين، لاعتماد الاستضافة.'), answers: say('ten working days', 'عشرة أيام عمل'), rests: [1] },
-      { words: say('The approval came seven weeks after the request.', 'وجاء الاعتماد بعد سبعة أسابيع من الطلب.'), answers: say('seven weeks', 'سبعة أسابيع'), rests: [2] },
+      { words: say('The approval came seven weeks after the request.', 'جاء الاعتماد بعد سبعة أسابيع من الطلب.'), answers: say('seven weeks', 'سبعة أسابيع'), rests: [1] },
+      { words: say('The agreement allows ten working days for it.', 'وتمنح الاتفاقية عشرة أيام عمل لذلك.'), answers: say('ten working days', 'عشرة أيام عمل'), rests: [2] },
     ]}
     sources={[
-      { quote: 'approve the hosting environment within ten working days', where: say('Clause 4.1, Qamar lab results app', 'البند 4.1، Qamar lab results app'), open },
-      { quote: 'approved the hosting environment seven weeks after our request', where: say('Lesson, 23 November 2026, Qamar lab results app', 'درس، 23 نوفمبر 2026، Qamar lab results app'), open },
+      { quote: 'approved the hosting environment seven weeks after our request', ...askSource(locale, { kind: say('Lesson', 'درس'), name: 'Hosting approval took seven weeks', day: say('23 Nov', '23 نوفمبر'), project: 'Qamar lab results app', archived: null }), open },
+      { quote: 'approve the hosting environment within ten working days', ...askSource(locale, { kind: say('Clause 4.1', 'البند 4.1'), name: 'Agreement', day: null, project: 'Qamar lab results app', archived: null }), open },
     ]}
+    demo
     judged={judged}
     onJudge={() => undefined}
     onRemove={() => undefined}
@@ -514,7 +528,7 @@ export default {
     open: 'search',
     search: (say) => ({ words: 'hosting', groups: hosting(say), where: { id: 'everywhere', project: 'Qamar patient portal', onChange: open.onPress } }),
   }),
-  /** Every project was searched, so it says what that search leaves out; and a search that couldn't be made, beside the pages it could still find. */
+  /** Every project was searched, so it says where, with the way to what that search leaves out; and a search that couldn't be made, beside the pages it could still find. */
   'search-nothing-anywhere': whole({
     facts: manager(),
     open: 'search',
@@ -522,7 +536,7 @@ export default {
       words: 'telehealth',
       where: { id: 'everywhere', onChange: open.onPress },
       groups: [],
-      status: { words: say('Nothing here mentions “telehealth”', 'لا نتائج عن «telehealth»'), why: say('Tasks and commitments are searched in one project at a time.', 'يجري البحث عن المهام والالتزامات في مشروع واحد في كل مرة.') },
+      status: { words: interpolate(frameWords(say('en', 'ar') as 'en' | 'ar').search.nowhere, { words: 'telehealth' }), ways: [{ ...open, words: frameWords(say('en', 'ar') as 'en' | 'ar').search.tasksHere }] },
     }),
   }),
   'search-failed': whole({

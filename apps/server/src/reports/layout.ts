@@ -22,6 +22,7 @@ import {
   deliveredText,
   dueDayText,
   forecastSentence,
+  firstStatusLines,
   forecastTitle,
   formatDate,
   formatNumber,
@@ -39,6 +40,7 @@ import {
   reportKindName,
   sponsorStatusSentence,
   sprintName,
+  unlinkedItsWords,
   updatedLine,
   waitsForText,
   type DateLength,
@@ -297,6 +299,9 @@ const dueDay = (locale: Locale, r: ContentRow, shown: Shown): string => (r.off ?
 const expectedOf = (locale: Locale, r: ContentRow, shown: Shown): string | null => expectedText(locale, { restToPlan: shown.date(r.figures.expected), atPace: shown.date(r.figures.atPace) });
 
 /** A row delivered and waiting for its party (E168): the day, how late that was by the dates the row gives, and whom it waits for. A client's own report leaves the last out, being theirs, and of work of ours how late it was. Null for any other. */
+/** Why a milestone of the contract has no day of its own: "No work leads to it yet." */
+export const noWorkSaid = (locale: Locale, r: Pick<ContentRow, 'tags'>): string | null => (r.tags.includes('unlinked') ? `${unlinkedItsWords(locale).title}.` : null);
+
 function deliveredLine(locale: Locale, r: ContentRow, shown: Shown, audience: ReportAudience, side: 'we' | 'they'): string | null {
   const on = shown.date(r.figures.delivered);
   if (!on || !r.tags.includes('delivered')) return null;
@@ -329,7 +334,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
                 ? interpolate(l.expectedNoDue, { name: name(r), expected })
                 : interpolate(l.milestoneOpenNoDate, { name: name(r) });
         const later = !r.tags.includes('done') && due && expected ? interpolate(l.expectedOn, { expected }) : null;
-        return line(r, sentences(head, r.tags.includes('late') && l.late, r.tags.includes('passed') && l.milestoneNotDone, deliveredLine(locale, r, shown, content.audience, 'we'), later, r.tags.includes('accepted') && l.accepted, r.tags.includes('deemed') && l.deemed), { measure: 'task', taskId: r.id });
+        return line(r, sentences(head, r.tags.includes('late') && l.late, r.tags.includes('passed') && l.milestoneNotDone, deliveredLine(locale, r, shown, content.audience, 'we'), later, noWorkSaid(locale, r), r.tags.includes('accepted') && l.accepted, r.tags.includes('deemed') && l.deemed), { measure: 'task', taskId: r.id });
       });
     case 'milestones_expected':
       return block.rows.map((r) => {
@@ -349,6 +354,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
             contract ? interpolate(l.dueOn, { due: startOf(contract) }) : r.figures.contract && interpolate(l.milestoneContract, { date: withSource(locale, shown.text(r.figures.contract), shown.clause(r.figures.contract, r.source)) }),
             r.figures.done ? interpolate(l.milestoneDoneOn, { date: shown.text(r.figures.done) }) : r.tags.includes('done') ? l.milestoneDoneAlone : (deliveredLine(locale, r, shown, content.audience, 'we') ?? l.milestoneNotDone),
             expected && interpolate(l.expectedOn, { expected }),
+            noWorkSaid(locale, r),
             r.tags.includes('accepted') && l.accepted,
             r.tags.includes('deemed') && l.deemed,
           ),
@@ -394,7 +400,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
         // Work that waits for earlier work: a client reads their own pieces by name and anything else as the project team's.
         const waits = r.tags.includes('waits') ? waitsForText(locale, (r.waitsFor ?? []).map((n) => own(locale, n)), r.tags.includes('waits_for_team')) : null;
         const due = r.tags.includes('agreed') ? interpolate(messages(locale).commitments.dueAgreed, { date: shown.text(r.figures.due) }) : dueText(locale, r, shown);
-        return line(r, sentences(interpolate(l.owe, { name: name(r), due: due ?? '–' }), waits && `${waits}.`, deliveredLine(locale, r, shown, content.audience, block.key === 'we_owe' ? 'we' : 'they'), r.tags.includes('late') && l.late, r.tags.includes('passed') && l.milestoneNotDone, r.tags.includes('overdue') && l.overdue), null);
+        return line(r, sentences(interpolate(l.owe, { name: name(r), due: due ?? '–' }), waits && `${waits}.`, deliveredLine(locale, r, shown, content.audience, block.key === 'we_owe' ? 'we' : 'they'), r.tags.includes('late') && l.late, r.tags.includes('passed') && l.milestoneNotDone, r.tags.includes('overdue') && l.overdue, noWorkSaid(locale, r)), null);
       });
     case 'deliveries':
       return block.rows.map((r) => {
@@ -423,7 +429,7 @@ function rowLines(locale: Locale, block: ListBlock, shown: Shown, content: Repor
     case 'coming_up':
       return block.rows.map((r) => {
         const on = dueText(locale, r, shown) ?? expectedOf(locale, r, shown) ?? (r.off ? offDay(locale, r.off, r.source) : withSource(locale, shown.text(r.figures.on), shown.clause(r.figures.on, r.source)));
-        return line(r, interpolate(l.comingUp, { name: r.tags.includes('next_report') ? l.nextReport : name(r), on }), null);
+        return line(r, sentences(interpolate(l.comingUp, { name: r.tags.includes('next_report') ? l.nextReport : name(r), on }), noWorkSaid(locale, r)), null);
       });
     case 'needs_from_sponsor':
       return block.rows.map((r) => {
@@ -620,6 +626,18 @@ export function forecastOf(block: Extract<ContentBlock, { key: 'status' }>, show
   };
 }
 
+/**
+ * Why a project has no status yet, for its report: what builds up against the first one with the day it starts to count, or, for
+ * whoever isn't told what that is, that something does. Nothing where the project has no plan, or no work leads to its go-live, since
+ * the forecast says that; and null for a client, who is told nothing of a status that isn't there.
+ */
+export function withoutStatus(locale: Locale, block: Extract<ContentBlock, { key: 'status' }>, forecast: ForecastForWords, audience: ReportContent['audience']): string[] | null {
+  if (audience === 'client') return null;
+  if (forecast.case === 'no_schedule' || forecast.case === 'unlinked') return [];
+  const ahead = (block.first ?? []).map((of) => ({ ...of, reasons: of.reasons.map((r) => reasonForWords(r, audience, block.money).reason) }));
+  return firstStatusLines(locale, ahead, forecast, audience === 'sponsor' ? 'sponsor' : 'other', { money: block.money });
+}
+
 function statusLines(
   locale: Locale,
   block: Extract<ContentBlock, { key: 'status' }>,
@@ -635,8 +653,8 @@ function statusLines(
   const reader = content.audience === 'client' ? ('client' as const) : ('other' as const);
   const lines: LaidLine[] = [];
   const statusSource: FigureSource = { measure: 'status', snapshotId: block.snapshotId };
-  // With no status yet, that: the forecast under it says why. A client's report says nothing of a status that isn't there.
-  if (!status && reader !== 'client') lines.push({ text: noStatusSaid(locale, null), recordId: null, source: statusSource, flagged: false });
+  const none = status ? null : withoutStatus(locale, block, forecast, content.audience);
+  if (none) for (const text of [noStatusSaid(locale, null), ...none]) lines.push({ text, recordId: null, source: statusSource, flagged: false });
   if (status && since) lines.push({ text: interpolate(l.statusLine, { status: projectStatusWord(locale, status), since: day(locale, since) }), recordId: null, source: statusSource, flagged: false });
   for (const r of block.reasons) {
     const { reason, reader } = reasonForWords(r, content.audience, block.money);
@@ -645,10 +663,10 @@ function statusLines(
   lines.push({ text: forecastSentence(locale, forecast, reader), recordId: null, source: { measure: 'forecast', taskId: null }, flagged: false });
   const note = block.note ? interpolate(l.noteLine, { name: own(locale, block.note.by), date: day(locale, block.note.on), body: own(locale, block.note.body) }) : null;
   if (note) lines.push({ text: note, recordId: null, source: null, flagged: false });
-  // The status's sentence as everyone but the managers reads it, with the likely finish; its time on the day it was composed for.
+  // The status's sentence as everyone but the managers reads it, with the likely finish, and when it last changed.
   const fields: Partial<Record<StatusTextField, string>> = {
     'status.sentence': sponsorStatusSentence(locale, status, forecast, reader),
-    ...(block.updatedAt ? { 'status.updated': updatedLine(locale, block.updatedAt, block.timeZone, block.computedOn) } : {}),
+    ...(block.updatedAt ? { 'status.updated': updatedLine(locale, block.updatedAt, block.timeZone, block.updatedOn ?? block.computedOn) } : {}),
     ...(note ? { 'status.note': note } : {}),
   };
   const c = words(locale).charts;

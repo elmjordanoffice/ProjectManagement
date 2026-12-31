@@ -52,7 +52,7 @@ export function useDone(own?: Own): DoneThing[] {
     if (was.later) {
       // Put off, it says what was put off: the words of the press alone would name nothing.
       const name = about ?? spoken(says(matter));
-      const what = matter.kind === 'questions' ? { of: 'questions' as const, who: matter.for?.person?.name ?? null } : matter.kind === 'replan' ? { of: 'replan' as const } : matter.kind === 'chain' || matter.kind === 'late' ? { of: 'late' as const } : { of: 'named' as const, name };
+      const what = matter.kind === 'questions' ? { of: 'questions' as const, who: matter.for?.person?.name ?? null } : matter.kind === 'replan' || matter.kind === 'unlinked' ? { of: matter.kind } : matter.kind === 'chain' || matter.kind === 'late' ? { of: 'late' as const } : { of: 'named' as const, name };
       return { key, words: hand.putOff(what, was.later === 'day'), later: true, ...(did.undo ? { undo: did.undo } : {}) };
     }
     const people = answered(matter, was);

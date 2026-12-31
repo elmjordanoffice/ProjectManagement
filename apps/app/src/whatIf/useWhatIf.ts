@@ -3,7 +3,7 @@
  * `/plan/what-if/new`), and several side by side (`/plan/what-if/compare`). It holds what is kept, what was tried and
  * isn't kept yet, which one is open, and what is done with it. Nothing here changes the plan but `move` and `undo`.
  */
-import { useMemo, useState } from 'react';
+import { startTransition, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { APPLIES_TO_SCHEDULE, calendarDaysBetween, changeDates, WHAT_IF_LIMITS, workOutPlanAsIs, workOutScenario, type ChangeDates, type WhatIfBase, type WhatIfChange, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
@@ -65,14 +65,14 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
   /* ---- what there is ---- */
 
   const asIs = useMemo(() => workOutPlanAsIs(plan), [plan]);
-  /** A change worked out here, remembered: the hand passes the same places many times. */
+  /** A change worked out here, remembered: the hand passes the same places many times. Its chances only where they are shown. */
   const locally = useMemo(() => {
     const made = new Map<string, WhatIfResult>();
-    return (changes: readonly WhatIfChange[]): WhatIfResult => {
-      const key = JSON.stringify(changes);
+    return (changes: readonly WhatIfChange[], chances = false): WhatIfResult => {
+      const key = JSON.stringify([chances, changes]);
       const known = made.get(key);
       if (known) return known;
-      const result = workOutScenario(plan, changes, 'plan', asIs, { chances: false });
+      const result = workOutScenario(plan, changes, 'plan', asIs, { chances });
       if (made.size >= REMEMBERED) made.delete(made.keys().next().value!);
       made.set(key, result);
       return result;
@@ -88,47 +88,48 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
     return [...tries.drafts, { key: arriving, changes: preset.changes, name: preset.name || null, rehearsal: preset.rehearsal }];
   }, [tries.drafts, arriving, preset]);
 
-  const options = useMemo<Option[]>(() => {
+  /** What a hand is moving, as far as the page has come with it. It is kept once the hand rests. */
+  const [hand, setHand] = useState<{ key: string; changes: WhatIfChange[] } | null>(null);
+  const worked = useMemo<Option[]>(() => {
     const kept = dates.kept.map((k): Option => {
-      const edit = tries.edits[k.id];
+      const edit = hand?.key === k.id ? { changes: hand.changes, version: k.version } : tries.edits[k.id];
       const edited = !!edit && edit.version === k.version && !sameChanges(edit.changes, k.changes);
       const changes = edited ? edit.changes : k.changes;
       return { key: k.id, id: k.id, name: k.name, state: edited ? 'edited' : 'kept', changes, dates: edited ? changeDates(plan, changes, locally(changes)) : k.dates, kept: k, record: null, draft: null };
     });
     const fresh = drafts.map((d): Option => {
-      const name = d.name ?? nameOf(locale, w, d.changes, plan);
-      return { key: d.key, id: null, name, state: 'fresh', changes: d.changes, dates: changeDates(plan, d.changes, locally(d.changes)), kept: null, record: null, draft: d };
+      const changes = hand?.key === d.key ? hand.changes : d.changes;
+      return { key: d.key, id: null, name: d.name ?? nameOf(locale, w, changes, plan), state: 'fresh', changes, dates: changeDates(plan, changes, locally(changes)), kept: null, record: null, draft: d };
     });
     const moved = dates.applied.map((r): Option => ({ key: r.id, id: r.id, name: r.name, state: 'moved', changes: r.changes, dates: null, kept: null, record: r, draft: null }));
     return [...kept, ...fresh, ...moved];
-  }, [dates, tries.edits, drafts, plan, locally, locale, w]);
+  }, [dates, tries.edits, drafts, hand, plan, locally, locale, w]);
 
-  const chosen = view === 'side' ? null : scenario === undefined ? (options[0] ?? null) : arriving !== null ? (options.find((o) => o.state === 'fresh' && o.key === arriving) ?? null) : (options.find((o) => o.id === scenario) ?? null);
+  const open = view === 'side' ? null : scenario === undefined ? (worked[0] ?? null) : arriving !== null ? (worked.find((o) => o.state === 'fresh' && o.key === arriving) ?? null) : (worked.find((o) => o.id === scenario) ?? null);
   // One that is kept is looked for in what is kept, and what a new one is about in the plan.
   const [inKept, inPlan] = [useWhatIfDates(), useWhatIfPlan()];
   const reading = arriving === null ? inKept : inPlan;
-  const looked = useLooked(view === 'one' ? (arriving ?? scenario ?? null) : null, !!chosen || (arriving !== null && planHas(params, plan)), reading);
+  const looked = useLooked(view === 'one' ? (arriving ?? scenario ?? null) : null, !!open || (arriving !== null && planHas(params, plan)), reading);
 
   /* ---- which forecast ---- */
 
-  const base: WhatIfBase = tries.base ?? preset?.base ?? chosen?.kept?.base ?? 'plan';
+  const base: WhatIfBase = tries.base ?? preset?.base ?? open?.kept?.base ?? 'plan';
   const setBase = (next: WhatIfBase) => keepTries(projectId, (was) => ({ ...was, base: next }));
 
   /* ---- the answer ---- */
 
-  const live = chosen && chosen.state !== 'moved' ? chosen : null;
+  // All that is said of a change is said of one answer: the days it gives here and now, and the server's for the very same changes once they rest.
+  const live = open && open.state !== 'moved' ? open : null;
   const changes = useMemo(() => live?.changes ?? [], [live]);
-  const local = useMemo(() => locally(changes), [locally, changes]);
+  const local = useMemo(() => locally(changes, base === 'pace'), [locally, changes, base]);
   const server = useServerResult(changes, !!live);
-  const [held, setHeld] = useState<{ key: string; result: WhatIfResult } | null>(null);
-  // The answer of the last rest stays until the next is there; another change starts from its own, worked out here.
-  if (live && server.fresh && held?.result !== server.fresh) setHeld({ key: live.key, result: server.fresh });
-  else if (live && held?.key !== live.key) setHeld({ key: live.key, result: local });
-  const record = useWhatIfPlan(chosen?.state === 'moved' ? chosen.id : null, chosen?.state === 'moved');
-  const frozen = chosen?.state === 'moved' ? (record.data?.applied ?? null) : null;
-  const result: WhatIfResult | null = !chosen ? null : chosen.state === 'moved' ? (frozen?.result ?? null) : server.failed ? local : (server.fresh ?? (held?.key === chosen.key ? held.result : local));
-  const settled = chosen?.state === 'moved' ? !record.isPending : !!server.fresh || server.failed;
-  const answer = useMemo(() => (result ? changeDates(plan, chosen?.changes ?? [], result) : null), [plan, chosen?.changes, result]);
+  const record = useWhatIfPlan(open?.state === 'moved' ? open.id : null, open?.state === 'moved');
+  const frozen = open?.state === 'moved' ? (record.data?.applied ?? null) : null;
+  const result: WhatIfResult | null = !open ? null : live ? (server.fresh ?? local) : (frozen?.result ?? null);
+  const settled = open?.state === 'moved' ? !record.isPending : !!server.fresh || server.failed;
+  const answer = useMemo(() => (result ? changeDates(plan, open?.changes ?? [], result) : null), [plan, open?.changes, result]);
+  const chosen = useMemo(() => (live && answer ? { ...live, dates: answer } : open), [live, answer, open]);
+  const options = useMemo(() => worked.map((o) => (o === open && chosen ? chosen : o)), [worked, open, chosen]);
 
   /* ---- going about ---- */
 
@@ -161,7 +162,10 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
   /* ---- changing it ---- */
 
   const [problem, setProblem] = useState<{ key: string; words: string } | null>(null);
+  /** The hand is on its way: the page answers as it goes, and never holds it up. */
+  const follow = (of: Option, next: WhatIfChange[]) => startTransition(() => setHand({ key: of.key, changes: next }));
   const change = (of: Option, next: WhatIfChange[]) => {
+    setHand(null);
     setProblem(null);
     keepTries(projectId, (was) =>
       of.kept ? withEdit(was, of.kept.id, sameChanges(next, of.kept.changes) ? null : { changes: next, version: of.kept.version }) : of.draft ? withHand(was, of.draft, next, tries.drafts.includes(of.draft)) : was,
@@ -304,15 +308,16 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
     hrefOf,
     base,
     setBase,
-    /** Works a change out here, for the drawing that follows the hand. */
+    /** Works a change out here. */
     locally,
-    /** The answer under it, from the last rest. */
+    /** The answer to the changes as they are shown, wherever on the page it is said. */
     result,
     answer,
     settled,
     failed: !!live && server.failed,
     frozen,
     recordPending: record.isPending,
+    follow,
     change,
     begin,
     letGo,

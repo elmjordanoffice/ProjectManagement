@@ -44,7 +44,7 @@ async function library(page: Page, ar: boolean): Promise<void> {
   await toTop(main(page).getByRole('heading', { level: 2, name: words(ar).library.title }));
 }
 /** The view of Decisions that holds what a project learned, or what was offered to it. */
-const lessons = (page: Page, ar: boolean) => whole(page, wordsOf(ar).m.money.nav.decisions);
+const lessons = (page: Page, ar: boolean) => whole(page, wordsOf(ar).m.money.nav.lessons);
 
 const qlr = (request: APIRequestContext) => ensureKnowledge(request);
 
@@ -263,7 +263,8 @@ export function knowledgeShots(): KnowledgeShot[] {
       ready: async (p, ar) => {
         await whole(p, wordsOf(ar).m.knowledge.title);
         await says(p, (n) => headlines.knowledge.fit(at(ar), { n }));
-        await expect(main(p).getByRole('listitem').filter({ hasText: L1 }).getByRole('button', { name: words(ar).notHere, exact: true })).toBeVisible();
+        // Its name says which lesson it is about, since each of them has the same ways.
+        await expect(main(p).getByRole('listitem').filter({ hasText: L1 }).getByRole('button', { name: words(ar).notHere })).toBeVisible();
       },
     },
     {

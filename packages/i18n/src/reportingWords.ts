@@ -14,7 +14,7 @@ import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { currencyName, formatMoneyMinor } from './moneyFormat';
 import { nameList } from './registerWords';
-import { deliveredText, dueDayText, expectedText, finishedInFull, unlinkedDates, unlinkedWords, type DeliveredForWords } from './finishWords';
+import { deliveredText, dueDayText, expectedText, finishedInFull, unlinkedDates, unlinkedWords, yearlessOn, type DeliveredForWords } from './finishWords';
 
 const all = (locale: Locale) => (locale === 'ar' ? ar : en);
 const words = (locale: Locale) => all(locale).reporting;
@@ -73,7 +73,7 @@ export function projectStatusWord(locale: Locale, status: ProjectStatusWord): st
 }
 
 /**
- * "Last changed 10 March 2027, 09:00": the latest snapshot's time, in the project's time zone. `day` is
+ * "Last changed 10 March 2027, 09:00": when what the status shows was first recorded, in the project's time zone. `day` is
  * the project's day the rule ran for, when known: the demo pins the project's day but not the clock,
  * and outside tests and the demo it is the day of `at` in the project's time zone.
  */
@@ -136,6 +136,8 @@ export interface ReasonContext {
   money: { currency: string; digits: number };
   /** For the managers: the commitments behind the confidence reason, each with its owners, worded on the server from the check-ins they read. */
   owedNames?: readonly { task: string; owners: readonly string[] }[];
+  /** On a page: its today, whose year isn't said in the day a first status may come. A report, which is kept, gives none. */
+  today?: string;
 }
 
 const backLine = (locale: Locale, template: string, from: string, back: { since: string; clearsOn: string }, contract?: string) =>
@@ -202,6 +204,47 @@ export function reasonLines(locale: Locale, reason: ReasonForWords, reader: Stat
   }
 }
 
+/** One day a project without a status yet may be told one, with what would bring it (packages/domain `firstStatusAhead`). */
+export interface FirstStatusForWords {
+  on: string;
+  status: ProjectStatusWord;
+  reasons: readonly ReasonForWords[];
+}
+
+/** What builds up, said as it is today: "Go-live lands 61 days after its contract date." */
+function firstLine(locale: Locale, reason: ReasonForWords, { key, against, case: basis }: Pick<ForecastForWords, 'case' | 'key' | 'against'>, reader: StatusReader, context: ReasonContext): string[] {
+  const w = words(locale).first;
+  switch (reason.key) {
+    case 'likely_after_contract': {
+      const named = { key: key ? own(locale, key.name) : w.finish };
+      return [against?.days ? pluralise(locale, basis === 'range' ? w.landsAtPace : w.lands, against.days, named) : interpolate(w.tooSlow, named)];
+    }
+    case 'cost_forecast_over':
+      if (reader === 'other' || reason.forecastMinor === null) return [w.costPlain];
+      return [interpolate(w.cost, { forecast: moneyText(locale, reason.forecastMinor, reason), budget: moneyText(locale, reason.plannedMinor, reason) })];
+    case 'owed_work_at_risk':
+      return reader === 'manager' && context.owedNames?.length ? reasonLines(locale, reason, reader, context) : [pluralise(locale, w.owed, reason.count)];
+    default:
+      return reasonLines(locale, reason, reader, context);
+  }
+}
+
+/**
+ * Why a project has no status yet while something builds up against it, a paragraph for each day a status may come: "Go-live
+ * lands 61 days after its contract date. If that stays so, the status is Off track from 14 January 2027." Whoever isn't told
+ * what it is (`ahead` is empty) reads that there is something.
+ */
+export function firstStatusLines(locale: Locale, ahead: readonly FirstStatusForWords[], forecast: Pick<ForecastForWords, 'case' | 'key' | 'against'>, reader: StatusReader, context: ReasonContext): string[] {
+  const w = words(locale).first;
+  if (!ahead.length) return [w.untold];
+  return ahead.map(({ on, status, reasons }, i) =>
+    [
+      ...reasons.flatMap((reason) => firstLine(locale, reason, forecast, reader, context)),
+      ...(status === ahead[i - 1]?.status ? [] : [interpolate(w.ahead, { status: projectStatusWord(locale, status), date: formatDate(locale, on, yearlessOn(context.today, on)) })]),
+    ].join(' '),
+  );
+}
+
 // ---------------------------------------------------------------------------------------------
 // "How this status is set"
 // ---------------------------------------------------------------------------------------------
@@ -212,8 +255,9 @@ export interface RuleWording {
   offTrack: { heading: string; lines: string[] };
   atRisk: { heading: string; lines: string[] };
   onTrack: string;
-  /** When it has no status yet (packages/domain `noStatusYet`). */
+  /** When it has no status yet (packages/domain `NoStatusReason`), a new project's first status apart. */
   noneYet: string;
+  first: string;
   closing: string;
   version: string;
 }
@@ -246,6 +290,7 @@ export function ruleWording(locale: Locale, input: { /** Untold for whoever isn'
     atRisk: { heading: w.status.words.at_risk, lines: [r.atRisk.contractDate, r.atRisk.duty, r.atRisk.payment, r.atRisk.cost, r.atRisk.confidence] },
     onTrack: interpolate(r.onTrack, { status: w.status.words.on_track }),
     noneYet: r.noneYet,
+    first: interpolate(r.first, { status: w.status.words.on_track }),
     closing: interpolate(r.closing, { zone: zoneName(locale, input.timeZone) }),
     version: interpolate(r.version, { version: formatNumber(locale, input.rule.version), date: longDate(locale, input.rule.since) }),
   };

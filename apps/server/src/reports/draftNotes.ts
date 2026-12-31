@@ -45,12 +45,12 @@ export function draftNotes(content: ReportContent, laid: LaidReport, plan: Pick<
   const tasks = new Map(plan.tasks.map((t) => [t.id, t]));
   // Each piece of work is noted once, in the first list that names it.
   const said = new Set<string>();
-  // A client reads the contract's date alone while no work leads to go-live, and their manager why.
-  const goLive = plan.keyDate?.unlinked ? plan.keyDate : null;
-  const unlinked = (of: { taskId: string; name: string }) => {
-    said.add(of.taskId);
+  // A client reads the contract's date alone while no work leads to a milestone of it, and their manager why.
+  const unlinked = (of: { id: string; name: string }) => {
+    said.add(of.id);
     return interpolate(w.unlinked, { name: own(locale, of.name) });
   };
+  const goLive = plan.tasks.find((t) => t.unlinked && t.id === plan.keyDate?.taskId);
   const out: DraftNotes[] = [];
   const blocks = [...laid.blocks].sort((a, b) => order(a.key) - order(b.key));
   for (const block of blocks) {
@@ -66,12 +66,12 @@ export function draftNotes(content: ReportContent, laid: LaidReport, plan: Pick<
         if (expected) notes.push(interpolate(w.expectedLater, { name, due: long(t.due), expected }));
         const [first, other] = t.deadlines;
         if (first && other) notes.push(interpolate(w.twoDates, { name, first: long(first.date), second: long(other.date) }));
-        if (t.id === goLive?.taskId) notes.push(unlinked(goLive));
+        if (t.unlinked) notes.push(unlinked(t));
         if (expected || other) said.add(t.id);
       }
       if (notes.length > 0) notes.push(w.notInReport);
     }
-    if (content.audience === 'client' && held?.key === 'status' && goLive && !said.has(goLive.taskId)) notes.push(unlinked(goLive), w.notInReport);
+    if (content.audience === 'client' && held?.key === 'status' && goLive && !said.has(goLive.id)) notes.push(unlinked(goLive), w.notInReport);
     // A risk rated as unlikely, whose own clause sets a day that the plan is now expected to miss.
     if (held?.key === 'risks' && isListBlock(held)) {
       for (const r of held.rows.filter((r) => r.tags.includes('likelihood_low'))) {

@@ -43,8 +43,9 @@ export const heardEn = {
   none: {
     ahead: plural({ one: 'No word yet, {count} day to go', other: 'No word yet, {count} days to go' }),
     today: 'No word yet, and it is needed today',
-    past: plural({ one: 'No word yet, {count} day after it was needed', other: 'No word yet, {count} days after it was needed' }),
   },
+  /** Once the day is past, after how late it is. */
+  past: { last: 'Last word {date}', sent: 'Sent {date}', none: 'No word yet' },
   asked: 'Asked {date}',
   ways: {
     write: 'Write to {party}',
@@ -67,6 +68,15 @@ export const heardEn = {
   how: 'How did you hear?',
   hows: { phone: 'By phone', message: 'In a message', meeting: 'In a meeting' },
   heardToday: { phone: 'Heard today, by phone', message: 'Heard today, in a message', meeting: 'Heard today, in a meeting' },
+  heardOn: { phone: 'Heard {date}, by phone', message: 'Heard {date}, in a message', meeting: 'Heard {date}, in a meeting' },
+  /** The day it came, which starts at today, and the one line of what was said. */
+  cameOn: 'The day it came',
+  said: 'What was said (optional)',
+  quoted: '“{words}”',
+  /** What was said the last time, on a line that is back: how it came, or how and when. */
+  before: '{how}: “{words}”',
+  /** Offered once "Not needed" was pressed. */
+  why: 'Why it isn’t needed',
   cancel: 'Cancel',
   notNeeded: 'Not needed',
   askedToday: 'Asked today',
@@ -75,8 +85,8 @@ export const heardEn = {
     title: 'Message to {party}',
     other: 'The project manager reads it and sends it.',
     went: 'Sent {date}',
-    drop: 'Don’t send it',
-    dropped: 'The message is taken back',
+    drop: 'Drop the draft',
+    dropped: 'The draft is dropped',
   },
   next: {
     title: 'Expected next',

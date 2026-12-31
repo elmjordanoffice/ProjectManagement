@@ -94,8 +94,6 @@ export const closurePaperEn = {
     deputyPart: 'Deputy wrote this, and {name} changed it.',
     own: '{name} wrote this.',
     code: 'Almodeer’s own words.',
-    byHand: 'A hand-written test answer, not from Deputy.',
-    changedBy: '{name} changed it.',
     dropped: 'What no record bears out was left out of it.',
     writing: 'Deputy is writing new opening words. Approving now keeps these.',
     failed: 'Deputy couldn’t write them. The words it had stay.',

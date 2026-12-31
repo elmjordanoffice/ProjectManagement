@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { estimateTextWidth } from '@almodeer/charts/geometry';
-import { corner, FIGURE_GROWS, growthOf, styleOf, tilePlace, TILES_MOST, WIDE } from '@almodeer/tokens';
+import { corner, FIGURE_GROWS, growthOf, styleOf, tilePlace, tilesFrom, tilesMost, WIDE } from '@almodeer/tokens';
 import { formatDate, formatNumber, tileWords } from '@almodeer/i18n';
 import { DeputyStone } from '../../ui/DeputyStone';
 import { domProps } from '../../ui/web';
@@ -45,13 +45,16 @@ function Whole({ head, children, scrollRef }: TilePageProps) {
   const scroller = useScroller(scrollRef);
   const kept = useKeptClear();
   const phone = layout === 'phone';
-  const { width, ...measured } = useRealWidth(Math.min(TILES_MOST, window.width - start - end));
+  const most = tilesMost(window.width);
+  const room = window.width - start - end;
+  const from = tilesFrom(window.width, room);
+  const { width, ...measured } = useRealWidth(Math.min(most, room));
   const page = useMemo<Page>(() => ({ width, wide: width / scale >= WIDE, pad: 24 }), [width, scale]);
   return (
     <PageArea page={page}>
       <ScrollView ref={scroller} style={[{ flex: 1 }, kept]} contentContainerStyle={{ flexGrow: 1, paddingStart: start, paddingEnd: end, paddingBottom: phone ? 128 : 48 }}>
         {phone ? <FrameTop inset={6} /> : null}
-        <View {...measured} {...slides} style={{ width: '100%', maxWidth: TILES_MOST, alignSelf: 'center' }}>
+        <View {...measured} {...slides} style={{ width: '100%', maxWidth: most, ...(from === null ? { alignSelf: 'center' } : { marginStart: from }) }}>
           {head}
           <TileGrid>{children}</TileGrid>
         </View>

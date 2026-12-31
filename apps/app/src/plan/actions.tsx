@@ -109,7 +109,8 @@ export interface PlanActions {
   indent: (tasks: PlanTask[]) => Promise<boolean>;
   outdent: (tasks: PlanTask[]) => Promise<boolean>;
   move: (tasks: PlanTask[], direction: 'up' | 'down') => Promise<boolean>;
-  addLink: (input: { predecessorId: string; successorId: string; type?: LinkType; lag?: number; lagUnit?: LagUnit }) => Promise<boolean>;
+  /** `quiet`: where it was pressed says what it did, with the way back. */
+  addLink: (input: { predecessorId: string; successorId: string; type?: LinkType; lag?: number; lagUnit?: LagUnit }, quiet?: boolean) => Promise<{ saved: Saved; words: string } | null>;
   updateLink: (link: PlanLink, change: { type: LinkType; lag: number; lagUnit: LagUnit }) => Promise<Saved | null>;
   removeLink: (link: PlanLink) => Promise<boolean>;
   /**
@@ -542,7 +543,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         );
       },
 
-      addLink: async (input) => {
+      addLink: async (input, quiet) => {
         let id: number | null = null;
         const result = await attempt(async () => {
           const added = await client.plan.addLink.mutate({ type: 'FS', lag: 0, lagUnit: 'd', ...input });
@@ -558,11 +559,12 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
           });
           return added;
         });
-        if (!result) return false;
+        if (!result) return null;
         const snap = latest();
         const name = (id: string) => snap?.tasks.find((x) => x.id === id)?.name ?? '';
-        say(interpolate(t.m.plan.linked, { before: name(input.predecessorId), after: name(input.successorId) }), id);
-        return true;
+        const words = interpolate(t.m.plan.linked, { before: name(input.predecessorId), after: name(input.successorId) });
+        if (!quiet) say(words, id);
+        return { saved: saved(id), words };
       },
 
       updateLink: async (link, change) => {

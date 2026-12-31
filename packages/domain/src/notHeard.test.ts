@@ -187,7 +187,9 @@ describe('answers', () => {
   const answer = (over: Partial<NotHeardInput['answers'][number]>): NotHeardInput['answers'][number] => ({
     lineKey: 'commitment:sdd',
     answer: 'heard',
-    note: 'Told in the corridor.',
+    note: 'The draft is with the hospital’s own reviewers.',
+    how: 'phone',
+    heardOn: null,
     answeredOn: '2027-03-24',
     quietUntil: '2027-04-07',
     recordOn: null,
@@ -210,6 +212,24 @@ describe('answers', () => {
     expect(notHeardLines(input).lines.find((l) => l.kind === 'party')).toMatchObject({ recordId: QAMAR, lastWordOn: '2027-03-10' });
     // An ask is our word, not theirs.
     expect(lastWordFrom({ ...input, answers: [answer({ lineKey: `party:${QAMAR}`, answer: 'asked' })] }, QAMAR)).toBe('2027-02-17');
+  });
+
+  it('counts the last word from the day it came, and the quiet days from the day it was recorded', () => {
+    // A call of 9 March, written down on the 24th.
+    const heard = answer({ lineKey: `party:${QAMAR}`, heardOn: '2027-03-09' });
+    const input = { ...qpp('2027-03-24'), answers: [heard] };
+    expect(lastWordFrom(input, QAMAR)).toBe('2027-03-09');
+    expect(notHeardLines(input).lines.some((l) => l.kind === 'party')).toBe(false);
+    expect(notHeardLines({ ...input, today: '2027-04-08' }).lines.find((l) => l.kind === 'party')).toMatchObject({ lastWordOn: '2027-03-09', heard: { on: '2027-03-09', how: 'phone', note: heard.note } });
+  });
+
+  it('a line that returns says what was heard on it, unless a word came later on the record itself', () => {
+    const returned = (heardOn: string) => notHeardLines({ ...qpp('2027-04-08'), answers: [answer({ heardOn })] }).lines.find((l) => l.key === 'commitment:sdd');
+    expect(returned('2027-03-23')).toMatchObject({ lastWordOn: '2027-03-23', heard: { on: '2027-03-23' } });
+    expect(returned('2027-02-28')).toMatchObject({ lastWordOn: '2027-03-02', heard: { on: '2027-02-28' } });
+    // Kept without a day, it reads as the day it was recorded.
+    expect(notHeardLines({ ...qpp('2027-04-08'), answers: [answer({ how: null })] }).lines.find((l) => l.key === 'commitment:sdd')).toMatchObject({ lastWordOn: '2027-03-24', heard: { on: '2027-03-24', how: null } });
+    expect(notHeardLines(qpp()).lines.every((l) => l.heard === null)).toBe(true);
   });
 
   it('"Not needed" closes a line until the record’s date changes', () => {

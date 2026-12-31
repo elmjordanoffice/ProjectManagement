@@ -131,10 +131,16 @@ export function benefitsHeadline(at: HeadlineAt, counts: Partial<Record<BenefitS
   return benefits.stopped(at);
 }
 
-/** The head of Benefits in one sentence. Before go-live it gives the day that is due, while that is to come. */
-export function benefitsHead(at: HeadlineAt, counts: Partial<Record<BenefitStateForWords, number>>, untold: { noTarget: number; notByLive: number }, liveBy: string | null): string {
+/** The day go-live is to come, and whose day it is: the contract's, or the plan's where the contract gives none. */
+export interface LiveBy {
+  on: string;
+  from: 'contract' | 'plan';
+}
+
+/** The head of Benefits in one sentence. Before go-live it gives the day that is due or planned, while that is to come. */
+export function benefitsHead(at: HeadlineAt, counts: Partial<Record<BenefitStateForWords, number>>, untold: { noTarget: number; notByLive: number }, liveBy: LiveBy | null): string {
   const waits = Object.entries(counts).every(([state, n]) => state === 'not_started' || !n) && !!counts.not_started && !untold.notByLive;
-  return waits && liveBy ? interpolate(benefitPageWords(at.locale).liveBy, { date: slipDay(at, liveBy) }) : benefitsHeadline(at, counts, untold).lines.join(' ');
+  return waits && liveBy ? interpolate(benefitPageWords(at.locale).liveBy[liveBy.from], { date: slipDay(at, liveBy.on) }) : benefitsHeadline(at, counts, untold).lines.join(' ');
 }
 
 /** Where one benefit stands, for its page's large thing. A figure still to go is null where there is none. */
@@ -145,7 +151,7 @@ export type BenefitStanding =
   | { is: 'awaited'; still: number | null; for: string }
   | { is: 'short'; still: number; by: string | null }
   | { is: 'early'; more: 1 | 2 | 3 }
-  | { is: 'live'; /** The day go-live is due, while that is to come. */ by: string | null }
+  | { is: 'live'; /** The day go-live is due or planned, while that is to come. */ by: LiveBy | null }
   | { is: 'noTarget' | 'empty' | 'after' | 'undated' | 'unset' };
 
 export function benefitHeadline(at: HeadlineAt, of: BenefitStanding, m: Measure): HeadlineSaid {
@@ -174,7 +180,7 @@ export function benefitHeadline(at: HeadlineAt, of: BenefitStanding, m: Measure)
 
 /** The same in one sentence, beside its name. */
 export function benefitHead(at: HeadlineAt, of: BenefitStanding, m: Measure): string {
-  return of.is === 'live' && of.by ? interpolate(benefitPageWords(at.locale).page.liveBy, { date: slipDay(at, of.by) }) : benefitHeadline(at, of, m).lines.join(' ');
+  return of.is === 'live' && of.by ? interpolate(benefitPageWords(at.locale).page.liveBy[of.by.from], { date: slipDay(at, of.by.on) }) : benefitHeadline(at, of, m).lines.join(' ');
 }
 
 /** A period's place in the drawing. */

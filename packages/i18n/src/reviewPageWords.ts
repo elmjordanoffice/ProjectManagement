@@ -10,7 +10,6 @@ import { en } from './messages/en';
 import { reviewAr } from './messages/reviewAr';
 import { reviewEn } from './messages/reviewEn';
 import { isolateName } from './names';
-import { habitWords } from './reviewWords';
 
 /** What the first sign of something was. `first` is one the review kept without its kind. */
 export type SignKind = 'at_risk' | 'will_miss' | 'asked' | 'risk' | 'slip' | 'first';
@@ -56,8 +55,8 @@ export function reviewPageWords(locale: Locale, today: string) {
     allOf: (n: number) => interpolate(w.signs.all, { count: formatNumber(locale, n) }),
     heldDue: (on: string) => interpolate(w.held.due, { date: date(on) }),
     heldOn: (on: string) => interpolate(w.held.on, { date: date(on) }),
-    /** A habit of the fixed list, as something to choose rather than a sentence. */
-    habit: (key: string) => habitWords(locale, key).replace(/\.$/, ''),
+    /** A habit of the fixed list, as the reader chooses it. */
+    habit: (key: string) => (w.next.habits as Record<string, string>)[key] ?? '',
     /** The records a habit is drawn from: one on its line, or several under each other, the first few of many. */
     drawnFrom: (names: readonly string[]): string | undefined => {
       if (!names.length) return undefined;

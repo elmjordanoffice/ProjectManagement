@@ -16,6 +16,8 @@ import { useProjectManager } from '../living/outgoing/useOutgoingPage';
 import { markTarget } from '../living/rules';
 import { monthWords, occurrenceWords, rowTitle, ruleWords, stateWords, workingDaysWords } from '../living/words';
 import { useTaskSheet } from '../plan/TaskSheet';
+import type { Waits } from '../plan/waits';
+import { WaitsAct } from '../plan/WaitsAct';
 import { PAGE_HREF } from '../shell/nav';
 import { Clause } from './clauses';
 import { Pairs } from './Pairs';
@@ -43,7 +45,7 @@ function dueWords(locale: 'en' | 'ar', today: string, row: CalendarRowView, brie
 /** How many days ago a date passed that nothing is recorded against. The server gives the state; this only words it. */
 const daysPast = (row: CalendarRowView, today: string): number => (row.occurrence?.state === 'passed' && row.occurrence.on ? Math.round((Date.parse(today) - Date.parse(row.occurrence.on)) / 86_400_000) : 0);
 
-export function DatesList({ view, shares, readOnly, onRow, onShare, onPut, onClose }: { view: DatesView; readOnly: boolean; shares: readonly ContractShare[]; onRow: (key: string) => void; onShare: (id: string) => void; onPut: (rule: DatesView['offCalendar'][number]) => void; onClose: () => void }) {
+export function DatesList({ view, waits, shares, readOnly, onRow, onShare, onPut, onClose }: { view: DatesView; /** The milestones that no work leads to yet. */ waits: readonly Waits[]; readOnly: boolean; shares: readonly ContractShare[]; onRow: (key: string) => void; onShare: (id: string) => void; onPut: (rule: DatesView['offCalendar'][number]) => void; onClose: () => void }) {
   const { m, locale } = useLook();
   const words = contractPageWords(locale);
   const w = words.list;
@@ -57,6 +59,7 @@ export function DatesList({ view, shares, readOnly, onRow, onShare, onPut, onClo
       o ? stateWords(locale, m, o) : null,
       r.owedBy ? words.undated.owes[r.owedBy] : null,
       r.linkState === 'changed' ? m.dates.checkAgain : null,
+      waits.find(({ taskId }) => taskId === milestoneOf(r)?.id)?.title ?? null,
       !settled && o?.state === 'earlier' ? w.past : null,
       !settled && !late && o?.remindFrom && (!r.rule || r.rule.remindDays > 0) ? (o.remindFrom <= view.today ? w.began : interpolate(w.from, { date: slipDay({ locale, today: view.today }, o.remindFrom, true) })) : null,
       !o?.on && r.rule ? ruleWords(locale, m, r.rule) : null,
@@ -114,7 +117,7 @@ export function DatesList({ view, shares, readOnly, onRow, onShare, onPut, onClo
 }
 
 /** One date: what is known of it, and what can be done with it. */
-export function DatePanel({ row, view, clauses, proofs, readOnly, onEdit, onClose }: { row: CalendarRowView; view: DatesView; clauses: FactClauses; /** Where the contract itself writes its day, or both of them. */ proofs: ReturnType<typeof provenBy>; readOnly: boolean; onEdit: () => void; onClose: () => void }) {
+export function DatePanel({ row, waits, view, clauses, proofs, readOnly, onEdit, onClose }: { row: CalendarRowView; /** Its milestone while no work leads to it. */ waits?: Waits; view: DatesView; clauses: FactClauses; /** Where the contract itself writes its day, or both of them. */ proofs: ReturnType<typeof provenBy>; readOnly: boolean; onEdit: () => void; onClose: () => void }) {
   const { m, locale } = useLook();
   const words = contractPageWords(locale);
   const w = words.day;
@@ -219,6 +222,12 @@ export function DatePanel({ row, view, clauses, proofs, readOnly, onEdit, onClos
         {o?.mark ? <Done words={stateWords(locale, m, o)!} undo={target ? () => act.mutate({ is: 'unmark', said: m.dates.unmarked }) : undefined} landing="mark" /> : null}
         {row.linkState === 'changed' ? <Words>{m.dates.checkAgainHint}</Words> : null}
         <Pairs of={pairs} />
+        {waits ? (
+          <View style={{ gap: 6 }}>
+            <Words>{`${waits.title}.`}</Words>
+            <WaitsAct waits={waits} />
+          </View>
+        ) : null}
         {target && !o?.mark ? <Field label={m.dates.markNote} kind="lines" value={note} onChange={(text) => setNote(text.slice(0, 500))} /> : null}
         <Acts>
           {task ? <Act onPress={() => sheet.open(task)}>{w.openTask}</Act> : null}

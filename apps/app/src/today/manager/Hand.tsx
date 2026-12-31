@@ -21,6 +21,7 @@ import { QuestionsLead, QuestionsTile, useWaiting } from './Questions';
 import { ReplanLead, ReplanTile } from './Replan';
 import { RequestTile } from './Request';
 import { SponsorTile } from './Sponsor';
+import { UnlinkedLead, UnlinkedTile } from './Unlinked';
 
 const IN_HAND = { lead: true } as const;
 /** As many are read before they have a tile: those that have one, and those that come next. */
@@ -34,6 +35,8 @@ function inHand(matter: Matter): ReactNode {
       return <LateTile matter={matter} lead />;
     case 'questions':
       return <QuestionsLead matter={matter} />;
+    case 'unlinked':
+      return <UnlinkedLead matter={matter} />;
     case 'replan':
       return <ReplanLead matter={matter} />;
     case 'facts':
@@ -63,6 +66,8 @@ function behind(matter: Matter, size: TileSize): ReactNode {
       return <LateTile matter={matter} lead={false} size={size} />;
     case 'questions':
       return <QuestionsTile matter={matter} size={size} />;
+    case 'unlinked':
+      return <UnlinkedTile matter={matter} size={size} />;
     case 'replan':
       return <ReplanTile matter={matter} size={size} />;
     case 'facts':

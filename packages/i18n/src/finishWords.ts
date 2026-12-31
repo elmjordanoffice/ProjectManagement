@@ -70,16 +70,40 @@ export const unlinkedWords = (locale: Locale): { title: string; act: string; add
 /** "Make go-live wait for: Train the staff", the last of the open work linked to it in one press. */
 export const waitForText = (locale: Locale, name: string): string => interpolate(words(locale).unlinked.wait, { name: isolateName(locale, name) });
 
-/** Under that: "The contract asks for 30 September 2027. The work ends on 30 November 2027 if the rest goes to plan." */
-export function unlinkedDates(locale: Locale, { contract, unlinked }: UnlinkedForWords, length: DateLength = 'long'): string {
-  const w = words(locale).unlinked;
-  const day = contract && (contract.other ? dueDayText(locale, contract.date, contract.other, length) : contractDay(locale, contract, length));
-  return [day ? interpolate(w.contract, { date: day }) : null, unlinked?.workEnds ? interpolate(w.ends, { date: dateOf(locale, unlinked.workEnds, length) }) : null].filter(Boolean).join(' ');
+/** The same words of any other milestone of the contract, whose name stands beside them: "No work leads to it yet", "Choose what it waits for". */
+export const unlinkedItsWords = (locale: Locale): { title: string; act: string } => ({ title: words(locale).unlinked.it, act: words(locale).unlinked.actIt });
+
+/** "Make it wait for: Test the forms", the one task that fits a milestone by its name or its phase. */
+export const itWaitsForText = (locale: Locale, name: string): string => interpolate(words(locale).unlinked.waitIt, { name: isolateName(locale, name) });
+
+/** All the milestones of the contract that no work leads to, on one line: by its name where it is one, else how many there are. */
+export const unlinkedLine = (locale: Locale, names: readonly string[]): string =>
+  names.length === 1 ? interpolate(words(locale).unlinked.named, { name: isolateName(locale, names[0]!) }) : pluralise(locale, words(locale).unlinked.several, names.length);
+
+/** What is said of them together: go-live alone in the words of its own, one other by its name, and several by how many there are. */
+export function unlinkedOfThem(locale: Locale, them: readonly { name: string; goLive: boolean }[]): { title: string; act: string; until: string } {
+  const [one, ...others] = them;
+  if (one?.goLive && !others.length) return unlinkedWords(locale);
+  const all = unlinkedAllWords(locale);
+  return { title: unlinkedLine(locale, them.map(({ name }) => name)), act: others.length ? all.act : unlinkedItsWords(locale).act, until: all.until };
 }
 
-/** Why a project has no status yet (packages/domain `NoStatusReason`): its Schedule has no task, or no work in it leads to go-live. */
-export const noStatusWhy = (locale: Locale, reason: 'no_schedule' | 'unlinked', forecast: UnlinkedForWords | null): string =>
-  reason === 'unlinked' && forecast ? [`${unlinkedWords(locale).title}.`, unlinkedDates(locale, forecast)].filter(Boolean).join(' ') : noDateText(locale, reason);
+/** The way on from that line to all of them, and what the plan can't say until some work comes before each. */
+export const unlinkedAllWords = (locale: Locale): { act: string; until: string } => ({ act: words(locale).unlinked.actSeveral, until: words(locale).unlinked.untilSeveral });
+
+/** How long a page writes these days: without the year while that is `today`'s, as `slipDay` does. A report is kept, so it passes no `today` and has each year. */
+export const yearlessOn = (today: string | undefined, ...days: readonly string[]): 'dayMonth' | 'long' => (today && days.every((on) => on.slice(0, 4) === today.slice(0, 4)) ? 'dayMonth' : 'long');
+
+/** Under that: "The contract asks for 30 September 2027. The work ends on 30 November 2027 if the rest goes to plan.", on a page (`today`) without this year. */
+export function unlinkedDates(locale: Locale, { contract, unlinked }: UnlinkedForWords, today?: string): string {
+  const w = words(locale).unlinked;
+  const day = contract && (contract.other ? dueDayText(locale, contract.date, contract.other, yearlessOn(today, contract.date, contract.other)) : contractDay(locale, contract, yearlessOn(today, contract.date)));
+  return [day ? interpolate(w.contract, { date: day }) : null, unlinked?.workEnds ? interpolate(w.ends, { date: dateOf(locale, unlinked.workEnds, yearlessOn(today, unlinked.workEnds)) }) : null].filter(Boolean).join(' ');
+}
+
+/** Why a project has no status yet while its plan can't say when it finishes: its Schedule has no task, or no work in it leads to go-live. What builds up against it is said by `firstStatusLines`. */
+export const noStatusWhy = (locale: Locale, reason: 'no_schedule' | 'unlinked', forecast: UnlinkedForWords | null, today?: string): string =>
+  reason === 'unlinked' && forecast ? [`${unlinkedWords(locale).title}.`, unlinkedDates(locale, forecast, today)].filter(Boolean).join(' ') : noDateText(locale, reason);
 
 const contractDay = (locale: Locale, { date, source }: { date: string; source?: string | null }, length: DateLength): string =>
   source ? interpolate(words(locale).withSource, { date: dateOf(locale, date, length), source: contractSource(locale, source) }) : dateOf(locale, date, length);
@@ -205,5 +229,5 @@ export function contractDateText(
  */
 export function dueDayText(locale: Locale, due: string, other: string | null | undefined, length: DateLength = 'long'): string {
   if (!other) return formatDate(locale, due, length);
-  return bothDays(locale, due, other, { day: (on) => dateOf(locale, on, length), first: (on) => dateOf(locale, on, length === 'long' ? 'dayMonth' : 'short') });
+  return bothDays(locale, due, other, { day: (on) => dateOf(locale, on, length), first: (on) => dateOf(locale, on, WITHOUT_YEAR[length]) });
 }

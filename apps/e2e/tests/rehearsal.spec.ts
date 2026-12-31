@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, drawn, expectAccessible, expectPage, mainNav, pageIn, plansPages, presetLook, signInAs, spareOnToday, trpc, trpcStatus, USERS } from './helpers';
+import { DEMO, drawn, expectAccessible, expectDemo, expectPage, mainNav, pageIn, plansPages, presetLook, signInAs, spareOnToday, trpc, trpcStatus, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { DEPENDENCY, ensureRehearsalRecords } from './rehearsal-fixture';
 
@@ -57,15 +57,16 @@ test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest f
   await page.getByRole('main').getByRole('link', { name: 'How could it fail?', exact: true }).click();
   // Nothing is rehearsed yet: the page says so, what a rehearsal asks and what it reads, and holds the one next step.
   await expect(large(page, 'Not rehearsed yet')).toBeVisible();
-  // Risks, which it stands in, is the current place among Plan's pages in the sidebar.
-  await expect(mainNav(page).getByRole('link', { name: 'Risks', exact: true })).toHaveAttribute('aria-current', 'page');
+  // Risks, which it stands in, is the current place among Plan's pages in the sidebar, and not the page that is open.
+  await expect(mainNav(page).getByRole('link', { name: 'Risks', exact: true })).toHaveAttribute('aria-current', 'true');
   await expect(page.getByText('A rehearsal asks how the project could still fail, and what we would change now.')).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Rehearse the project', exact: true }).click();
   await expect(large(page, '4 ways this could still fail')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('None answered yet', { exact: true })).toBeVisible();
-  // One quiet line, after the page's name: that the demo's ways are written by hand, when it was held and by whom; how they are chosen, and that one was dropped, one tap away.
-  await expect(page.getByText('Rehearsal room. Sample ways written by hand until Deputy is connected. Held on 10 March by Layla Haddad.', { exact: true })).toBeVisible();
+  // One quiet line, after the page's name: when it was held and by whom, with the mark of ways written by hand for the demo; how they are chosen, and that one was dropped, one tap away.
+  await expect(page.getByText(/^Rehearsal room\. Held on 10 March by Layla Haddad\./)).toBeVisible();
+  await expectDemo(page);
   await page.getByRole('button', { name: 'How they are chosen', exact: true }).click();
   const chosen = page.getByRole('dialog', { name: 'How they are chosen' });
   await expect(chosen).toContainText('Almodeer orders the ways by how close each is');

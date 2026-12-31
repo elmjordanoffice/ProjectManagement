@@ -142,7 +142,7 @@ const QAMAR = 'Qamar Health Cluster';
 
 /** Not heard yet has said how long, and each silence is there with what can be done about it. */
 async function notHeard(page: Page, ar: boolean) {
-  await whole(page, wordsOf(ar).m.nav.commitments);
+  await whole(page, wordsOf(ar).m.notHeard.title);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(silences(page).first()).toBeVisible();
 }
@@ -156,7 +156,7 @@ export function foresightBShots(): ForesightShot[] {
   return [
     { name: 'not-heard', signedIn: true, path: '/run/not-heard', prepare: radar, ready: notHeard },
     {
-      // "We heard" asks on the page itself how the word came, in the silence's own place.
+      // "We heard" asks on the page itself what was heard, in the silence's own place: the day, which starts at today, a line of what was said, and how it came.
       name: 'not-heard-how',
       signedIn: true,
       path: '/run/not-heard',
@@ -167,10 +167,11 @@ export function foresightBShots(): ForesightShot[] {
         await about(silences(page).first(), w.heard, ar).click();
         const how = page.getByRole('main').getByRole('group', { name: w.how, exact: true });
         await expect(how.getByRole('button')).toHaveCount(Object.keys(w.hows).length);
+        await expect(page.getByRole('textbox', { name: w.cameOn, exact: true })).not.toHaveValue('');
       },
     },
     {
-      // One press settles it: the silence keeps its place, with its words and the way back.
+      // One press settles it: the silence keeps its place, with its words, the way back, and a line to say why.
       name: 'not-heard-not-needed',
       signedIn: true,
       path: '/run/not-heard',
@@ -213,11 +214,13 @@ export function foresightBShots(): ForesightShot[] {
       signedIn: true,
       path: suggested,
       ready: async (page, ar) => {
-        const { locale, m } = wordsOf(ar);
+        const { locale } = wordsOf(ar);
+        const { by, rests } = reviewPageWords(locale, DAY).next;
         await review(page, ar, DESIGN_ACCEPTED);
-        await expect(page.getByRole('radio', { name: within(reviewPageWords(locale, DAY).next.by) })).toBeVisible();
-        const part = await toSuggestion(page);
-        await expect(part.getByText(m.privateReview.suggest.handWritten, { exact: true })).toBeVisible();
+        await expect(page.getByRole('radio', { name: within(by) })).toBeVisible();
+        // What it rests on stands open.
+        await page.getByRole('main').getByRole('button', { name: rests, exact: true }).click();
+        await toSuggestion(page);
       },
     },
     {
@@ -327,7 +330,7 @@ export function foresightBShots(): ForesightShot[] {
         // The first shot of it writes the message; the ones after it find it written.
         await about(party, w.writeTo(QAMAR), ar).or(about(party, partsWords(locale).send.read, ar)).click();
         const letter = page.getByRole('dialog', { name: w.messageTo(QAMAR) });
-        await expect(letter.getByText('We have not yet had word on the following')).toBeVisible();
+        await expect(letter.getByText('We are still waiting for the following from your side')).toBeVisible();
         await expect(letter.getByTestId('loading')).toHaveCount(0);
       },
     },

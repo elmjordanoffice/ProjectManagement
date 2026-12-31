@@ -26,10 +26,8 @@ export const askEn = {
   matching: plural({ one: 'Deputy didn’t answer, but this line matches', other: 'Deputy didn’t answer, but these lines match' }),
   unanswered: 'Deputy found no answer',
   /** For a refusal outside the records, the page that holds such an answer. */
-  where: { forecast: 'The likely finish is on {page}.' },
+  where: { forecast: 'The likely finish is on {page}.', letter: 'A message that asks a company for word starts on {page}.' },
   failed: 'Deputy couldn’t answer this time. Ask again in a moment.',
-  /** Beneath an answer the hand-written fixtures gave, in tests and the demo: never shown when Deputy answers. */
-  handWritten: 'Demo answer, written by hand until Deputy is connected.',
   /** Results across all a person's projects. */
   archived: 'Archived',
   groups: { lessons: 'The organisation’s lessons', library: 'Library', titles: 'Document titles' },

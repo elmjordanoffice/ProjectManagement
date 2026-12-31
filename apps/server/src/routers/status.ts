@@ -122,6 +122,7 @@ export const statusRouter = router({
 
   /** The project manager's notes beside the status, newest first, for those who read the note. */
   notes: orgProcedure.input(projectInput).query(async ({ ctx, input }) => {
+    const run = await refreshStatus(ctx.db, ctx.orgId, ctx.userId, input.projectId, ctx.config.ALMODEER_TODAY);
     const { notes, manager, clock } = await ctx.run(async (tx) => {
       const reader = (await tx.execute<{ r: string | null }>(sql`select app.status_reader(${input.projectId}) as r`)).rows[0]?.r;
       if (reader !== 'manager' && reader !== 'reader') throw notAllowed();
@@ -137,12 +138,10 @@ export const statusRouter = router({
     // The status each note was written under: every reader of the note read that status then; the snapshots themselves are the managers'.
     const under = new Map<string, ProjectStatus>();
     if (manager && notes.length > 0) {
-      const ids = notes.map((n) => n.snapshot_id);
+      const none = new Set(run?.none.map(({ id }) => id));
+      const ids = notes.map((n) => n.snapshot_id).filter((id) => !none.has(id));
       const rows = await withContext(ctx.db, { userId: manager, orgId: ctx.orgId }, (tx) =>
-        // One on track with no date of the finish was shown as no status yet (packages/domain `hadNoStatus`).
-        tx.execute<{ id: string; status: ProjectStatus }>(
-          sql`select id, status from status_snapshot where id = any(${sql.param(ids)}::uuid[]) and not (status = 'on_track' and likely_on is null and earliest_on is null)`,
-        ),
+        tx.execute<{ id: string; status: ProjectStatus }>(sql`select id, status from status_snapshot where id = any(${sql.param(ids)}::uuid[])`),
       );
       for (const r of rows.rows) under.set(r.id, r.status);
     }

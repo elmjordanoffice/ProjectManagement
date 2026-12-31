@@ -75,8 +75,9 @@ const SCREENS: ({ path: string } & ({ title: { en: string | RegExp; ar: string |
   { path: '/plan/stakeholders', page: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/stakeholders/table', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/stakeholders/table?view=messages', title: { en: 'Communication plan', ar: 'خطة التواصل' } },
-  { path: '/run/lessons', page: { en: 'Decisions', ar: 'القرارات' } },
-  { path: '/run/lessons?view=from-others', page: { en: 'Decisions', ar: 'القرارات' } },
+  // The lessons stand beside the decisions, in one page, at an address of their own: the window is named by what it shows, so that the two are told apart.
+  { path: '/run/lessons', page: { en: 'Lessons', ar: 'الدروس' } },
+  { path: '/run/lessons?view=from-others', page: { en: 'Lessons', ar: 'الدروس' } },
   { path: '/run/lessons/table', title: { en: 'Decisions', ar: 'القرارات' } },
   { path: '/run/decisions/table', title: { en: 'Decisions', ar: 'القرارات' } },
   { path: '/plan/documents', page: { en: 'Documents', ar: 'المستندات' } },
@@ -388,8 +389,8 @@ for (const locale of ['en', 'ar'] as const) {
         const en = locale === 'en';
         await signInAs(page, USERS.layla.email, '/plan/plans/scope');
         await expect(heading(page, en ? 'Scope statement' : 'بيان النطاق')).toBeVisible();
-        await page.getByRole('button', { name: en ? /^Deputy/ : /^النائب/ }).click();
-        const work = page.getByRole('list', { name: frameWords(locale).deputy.drafted });
+        await page.getByRole('button', { name: en ? /^Deputy’s work/ : /^عمل النائب/ }).click();
+        const work = page.getByRole('list', { name: frameWords(locale).deputy.forYou });
         await expect(work.getByRole('listitem').first()).toBeVisible();
         await settled(work);
         await check(page);

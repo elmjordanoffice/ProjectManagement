@@ -53,6 +53,8 @@ function downOf(line: HTMLElement, scroller: HTMLElement | null): number {
   for (let node: Element | null = line; node instanceof HTMLElement && node !== scroller; node = node.offsetParent) down += node.offsetTop;
   return down;
 }
+/** How far down in what scrolls it a row lies just now, on the paper: a row that is lifted is seen a little higher. */
+const lies = (line: HTMLElement, scroller: HTMLElement): number => downOf(line, scroller) - scroller.scrollTop;
 
 /** The press that a hold ends in is no press on the row. */
 function unpressed(): void {
@@ -66,7 +68,8 @@ function unpressed(): void {
 
 export function useSlide(area: RefObject<ComponentRef<typeof View> | null>, of: SlidesOf): void {
   const now = useRef(of);
-  const landed = useRef<{ id: string; top: number; down: boolean } | null>(null);
+  /** The row that was let go: how far down the window it lay on the paper, and whether it has come down there. */
+  const landed = useRef<{ id: string; at: number; down: boolean } | null>(null);
   const held = useRef<{ line: HTMLElement; scroller: HTMLElement | null; down: number } | null>(null);
   useEffect(() => {
     now.current = of;
@@ -85,15 +88,22 @@ export function useSlide(area: RefObject<ComponentRef<typeof View> | null>, of: 
     const node = area.current as unknown as HTMLElement | null;
     if (!isWeb || !node || !landed.current) return;
     const line = rowOf(node, landed.current.id);
-    const by = line && line.getBoundingClientRect().top - landed.current.top;
-    if (!by || Math.abs(by) < 1) return;
-    const scroller = scrollerOf(line);
-    if (scroller) scroller.scrollTop += by;
-    // It comes down once, and what is drawn after that only keeps it there.
-    if (landed.current.down) return;
+    const scroller = line && scrollerOf(line);
+    if (!line || !scroller) return;
+    const { at, down } = landed.current;
+    const by = lies(line, scroller) - at;
+    if (Math.abs(by) >= 1) scroller.scrollTop += by;
+    // It comes down once, from where the thumb had it, also as another part of the list. What is drawn after that only keeps it there.
+    if (down) return;
     landed.current.down = true;
     line.dataset.lifted = '';
-    requestAnimationFrame(() => requestAnimationFrame(() => delete line.dataset.lifted));
+    line.style.setProperty('--rises', `${at - lies(line, scroller)}px`);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        delete line.dataset.lifted;
+        line.style.removeProperty('--rises');
+      }),
+    );
   });
   useEffect(() => {
     const node = area.current as unknown as HTMLElement | null;
@@ -116,6 +126,8 @@ export function useSlide(area: RefObject<ComponentRef<typeof View> | null>, of: 
       let slid = false;
       let edge: ReturnType<typeof setInterval> | undefined;
       let glides: (() => void) | undefined;
+      /** How far the row came up by itself, where the page couldn't bring it. */
+      let rises = 0;
 
       const aims = () => {
         if (!lifted) return;
@@ -180,7 +192,10 @@ export function useSlide(area: RefObject<ComponentRef<typeof View> | null>, of: 
         if (scroller && by) {
           const can = by > 0 ? Math.min(by, scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop) : Math.max(by, -scroller.scrollTop);
           glides = glide(scroller, can, still);
-          if (by > can) lifted.style.setProperty('--rises', `${can - by}px`);
+          if (by > can) {
+            rises = can - by;
+            lifted.style.setProperty('--rises', `${rises}px`);
+          }
         }
         aims();
         onPull({ id, kind, days: 0 });
@@ -195,9 +210,11 @@ export function useSlide(area: RefObject<ComponentRef<typeof View> | null>, of: 
       };
       const end = (u: PointerEvent) => {
         if (u.pointerId !== e.pointerId) return;
-        const top = lifted?.getBoundingClientRect().top;
+        const scroller = lifted && scrollerOf(lifted);
+        const row = lifted && scroller && { id, at: lies(lifted, scroller) + rises, down: false };
+        const was = lifted;
         stop?.();
-        if (top === undefined || kind === null) return;
+        if (!was || kind === null) return;
         unpressed();
         const { onPull, onDrop, onHold } = now.current;
         if (!slid || !days) {
@@ -206,7 +223,6 @@ export function useSlide(area: RefObject<ComponentRef<typeof View> | null>, of: 
           return;
         }
         vibrate('letGo');
-        const row = { id, top, down: false };
         landed.current = row;
         setTimeout(() => {
           if (landed.current === row) landed.current = null;

@@ -113,7 +113,7 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose, a
   };
   return (
     <View role="radiogroup" aria-label={label} {...(isWeb ? ({ onKeyDown: keys } as object) : null)} style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, faded]}>
-      {choices.map(({ id, words, note, date, picture }, i) => {
+      {choices.map(({ id, words, note, date, picture, head }, i) => {
         const on = id === chosen;
         return (
           <Target
@@ -134,6 +134,7 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose, a
                 {picture}
               </View>
             ) : null}
+            {head ? <View style={{ marginBottom: 6 }}>{head}</View> : null}
             <Words as={date ? 'title' : 'body'} weight="600" tight={!date} tone={settled && !on ? 'mute' : 'ink'} record={written(words)}>
               {words}
             </Words>

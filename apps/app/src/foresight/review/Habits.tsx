@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';
 import { HABIT_KEYS, habitRecords, numberedFacts, OWN_HABIT_MAX, type HabitKey } from '@almodeer/domain';
-import { isolateName, type ReviewPageWords } from '@almodeer/i18n';
+import type { ReviewPageWords } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { useForm } from '../../drafts/useDraft';
-import { Act, Acts, Choices, Col, Cols, Field, Heading, NotSaved, Second, useLook, usePage, Words } from '../../kit';
+import { Act, Acts, Choices, Col, Cols, Demo, Field, Heading, NotSaved, Second, Unfolds, useLook, usePage, Words } from '../../kit';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
+import { DeputyStone } from '../../ui/DeputyStone';
 import type { PrivateReview } from '../data';
 import { numberedName, recordName } from '../reviewNames';
 import { chosenOf } from './read';
@@ -87,10 +88,11 @@ export function Habits({ review, w, keeping: { keep, going, refused } }: { revie
             onChoose={choose}
             choices={[
               ...offered.map((key) => ({ id: key as string, words: w.habit(key), note: w.drawnFrom(habitRecords(facts, key).map((f) => numberedName(locale, f))) })),
-              ...(ready ? [{ id: 'suggested', words: ready, note: [w.next.by, suggestion?.reasoning && isolateName(locale, suggestion.reasoning), w.drawnFrom(names)].filter(Boolean).join('\n') }] : []),
+              ...(ready ? [{ id: 'suggested', words: ready, head: <ByDeputy w={w} />, note: suggestion?.reasoning ? <Words record="whole">{suggestion.reasoning}</Words> : undefined }] : []),
               { id: 'own', words: w.next.own },
             ]}
           />
+          {ready ? <RestsOn names={names} demo={!!suggestion?.handWritten} w={w} /> : null}
           {chosen === 'own' ? (
             <View style={{ gap: 12 }}>
               <Brought of={form} />
@@ -107,6 +109,43 @@ export function Habits({ review, w, keeping: { keep, going, refused } }: { revie
         </View>
       </Col>
     </Cols>
+  );
+}
+
+/** At the head of the habit that Deputy suggested. */
+function ByDeputy({ w }: { w: ReviewPageWords }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <DeputyStone size={16} />
+      <Words as="small" weight="500" tone="mute">
+        {w.next.by}
+      </Words>
+    </View>
+  );
+}
+
+/** The records that Deputy's habit rests on, on a press; and that it was written by hand, where it was. */
+function RestsOn({ names, demo, w }: { names: readonly string[]; demo: boolean; w: ReviewPageWords }) {
+  const [open, setOpen] = useState(false);
+  if (!names.length && !demo) return null;
+  return (
+    <View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
+        {names.length ? (
+          <Act small opens={{ id: 'habit-rests', open }} onPress={() => setOpen(!open)}>
+            {w.next.rests}
+          </Act>
+        ) : null}
+        {demo ? <Demo /> : null}
+      </View>
+      <Unfolds open={open} id="habit-rests">
+        {names.map((name, i) => (
+          <Words key={i} as="note" record="longer">
+            {name}
+          </Words>
+        ))}
+      </Unfolds>
+    </View>
   );
 }
 
@@ -140,11 +179,6 @@ function Suggesting({ review, w, first, none }: { review: PrivateReview; w: Revi
             {missed}
           </Words>
         </View>
-      ) : null}
-      {!missed && s?.state === 'done' && s.handWritten ? (
-        <Words as="small" tone="mute">
-          {says.handWritten}
-        </Words>
       ) : null}
       {asks || none ? (
         <Acts>

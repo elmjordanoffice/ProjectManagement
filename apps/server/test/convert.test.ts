@@ -10,6 +10,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, createPool, DEMO, sql, withContext } from '@almodeer/db';
+import { STATUS_RULE, STATUS_RULE_SPRINTS } from '@almodeer/domain';
 import { agileSinceLineText } from '@almodeer/i18n';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -108,7 +109,7 @@ describe('Jabal Sahr clinics booking, from Step by step to Mixed and back (gate 
     // Layla's first look at Since you last looked starts her list before the conversion.
     expect((await api('layla').since.list.query({ projectId: J, space: 'today' })).firstVisit).toBe(true);
     expect(status.layla.status).toBe(status.omar.status);
-    expect(status.layla.rule.version).toBe(1);
+    expect(status.layla.rule.version).toBe(STATUS_RULE.version);
 
     // Only the project manager converts.
     for (const who of ['hana', 'omar'] as const) {
@@ -133,12 +134,12 @@ describe('Jabal Sahr clinics booking, from Step by step to Mixed and back (gate 
     expect(change).toEqual([{ from_approach: 'predictive', to_approach: 'hybrid', to_cadence: 'sprints', rows_changed: 1, sprints_added: 3, converted_by: DEMO.users.layla.id }]);
   });
 
-  it('reads the status by the rule’s version 2 at once, and says so in Since you last looked', async () => {
+  it('reads the status by the rule for work in sprints at once, and says so in Since you last looked', async () => {
     const v = await api('layla').status.read.query({ projectId: J });
-    expect(v.rule.version).toBe(2);
+    expect(v.rule.version).toBe(STATUS_RULE_SPRINTS.version);
     const since = await api('layla').since.list.query({ projectId: J, space: 'today' });
     const line = since.lines.find((l) => l.kind === 'rule_changed');
-    expect(line).toMatchObject({ on: '2027-03-10', version: 2 });
+    expect(line).toMatchObject({ on: '2027-03-10', version: STATUS_RULE_SPRINTS.version });
     expect(line && agileSinceLineText('en', line as never)).toBe('The rule that sets the status changed.');
   });
 
@@ -156,10 +157,10 @@ describe('Jabal Sahr clinics booking, from Step by step to Mixed and back (gate 
     for (const who of ['layla', 'omar'] as const) {
       expect([after[who].status, after[who].forecast?.likely ?? null, after[who].forecast?.earliest ?? null]).toEqual([status[who].status, status[who].forecast?.likely ?? null, status[who].forecast?.earliest ?? null]);
     }
-    expect(after.layla.rule.version).toBe(1);
+    expect(after.layla.rule.version).toBe(STATUS_RULE.version);
     const since = await api('layla').since.list.query({ projectId: J, space: 'today' });
     // Changed twice since the last look, it is said once, by the rule that holds now.
-    expect(since.lines.filter((l) => l.kind === 'rule_changed')).toMatchObject([{ on: '2027-03-10', version: 1 }]);
+    expect(since.lines.filter((l) => l.kind === 'rule_changed')).toMatchObject([{ on: '2027-03-10', version: STATUS_RULE.version }]);
     expect((await owner.query('select count(*)::int as n from agile_setup where project_id = $1', [J])).rows[0].n).toBe(0);
   });
 

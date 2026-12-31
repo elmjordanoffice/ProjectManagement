@@ -26,7 +26,7 @@ export const slipAr: typeof slipEn = {
     'due plan pace': 'في العقد وإن سار الباقي حسب الخطة، وبالوتيرة الحالية',
   },
   tooEarly: 'من المبكر توقّع الموعد',
-  unlinked: 'لا عمل يوصل إليه بعد',
+  unlinked: finishAr.unlinked.it,
   live: 'التشغيل منذ',
   due: 'الموعد {date}',
   dueRow: 'الموعد {date}',
