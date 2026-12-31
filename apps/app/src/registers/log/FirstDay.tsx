@@ -74,7 +74,7 @@ export function FirstDay({ page, w, onAdd }: { page: LogPage; w: RiskPageWords; 
         </>
       }
     >
-      <Band ground="quiet">
+      <Band>
         <Words as="title" heading={2}>
           {w.first.title}
         </Words>

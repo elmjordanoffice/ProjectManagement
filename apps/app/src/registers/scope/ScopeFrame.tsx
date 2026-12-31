@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { HeadlineSaid } from '@almodeer/i18n';
-import { Coming, PageHead, TilePage, useLook, useTilesInFrame, Views } from '../../kit';
+import { Coming, PageHead, TilePage, useLook, useInFrame, Views } from '../../kit';
 import { ClauseSources } from '../clauses';
 import type { RegisterView } from '../views';
 
@@ -14,7 +14,7 @@ export interface ScopeViews {
 function useScopeName(): string {
   const { m } = useLook();
   const name = m.registerPages.pages.scope;
-  useTilesInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
+  useInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
   return name;
 }
 

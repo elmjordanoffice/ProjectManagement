@@ -204,7 +204,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
       }
     >
       {points ? (
-        <Band ground="quiet">
+        <Band>
           <Heading>{leads ? w.leavesOpen : (open ? headlines.contract.settle(at, { n: open }) : headlines.contract.answered(at)).lines.join(' ')}</Heading>
           <View style={{ marginTop: 12 }}>
             {answered.points.map((point, i) => (
@@ -213,7 +213,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
           </View>
         </Band>
       ) : written && (named || written.hijri.length) ? (
-        <Band ground="quiet">
+        <Band>
           {days.length ? (
             <View style={{ marginBottom: layout === 'phone' ? 24 : 32 }}>
               <WrittenLine days={days} today={today} />
@@ -222,7 +222,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
           <WrittenDates written={written} today={today} says={readOnly ? null : saysDate} />
         </Band>
       ) : lost ? (
-        <Band ground="quiet">{lost}</Band>
+        <Band>{lost}</Band>
       ) : null}
       <AfterStart />
     </Brief>
@@ -472,7 +472,7 @@ function ReadContract({ name, data, clauses, checked, written, adding, onThrough
       }
     >
       {written ? <LeftOpen written={written} today={today} says={readOnly ? null : saysDate} band /> : null}
-      <Band ground="quiet">
+      <Band>
         <Heading end={<Act onPress={() => setOpen({ is: 'dates' })}>{partsWords(locale).asList}</Act>}>{terms.shares.length ? w.dates.title : w.dates.alone}</Heading>
         <View style={{ marginTop: phone ? 18 : 28 }}>{terms.dates.length + terms.shares.length ? <Terms today={today} dates={terms.dates} shares={terms.shares} onDate={onDate} /> : <Words tone="mute">{w.dates.empty}</Words>}</View>
         {terms.rest > 0 ? (

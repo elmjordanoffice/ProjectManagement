@@ -103,7 +103,7 @@ function Loaded({ read }: { read: StakesRead }) {
         ) : (
           <>
             {audiences.length ? (
-              <Band near>
+              <Band>
                 {manages ? null : (
                   <View style={{ marginBottom: 6 }}>
                     <Heading>{people.length ? w.messages.all : w.messages.yours}</Heading>
@@ -137,7 +137,7 @@ function Loaded({ read }: { read: StakesRead }) {
             ) : null}
             <Ahead read={read} w={w} />
             {dealt ? (
-            <Band ground="quiet">
+            <Band>
               <View style={{ gap: 48 }}>
                 {edits ? <Drafts read={read} w={w} acts={acts} open={open} onAside={(aside) => setBeside({ what: 'aside', ...aside })} /> : null}
                 <People read={read} w={w} open={open} onPlace={(of) => setBeside({ what: 'place', of })} onAdd={() => setBeside({ what: 'add' })} onExport={() => setBeside({ what: 'export' })} />

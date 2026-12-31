@@ -11,7 +11,7 @@ import { piecesOf } from '../commitments/page/view';
 import { groupOf, waitingHeadline } from '../decisions/view';
 import { useNotHeard } from '../foresight/data';
 import { silencesOf } from '../foresight/heard/read';
-import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '../kit';
+import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useInFrame } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { useDecisionLog } from '../money/data';
 import { optionLabel, questionOf } from '../money/decisionWords';
@@ -51,7 +51,7 @@ function Home(pages: Pages) {
   usePlanLive();
   // Opening Run keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
   usePrepareRegisters();
-  useTilesInFrame({ name: m.nav.spaces.run });
+  useInFrame({ name: m.nav.spaces.run });
   // What waits for the reader stands first, so the page is drawn once it is known what does, and no tile changes its place.
   const decisions = useDecisionLog();
   const { query: heard } = useNotHeard();

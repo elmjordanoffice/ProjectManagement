@@ -177,7 +177,7 @@ function Behind({ is }: { is: InFrame }) {
           </Words>
         </View>
       </Band>
-      <Band ground="quiet">
+      <Band>
         <Words as="title" heading={2}>
           {say('Four questions for Salma', 'أربعة أسئلة لـ Salma')}
         </Words>

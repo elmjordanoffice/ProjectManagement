@@ -158,7 +158,7 @@ function TheReview({ review }: { review: PrivateReview }) {
       <Band>
         <Habits review={review} w={w} keeping={keeping} />
       </Band>
-      {quiet ? <Band ground="quiet">{foot}</Band> : null}
+      {quiet ? <Band>{foot}</Band> : null}
       {removing ? <Remove id={review.id} name={name} w={w} atPress={atPress} onClose={() => setRemoving(false)} /> : null}
     </Brief>
   );

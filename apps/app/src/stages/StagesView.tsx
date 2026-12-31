@@ -5,7 +5,7 @@
  * much of the work has begun, which nothing here changes. Whoever isn't given the checks has the path alone.
  */
 import { interpolate, managementStage, stagesHeadline, stageStands, stagesPageWords } from '@almodeer/i18n';
-import { FootLinks, GroupHeading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '../kit';
+import { FootLinks, GroupHeading, NotLoaded, PageHead, Tile, TilePage, useLook, useInFrame } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
 import { useSaid } from '../registers/useSaid';
 import { CheckList } from './CheckList';
@@ -36,7 +36,7 @@ export function StagesView({ seen, acts, shows, opens }: StagesViewProps) {
   const shown = (known && shows) || stage;
   const here = shown === stage;
   const home = { words: name, href: HOME };
-  useTilesInFrame({ name: here ? name : interpolate(w.page, { stage: m.stages[shown] }), back: here ? { words: m.nav.spaces.report, href: '/report' } : home });
+  useInFrame({ name: here ? name : interpolate(w.page, { stage: m.stages[shown] }), back: here ? { words: m.nav.spaces.report, href: '/report' } : home });
   const { tell, said } = useSaid('stage-moved', acts.did);
   const onward = useOnward({ seen, shown, acts, said, onMoved: (to, back) => tell(interpolate(w.moved, { stage: m.stages[to] }), back) });
   const at = { locale, today: seen.today };

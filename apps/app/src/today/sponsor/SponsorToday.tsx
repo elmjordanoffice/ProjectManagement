@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { dueSince, finishOf, type Matter } from '@almodeer/domain';
 import type { TileSize } from '@almodeer/tokens';
-import { BackTo, PageHead, Pictured, Tile, useLook, useTilesInFrame } from '../../kit';
+import { BackTo, PageHead, Pictured, Tile, useLook, useInFrame } from '../../kit';
 import { HowWeKnow } from '../../status/HowWeKnow';
 import { useBenefits, useBenefitsDue } from '../../benefits/data';
 import { useSponsorHome, type SponsorHome } from '../../status/data';
@@ -145,7 +145,7 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
   const { data } = home;
   const read = preview !== undefined;
   const back = read ? { words: m.reports.page.title, href: PAGE_HREF.reports } : null;
-  useTilesInFrame({ name: preview ?? m.nav.spaces.today, back });
+  useInFrame({ name: preview ?? m.nav.spaces.today, back });
   const ask = useAsk();
   const waits = useWaits(data?.managerName ?? null);
   const done = useDone();

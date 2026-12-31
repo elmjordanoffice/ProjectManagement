@@ -685,7 +685,7 @@ function UnderPanel({ of: kind }: { of: 'plain' | 'list' | 'long' | 'message' | 
   const held = work.map((row) => ({ id: row.id, name: row.name, note: row.who, end: columnDate(locale, TODAY, { on: row.plan }), state: row.done ? ('late' as const) : ('open' as const), open: { href: `/tasks/${row.id}` } }));
   return (
     <Brief name={say('Today', 'اليوم')} beside={say('Wednesday 10 March', 'الأربعاء 10 مارس')} top={<LargeThing says={headlines.today.waits({ locale, today: TODAY }, { held: 19, late: 2 })} />}>
-      <Band ground="quiet">
+      <Band>
         <Heading>{say('19 commitments wait on two late tasks', '19 التزامًا بانتظار مهمتين متأخرتين')}</Heading>
         <Acts>
           <Go onPress={nothing}>{say('Ask both for a date', 'سؤالهما عن موعد الإنجاز')}</Go>
@@ -735,7 +735,7 @@ function Comes() {
   const close = () => setStep('shut');
   return (
     <Brief name={say('Library', 'المكتبة')} top={<LargeThing says={headlines.today.waits({ locale, today: TODAY }, { held: 19, late: 2 })} />}>
-      <Band ground="quiet">
+      <Band>
         <Heading>{say('Guides', 'الأدلة')}</Heading>
         <Acts>
           <Second onPress={() => setStep('asked')}>{say('Open the guide', 'فتح الدليل')}</Second>

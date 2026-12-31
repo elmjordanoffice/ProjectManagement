@@ -1,4 +1,4 @@
-import { Coming, useTilesInFrame } from '@/kit';
+import { Coming, useInFrame } from '@/kit';
 import { BudgetTable } from '@/money/budget/BudgetTable';
 import { BudgetView, type BudgetViewProps } from '@/money/budget/BudgetView';
 import { CostsView } from '@/money/budget/CostsView';
@@ -19,7 +19,7 @@ const usual = budget();
 
 function Waits() {
   const say = useSay();
-  useTilesInFrame({ name: say('Budget', 'الميزانية') });
+  useInFrame({ name: say('Budget', 'الميزانية') });
   return <Coming title={say('Budget', 'الميزانية')} failed={null} onRetry={() => undefined} />;
 }
 

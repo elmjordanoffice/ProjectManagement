@@ -149,7 +149,7 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
         </>
       }
     >
-      <Band ground="quiet">
+      <Band>
         <Cols>
           <Col of={6}>
             <View style={{ gap: 28, maxWidth: 560 }}>

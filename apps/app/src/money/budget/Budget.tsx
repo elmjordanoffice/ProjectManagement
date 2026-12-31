@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { AwaitedPanel, Coming, useLook, useTilesInFrame } from '../../kit';
+import { AwaitedPanel, Coming, useLook, useInFrame } from '../../kit';
 import { useLooked } from '../../lib/looked';
 import { NoPage } from '../../shell/NoPage';
 import { useSession } from '../../state/session';
@@ -47,6 +47,6 @@ export default function Budget() {
 function Waiting({ failed, onRetry }: { failed: unknown; onRetry: () => void }) {
   const { m } = useLook();
   const name = m.money.budget.title;
-  useTilesInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
+  useInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
   return <Coming title={name} failed={failed} onRetry={onRetry} />;
 }

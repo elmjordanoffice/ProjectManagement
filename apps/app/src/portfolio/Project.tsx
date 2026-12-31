@@ -1,5 +1,5 @@
 import { portfolioPageWords } from '@almodeer/i18n';
-import { Coming, useLook, useTilesInFrame } from '../kit';
+import { Coming, useLook, useInFrame } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
 import { organisationPages } from '../organisation/pages';
 import { NoPage } from '../shell/NoPage';
@@ -33,6 +33,6 @@ function Read({ id }: { id: string }) {
 }
 
 function Waiting({ title, back, error, again }: { title: string; back: { words: string; href: string }; error: unknown; again: () => void }) {
-  useTilesInFrame({ name: title, back });
+  useInFrame({ name: title, back });
   return <Coming title={title} back={<BackTo {...back} />} failed={error} onRetry={again} />;
 }

@@ -1,6 +1,6 @@
 import type { TileSize } from '@almodeer/tokens';
 import { headlines, partsWords } from '@almodeer/i18n';
-import { PageHead, TilePage, useLook, useTilesInFrame } from '../../kit';
+import { PageHead, TilePage, useLook, useInFrame } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { useAsk } from '../../shell/useAsk';
 import { AsideTile } from '../AsideParts';
@@ -72,7 +72,7 @@ function TheDay() {
   const more = visit.shown.flatMap((matter) => (matter.kind === 'own' || matter.kind === 'asked' ? (work.commitments.find((c) => ownMatter([matter], c.taskId)) ?? []) : [])).filter((c) => !about.includes(c));
   const asks = [...about, ...more];
   const phone = layout === 'phone';
-  useTilesInFrame({ name: m.nav.spaces.today });
+  useInFrame({ name: m.nav.spaces.today });
   const ask = useAsk();
   const retrospective = useRetrospective();
   const stands = useStands({ commitments: work.commitments.filter((c) => isMine(work, c)), name: say.parts.commitments, open: { words: words.tiles.openCommitments, ...go({ href: PAGE_HREF.commitments }) } });

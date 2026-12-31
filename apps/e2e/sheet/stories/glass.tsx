@@ -109,7 +109,7 @@ function LongPage() {
       }
     >
       {WORK.map((first, band) => (
-        <Band key={first} ground={band % 2 ? 'quiet' : 'paper'}>
+        <Band key={first}>
           <Words as="title" heading={2}>
             {say('What waits on it', 'ما ينتظرها')}
           </Words>

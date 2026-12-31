@@ -87,7 +87,7 @@ function Ahead({ log, decisions, w }: { log: DecisionLog; decisions: readonly De
   if (!days) return null;
   const calendar = plan.data ? calendarOf(plan.data.calendar.workingWeekdays, plan.data.calendar.holidays) : { isWorkday: () => true };
   return (
-    <Band near>
+    <Band>
       <Countdown named today={log.today} until={days[days.length - 1]!.on} calendar={calendar} notes={days.map(({ on, decisions: due }) => ({ on, words: [...new Set(due.map((d) => holderOf(d, log, w)))].join('\n') }))} />
     </Band>
   );

@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '../../kit';
+import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useInFrame } from '../../kit';
 import { useManages } from '../../living/data';
 import { unanswered } from '../../lib/waiting';
 import { useReportsList } from '../data';
@@ -23,7 +23,7 @@ export function ReportsPage() {
   const router = useRouter();
   const params = useLocalSearchParams<{ view?: string; new?: string }>();
   const name = m.reports.page.title;
-  useTilesInFrame({ name, back: { words: m.nav.spaces.report, href: '/report' } });
+  useInFrame({ name, back: { words: m.nav.spaces.report, href: '/report' } });
   const drafts = useReportsList('drafts', manages);
   const sent = useReportsList('sent');
   const owed = useOwed(manages);

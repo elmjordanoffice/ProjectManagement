@@ -161,7 +161,7 @@ function Kept({ name, views, data, lost, manages, sees, list }: { name: string; 
       first={under ? <Does data={data} manages={manages} added={added} pages={pages} gaps={beside} readout={readout} onOpen={setOpen} /> : null}
     >
       {rest ? (
-        <Band ground="quiet">
+        <Band>
           <Rest data={data} small={small} sees={sees} gaps={gaps} list={list} open={opens} files={files} beside={contracts} onAdd={add ? () => add({ is: 'other' }) : null} onExport={takeAll} />
         </Band>
       ) : null}

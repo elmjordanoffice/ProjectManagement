@@ -1,5 +1,5 @@
 import { benefitPageWords, interpolate } from '@almodeer/i18n';
-import { Coming, useLook, useTilesInFrame } from '../kit';
+import { Coming, useLook, useInFrame } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
 import { NoPage } from '../shell/NoPage';
 import { BENEFITS_HREF } from './say';
@@ -13,6 +13,6 @@ export function BenefitWaiting({ failed, gone = false, lists = true, onRetry }: 
 }
 
 function Waiting({ name, back, failed, onRetry }: { name: string; back: { words: string; href: string }; failed: unknown; onRetry: () => void }) {
-  useTilesInFrame({ name, back });
+  useInFrame({ name, back });
   return <Coming title={name} back={<BackTo {...back} />} failed={failed} onRetry={onRetry} />;
 }

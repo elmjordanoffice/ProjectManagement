@@ -10,7 +10,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
 import { workOutScenario, type WhatIfChange } from '@almodeer/domain';
-import { chancesLine } from '@almodeer/i18n';
+import { chancesSaid } from '@almodeer/i18n';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { planId } from '../../../packages/db/seed/plan';
@@ -79,7 +79,7 @@ describe('on the seed, 10 March 2027', () => {
     for (const s of Object.values(scenarios)) {
       const { chances } = await workOut(s.changes);
       expect(chances!.now).toMatchObject({ case: 'too_early', k: 5 });
-      expect(chancesLine('en', chances!.now)).toBe('Too early for chances: they need eight four-week stretches of work, and this project has 5.');
+      expect(chancesSaid('en', chances!.now)).toEqual({ said: 'Too early for chances: they need eight four-week stretches of work, and this project has 5.', each: null });
     }
   });
 });
@@ -117,9 +117,10 @@ describe('QPP played forward to Sunday 28 March 2027', () => {
       messaging: { k: 8, m: 0, fastest: '2028-02-01', slowest: '2029-02-08' },
     });
     const overlap = (await workOut(scenarios.overlap.changes)).chances!.now;
-    expect(chancesLine('en', overlap)).toBe(
-      'None of 8 makes 31 August 2027. Slowest: 17 December 2028. Each is the rest of the plan at the pace of one of the 8 four-week stretches so far.',
-    );
+    expect(chancesSaid('en', overlap)).toEqual({
+      said: 'None of 8 makes 31 August 2027. Slowest: 17 December 2028.',
+      each: 'Each is the rest of the plan at the pace of one of the 8 four-week stretches so far.',
+    });
   });
 
   it('gives the same chances in the app as on the server, for each scenario and the live slider', async () => {

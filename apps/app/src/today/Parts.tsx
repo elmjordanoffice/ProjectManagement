@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { mineDayWords } from '@almodeer/i18n';
-import { FootLinks, Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame, type Way } from '../kit';
+import { FootLinks, Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useInFrame, type Way } from '../kit';
 import { usePrivateReviews } from '../foresight/data';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -15,7 +15,7 @@ interface Read {
 
 /** A Today whose matters aren't here: on their way, in tiles where its own will stand, or not to be had. */
 export function NoDay({ name, read }: { name: string; read: Read }) {
-  useTilesInFrame({ name });
+  useInFrame({ name });
   return (
     <TilePage head={<PageHead title={name} />}>
       {read.isError ? (

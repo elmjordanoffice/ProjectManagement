@@ -88,12 +88,6 @@ export function chancesSaid(locale: Locale, c: ChancesForWords, { dates = 'long'
   return { said: [first, slowest].filter(Boolean).join(' '), each: interpolate(w.each, { k }) };
 }
 
-/** The same in one line, where nothing is drawn. */
-export function chancesLine(locale: Locale, c: ChancesForWords, dates?: { dates?: 'long' | 'short' }): string | null {
-  const line = chancesSaid(locale, c, dates);
-  return line && [line.said, line.each].filter(Boolean).join(' ');
-}
-
 /**
  * "How the chances are worked out", in plain words (section 5.3); null unless there are stretches to
  * speak of. While it is too early (section 5.4) it says how many stretches there are and how many are

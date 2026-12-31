@@ -116,7 +116,7 @@ export function LeftOpen({ written, today, says, except = () => false, band = fa
   );
   if (!band) return rows;
   return (
-    <Band ground="quiet">
+    <Band>
       <Heading>{contractPageWords(locale).written.open.title}</Heading>
       {rows}
     </Band>

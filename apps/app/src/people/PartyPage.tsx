@@ -153,7 +153,7 @@ function Shown({ party, read, missing, w, from, heard, call, owed: { data, tasks
           ) : null
         }
       >
-        <Band ground="quiet">
+        <Band>
           <Cols apart={44}>
             <Col of={7} narrow={7} air={manages}>
               <People

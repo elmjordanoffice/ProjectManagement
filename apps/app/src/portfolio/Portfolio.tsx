@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { portfolioPageWords } from '@almodeer/i18n';
-import { Coming, useLook, useTilesInFrame } from '../kit';
+import { Coming, useLook, useInFrame } from '../kit';
 import { asksForFile } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
 import { useCreateAccess } from '../newProject/data';
@@ -62,7 +62,7 @@ function Current({ table }: { table: boolean }) {
 
 function Waiting(props: { views: ReactNode; failed: unknown; onRetry: () => void }) {
   const { title } = portfolioPageWords(useLook().locale);
-  useTilesInFrame({ name: title });
+  useInFrame({ name: title });
   return <Coming title={title} {...props} />;
 }
 

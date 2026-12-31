@@ -302,7 +302,7 @@ function PlanBrief() {
           {say('Choose one to see the line bend. Nothing in the plan changes.', 'اختيار أحدها يحرّك الخط، ولا يتغيّر شيء في الخطة.')}
         </Words>
       </Band>
-      <Band ground="quiet">
+      <Band>
         <Words as="title" heading={2} style={{ marginBottom: 20 }}>
           {say('What the plan rests on', 'ما تقوم عليه الخطة')}
         </Words>

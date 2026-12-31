@@ -117,11 +117,11 @@ export function ChangeView({ seen, acts, opens = null, attach, talk = null }: Ch
         }
       >
         {document ? (
-          <Band ground="quiet">
+          <Band>
             <DocSheet doc={document.doc} language={language} onLanguage={acts.read} />
           </Band>
         ) : null}
-        <Band ground={document ? undefined : 'quiet'}>
+        <Band>
           <Heading>{w.change.where}</Heading>
           <View style={{ marginTop: 20 }}>
             <RequestSteps edge={edge ?? NO_CLAUSES} at={request.status} />

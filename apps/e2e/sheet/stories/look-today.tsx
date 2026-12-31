@@ -24,7 +24,7 @@ import {
   TileActs,
   TilePage,
   useLook,
-  useTilesInFrame,
+  useInFrame,
   WithDrawing,
   Words,
   type Did,
@@ -59,7 +59,7 @@ const press = { onPress: () => undefined };
 function Today({ long = false, done = false }: { long?: boolean; done?: boolean }) {
   const say = useSay();
   const { layout } = useLook();
-  useTilesInFrame({ name: say('Today', 'اليوم') });
+  useInFrame({ name: say('Today', 'اليوم') });
   const yes = [
     { id: 'yes', words: say('Yes, we have it', 'نعم، تمّ ذلك') },
     { id: 'no', words: say('Not yet', 'ليس بعد') },

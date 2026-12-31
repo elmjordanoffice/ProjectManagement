@@ -1,6 +1,6 @@
 import { partsWords } from '@almodeer/i18n';
 import { useBenefitsDue } from '../benefits/data';
-import { PageHead, Second, Tile, TileActs, TilePage, useLook, useTilesInFrame } from '../kit';
+import { PageHead, Second, Tile, TileActs, TilePage, useLook, useInFrame } from '../kit';
 import { PAGE_HREF } from '../shell/navOrder';
 import { useAsk } from '../shell/useAsk';
 import { useSession } from '../state/session';
@@ -36,7 +36,7 @@ export function ArchivedToday({ projectId }: { projectId: string }) {
 function TheDay() {
   const { layout, locale, m } = useLook();
   const { go, me, say, today, visit } = useDayPage();
-  useTilesInFrame({ name: m.nav.spaces.today });
+  useInFrame({ name: m.nav.spaces.today });
   const date = say.day(today);
   const [first, ...more] = visit.shown.filter(isAside);
   const n = visit.open.length;

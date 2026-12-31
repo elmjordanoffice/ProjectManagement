@@ -5,7 +5,7 @@
 import { BUDGET_WIDE } from '@almodeer/charts';
 import { budgetExtraTitle, budgetHeadline, budgetPageWords } from '@almodeer/i18n';
 import { BudgetBar } from '../../drawings';
-import { PageHead, Tile, TilePage, useLook, usePage, useTilesInFrame } from '../../kit';
+import { PageHead, Tile, TilePage, useLook, usePage, useInFrame } from '../../kit';
 import { BackTo } from '../../kit/parts/BackTo';
 import type { BudgetActs, BudgetLine, BudgetPages, BudgetSeen } from './contract';
 import { Extra, startedOf } from './Extra';
@@ -19,7 +19,7 @@ export function ForecastView({ seen, acts, back, pages }: { seen: BudgetSeen; ac
   const { open, panels } = usePanels(seen, acts, null);
   const w = budgetPageWords(locale);
   const home = { words: m.money.budget.title, href: back };
-  useTilesInFrame({ name: w.tiles.final, back: home });
+  useInFrame({ name: w.tiles.final, back: home });
   const { lines, basis } = budgetHeadline({ locale, today }, forecast, page);
   const onLine = (id: string) => open({ is: 'line', id });
   const started = startedOf(page.lines);
