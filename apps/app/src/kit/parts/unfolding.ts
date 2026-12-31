@@ -4,7 +4,8 @@
  * round at any moment.
  */
 import { movement } from '@almodeer/tokens';
-import { folds, framesOf, lasts, LEAVING, springAt, unfolded, type Going } from '../frame/smooth';
+import { folds, framesOf, lasts, LEAVING, springAt, type Going } from '../frame/smooth';
+import { leftOut, partsOf, strength, type Part } from './whole';
 
 /** What moves with a fold, and how far off its place it stands while that is shut. */
 interface Moved {
@@ -26,6 +27,13 @@ interface Held {
   node: Element;
   under: number;
 }
+/** What it holds, as it is read and pressed, and the room for it: what was there before, all of it, and what may be used of the next thing's distance. */
+interface Holds {
+  parts: Part[];
+  had: number;
+  all: number;
+  spare: number;
+}
 /** How a part that is there in two sizes stood when it was small. */
 interface Small {
   node: HTMLElement;
@@ -44,10 +52,15 @@ interface Run {
 
 /** Room for a ring or a shadow round what is seen. */
 const ROUND = 24;
+/** What is in a fold stays this far from the foot of the tile it is in, and this far from what stands under it. */
+const [EDGE, APART] = [8, 2];
 
 const scrolls = (node: Element) => /auto|scroll/.test(getComputedStyle(node).overflowY);
 const top = (node: Element) => node.getBoundingClientRect().top;
 const foot = (node: Element) => node.getBoundingClientRect().bottom;
+
+/** What stands in the place of a node. One that only names or groups others has no box of its own, and they stand there. */
+const standing = (node: Element): Element[] => (getComputedStyle(node).display === 'contents' ? [...node.children].flatMap(standing) : [node]);
 
 /** The page round a part of it. */
 interface Near {
@@ -59,24 +72,46 @@ interface Near {
   whole: Element;
   /** What stands right under it, whose foot is what stays with what it says, should its head come closer. */
   under: Set<Element>;
+  /** The tiles beside it in a row, with all that is in them: what stands at the foot of one goes with that foot. */
+  rows: { tile: Element; inside: Element[] }[];
+}
+
+/** A pile of tiles beside a tile that opens: each of them has its own way. */
+function piled(node: Element): Element[] {
+  const inside = [...node.children].flatMap(standing);
+  return inside.length > 1 && !tileOf(node) && inside.some(tileOf) ? inside : [node];
 }
 
 function near(node: Element): Near {
   const [beside, holds]: Element[][] = [[], []];
   let part = node;
+  let box = node.getBoundingClientRect();
+  const rows: Near['rows'] = [];
   let [scroller, whole]: [HTMLElement | null, Element | null] = [null, null];
   for (let parent = part.parentElement; parent && parent !== document.body; parent = part.parentElement) {
-    for (const other of parent.children) if (other !== part) beside!.push(other);
+    const groups = getComputedStyle(parent).display === 'contents';
+    for (const other of parent.children)
+      for (const one of other === part ? [] : standing(other)) {
+        const { top, bottom } = one.getBoundingClientRect();
+        const row = bottom > top && top < box.bottom && bottom > box.top;
+        for (const each of row ? piled(one) : [one]) {
+          beside!.push(each);
+          const tile = row && tileOf(each);
+          if (tile) rows.push({ tile, inside: [...tile.querySelectorAll('*:not(svg *)')] });
+        }
+      }
     if (!scroller && scrolls(parent)) {
       [scroller, whole] = [parent, part];
       // A box that all of its list has room in grows with the list. One that scrolls keeps its size.
       if (parent.scrollHeight > parent.clientHeight + 1) break;
     }
-    holds!.push(parent);
     part = parent;
+    if (groups) continue;
+    holds!.push(parent);
+    box = parent.getBoundingClientRect();
   }
   const own = [...(node.parentElement?.children ?? [])];
-  return { beside: beside!, holds: holds!, scroller, whole: whole ?? part, under: new Set(own.slice(own.indexOf(node) + 1)) };
+  return { beside: beside!, holds: holds!, scroller, whole: whole ?? part, under: new Set(own.slice(own.indexOf(node) + 1).flatMap(standing)), rows };
 }
 
 /** What stays in sight while the page is scrolled, and so doesn't go with the rest of it. */
@@ -110,11 +145,33 @@ interface Places {
   /** The feet of what is beside it, and of what holds it. */
   ends: number[];
   feet: number[];
+  /** How far under the head of its tile everything in a row stands. */
+  rows: number[][];
   scrolled: number;
 }
 
-function read({ beside, holds, scroller, under }: Near): Places {
-  return { stands: beside.map((one) => (under.has(one) ? foot(one) : top(one))), ends: beside.map(foot), feet: holds.map(foot), scrolled: scroller?.scrollTop ?? 0 };
+function read({ beside, holds, scroller, under, rows }: Near): Places {
+  return {
+    stands: beside.map((one) => (under.has(one) ? foot(one) : top(one))),
+    ends: beside.map(foot),
+    feet: holds.map(foot),
+    rows: rows.map(({ tile, inside }) => {
+      const head = top(tile);
+      return inside.map((one) => top(one) - head);
+    }),
+    scrolled: scroller?.scrollTop ?? 0,
+  };
+}
+
+/** What isn't as far under the head of a tile as it was: by how much, without what it goes along with. */
+function within({ tile, inside }: Near['rows'][number], shut: number[], open: number[]): Moved[] {
+  const gone = new Map<Element, number>([[tile, 0]]);
+  return inside.flatMap((node, i) => {
+    const along = gone.get(node.parentElement!) ?? 0;
+    const by = getComputedStyle(node).display === 'contents' ? along : shut[i]! - open[i]!;
+    gone.set(node, by);
+    return Math.abs(by - along) > 0.5 && seen(node, by) ? [{ node, by: by - along }] : [];
+  });
 }
 
 function between(all: Near, shut: Places, open: Places): Around {
@@ -133,7 +190,10 @@ function between(all: Near, shut: Places, open: Places): Around {
     const by = off(shut.ends[i]!, open.ends[i]!) - off(shut.stands[i]!, open.stands[i]!);
     if (by > -0.5 || all.under.has(node) || layers.has(node)) continue;
     const tile = tileOf(node);
-    if (tile) grounds.push({ node: tile, by, round: painted(tile)! });
+    if (!tile) continue;
+    grounds.push({ node: tile, by, round: painted(tile)! });
+    const row = all.rows.findIndex((one) => one.tile === tile);
+    if (row >= 0) moved.push(...within(all.rows[row]!, shut.rows[row]!, open.rows[row]!));
   }
   for (const [i, node] of all.holds.entries()) {
     const by = off(shut.feet[i]!, open.feet[i]!);
@@ -179,6 +239,7 @@ export class Unfolding {
   private about: Around = { moved: [], grounds: [], panes: [], scroller: null, scrolled: 0 };
   private held: Held[] = [];
   private tall = 0;
+  private whole: Holds = { parts: [], had: 0, all: 0, spare: 0 };
   private sizes: ResizeObserver | null = null;
   /** What is in it comes and goes. Otherwise it is there all along, and more or less of it is seen. */
   private fades = true;
@@ -200,8 +261,8 @@ export class Unfolding {
       const now = this.going();
       if (!now || Math.abs(node.offsetHeight - this.tall) < 1) return;
       this.stop();
-      this.holds([node]);
       this.about = around(node);
+      this.holds([node]);
       this.goes(1, now, still);
     });
     this.sizes.observe(node);
@@ -248,8 +309,8 @@ export class Unfolding {
       const added = come.takeRecords().flatMap((record) => [...record.addedNodes]).filter((node) => node instanceof Element && node.isConnected) as Element[];
       come.disconnect();
       if (!added.length) return;
-      this.holds(added);
       this.about = between(all, shut, read(all));
+      this.holds(added);
       this.goes(1, { way: 0, speed: 0 }, still);
     });
   }
@@ -258,7 +319,7 @@ export class Unfolding {
   widens(node: HTMLElement): void {
     this.clear();
     const all = near(node);
-    this.small = { node, all, flows: all.beside.length, height: node.offsetHeight, shut: { stands: [], ends: [], feet: [], scrolled: 0 } };
+    this.small = { node, all, flows: all.beside.length, height: node.offsetHeight, shut: { stands: [], ends: [], feet: [], rows: [], scrolled: 0 } };
     all.beside.push(...sticks(all));
     this.small.shut = read(all);
   }
@@ -284,7 +345,7 @@ export class Unfolding {
       scrolled = Math.max(0, scrolled + Math.min(0, over(node, scroller) + now - scrolled));
     }
     const by = shut.scrolled - scrolled;
-    this.resizes(small, { stands: shut.stands.map((at, i) => (i < flows ? at + by : at)), ends: shut.ends.map((at, i) => (i < flows ? at + by : at)), feet: shut.feet.map((at) => at + by), scrolled }, 0, going, then);
+    this.resizes(small, { stands: shut.stands.map((at, i) => (i < flows ? at + by : at)), ends: shut.ends.map((at, i) => (i < flows ? at + by : at)), feet: shut.feet.map((at) => at + by), rows: shut.rows, scrolled }, 0, going, then);
   }
 
   /** It has been drawn small, and what holds it is seen from its top. */
@@ -299,6 +360,7 @@ export class Unfolding {
     this.held = [{ node, under: 0 }];
     this.tall = node.offsetHeight - height;
     this.fades = false;
+    this.reads(height);
     this.goes(to, from, false, then);
   }
 
@@ -340,6 +402,7 @@ export class Unfolding {
   clear(): void {
     this.before = null;
     this.held = [];
+    this.whole = { parts: [], had: 0, all: 0, spare: 0 };
     this.fades = true;
     this.sizes?.disconnect();
     this.sizes = null;
@@ -353,6 +416,19 @@ export class Unfolding {
     const end = Math.max(...boxes.map((box) => box.bottom));
     this.held = nodes.map((node, i) => ({ node, under: end - boxes[i]!.bottom }));
     this.tall = end - Math.min(...boxes.map((box) => box.top));
+    this.reads(0);
+  }
+
+  /** What there is to read and to press in it, `had` of which was there before, and how near it may come to what stands round it. */
+  private reads(had: number): void {
+    const nodes = this.held.map((one) => one.node);
+    const head = Math.min(...nodes.map(top));
+    const all = Math.max(...nodes.map(foot)) - head;
+    // What stands under it may begin with some room of its own.
+    const near = this.about.moved.filter(({ node }) => top(node) - head > all - 1 && top(node) - head < all + ROUND);
+    const under = near.flatMap(({ node }) => partsOf(node, head)).map((one) => one.top - all);
+    const edges = this.about.grounds.filter(({ node }) => node.contains(nodes[0]!)).map(({ node }) => foot(node) - head - all - EDGE);
+    this.whole = { parts: nodes.flatMap((node) => partsOf(node, head)), had, all, spare: Math.max(APART, Math.min(ROUND, ...under.map((far) => far - APART), ...edges)) };
   }
 
   private going(): Going | null {
@@ -367,9 +443,18 @@ export class Unfolding {
     const timing = { duration: still ? movement.reducedFade : lasts(ways.length), easing: 'linear', fill: 'both' } as const;
     const play = (node: Element, frame: (way: number) => Keyframe, composite: CompositeOperation = 'replace') => this.playing.push(node.animate(ways.map(frame), { ...timing, composite }));
     // What stands under it passes over its place, so it is seen as far as there is room for it and never through other words.
-    const room = (way: number, under: number) => `inset(-${ROUND}px -${ROUND}px ${Math.max(-ROUND, this.tall * (1 - way) - under).toFixed(2)}px -${ROUND}px)`;
-    for (const { node, under } of this.held) play(node, (way) => (still ? { opacity: way } : { ...(this.fades ? { opacity: unfolded(way), transform: `translateY(${(-folds.from * (1 - way)).toFixed(2)}px)` } : null), clipPath: room(way, under) }));
+    const { parts, had, all, spare } = this.whole;
+    const room = (way: number, under: number) => `inset(-${ROUND}px -${ROUND}px ${Math.max(-ROUND, this.tall * (1 - way) - spare - under).toFixed(2)}px -${ROUND}px)`;
+    for (const { node, under } of this.held) play(node, (way) => (still ? { opacity: way } : { ...(this.fades ? { transform: `translateY(${(-folds.from * (1 - way)).toFixed(2)}px)` } : null), clipPath: room(way, under) }));
     if (!still) {
+      // Each line, field, button and row in it is whole or not there. A ground that holds others is as high as there is room for.
+      for (const { node, top, foot, strong, line, round } of parts) {
+        const free = (way: number) => all - this.tall * (1 - way) + spare;
+        if (foot <= had + 0.5) continue;
+        if (round !== undefined) play(node, (way) => ({ clipPath: `inset(-1px -1px ${Math.max(-1, foot - free(way)).toFixed(2)}px -1px round ${round})` }));
+        else if (line) play(node, (way) => ({ clipPath: `inset(-${ROUND}px -${ROUND}px ${(leftOut(free(way), { top, foot, line }) || -ROUND).toFixed(2)}px -${ROUND}px)` }));
+        else play(node, (way) => ({ opacity: strong * strength(free(way) - spare, foot, { all, spare, had }) }));
+      }
       for (const { node, by } of this.about.moved) if (node.isConnected) play(node, (way) => ({ transform: `translateY(${(by * (1 - way)).toFixed(2)}px)` }), 'add');
       for (const { node, by, round } of this.about.grounds) play(node, (way) => ({ clipPath: `inset(-1px -1px ${(-by * (1 - way)).toFixed(2)}px -1px round ${round})` }));
     }
