@@ -80,7 +80,7 @@ const stories: Stories = {
   /** It couldn't be opened. */
   notOpened: served({ at: '/', outside: true, answers: {} }, () => (
     <Centered>
-      <NotLoaded onRetry={() => undefined} />
+      <NotLoaded error={new Error('Failed to fetch')} onRetry={() => undefined} />
     </Centered>
   )),
 };
