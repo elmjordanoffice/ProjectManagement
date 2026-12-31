@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildCommitments, managerMatters, waitingOnOf, type CommitmentTaskInput } from '@almodeer/domain';
 import { waitWords } from '@almodeer/i18n';
 import type { PlanTask } from '../../plan/data';
+import { pastTheirDates } from '../../run/view';
 import type { CommitmentsData } from '../data';
 import { dayOf, foldOf, leadOf, waitsOf, type Wait, type WaitLink } from './lists';
 import { piecesOf } from './view';
@@ -35,14 +36,15 @@ function dataOf(tasks: CommitmentTaskInput[], links: readonly WaitLink[]): Commi
     told: [],
   } as unknown as CommitmentsData;
 }
+const pieces = (data: CommitmentsData, tasks: CommitmentTaskInput[]) => piecesOf(data, tasks.map((t) => ({ ...t, expected: null, due: t.finish, deadlines: [] })) as unknown as PlanTask[], { manages: true, dated: false });
 function waits(who: string, tasks = PLAN, links = LINKS) {
   const data = dataOf(tasks, links);
-  return waitsOf(data, piecesOf(data, tasks.map((t) => ({ ...t, expected: null, due: t.finish, deadlines: [] })) as unknown as PlanTask[], { manages: true, dated: false }), links, who);
+  return waitsOf(data, pieces(data, tasks), links, who);
 }
 const names = (row: Wait) => [...row.people.map((p) => p.name.split(' ')[0]), ...row.parties.map((p) => p.name)];
 
 describe('the two lists', () => {
-  it('lead with the same person as Today, whichever late piece holds the most', () => {
+  it('lead with the same person as Today, whichever late piece holds the most, and so does Run', () => {
     const none = { pm: true, factsToCheck: 0, reading: null, people: new Map(), asked: new Map(), slips: [], questions: [], questionsFor: null, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [] };
     // The licence is latest of all and holds the least: a path of its own, after the other two.
     const plan = [...PLAN, task('s', 'Licence', 'rami', '2027-01-10', late), task('t', 'Training', 'tariq', '2027-04-20')];
@@ -52,6 +54,7 @@ describe('the two lists', () => {
       const { waitsFor } = waits('layla', plan, links);
       expect(waitsFor.filter((r) => r.stands === 'late').map((r) => r.id)).toEqual(['b', 'a', 's']);
       expect(today.flatMap((m) => (m.kind === 'chain' ? m.tasks.map((t) => t.taskId) : []))).toEqual(['b', 'a', 's']);
+      expect(pastTheirDates(pieces(dataOf(plan, links), plan)).first.map((c) => c.id)).toEqual(['b', 'a', 's']);
     }
   });
 

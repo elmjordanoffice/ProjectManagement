@@ -3,7 +3,7 @@
  * Things held up by the same late piece are one row, so a long plan is as short to read as a small one. How each piece
  * stands is `troubleOf`'s; nothing here judges it again.
  */
-import { blockedChains, downstreamOf, mergeChains, type Commitment, type CommitmentLinkInput } from './commitments';
+import { downstreamOf, lateOrder, type Commitment, type CommitmentLinkInput } from './commitments';
 import { isAtRisk, isLateOrAtRisk } from './trouble';
 import { calendarDaysBetween } from './workCalendar';
 
@@ -79,13 +79,9 @@ export function twoListsOf(list: readonly Commitment[], links: Links, ends: Ends
   const byDay = (a: string, b: string) => dueOf(a).localeCompare(dueOf(b)) || byRow(a, b);
   const holds = (id: string) => index.get(id)?.downstream ?? 0;
   const nameOf = (id: string) => index.get(id)?.name ?? '';
-  const lateBy = (id: string) => index.get(id)?.lateBy ?? 0;
   /** What the most waits on, and of two that hold as much the one that is later. */
   const byWeight = (a: string, b: string) => holds(b) - holds(a) || dueOf(a).localeCompare(dueOf(b)) || nameOf(a).localeCompare(nameOf(b));
-  // A manager's Today asks about late work a path at a time: several late pieces that hold up the same work are one question, the latest named first.
-  const paths = mergeChains(blockedChains(list), list);
-  const pathOf = new Map(paths.flatMap((path, at) => path.roots.map((root) => [root.taskId, { at, holds: path.downstream }] as const)));
-  const byPath = (a: string, b: string) => (pathOf.get(b)?.holds ?? holds(b)) - (pathOf.get(a)?.holds ?? holds(a)) || (pathOf.get(a)?.at ?? paths.length) - (pathOf.get(b)?.at ?? paths.length) || lateBy(b) - lateBy(a) || nameOf(a).localeCompare(nameOf(b));
+  const byPath = lateOrder(list);
   /** Late first, in the order that the reader's Today names them (`late`), and the rest by its day. */
   const byNeed = (late: typeof byDay) => (a: WaitRow, b: WaitRow) => WAIT_STANDS.indexOf(a.stands) - WAIT_STANDS.indexOf(b.stands) || (a.stands === 'late' ? late : byDay)(a.taskId, b.taskId);
   const has = (id: string) => !!index.get(id)?.owners.some((o) => o.personId === personId);

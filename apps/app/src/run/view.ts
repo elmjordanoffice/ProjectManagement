@@ -1,6 +1,6 @@
 /**
  * What Run's home shows, as plain data (docs/ui/pages/roles.md section 7), from the pieces Commitments reads: what is
- * past its date in the order of what it holds up, every commitment by its month, and what comes next. Which large thing
+ * past its date in Today's order, every commitment by its month, and what comes next. Which large thing
  * the page says is the first that is true, in the order `headlines.run` gives them.
  */
 import type { StoneState } from '@almodeer/charts';
@@ -16,19 +16,17 @@ const WEEK = 7;
 const daysFrom = (from: Day, to: Day) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
 export interface PastTheirDates {
-  /** Late by themselves, so a date for each would help. */
+  /** Late by themselves, so a date for each would help; named in the order that Today and the two lists name them. */
   first: readonly Piece[];
   /** Late because of earlier work, in the order it falls due, which is how one waits for the next. */
   behind: readonly Piece[];
 }
 
-/** By what each holds up, and by the plan's order where that is the same. Never by days: that would rank people. */
-const byHold = (a: Piece, b: Piece) => b.downstream - a.downstream || a.row - b.row;
 const byDue = (a: Piece, b: Piece) => a.due.localeCompare(b.due) || a.row - b.row;
 
-export function pastTheirDates({ all }: Pick<Pieces, 'all'>): PastTheirDates {
+export function pastTheirDates({ all, lateOrder }: Pick<Pieces, 'all' | 'lateOrder'>): PastTheirDates {
   const late = all.filter((c) => c.state === 'late');
-  return { first: late.filter((c) => c.group === 'own').sort(byHold), behind: late.filter((c) => c.group !== 'own').sort(byDue) };
+  return { first: late.filter((c) => c.group === 'own').sort(lateOrder), behind: late.filter((c) => c.group !== 'own').sort(byDue) };
 }
 
 export type RunLead =

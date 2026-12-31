@@ -5,7 +5,7 @@
  * (docs/prd.md section 3); an owner's word is the owner's and the project manager's.
  */
 import type { StoneState } from '@almodeer/charts';
-import { calendarDaysBetween, causeGroupOf, datedReasons, holdingUp, promisesOf, shouldHaveStarted, type CauseGroup, type Confidence, type Delivered, type PartyKind, type RiskReason } from '@almodeer/domain';
+import { calendarDaysBetween, causeGroupOf, datedReasons, holdingUp, lateOrder, promisesOf, shouldHaveStarted, type CauseGroup, type Confidence, type Delivered, type PartyKind, type RiskReason } from '@almodeer/domain';
 import { interpolate as fill, type Awaited, type CommitmentPageWords, type DeliveredHere } from '@almodeer/i18n';
 import type { Day, Person } from '../../kit/hand';
 import type { PlanTask } from '../../plan/data';
@@ -100,6 +100,8 @@ export interface Pieces {
   promises: (personId: string) => { now: readonly Piece[]; later: readonly Piece[] };
   /** The late pieces that others wait behind, and all that waits behind them. */
   holding: { roots: readonly Piece[]; behind: readonly Piece[] };
+  /** Late work in the order that a manager's Today names it. */
+  lateOrder: (a: Pick<Piece, 'id'>, b: Pick<Piece, 'id'>) => number;
 }
 
 const SIDES: Record<PartyKind, Person['side']> = { internal: 'us', sponsor: 'us', client: 'client', vendor: 'vendor', partner: 'vendor' };
@@ -173,6 +175,7 @@ export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { ma
   const free = tasks.filter((t) => outside.has(t.owedToPartyId ?? '') && !t.summary && !byId.has(t.id)).map((t) => unowned(t, data.today, outside.get(t.owedToPartyId!)!, waitsWith(t.id, t.delivered)));
   const pick = (list: readonly { taskId: string }[]) => list.map((c) => byId.get(c.taskId)!);
   const { roots, behind } = holdingUp(data.commitments);
+  const byPath = lateOrder(data.commitments);
   const cast = [...new Set([...data.commitments].sort((a, b) => a.row - b.row).flatMap((c) => c.owners.map((o) => o.personId)))].filter((id) => people.has(id));
   return {
     today: data.today,
@@ -185,6 +188,7 @@ export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { ma
       return { now: pick(now), later: pick(later) };
     },
     holding: { roots: pick(roots), behind: pick(behind) },
+    lateOrder: (a, b) => byPath(a.id, b.id),
     parties: data.parties
       .filter((p) => p.kind !== 'internal')
       .map((p) => {

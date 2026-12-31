@@ -563,6 +563,21 @@ export function mergeChains(chains: readonly Chain[], list: readonly Commitment[
     .sort((a, b) => b.downstream - a.downstream);
 }
 
+/**
+ * The order in which a manager's Today names late work, by task, so that no page names somebody else first: a path at a time,
+ * since several late pieces that hold up the same work are one question, whatever holds the most first; and on one path the latest.
+ */
+export function lateOrder(list: readonly Commitment[]): (a: string, b: string) => number {
+  const index = new Map(list.map((c) => [c.taskId, c]));
+  const paths = mergeChains(blockedChains(list), list);
+  const pathOf = new Map(paths.flatMap((path, at) => path.roots.map((root) => [root.taskId, { at, holds: path.downstream }] as const)));
+  const holds = (id: string) => pathOf.get(id)?.holds ?? index.get(id)?.downstream ?? 0;
+  const at = (id: string) => pathOf.get(id)?.at ?? paths.length;
+  const lateBy = (id: string) => index.get(id)?.lateBy ?? 0;
+  const nameOf = (id: string) => index.get(id)?.name ?? '';
+  return (a, b) => holds(b) - holds(a) || at(a) - at(b) || lateBy(b) - lateBy(a) || nameOf(a).localeCompare(nameOf(b));
+}
+
 // ---------------------------------------------------------------------------------------------
 // One person's view: What matters now, and the map of who waits on whom
 // ---------------------------------------------------------------------------------------------

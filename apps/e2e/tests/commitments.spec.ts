@@ -177,7 +177,7 @@ test('two owners asked in one press are both unasked by one step back, though on
     await page.goto('/run');
     const main = page.getByRole('main');
     await main.getByRole('button', { name: 'Ask both for a date', exact: true }).click();
-    await expect(main.getByText('Asked Yousef and Hana today', { exact: true })).toBeVisible();
+    await expect(main.getByText('Asked Hana and Yousef today', { exact: true })).toBeVisible();
 
     // Each stands asked on Commitments, and one of them is taken back there by itself.
     await main.getByRole('link', { name: 'Open Commitments', exact: true }).first().click();
@@ -193,7 +193,7 @@ test('two owners asked in one press are both unasked by one step back, though on
     // The press on Run was the last step. It is taken back from here once the page has said where it was made, and takes back what is left of it.
     await page.keyboard.press('Control+z');
     await page.getByRole('button', { name: 'Undo it', exact: true }).click();
-    await expect(page.getByText('Undone: Asked Yousef and Hana today', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Undone: Asked Hana and Yousef today', { exact: true }).first()).toBeVisible();
     await expect(card(SDD).getByRole('button', { name: `Ask Yousef for a date: ${SDD}`, exact: true })).toBeVisible();
     await expect(asked).toHaveCount(0);
     expect(await asks()).toEqual([]);
