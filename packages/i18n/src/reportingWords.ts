@@ -70,15 +70,26 @@ export function projectStatusWord(locale: Locale, status: ProjectStatusWord): st
  * and outside tests and the demo it is the day of `at` in the project's time zone.
  */
 export function updatedLine(locale: Locale, at: Date | string, timeZone: string, day?: string): string {
+  return interpolate(words(locale).status.updated, whenOf(locale, at, timeZone, day));
+}
+
+/** The same moment under the reasons, where "last changed" would read as the status's own day: "The dates and reasons behind it last changed 10 March 2027, 09:00". */
+export function behindUpdatedLine(locale: Locale, at: Date | string, timeZone: string, day?: string): string {
+  return interpolate(words(locale).status.behind, whenOf(locale, at, timeZone, day));
+}
+
+function whenOf(locale: Locale, at: Date | string, timeZone: string, day?: string): { date: string; time: string } {
   const when = typeof at === 'string' ? new Date(at) : at;
   const date = day ? longDate(locale, day) : new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'long', year: 'numeric', timeZone }).format(when);
   const time = new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(when);
-  return interpolate(words(locale).status.updated, { date, time });
+  return { date, time };
 }
 
-/** "Counts from 24 March 2027 if it still holds.", under a reason the managers see under "Not counting yet". */
-export function countsFromLine(locale: Locale, date: string): string {
-  return interpolate(words(locale).status.countsFrom, { date: longDate(locale, date) });
+/** "Counts from 24 March 2027 if it still holds: 3 of 10 working days so far.", under a reason the managers see under "Not counting yet". Before its first working day is over, only the day. */
+export function countsFromLine(locale: Locale, date: string, held: { days: number; of: number } | null): string {
+  const w = words(locale).status;
+  const on = { date: longDate(locale, date) };
+  return held?.days ? pluralise(locale, w.countsAfter, held.days, { ...on, of: formatNumber(locale, held.of) }) : interpolate(w.countsFrom, on);
 }
 
 type Back = { since: string; clearsOn: string } | null;

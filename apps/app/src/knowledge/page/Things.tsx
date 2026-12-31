@@ -41,7 +41,7 @@ export function fileKind(locale: Locale, item: LibraryItem): string {
   return (file as Record<string, string>)[end.replace(/^doc$/, 'docx').replace(/^xls$/, 'xlsx').replace(/^ppt$/, 'pptx')] ?? file.other;
 }
 
-/** "Due for a check since 1 March": the only state the Library shows. */
+/** "Due for a check since 1 March". Beside it the Library only says what was checked today. */
 function Due({ on, today }: { on: string; today: string }) {
   const { locale } = useLook();
   const w = knowledgePageWords(locale).library;
@@ -118,7 +118,14 @@ export function ThingShape({ of, today, onOpen }: ThingProps) {
   }
   const { item } = of;
   const open = { onPress: () => onOpen(item.id) };
-  const due = item.due && item.reviewOn ? <Due on={item.reviewOn} today={today} /> : null;
+  const due =
+    item.due && item.reviewOn ? (
+      <Due on={item.reviewOn} today={today} />
+    ) : item.lastCheckedOn === today ? (
+      <Words as="note" tone="mute">
+        {knowledgePageWords(locale).library.checkedToday}
+      </Words>
+    ) : null;
   switch (item.kind) {
     case 'guide':
     case 'template_file':
@@ -148,7 +155,14 @@ export function ThingShape({ of, today, onOpen }: ThingProps) {
             </View>
           </View>
           <Words record="whole">{field(item, 'askAbout') ?? ''}</Words>
-          {email ? <WriteTo name={item.title} email={email} /> : null}
+          {email ? (
+            <View>
+              <Words as="note" record="whole">
+                {email}
+              </Words>
+              <WriteTo name={item.title} email={email} />
+            </View>
+          ) : null}
           {due}
         </View>
       );

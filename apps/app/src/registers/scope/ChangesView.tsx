@@ -9,14 +9,13 @@ import { changeParts, type ChangeStatus } from '@almodeer/domain';
 import { changesHeadline, clauseLabel, inMarks, interpolate, isolateName, pluralise, requestName, scopePageWords, slipDay, slipLateness, daysPast, weighBy, weighTold } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { Stones } from '../../drawings';
-import { Act, Acts, Band, Done, Facts, Field, Filter, Go, Heading, Row, Rows, useLanding, useLook, Words } from '../../kit';
+import { Act, Acts, Done, Facts, Field, Filter, FootLinks, Go, LeadFoot, Row, Rows, Second, Tile, useLanding, useLook, Words } from '../../kit';
 import { useSaving } from '../../lib/useSaving';
 import type { ChangeItem } from '../../money/data';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { useShut } from '../../state/goOn';
 import { Clause } from '../clauses';
 import { ExportPanel } from '../ExportPanel';
-import { Two } from '../Two';
 import { useSaid } from '../useSaid';
 import { Refused } from '../Refused';
 import type { Correcting } from '../useCorrection';
@@ -58,6 +57,7 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
   const now = standingRequest(log, just);
   const boxed = !readOnly && (asking || !now);
   const waiting = log.filter(({ status }) => status === 'assessing').length;
+  const others = boxed || !now ? log : log.filter(({ id }) => id !== now.id);
   const record = async (input: RequestInput) => {
     const { id } = await acts.record(input);
     setAsking(false);
@@ -66,33 +66,28 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
   };
   return (
     <>
-      <ScopeFrame
-        views={views}
-        says={changesHeadline({ locale, today }, { total: log.length, waiting })}
-        top={
-          <>
-            <View>
-              <Two apart={44}>
-                {boxed ? (
-                  <Ask of={written} today={today} onRecord={record} onMore={() => setOpen('new')} onBack={now ? () => setAsking(false) : undefined} />
-                ) : now ? (
-                  <Standing request={now} seen={seen} just={now.id === just} said={said} onWords={() => setOpen('words')} onDay={() => setOpen('day')} />
-                ) : (
-                  <View />
-                )}
-                <Outside edge={edge} asked={!boxed && !!now} />
-              </Two>
-            </View>
-            {log.length ? <Requests log={boxed || !now ? log : log.filter(({ id }) => id !== now.id)} all={log.length} today={today} tableHref={tableHref} onExport={() => setOpen('export')} onAnother={readOnly || boxed ? undefined : () => setAsking(true)} /> : null}
-          </>
-        }
-      >
-        <Band ground="quiet">
-          <Heading>{w.steps.title}</Heading>
-          <View style={{ marginTop: 20 }}>
-            <RequestSteps edge={edge} now={!boxed && now ? 1 : -1} />
+      <ScopeFrame views={views} says={changesHeadline({ locale, today }, { total: log.length, waiting })}>
+        {boxed ? (
+          <Ask of={written} today={today} onRecord={record} onMore={() => setOpen('new')} onBack={now ? () => setAsking(false) : undefined} />
+        ) : now ? (
+          <Standing request={now} seen={seen} just={now.id === just} said={said} onWords={() => setOpen('words')} onDay={() => setOpen('day')} />
+        ) : null}
+        <Outside edge={edge} asked={!boxed && !!now} alone={!boxed && !now} />
+        {others.length ? <Requests log={others} all={log.length} today={today} /> : null}
+        <Tile size="full" name={w.steps.title}>
+          <View style={{ marginTop: 10 }}>
+            <RequestSteps edge={edge} at={!boxed && now ? now.status : null} />
           </View>
-        </Band>
+        </Tile>
+        {log.length ? (
+          <FootLinks
+            ways={[
+              ...(readOnly || boxed ? [] : [{ words: w.ask.another, onPress: () => setAsking(true) }]),
+              { words: w.table.full, href: tableHref },
+              { words: w.table.export, onPress: () => setOpen('export') },
+            ]}
+          />
+        ) : null}
       </ScopeFrame>
       {open === 'new' ? <RequestPanel request={null} today={today} askers={askers} onSave={record} onClose={close} /> : null}
       {open === 'words' && now ? (
@@ -153,29 +148,30 @@ function Ask({ of, today, onRecord, onMore, onBack }: { of: Correcting<RequestDr
     </Acts>
   );
   return (
-    <View style={{ gap: 14 }}>
-      <View style={{ gap: 12 }}>
-        <Heading size="name">{w.title}</Heading>
+    <Tile size="lead" name={w.title}>
+      <View style={{ gap: 14 }}>
         <Brought of={of} />
         <Field label={w.title} unlabelled kind="lines" placeholder={w.placeholder} value={words} onChange={(typed) => (setEmpty(false), of.set({ words: typed.slice(0, LONGEST) }))} error={empty ? w.missing : null} />
+        <View style={layout === 'phone' ? { gap: 10 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 10 }}>
+          <Go wide={layout === 'phone'} waiting={busy} onPress={() => (text ? save(() => onRecord({ words: text, receivedOn: today, origin: 'client', fromPersonId: null }).then(of.done)) : setEmpty(true))}>
+            {w.record}
+          </Go>
+          {more}
+        </View>
+        {error ? <Refused error={error} /> : null}
       </View>
-      <View style={layout === 'phone' ? { gap: 10 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 10 }}>
-        <Go wide={layout === 'phone'} waiting={busy} onPress={() => (text ? save(() => onRecord({ words: text, receivedOn: today, origin: 'client', fromPersonId: null }).then(of.done)) : setEmpty(true))}>
-          {w.record}
-        </Go>
-        {more}
-      </View>
-      {error ? <Refused error={error} /> : null}
-    </View>
+    </Tile>
   );
 }
 
+/** The most characters of a request that stand in the letters of a dark tile's one line. */
+const LONG = 120;
+
 /** The request that waits: in the words it came in, the day to weigh it by, and what its answer needs first. */
 function Standing({ request, seen: { today, readOnly, edge }, just, said, onWords, onDay }: { request: ChangeItem; seen: ChangesSeen; just: boolean; said: ReactNode; onWords: () => void; onDay: () => void }) {
-  const { locale, layout } = useLook();
+  const { locale } = useLook();
   const words = scopePageWords(locale);
   const w = words.ask;
-  const wide = layout === 'phone';
   const { from, receivedOn, origin } = request;
   const at = { locale, today };
   const came =
@@ -187,30 +183,15 @@ function Standing({ request, seen: { today, readOnly, edge }, just, said, onWord
         ? interpolate(w.from, { name: isolateName(locale, from.name), day: slipDay(at, receivedOn) })
         : interpolate(w.on, { day: slipDay(at, receivedOn) });
   return (
-    <View>
-      <Words as="name" heading={2} record="whole">
+    <Tile tone="lead" size="lead">
+      {/* A long one is read whole, in the letters of a tile's name. */}
+      <Words as={request.request.length > LONG ? 'name' : 'lead'} weight="500" heading={2} balance record="whole" style={{ maxWidth: 620 }}>
         {inMarks(request.request)}
       </Words>
-      <View style={{ marginTop: 6 }}>
+      <View style={{ marginTop: 12 }}>
         <WeighBy request={request} edge={edge} today={today} onDay={readOnly ? undefined : onDay} />
       </View>
-      <View style={{ marginTop: 18 }}>
-        <Acts>
-          {edge.missing && !readOnly ? (
-            <>
-              <Go wide={wide} href={PAGE_HREF.documents}>
-                {interpolate(words.weigh.add, { name: clauseLabel(locale, edge.missing) })}
-              </Go>
-              <Act href={requestHref(request.id)}>{words.weigh.compare}</Act>
-            </>
-          ) : (
-            <Go wide={wide} href={requestHref(request.id)}>
-              {words.weigh.open}
-            </Go>
-          )}
-        </Acts>
-      </View>
-      <View style={{ marginTop: 14, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 8 }}>
+      <View style={{ marginTop: 4, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 20 }}>
         {said ?? (just ? <Done words={interpolate(w.recorded, { label: request.label })} landing={RECORDED} /> : null)}
         {!just || from || origin === 'our_side' ? (
           <Words as="note" tone="mute">
@@ -223,7 +204,13 @@ function Standing({ request, seen: { today, readOnly, edge }, just, said, onWord
           </Act>
         )}
       </View>
-    </View>
+      <LeadFoot>
+        <Go arrow href={requestHref(request.id)}>
+          {words.weigh.open}
+        </Go>
+        {edge.missing && !readOnly ? <Second href={PAGE_HREF.documents}>{interpolate(words.weigh.add, { name: clauseLabel(locale, edge.missing) })}</Second> : null}
+      </LeadFoot>
+    </Tile>
   );
 }
 
@@ -266,14 +253,13 @@ function WeighBy({ request: { assessBy, receivedOn }, edge, today, onDay }: { re
   );
 }
 
-/** What the contract leaves outside, in its own words, and what is missing to compare a request with it. */
-function Outside({ edge: { outside, missing, read }, asked }: { edge: ChangesSeen['edge']; asked: boolean }) {
+/** What the contract leaves outside, in its own words, and what is missing to compare a request with it. `alone`: nothing stands beside it. */
+function Outside({ edge: { outside, missing, read }, asked, alone }: { edge: ChangesSeen['edge']; asked: boolean; alone: boolean }) {
   const { locale } = useLook();
   const w = scopePageWords(locale).outside;
   return (
-    <View>
-      <Heading size="name">{w.title}</Heading>
-      <View style={{ marginTop: 10, gap: 14 }}>
+    <Tile size={alone ? 'full' : 'beside'} name={w.title}>
+      <View style={{ gap: 14 }}>
         {outside.map((at) => (
           <View key={at.passageId} style={{ gap: 6 }}>
             <Contracted at={at} />
@@ -302,7 +288,7 @@ function Outside({ edge: { outside, missing, read }, asked }: { edge: ChangesSee
           {interpolate(asked ? w.missingAsked : w.missing, { name: clauseLabel(locale, missing) })}
         </Words>
       ) : null}
-    </View>
+    </Tile>
   );
 }
 
@@ -310,10 +296,9 @@ function Outside({ edge: { outside, missing, read }, asked }: { edge: ChangesSee
 const SHOWN = 12;
 
 /** Every other request, with where it stands and how far it has come. */
-function Requests({ log, all, today, tableHref, onExport, onAnother }: { log: readonly ChangeItem[]; all: number; today: string; tableHref: string; onExport: () => void; onAnother: (() => void) | undefined }) {
-  const { locale, layout } = useLook();
-  const words = scopePageWords(locale);
-  const w = words.list;
+function Requests({ log, all, today }: { log: readonly ChangeItem[]; all: number; today: string }) {
+  const { locale } = useLook();
+  const w = scopePageWords(locale).list;
   const facts = useRequestFacts(today);
   const [show, setShow] = useState<ChangeStatus | 'all'>('all');
   const parts = changeParts(log.map(({ status }) => status));
@@ -321,30 +306,18 @@ function Requests({ log, all, today, tableHref, onExport, onAnother }: { log: re
   const rows = kind === 'all' ? log : log.filter(({ status }) => status === kind);
   const title = pluralise(locale, log.length < all ? w.others : w.title, log.length);
   return (
-    <View style={{ marginTop: layout === 'phone' ? 34 : 44, gap: 14 }}>
-      {log.length ? <Heading size="name">{title}</Heading> : null}
-      {parts.length > 1 ? <Filter label={title} kinds={[{ id: 'all', words: w.all }, ...parts.map(({ status, count }) => ({ id: status, words: w.stands[status], count }))]} chosen={kind} onChoose={setShow} /> : null}
-      {log.length ? (
-        <Rows label={w.label}>
-          {rows.slice(0, SHOWN).map((one) => (
-            <Row key={one.id} name={one.request} open={{ href: requestHref(one.id) }} note={facts(one)} end={<Stones of={requestStones(one, today)} />} />
-          ))}
-        </Rows>
+    <Tile size="full" name={title}>
+      {parts.length > 1 ? (
+        <View style={{ marginTop: 4, marginBottom: 8 }}>
+          <Filter label={title} kinds={[{ id: 'all', words: w.all }, ...parts.map(({ status, count }) => ({ id: status, words: w.stands[status], count }))]} chosen={kind} onChoose={setShow} />
+        </View>
       ) : null}
-      <Acts>
-        {onAnother ? (
-          <Act small onPress={onAnother}>
-            {words.ask.another}
-          </Act>
-        ) : null}
-        <Act small href={tableHref}>
-          {words.table.full}
-        </Act>
-        <Act small onPress={onExport}>
-          {words.table.export}
-        </Act>
-      </Acts>
-    </View>
+      <Rows label={w.label}>
+        {rows.slice(0, SHOWN).map((one) => (
+          <Row key={one.id} name={one.request} open={{ href: requestHref(one.id) }} note={facts(one)} end={<Stones of={requestStones(one, today)} />} />
+        ))}
+      </Rows>
+    </Tile>
   );
 }
 

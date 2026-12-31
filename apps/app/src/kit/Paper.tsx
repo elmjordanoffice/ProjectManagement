@@ -1,5 +1,5 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { Platform, ScrollView, View, type ViewProps, type ViewStyle } from 'react-native';
+import { Platform, ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent, type ViewProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { interpolate, type Locale } from '@almodeer/i18n';
 import { BAR_GROWS, bandPad, corners, WIDE, type StyleName } from '@almodeer/tokens';
@@ -81,7 +81,7 @@ export interface PaperProps {
   /** For whoever has only this: no name over the sheet but its own title, and no notes. `end` stands over it, and goes with the page. What it has to say to them is its `aside`. */
   alone?: boolean;
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
-  onScroll?: () => void;
+  onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** The parts of the sheet (`Part`), or its clauses. */
   children: ReactNode;
 }
@@ -221,7 +221,7 @@ function OnGround({ name, state, steps, version, back, end, outline, language, l
       {/* In the app the frame's main region holds the page; a page that somebody has alone is all there is. */}
       <View role={alone ? 'main' : undefined} style={{ flex: 1, direction: dir }}>
         {phone && !alone ? <AsPage look={own}>{line}</AsPage> : null}
-        <ScrollView ref={scroller} onScroll={(e) => { setPasses(e.nativeEvent.contentOffset.y > HEAD.under); onScroll?.(); }} scrollEventThrottle={60} stickyHeaderIndices={phone || alone || Platform.OS === 'web' ? undefined : [0]} style={[{ flex: 1 }, kept, phone && !alone ? web({ scrollPaddingTop: bar + 16 }) : null]} contentContainerStyle={{ paddingTop: alone ? top : phone ? bar : 0, paddingBottom: phone ? (foot || dock ? 120 : 40) : 96 }}>
+        <ScrollView ref={scroller} onScroll={(e) => { setPasses(e.nativeEvent.contentOffset.y > HEAD.under); onScroll?.(e); }} scrollEventThrottle={60} stickyHeaderIndices={phone || alone || Platform.OS === 'web' ? undefined : [0]} style={[{ flex: 1 }, kept, phone && !alone ? web({ scrollPaddingTop: bar + 16 }) : null]} contentContainerStyle={{ paddingTop: alone ? top : phone ? bar : 0, paddingBottom: phone ? (foot || dock ? 120 : 40) : 96 }}>
           {phone && !alone ? null : line}
           <AsPage look={own}>
             <View {...slides} style={phone ? null : { marginTop: 12, paddingStart: start, paddingEnd: far }}>

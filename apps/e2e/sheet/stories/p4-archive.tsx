@@ -17,8 +17,8 @@ const long = 'The lead of the second building left, and the hospital’s legal t
 const every = check.lines.map((l) => line(l.check, 'in_place'));
 const replaced = (...of: Line[]) => every.map((l) => of.find((x) => x.check === l.check) ?? l);
 const summary = (lines: Line[]) => {
-  const [gaps, total] = [lines.filter((l) => l.state === 'gap').length, lines.filter((l) => l.state !== 'nothing').length];
-  return { lines, summary: { met: total - gaps, total, gaps } };
+  const [gaps, total, met] = [lines.filter((l) => l.state === 'gap').length, lines.filter((l) => l.state !== 'nothing').length, lines.filter((l) => l.state === 'in_place').length];
+  return { lines, summary: { met, total, gaps } };
 };
 const several = summary(
   replaced(
@@ -47,6 +47,15 @@ const past = [
 ];
 const restore = { guests: [{ userId: 'u1', name: 'Salma Rahman', party: 'Qamar Health Cluster' }], namesManager: false, managers: [] };
 
+const COPIES = {
+  allowed: true,
+  exports: [
+    { id: 'x3', language: 'ar', state: 'queued', items: null, tooLarge: false, madeOn: null, until: null, download: null },
+    { id: 'x2', language: 'en', state: 'ready', items: 19, tooLarge: false, madeOn: '2027-03-10', until: '2027-03-17', download: '#' },
+    { id: 'x1', language: 'both', state: 'expired', items: 18, tooLarge: false, madeOn: '2027-02-20', until: '2027-02-27', download: null },
+  ],
+};
+
 export default {
   /** One thing is open, and a link of the pack still opens. */
   one: page({}),
@@ -56,12 +65,14 @@ export default {
   slow: page(several, { 'archive.dismissCheck': onceAsked(() => ({})) }),
   signed: page(summary(six.lines.map((l) => (l.check === 'acceptance_missing' ? line(l.check, 'in_place') : l)))),
   kept: page({ ...kept, packLinks: [] }),
-  /** Nothing is open any more, and a reason stands in the place of one signed copy. */
-  reasons: page({ ...summary(replaced(line('signed_copy_missing', 'answered', [['outgoing', 'o1', 'CR-2']], long))), packLinks: [] }),
+  /** Nothing holds it back, and one signed copy is still to come. */
+  toCome: page({ ...summary(replaced(line('signed_copy_missing', 'answered', [['outgoing', 'o1', 'CR-2']], 'Qamar is posting the signed copy; it is filed on arrival.'))), packLinks: [] }),
   /** What ends with it is said before it is archived: the guests' access, the invitations nobody has answered, and the taking away of what was said in the conversation. */
   archiving: page({ ...kept, packLinks: [], invitations: 2, talked: true }, {}, [/^Archive the project$|^أرشفة المشروع$/]),
   /** The co-manager looks through it, and the project manager archives it. */
   coManager: page({ ...kept, canArchive: false, packs }, { 'archive.items': { ...(project['archive.items'] as object), isProjectManager: false } }),
+  /** One copy of every file is ready, one is being prepared and one has gone. */
+  copyReady: page({ ...kept, packLinks: [] }, { 'archive.exports': COPIES }, [/^Download every file$|^تنزيل كل الملفات$/]),
   /** Long before the project closes. */
   early: page({ ...several, stage: 'executing', canArchive: false, packLinks: [] }),
   earlyKept: page({ ...kept, stage: 'executing', canArchive: false, packLinks: [] }),

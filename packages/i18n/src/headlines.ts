@@ -544,19 +544,19 @@ export const headlines = {
         ? { words: 'إذا استمرت التكاليف على معدلها الحالي', against: { words: `تتجاوز الميزانية بمبلغ ${amount(locale, by)}`, late: true } }
         : { words: 'If costs carry on as they have so far', against: { words: `${amount(locale, by)} over the budget`, late: true } },
     ),
-    /** It is inside the budget. */
+    /** It is inside the budget: the work done has cost less than it is worth, and the rest is counted at its budget. */
     inside: costed<{ sum: HeadlineSum; by: HeadlineSum }>(({ by }, locale) =>
       locale === 'ar'
-        ? { words: 'إذا استمرت التكاليف على معدلها الحالي', against: { words: `دون الميزانية بمبلغ ${amount(locale, by)}`, late: false } }
-        : { words: 'If costs carry on as they have so far', against: { words: `${amount(locale, by)} inside the budget`, late: false } },
+        ? { words: 'إذا التزم باقي العمل بالميزانية', against: { words: `دون الميزانية بمبلغ ${amount(locale, by)}`, late: false } }
+        : { words: 'If the rest is on budget', against: { words: `${amount(locale, by)} inside the budget`, late: false } },
     ),
     /** A budget and no costs. */
     unspent: costed((_, locale) =>
       locale === 'ar' ? { words: 'الميزانية', against: { words: 'لم يُصرف منها شيء بعد', late: false } } : { words: 'The budget', against: { words: 'Nothing is spent yet', late: false } },
     ),
-    /** The final cost, if costs carry on as they have so far, is the budget itself. */
+    /** It is the budget itself. */
     even: costed((_, locale) =>
-      locale === 'ar' ? { words: 'إذا استمرت التكاليف على معدلها الحالي', against: { words: 'بقدر الميزانية', late: false } } : { words: 'If costs carry on as they have so far', against: { words: 'on the budget', late: false } },
+      locale === 'ar' ? { words: 'إذا التزم باقي العمل بالميزانية', against: { words: 'بقدر الميزانية', late: false } } : { words: 'If the rest is on budget', against: { words: 'on the budget', late: false } },
     ),
     /** Costs, and too little work done to say where they lead: `sum` is what is spent. */
     early: costed((_, locale) =>
@@ -998,7 +998,7 @@ export const headlines = {
     /** No benefit recorded. */
     none: fixed(['No benefits yet'], ['لا منافع بعد']),
     /** Importing their values: before a file is chosen, and what the chosen one adds. */
-    bring: fixed(['Bring in values', 'from a file'], ['استيراد القيم', 'من ملف']),
+    bring: fixed(['Bring in values', 'from a file'], ['إضافة القيم', 'من ملف']),
     adds: form<{ n: number }>(
       ({ n }) => [atStart(n, 'value', 'values'), 'will be added'],
       ({ n }) => [`تُضاف ${counted(n, ['قيمة واحدة', 'قيمتان', 'قيم', 'قيمة'])}`, 'من هذا الملف'],
@@ -1112,24 +1112,6 @@ export const headlines = {
     ),
     /** None of the other projects' lessons fits this one. */
     noFit: fixed(['No lesson fits', 'this project yet'], ['لا درس يناسب', 'هذا المشروع بعد']),
-  },
-  /** One lesson, by what it did last time. */
-  lesson: {
-    cost: form<{ sum: HeadlineSum }>(
-      ({ sum }) => ['Last time this cost', amount('en', sum)],
-      ({ sum }) => ['كلّف في المرة السابقة', amount('ar', sum)],
-    ),
-    saved: form<{ sum: HeadlineSum }>(
-      ({ sum }) => ['Last time this saved', amount('en', sum)],
-      ({ sum }) => ['وفّر في المرة السابقة', amount('ar', sum)],
-    ),
-    /** It has no sum, and how long it took is recorded. */
-    took: form<{ weeks: number }>(
-      ({ weeks }) => ['Last time this took', `${word(weeks)}${NB}${weeks === 1 ? 'week' : 'weeks'}`],
-      ({ weeks }) => ['استغرق في المرة السابقة', spelt(weeks, ['أسبوعًا واحدًا', 'أسبوعين', 'أسابيع', 'أسبوعًا', 'أسبوع'])],
-    ),
-    /** Neither is recorded. */
-    learned: fixed(['What we learned', 'last time'], ['ما تعلّمناه', 'في المرة السابقة']),
   },
   /** All projects, for a portfolio lead. */
   portfolio: {

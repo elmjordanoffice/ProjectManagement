@@ -21,10 +21,10 @@ export type ArchiveCheck = AppRouterOutputs['archive']['check'];
 /** Links are signed for five minutes; anything holding one is fetched again well before. */
 const LINKS_MS = 4 * 60 * 1000;
 
-export function useArchiveItems() {
+export function useArchiveItems(wanted = true) {
   const trpc = useTRPC();
   const { project } = useSession();
-  return useQuery(trpc.archive.items.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
+  return useQuery(trpc.archive.items.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && wanted }));
 }
 
 export function useThumbnails() {

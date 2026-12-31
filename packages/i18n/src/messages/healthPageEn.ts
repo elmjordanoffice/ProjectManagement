@@ -33,6 +33,10 @@ export const healthPageEn = {
   },
   /** The list of an area's measures, on its own page. */
   checked: 'The measures',
+  /** Beside a head that has said the first of them. */
+  alsoChecked: 'What else is measured',
+  /** The measures that nothing is recorded for, behind one press. */
+  unread: plural({ one: '1 with nothing recorded', other: '{count} with nothing recorded' }),
   /** An area with nothing that needs attention. */
   inOrder: {
     governance: 'Decisions and changes are in order',
@@ -126,16 +130,18 @@ export const healthPageEn = {
       none: 'Nothing says{yet} which dates would land late',
       ask: plural({ one: 'See what moves the date', other: 'See what moves the dates' }),
     },
+    /** `{end}`: what they hold, go-live or, while no work leads to it, the end of the work. */
     critical_at_risk: {
-      bad: plural({ one: 'One task that decides the end is said to be at risk', other: '{word} tasks that decide the end are said to be at risk' }),
-      late: plural({ one: 'One task that decides the end is late', other: '{word} tasks that decide the end are late' }),
+      bad: plural({ one: 'One task that holds {end} is said to be at risk', other: '{word} tasks that hold {end} are said to be at risk' }),
+      late: plural({ one: 'One task that holds {end} is late', other: '{word} tasks that hold {end} are late' }),
       both: plural({ one: '{late}, and one more is said to be at risk', other: '{late}, and {word} more are said to be at risk' }),
       /** Those that are late; where none is, those said to be at risk. */
-      why: plural({ one: '1 task that decides the end is late', other: '{count} tasks that decide the end are late' }),
-      whyRisk: plural({ one: '1 task that decides the end is said to be at risk', other: '{count} tasks that decide the end are said to be at risk' }),
-      fine: 'No task that decides the end is late or at risk',
-      none: 'Nobody has said{yet} how the tasks that decide the end are going',
+      why: plural({ one: '1 task that holds {end} is late', other: '{count} tasks that hold {end} are late' }),
+      whyRisk: plural({ one: '1 task that holds {end} is said to be at risk', other: '{count} tasks that hold {end} are said to be at risk' }),
+      fine: 'No task that holds {end} is late or at risk',
+      none: 'Nobody has said{yet} how the tasks that hold {end} are going',
       ask: plural({ one: 'Open the task', other: 'Open the first one' }),
+      end: { goLive: 'go-live', work: 'the end of the work' },
     },
     finish_after_contract: {
       bad: 'At the pace so far, {name} lands on {date}, {late}',
@@ -336,7 +342,6 @@ export const healthPageEn = {
     lackLast: ' and ',
     said: '{name} said on {date} that it is at risk',
     willMiss: '{name} said on {date} that it will miss its date',
-    decidesEnd: 'It decides the end',
     noMessage: 'No message planned',
     lastWord: 'Last word on {date}',
     noWord: 'Nothing recorded{yet}',

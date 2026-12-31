@@ -96,8 +96,17 @@ function find(page: Page): Promise<Seen[]> {
       return (getComputedStyle(el).overflowY !== 'visible' && (at.top < box.top - 1 || at.bottom > box.bottom + 1)) || halved(el.parentElement, at);
     };
     const word = (el: Element, at: DOMRect, words: string, colour: string) => {
-      const here = over(at.x + at.width / 2, at.y + at.height / 2);
-      if (at.width >= 2 && at.height >= 2 && !halved(el.parentElement, at) && here.includes(el) && paneOf(here[0]) === paneOf(el)) add(words, [colour], [[at.x, at.y + 1, at.width, at.height - 2]], 4.5);
+      const [middle, line] = [at.x + at.width / 2, at.y + at.height / 2];
+      const here = over(middle, line);
+      if (at.width < 2 || at.height < 2 || halved(el.parentElement, at) || !here.includes(el) || paneOf(here[0]) !== paneOf(el)) return;
+      // A menu that is open may lie over one end of them. They are read as far as they are seen, up to its rim.
+      const bare = (x: number) => paneOf(over(x, line)[0]) === paneOf(el);
+      let [from, to] = [at.x, at.right];
+      while (from < middle && !bare(from)) from += 2;
+      while (to > middle && !bare(to)) to -= 2;
+      if (from > at.x) from += 2;
+      if (to < at.right) to -= 2;
+      add(words, [colour], [[from, at.y + 1, to - from, at.height - 2]], 4.5);
     };
     // What has made room for the page is not there to be read: a bar that faded, a tab folded into another.
     const shown = (el: Element) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });

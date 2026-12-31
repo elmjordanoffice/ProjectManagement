@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Image, View } from 'react-native';
 import { brand, corners } from '@almodeer/tokens';
+import { apiUrl } from '../../lib/config';
 import { useLook } from '../look';
 import { useSheet } from '../Paper';
 import { useGrowth } from '../useGrowth';
@@ -20,9 +21,12 @@ export type LaidBlock =
 /** What a person wrote or a contract says, in its own letters and direction whatever the document's language is. */
 const Said = (props: Omit<WordsProps, 'record' | 'balance'>) => <Words record="whole" balance={false} {...props} />;
 
-/** Whose document it is and which project it is about, over its title. */
+/**
+ * Whose document it is and which project it is about, over its title: with the organisation's logo on every paper that leaves,
+ * and on the sheet that is approved before it does. The server gives the logo with the paper (`delivery/letterhead.ts`).
+ */
 export function Letterhead({ from, project, logo }: { from: string; project: string; logo?: { uri: string; width: number; height: number } | null | undefined }) {
-  const { layout } = useLook();
+  const { layout, appearance } = useLook();
   // A logo at least twice as wide as it is tall is written out, and says the name itself.
   const written = !!logo && logo.width >= logo.height * 2;
   const size = logo ? Math.min(32 / logo.height, 160 / logo.width, 1) : 1;
@@ -30,8 +34,9 @@ export function Letterhead({ from, project, logo }: { from: string; project: str
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 24, rowGap: 2, marginBottom: layout === 'phone' ? 24 : 36 }}>
       <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', columnGap: 10 }}>
         {logo ? (
-          <View style={{ padding: 4, margin: -4, borderRadius: corners.field, backgroundColor: brand.white }}>
-            <Image source={{ uri: logo.uri }} accessibilityLabel={written ? from : ''} style={{ width: Math.round(logo.width * size), height: Math.round(logo.height * size) }} />
+          // A logo is drawn for white. On a white sheet the box round it isn't seen, so the logo starts where the words do; on a dark one the box does.
+          <View style={{ padding: 4, margin: -4, marginStart: appearance === 'dark' ? 0 : -4, borderRadius: corners.field, backgroundColor: brand.white }}>
+            <Image source={{ uri: logo.uri.startsWith('/') ? `${apiUrl()}${logo.uri}` : logo.uri }} accessibilityLabel={written ? from : ''} style={{ width: Math.round(logo.width * size), height: Math.round(logo.height * size) }} />
           </View>
         ) : null}
         {written ? null : (

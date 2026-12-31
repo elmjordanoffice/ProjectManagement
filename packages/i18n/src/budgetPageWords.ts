@@ -89,6 +89,20 @@ export function budgetExtraTitle(locale: Locale, over: readonly string[]): strin
   return pluralise(locale, extra.some, over.length, { word: secondCount(locale, over.length) });
 }
 
+/** What the extra comes from, in one sentence: the one line that has cost more than its work is worth, with what the others cost less; or how many such lines there are. */
+export function budgetExtraFrom(locale: Locale, lines: readonly BudgetLineForWords[], { currency, digits }: BudgetMoney): string {
+  const { tiles: w } = budgetPageWords(locale);
+  const by = (line: BudgetLineForWords) => BigInt(line.spentMinor) - BigInt(line.earnedMinor);
+  const over = lines.filter((line) => by(line) > 0n);
+  if (over.length !== 1) return budgetExtraTitle(locale, over.map(({ name }) => name));
+  const under = lines.filter((line) => by(line) < 0n);
+  const less = under.reduce((sum, line) => sum - by(line), 0n);
+  const sum = (minor: bigint) => slipSum(locale, minor, digits, currency);
+  const said = { line: isolate(over[0]!.name), more: sum(by(over[0]!)) };
+  if (under.length === 0) return interpolate(w.extraIn, said);
+  return under.length === 1 ? interpolate(w.extraBut, { ...said, other: isolate(under[0]!.name), less: sum(less) }) : interpolate(w.extraButMany, { ...said, less: sum(less) });
+}
+
 /** How far a line's work is, how its cost stands to what that work is worth, and both sums. */
 export function budgetExtra(locale: Locale, line: BudgetLineForWords, { currency, digits }: BudgetMoney): { done: string; says: string; late: boolean; worth: string; said: string } {
   const { extra } = budgetPageWords(locale);

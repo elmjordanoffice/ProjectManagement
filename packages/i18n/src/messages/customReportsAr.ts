@@ -119,8 +119,8 @@ export const customReportsAr: typeof customReportsEn = {
       one: 'خطر واحد يحتاج إلى انتباه',
       two: 'خطران يحتاجان إلى انتباه',
       few: '{count} مخاطر تحتاج إلى انتباه',
-      many: '{count} خطرًا تحتاج إلى انتباه',
-      other: '{count} خطر تحتاج إلى انتباه',
+      many: '{count} خطرًا يحتاج إلى انتباه',
+      other: '{count} خطر يحتاج إلى انتباه',
     }),
     risks_past_review: plural({
       zero: 'لا مخاطر فات موعد مراجعتها',

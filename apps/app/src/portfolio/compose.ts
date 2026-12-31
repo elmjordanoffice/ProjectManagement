@@ -3,9 +3,10 @@
  * (docs/ui/pages/roles.md sections 5 and 6). Nothing here is a person's: the counts are of projects and their work.
  */
 import { calendarDaysBetween, datedCommitments, deliveredOf, portfolioStatus } from '@almodeer/domain';
-import { headlines, landsWords, portfolioPageWords, projectStatusWord, type HeadlineAt, type HeadlineSaid, type Locale } from '@almodeer/i18n';
+import { headlines, interpolate, landsWords, portfolioPageWords, projectStatusWord, slipDay, type BenefitStateForWords, type HeadlineAt, type HeadlineSaid, type Locale } from '@almodeer/i18n';
 import type { ProjectEnd } from '../drawings/chain/contract';
 import type { Press } from '../kit/hand';
+import type { PartState } from '../kit/tiles/contract';
 import { stateStone } from '../shell/frameFacts';
 import type { PortfolioRow } from './data';
 
@@ -35,6 +36,20 @@ export function daysLate({ contract, likely, doneOn, deliveredOn }: Pick<Row, 'c
   const days = calendarDaysBetween(contract, likely);
   return days > 0 ? days : null;
 }
+
+/** "8 December instead of 31 August": the day it is likely to finish and the one in its contract. Null while it isn't late. */
+export function insteadOf(at: HeadlineAt, row: Pick<Row, 'contract' | 'likely' | 'doneOn' | 'deliveredOn'>): string | null {
+  if (!daysLate(row)) return null;
+  return interpolate(portfolioPageWords(at.locale).needs.instead, { likely: slipDay(at, row.likely!), contract: slipDay(at, row.contract!) });
+}
+
+/** The states the benefits' stones are drawn in, in the order the sentence under them names them. */
+export function benefitStones(of: Row['benefits']): { is: PartState; count: number }[] {
+  const parts = new Map<PartState, number>();
+  for (const { key, count } of of) if (count) parts.set(BENEFITS[key], (parts.get(BENEFITS[key]) ?? 0) + count);
+  return [...parts].map(([is, count]) => ({ is, count }));
+}
+const BENEFITS: Record<BenefitStateForWords, PartState> = { realised: 'done', met: 'done', short: 'risk', missed: 'late', awaited: 'risk', not_realised: 'late', too_early: 'due', no_value: 'due', not_started: 'due', stopped: 'due' };
 
 /** The page's one line, of the projects that are shown. Where a filter hides some of all `total`, it says nothing of those. */
 export function portfolioHeadline(at: HeadlineAt, rows: readonly Row[], total: number): HeadlineSaid {

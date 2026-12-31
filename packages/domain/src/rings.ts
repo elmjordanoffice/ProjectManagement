@@ -12,6 +12,7 @@
 import type { BudgetForecast } from './budgetForecast';
 import { lowerConfidence, type Confidence, type RiskReason } from './commitments';
 import type { ChangeStatus } from './decisions';
+import type { DayOff } from './dayOff';
 import type { FinishForecast } from './forecast';
 import { lacks, type QualityStatus } from './registers';
 import type { ContractDate } from './status';
@@ -82,6 +83,8 @@ export interface RingItem {
   date?: string | null;
   /** Where the contract sets the date. */
   source?: string | null;
+  /** For a contract date: the day off it falls on, `date` being the working day before it. */
+  off?: DayOff;
   /** For a contract date: the second date the contract gives for it, until the two are settled. */
   other?: { date: string; source: string | null } | null;
   /** For a contract date: when it is expected if the rest goes to plan, unfinished work moved to after today. */
@@ -246,7 +249,7 @@ export function scopeChecks(r: RingRecords): RingCheck[] {
 
 export function scheduleChecks(r: RingRecords): RingCheck[] {
   const dated = r.contractDates.length > 0;
-  const dateItem = (d: ContractDate): RingItem => ({ kind: 'task', id: d.taskId, name: d.name, date: d.due, source: d.source, other: d.other, expected: d.expected });
+  const dateItem = (d: ContractDate): RingItem => ({ kind: 'task', id: d.taskId, name: d.name, date: d.due, source: d.source, ...(d.off ? { off: d.off } : {}), other: d.other, expected: d.expected });
   const open = r.contractDates.filter((d) => !d.met && !d.delivered);
   const missed = open.filter((d) => d.due < r.today).map(dateItem).sort(byDate);
   const ahead = open.filter((d) => d.due >= r.today);

@@ -205,7 +205,7 @@ export function Nothing({ words, start }: NothingProps) {
 }
 
 /** What this person can't open. The same words whether it doesn't exist or isn't theirs, so nothing leaks. */
-export function NotShared({ back }: NotSharedProps) {
+export function NotShared({ back, words }: NotSharedProps) {
   const { c, locale, scale } = useLook();
   const under = useUnderHeading();
   return (
@@ -213,7 +213,7 @@ export function NotShared({ back }: NotSharedProps) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Icon icon={LockSimpleIcon} size={20 * Math.min(scale, 1.6)} color={c.ink} />
         <Words weight="600" heading={under ? 2 : 1} landing balance={false} style={{ flexShrink: 1 }}>
-          {partsWords(locale).notShared}
+          {words ?? partsWords(locale).notShared}
         </Words>
       </View>
       <Acts>

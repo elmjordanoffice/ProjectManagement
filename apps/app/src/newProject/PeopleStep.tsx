@@ -11,7 +11,7 @@ import { faceOf } from '../today/faces';
 import { peopleProblems, PERSON_ROLES, sideOfRole, type PersonRole, type PersonRow } from './form';
 import { PersonPanel, problemWords } from './PersonPanel';
 import { nextKey, useStart } from './start';
-import { Out, Word } from './Word';
+import { APART, Out, Word } from './Word';
 
 type Side = ReturnType<typeof sideOfRole>;
 
@@ -27,7 +27,7 @@ export function useManager(): MatterPerson {
 export function PeopleStep() {
   const { locale } = useLook();
   const { me } = useSession();
-  const { w, setup, form, sprints, set } = useStart();
+  const { w, setup, form, sprints, set, go } = useStart();
   const [open, setOpen] = useState<PersonRow | null>(null);
   const mine = form.managerId === null;
   const p = w.people;
@@ -59,6 +59,14 @@ export function PeopleStep() {
           )}
         </SideOf>
       ) : null}
+      {form.finishesOn ? null : (
+        <View style={{ marginTop: 28, gap: 4 }}>
+          <Words>{p.noDate}</Words>
+          <Acts>
+            <Act onPress={() => go('details')}>{p.setDate}</Act>
+          </Acts>
+        </View>
+      )}
       <Words as="note" tone="mute" style={{ marginTop: 28 }}>
         {mine ? p.quiet : <HandsOver />}
       </Words>
@@ -96,7 +104,16 @@ function SideOf({ name, label, onName, onAdd, under, children }: { name: string;
   return (
     <View role="region" aria-label={named || label} style={{ marginTop: 36, gap: 4 }}>
       {writing === null ? (
-        <Heading size="name">{named ? <Words record="whole">{named}</Words> : label}</Heading>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16 }}>
+          <View style={{ flexShrink: 1 }}>
+            <Heading size="name">{named ? <Words record="whole">{named}</Words> : label}</Heading>
+          </View>
+          {named ? (
+            <Act small said={`${w.people.rename}: ${isolate(named)}`} onPress={() => setWriting(name)}>
+              {w.people.rename}
+            </Act>
+          ) : null}
+        </View>
       ) : (
         <View>
           <Field label={label} value={writing} onChange={setWriting} onSubmit={keep} focused />
@@ -106,16 +123,14 @@ function SideOf({ name, label, onName, onAdd, under, children }: { name: string;
         </View>
       )}
       {children}
-      {writing === null ? (
+      {writing === null && (onAdd || !named) ? (
         <Acts>
           {onAdd ? (
             <Act said={interpolate(w.people.addTo, { side: isolate(named || label) })} onPress={onAdd}>
               {w.people.add}
             </Act>
           ) : null}
-          <Act said={named ? `${w.people.rename}: ${isolate(named)}` : undefined} onPress={() => setWriting(name)}>
-            {named ? w.people.rename : w.people.nameIt}
-          </Act>
+          {named ? null : <Act onPress={() => setWriting(name)}>{w.people.nameIt}</Act>}
         </Acts>
       ) : null}
       {under}
@@ -167,7 +182,7 @@ function PersonLine({ person, problem, onOpen }: { person: PersonRow; problem: s
       name={name}
       open={{ onPress: onOpen }}
       note={
-        <View style={[LEVEL, { gap: 2, maxWidth: '100%' }]}>
+        <View style={[LEVEL, { gap: 2, maxWidth: '100%', paddingTop: APART }]}>
           <View style={[LEVEL, { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 2 }]}>
             <Word said={interpolate(w.people.role, { name })} groups={[PERSON_ROLES.map((to) => ({ words: m.projectRoles[to], note: m.projectRoleHints[to], on: to === person.role, onPress: () => role(to) }))]}>
               {m.projectRoles[person.role]}

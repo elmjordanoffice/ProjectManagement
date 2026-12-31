@@ -227,6 +227,7 @@ export function StatePanel({ f, steps, onClose }: Of) {
         <Choices label={w.title} choices={FILE_LIFECYCLES_SET.map((id) => ({ id, words: page.state[id] }))} chosen={state} onChoose={(to) => form.set({ state: to })} />
         {form.under('state')}
       </View>
+      {f.lifecycle === 'signed' && state && state !== 'signed' ? <Words as="note">{interpolate(w.unsigned, { state: page.state[state] })}</Words> : null}
     </ChangePanel>
   );
 }

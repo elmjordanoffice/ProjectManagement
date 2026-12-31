@@ -49,12 +49,12 @@ export const documentsPageEn = {
     confirmed: plural({ one: 'fact confirmed', other: 'facts confirmed' }),
     settle: plural({ one: 'point to settle', other: 'points to settle' }),
   },
+  /** Under the large thing of a project that is closing: the way to the check of its archive, and to its closure pack. */
   before: {
-    title: 'Before the project is archived',
-    /** Once it is archived. */
-    done: 'Closing the project',
-    checks: 'of {total} checks in place',
-    pack: plural({ one: 'file in the closure pack', other: 'files in the closure pack' }),
+    checks: 'Checks before archiving: {met} of {total} in place',
+    /** Where what the page asks for is the only one that is open. */
+    last: 'The last of {total} checks before archiving',
+    pack: plural({ one: 'The closure pack, 1 file', other: 'The closure pack, {count} files' }),
   },
   find: { label: 'Find a file', hint: 'Find by name or by its words', short: 'Find', clear: 'Clear' },
   as: { label: 'Show as', pages: 'Pages', list: 'List' },
@@ -66,7 +66,6 @@ export const documentsPageEn = {
     any: 'Any',
     tag: 'Tag',
     by: 'Added by',
-    only: 'One person added them all and none has a tag, so there is nothing else to filter by.',
     show: plural({ one: 'Show 1 file', other: 'Show {count} files' }),
     none: 'No file is like that.',
     clear: 'Show every file',
@@ -93,7 +92,7 @@ export const documentsPageEn = {
   what: {
     contract: 'Contract', rfp: 'Request for proposal', proposal: 'Proposal', annex: 'Annex', minutes: 'Minutes', message: 'Message', answer: 'Answer', document: 'Document',
     payment_request: 'Payment request', change_request: 'Change request', report: 'Report', word_request: 'Request for word', closure_pack: 'Closure pack', plan: 'Plan',
-    deliverable: 'Deliverable', correspondence: 'Letter', approval: 'Approval', signed_copy: 'Signed copy', drawing: 'Drawing', photo: 'Photo', other: 'Other file', task_file: 'Task file', conversation_file: 'Conversation file',
+    deliverable: 'Deliverable', correspondence: 'Correspondence', approval: 'Approval', signed_copy: 'Signed copy', drawing: 'Drawing', photo: 'Photo', other: 'Other file', task_file: 'Task file', conversation_file: 'Conversation file',
   },
   /** One word for one state, on every paper: a list, a filter and a file's own page say the same. Reports and packs are given, as their own buttons say; letters and requests are sent. */
   state: { received: 'Received', draft: 'Draft', approved: 'Approved', sent: 'Sent', given: 'Given', signed: 'Signed', replaced: 'Replaced', on_task: 'On a task', in_conversation: 'In the conversation', cancelled: 'Cancelled', toSend: 'Approved, not sent yet', toGive: 'Approved, not given yet' },
@@ -156,9 +155,14 @@ export const documentsPageEn = {
     note: 'One file with every document, its versions and a list of them all. It holds what only the managers read, so keep it inside the team.',
     language: 'The list in',
     languages: { en: 'English', ar: 'Arabic', both: 'Both' },
+    languagesIn: { en: 'English', ar: 'Arabic', both: 'English and Arabic' },
+    /** The newest copy that can be downloaded, over everything else. */
+    newest: 'Ready to download',
+    newestIs: plural({ one: '1 file, with its list in {language}. Kept until {until}', other: '{count} files, with their list in {language}. Kept until {until}' }),
     earlier: 'Earlier copies',
     none: 'None yet. Each one stays here for 7 days.',
     go: 'Prepare it',
+    another: 'Prepare another',
     ready: plural({ one: '1 file, kept until {until}', other: '{count} files, kept until {until}' }),
     download: 'Download',
     downloads: 'Download the copy of {date}',

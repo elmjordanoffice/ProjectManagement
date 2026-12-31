@@ -163,21 +163,46 @@ describe('a letter that one manager asked for', () => {
 });
 
 describe('a register entry in the pack (review finding 8)', () => {
-  it('offers the confirmed entries with their flag, adds one, and takes it out again, after which approval passes', async () => {
-    const entries = await p.api('hana').closurePack.entries.query({ id: pack });
-    expect(entries.length).toBeGreaterThan(0);
-    expect(entries.every((e) => e.kind !== 'stakeholder')).toBe(true);
-    const lesson = entries.find((e) => e.flagged)!;
+  const offered = () => p.api('hana').closurePack.entries.query({ id: pack });
+  const TITLE = 'The clinics’ tablets may not hold the next version of the browser';
+  let risk: string;
+
+  it('offers what is still open and nothing else: no lesson, no decision, and no risk that is closed', async () => {
+    const kinds = (await p.owner.query("select distinct kind::text as kind from register_entry where project_id = $1 and state = 'confirmed'", [p.qlr.project])).rows.map((r) => r.kind as string);
+    expect(kinds).toContain('lesson');
+    expect((await offered()).map((e) => e.kind)).not.toContain('lesson');
+    risk = (
+      await p.api('hana').registers.create.mutate({
+        projectId: p.qlr.project,
+        kind: 'risk',
+        entry: { title: TITLE, description: null, ownerPersonId: null, namedPersonIds: [], reviewOn: null, sharing: 'internal' },
+        fields: { likelihood: 2, impact: 3, cause: null, effect: null, response: null, earlySign: null },
+      })
+    ).id;
+    expect(await offered()).toEqual([{ id: risk, title: TITLE, kind: 'risk', flagged: true }]);
+    await p.owner.query("update register_entry set status = 'closed' where id = $1", [risk]);
+    try {
+      expect(await offered()).toEqual([]);
+      const { version } = await managerView();
+      const add = (entryId: string) => p.api('hana').closurePack.includeEntry.mutate({ id: pack, version, entryId }).catch((e: unknown) => (e as Error).message);
+      const lesson = (await p.owner.query("select id from register_entry where project_id = $1 and kind = 'lesson' and state = 'confirmed' limit 1", [p.qlr.project])).rows[0].id as string;
+      expect([await add(risk), await add(lesson)]).toEqual(['unknownEntry', 'unknownEntry']);
+    } finally {
+      await p.owner.query("update register_entry set status = 'open' where id = $1", [risk]);
+    }
+  });
+
+  it('is flagged as it is added, and taken out again, after which approval passes', async () => {
     let v = await managerView();
-    await p.api('hana').closurePack.includeEntry.mutate({ id: pack, version: v.version, entryId: lesson.id });
+    await p.api('hana').closurePack.includeEntry.mutate({ id: pack, version: v.version, entryId: risk });
     v = await managerView();
-    expect(v.flagged).toEqual([{ id: lesson.id, kind: 'entry', title: lesson.title }]);
-    expect((await p.api('hana').closurePack.entries.query({ id: pack })).some((e) => e.id === lesson.id)).toBe(false);
-    await p.api('hana').closurePack.removeLine.mutate({ id: pack, version: v.version, lineId: lesson.id });
+    expect(v.flagged).toEqual([{ id: risk, kind: 'entry', title: TITLE }]);
+    expect(await offered()).toEqual([]);
+    await p.api('hana').closurePack.removeLine.mutate({ id: pack, version: v.version, lineId: risk });
     v = await managerView();
     expect(v.counts.flags).toBe(0);
     // Taken out, the entry is offered again, and the pack holds no entry the database would refuse to share.
-    expect((await p.api('hana').closurePack.entries.query({ id: pack })).some((e) => e.id === lesson.id)).toBe(true);
+    expect((await offered()).map((e) => e.id)).toEqual([risk]);
     expect(await p.api('hana').closurePack.approve.mutate({ id: pack, version: v.version, includeOnPurpose: false })).toMatchObject({ ok: true });
     await reopen();
   });

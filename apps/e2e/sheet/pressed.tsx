@@ -40,6 +40,7 @@ const says = (how: string | null) => {
   if (how) document.documentElement.dataset.pressing = how;
   else delete document.documentElement.dataset.pressing;
 };
+const PRESSED = 'button, a, [role="button"], [role^="menuitem"], [role="checkbox"], [role="radio"], [role="option"]';
 /** How often it looks for what to press next, in milliseconds, and how often in vain before that is a fault. */
 const EVERY = 60;
 const TRIES = 100;
@@ -71,7 +72,8 @@ export function usePresses(each: readonly Wanted[]): void {
     says('yes');
     const wait = setInterval(() => {
       const { name, is } = all[next]!;
-      const at = [...document.querySelectorAll<HTMLElement>('button, a, [role="button"], [role^="menuitem"], [role="checkbox"], [role="radio"], [role="option"]')].find((el) => is(el) && !el.closest('[data-leaving], [inert]') && el.checkVisibility({ visibilityProperty: true }));
+      // In an open panel first, since that is in front: the page behind it may have a button of the same name.
+      const at = [...document.querySelectorAll('[role="dialog"]'), document].flatMap((front) => [...front.querySelectorAll<HTMLElement>(PRESSED)]).find((el) => is(el) && !el.closest('[data-leaving], [inert]') && el.checkVisibility({ visibilityProperty: true }));
       if (at && at === seen && taken(at)) {
         [next, tries, seen] = [next + 1, 0, undefined];
         if (next < all.length) return;

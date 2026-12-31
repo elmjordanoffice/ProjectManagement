@@ -111,11 +111,13 @@ export function archiveCheckLines(results: ArchiveCheckResult[], answers: Archiv
   });
 }
 
-/** The ring's figures: checks in place (answered ones included), out of those that had something to look at, and the gaps left. */
+/**
+ * The ring's figures: checks in place, out of those that had something to look at, and the gaps nobody has answered. One that
+ * was answered with a reason is neither: it doesn't hold the project back, and what it names still isn't kept.
+ */
 export function archiveCheckSummary(lines: ArchiveCheckLine[]): { met: number; total: number; gaps: number } {
-  const gaps = lines.filter((l) => l.state === 'gap').length;
-  const total = lines.filter((l) => l.state !== 'nothing').length;
-  return { met: total - gaps, total, gaps };
+  const count = (...states: ArchiveCheckLine['state'][]) => lines.filter((l) => states.includes(l.state)).length;
+  return { met: count('in_place'), total: count('in_place', 'answered', 'gap'), gaps: count('gap') };
 }
 
 /** The gaps' counts by key, as kept on the archiving event: each check that is a gap, with how many items it found. */

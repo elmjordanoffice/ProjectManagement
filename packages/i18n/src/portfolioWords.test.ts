@@ -58,11 +58,11 @@ describe('a project’s page', () => {
     ]);
   });
 
-  it('says that no risk register is there yet, and None only of a register that is', () => {
+  it('says that no risk register is there yet, and nought only of a register that is', () => {
     expect(columnCount('en', undefined)).toBe('No register yet');
     expect(columnCount('ar', undefined)).toBe('لا سجل بعد');
-    expect(columnCount('en', 0)).toBe('None');
-    expect(columnCount('ar', 0)).toBe('لا شيء');
+    expect(columnCount('en', 0)).toBe('0');
+    expect(columnCount('ar', 0)).toBe('0');
     expect(columnCount('en', 3)).toBe('3');
   });
 });

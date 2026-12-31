@@ -156,6 +156,7 @@ export function StoredPages({ pages, language }: { pages: readonly StoredPage[];
   const up = at ? Math.min(0, NEAR.over - (at.top * wide) / shape) : 0;
   return (
     <>
+      {/* Its place is measured from the left of the picture, on an Arabic page too: there `start` is the right, unless the box says its own direction. */}
       <Ground of="raised" {...domProps({ dir: 'ltr' })} style={{ height: NEAR.height, overflow: 'hidden', direction: 'ltr' }}>
         <Drawn page={first} stretch style={{ position: 'absolute', start: Math.min(0, Math.max(width - wide, off)), top: up, width: wide, height: wide / shape }} />
       </Ground>

@@ -40,6 +40,8 @@ export const DRAFTS = {
   entry: inProject,
   entryAside: inProject,
   lesson: inProject,
+  /** What may happen here, as a lesson of another project is made into a risk: by the project and the lesson. */
+  lessonRisk: inProject,
   plannedMessage: inProject,
   stakeholder: inProject,
   /** Somebody who is being added, by the side they come from where the page has said it; and what is corrected of a person or a company. */
@@ -90,6 +92,8 @@ export const DRAFTS = {
   contractTerms: inProject,
   packAnswer: inProject,
   packWords: inProject,
+  /** Why what a closure pack hands over came late. */
+  packLate: inProject,
   reportWords: inProject,
   reportFigure: inProject,
   savedReport: inProject,

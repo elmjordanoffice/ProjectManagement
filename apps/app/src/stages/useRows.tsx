@@ -3,7 +3,7 @@ import { useLanding, useLook, useTell } from '../kit';
 import type { ReadinessItem } from '@almodeer/domain';
 import { wayOf } from '../plans/readinessNext';
 import type { CheckRowProps, MarkAs } from './CheckRow';
-import { standingOf } from './compose';
+import { hasEarlier, packSays, standingOf } from './compose';
 import type { CheckOpen, Checks, Shown, StagesActs, StagesSeen } from './contract';
 import { Handover, handoverWay } from './Handover';
 
@@ -37,10 +37,11 @@ export function useRows({ seen, checks, shown, acts, opens }: ChecksOf): (item: 
     return {
       name: readinessName(locale, key),
       stands: standingOf(item),
-      why: marked ? markLine(at, { status: marked.status, on: marked.markedOn, by: marked.markedBy }, mine) : readinessReason(locale, item, canMark),
+      why: !marked && key === 'handover' && packSays(packs, status === 'ready') ? null : marked ? markLine(at, { status: marked.status, on: marked.markedOn, by: marked.markedBy }, mine) : readinessReason(locale, item, canMark),
       note: item.note,
       way,
       more: key === 'handover' && packs ? <Handover packs={packs} acts={acts} /> : null,
+      also: key === 'handover' && packs && packs !== 'unread' && hasEarlier(packs) ? { words: m.closure.card.earlier, href: '/report/stages/closure' } : null,
       marks,
       onMark: async (as, note) => {
         await acts.mark(key, as, note);

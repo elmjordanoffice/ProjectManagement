@@ -20,7 +20,7 @@ export type SoFarFacts = Pick<Start, 'w' | 'way'> & { form: Form; manager: Matte
 const ACROSS = 368;
 const PAD = 28;
 
-/** The tile beside the steps: its name, its days on their line, and what is settled. What isn't known yet is a grey bar. */
+/** The tile beside the steps: its name, its days on their line, and what is settled. What isn't set yet says so. */
 export function SoFar({ w, way, form, manager, me, held = false }: SoFarFacts & { /** Files are held over the page. */ held?: boolean }) {
   const { c, locale } = useLook();
   const { space } = useTiled();
@@ -37,7 +37,9 @@ export function SoFar({ w, way, form, manager, me, held = false }: SoFarFacts & 
             {name}
           </Words>
         ) : (
-          <Unknown said={w.unknown} wide />
+          <Words as="name" heading={2}>
+            {w.soFar}
+          </Words>
         )}
         <Days w={w} start={form.startsOn} finish={form.finishesOn} />
         <View>
@@ -101,7 +103,9 @@ function Days({ w, start, finish }: Pick<Start, 'w'> & { start: string | null; f
           {formatDate(locale, on, 'dayMonth')}
         </Words>
       ) : (
-        <Unknown said={w.unknown} />
+        <Words tone="mute" align={align}>
+          {w.unknown}
+        </Words>
       )}
       <Words as="note" tone="mute" align={align}>
         {name}
@@ -139,13 +143,7 @@ function Fact({ name, unknown, children }: { name: string; unknown: string; chil
       <Words as="note" tone="mute">
         {name}
       </Words>
-      <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 }}>{children ?? <Unknown said={unknown} />}</View>
+      <View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 32 }}>{children ?? <Words tone="mute">{unknown}</Words>}</View>
     </View>
   );
-}
-
-/** Something that isn't known yet: a bar where it will stand, and the words for whoever hears the page. */
-function Unknown({ said, wide = false }: { said: string; wide?: boolean }) {
-  const { c, scale } = useLook();
-  return <View role="img" accessible aria-label={said} style={{ width: wide ? '70%' : 92 * scale, height: 10 * scale, marginVertical: 6 * scale, borderRadius: corners.field, backgroundColor: c.fill }} />;
 }

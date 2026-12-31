@@ -70,7 +70,7 @@ export const organisationPageAr: typeof organisationPageEn = {
       milestones: 'المعالم',
     },
     also: 'وتأتي معه محاور قائمة العمل، ومدة الدورة، وتعريف الإنجاز.',
-    make: 'إعداد أول قالب',
+    make: 'من أين يأتي أول قالب',
     makeNote: 'يمكن حفظ أي مشروع تديره قالبًا من إعداداته.',
     makeOthers: 'تحفظ إدارة أي مشروع قالبًا من إعداداته، فيظهر هنا.',
     tasks: { zero: '{count} مهمة', one: 'مهمة واحدة', two: 'مهمتان', few: '{count} مهام', many: '{count} مهمة', other: '{count} مهمة' },

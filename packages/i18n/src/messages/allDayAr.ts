@@ -8,7 +8,7 @@ const plural = (p: Plural): Plural => p;
  * that marks one.
  */
 export const allDayAr = {
-  when: { late: 'فات موعده', today: 'اليوم', any: 'أي يوم' },
+  when: { late: 'فات موعده', today: 'اليوم', by: 'بحلول {date}', byDay: 'بحلول {date}', any: 'أي يوم' },
   /** The names have a line of their own. */
   lost: plural({
     one: '{names}\nتعذّر تحميله، وما يحتاج إليك فيه غير محسوب هنا.',
@@ -63,8 +63,8 @@ export const allDayAr = {
     from: 'من {from}، ويفيد {to}',
     label: 'هل يناسب هذا الدرس المشروع؟',
     fits: 'هل يناسب المشروع؟',
-    answers: { useful: 'مفيد', risk: 'تحويله إلى خطر', not_relevant: 'لا يناسب المشروع' },
-    told: { useful: 'سُجّل مفيدًا', risk: 'أصبح خطرًا مسجّلًا', not_relevant: 'لن يظهر هنا مجددًا' },
+    answers: { useful: 'حفظه', risk: 'تحويله إلى خطر', not_relevant: 'لا يناسب المشروع' },
+    told: { useful: 'حُفظ لهذا المشروع', risk: 'أصبح خطرًا مسجّلًا', not_relevant: 'لن يظهر هنا مجددًا' },
     openRisk: 'فتح الخطر',
   },
   archived: 'مطلوب من مشروع مؤرشف',

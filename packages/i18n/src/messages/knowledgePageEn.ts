@@ -11,7 +11,7 @@ export const knowledgePageEn = {
   first: 'A lesson is written in its project, when something goes wrong or at its end. It then waits here for the next project with the same client or the same risk.',
   write: 'Write the first lesson',
 
-  last: { cost: 'cost last time', saving: 'saved last time', none: 'No amount kept' },
+  last: { cost: 'cost last time', saving: 'saved last time', none: 'No amount recorded' },
   thisTime: 'This time',
   fits: {
     line: 'Fits {records}',
@@ -20,10 +20,15 @@ export const knowledgePageEn = {
   },
   give: { risk: 'Give the risk an owner', dependency: 'Give the dependency an owner' },
   makeRisk: 'Make it a risk',
-  useful: 'Useful',
+  /** What the risk is called until the manager words it: it holds for whatever a lesson says. */
+  risk: { starts: 'It could happen here too: {title}', needs: 'Say what could happen on this project',
+    /** Over the risks that are here and speak of what the lesson is about, before a new one is worded. */
+    here: plural({ one: 'A risk of this project speaks of it already', other: 'Risks of this project speak of it already' }),
+    addTo: 'Add the advice to it', addToSaid: 'Add the advice to {title}', added: 'The advice stands in that risk now', orNew: 'Or a new risk' },
+  useful: 'Keep for this project',
   notHere: 'Not for this project',
-  did: { risk: '{name} owns the risk', dependency: '{name} owns the dependency', made: 'A draft of the risk waits in Risks and issues', useful: 'Useful here', notHere: 'Not for this project' },
-  told: { useful: 'Marked useful', notHere: 'It won’t be offered to this project again' },
+  did: { risk: '{name} owns the risk', dependency: '{name} owns the dependency', made: 'A draft of the risk waits in Risks and issues', useful: 'Kept for this project', notHere: 'Not for this project' },
+  told: { useful: 'Kept for this project', notHere: 'It won’t be offered to this project again' },
   openRisk: 'Open the risk',
   read: 'Read the lesson',
   owner: {
@@ -59,6 +64,7 @@ export const knowledgePageEn = {
     asList: plural({ one: 'See it in a list', other: 'See them as a list' }),
     due: 'Due for a check',
     since: 'since {date}',
+    checkedToday: 'Checked today',
     writeTo: 'Write to {name}',
     address: 'Copy the address',
     copied: 'Copied',

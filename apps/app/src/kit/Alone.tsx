@@ -118,8 +118,9 @@ function OnGround({ head, children, beside, room = ROOM, step, foot }: AloneProp
 
 function Foot({ held, children }: { held: boolean; children: ReactNode }) {
   const ground = useGround();
-  // It is a little wider than the words, for the shadows of what passes behind it.
-  const over = { zIndex: 4, marginTop: PAD - 8, marginBottom: -PAD, marginHorizontal: -20, paddingTop: 8, paddingBottom: PAD, paddingHorizontal: 20, backgroundColor: ground };
+  const { space } = useTiled();
+  // It is as wide as its tile, for the shadows of what passes behind it, and ends in the tile's own corners.
+  const over = { zIndex: 4, marginTop: PAD - 8, marginBottom: -PAD, marginHorizontal: -PAD, paddingTop: 8, paddingBottom: PAD, paddingHorizontal: PAD, borderBottomStartRadius: space.radius, borderBottomEndRadius: space.radius, backgroundColor: ground };
   return <View style={held ? [over, web({ position: 'sticky', bottom: 0 })] : { marginTop: PAD }}>{children}</View>;
 }
 

@@ -7,6 +7,7 @@ import { CheckIcon, MinusIcon, PlusIcon } from '../../ui/icons';
 import { isWeb } from '../../ui/web';
 import { edge } from '../edge';
 import { useLook } from '../look';
+import { useFaded } from '../pictured';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import { Acts, pressedIn } from './Buttons';
@@ -31,6 +32,7 @@ const round = (here: boolean, corner: 'TopStart' | 'TopEnd' | 'BottomStart' | 'B
 export function Answers<Id extends string>({ label, answers, chosen, onAnswer, snug = false }: AnswersProps<Id>) {
   const { c, scale, focusRing, layout } = useLook();
   const settled = useContext(Settled);
+  const faded = useFaded();
   const [room, setRoom] = useState(0);
   const { widths, measure } = useWidths(answers.length);
   const tight = snug && layout === 'phone';
@@ -47,7 +49,7 @@ export function Answers<Id extends string>({ label, answers, chosen, onAnswer, s
   const lines = Array.from({ length: Math.ceil(answers.length / across) }, (_, i) => answers.slice(i * across, (i + 1) * across));
   const line = { borderColor: c.control, borderStyle: 'solid' } as const;
   return (
-    <View role="group" aria-label={label} onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={[{ borderRadius: corners.choice, overflow: 'hidden', alignSelf: 'stretch' }, edge(c.control)]}>
+    <View role="group" aria-label={label} onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={[{ borderRadius: corners.choice, overflow: 'hidden', alignSelf: 'stretch' }, edge(c.control), faded]}>
       <Gauge measure={measure} of={answers.map((a) => <Words key={a.id} weight="600" piece>{a.words}</Words>)} />
       {lines.map((parts, i) => (
         <View key={parts[0]!.id} style={[{ flexDirection: 'row' }, i ? { borderTopWidth: 1.5, ...line } : null]}>
@@ -96,6 +98,7 @@ const TICK = 8;
 export function Choices<Id extends string>({ label, choices, chosen, onChoose, across = false, whole = false }: ChoicesProps<Id>) {
   const { c, dir, lift, rtl, scale } = useLook();
   const settled = useContext(Settled);
+  const faded = useFaded();
   // Room for a day of its own: it grows with the letters, so a card goes under the other before a month breaks in two.
   const room = (least: number) => least * Math.max(1, scale);
   // What somebody wrote in the other language is a line of that language, with its stops at its own end.
@@ -109,7 +112,7 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose, a
     onChoose(choices[next]!.id);
   };
   return (
-    <View role="radiogroup" aria-label={label} {...(isWeb ? ({ onKeyDown: keys } as object) : null)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+    <View role="radiogroup" aria-label={label} {...(isWeb ? ({ onKeyDown: keys } as object) : null)} style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, faded]}>
       {choices.map(({ id, words, note, date, picture }, i) => {
         const on = id === chosen;
         return (
@@ -121,7 +124,7 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose, a
             tabIndex={i === at ? 0 : -1}
             gives
             style={({ hovered }) => [
-              { justifyContent: picture ? 'flex-start' : 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingStart: PAD, paddingEnd: PAD + TICK, minWidth: date ? room(across ? 120 : 148) : undefined, maxWidth: '100%', ...(across ? { flexGrow: 1, flexBasis: room(120) } : whole ? { flexBasis: '100%' } : null) },
+              { justifyContent: picture ? 'flex-start' : 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingStart: PAD, paddingEnd: PAD + TICK, minWidth: date ? room(across ? 120 : 148) : undefined, maxWidth: '100%', ...(across ? { flexGrow: 1, flexBasis: room(across === true ? 120 : across) } : whole ? { flexBasis: '100%' } : null) },
               on ? edge(c.ink, 2) : settled ? edge(c.hair, 1) : { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift },
               settled && !on ? null : { backgroundColor: c.raised },
             ]}

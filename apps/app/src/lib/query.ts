@@ -190,7 +190,7 @@ export function refreshKept(): void {
   void queryClient.invalidateQueries();
 }
 /** Raised when the shape of cached answers changes, so an old cache is discarded rather than misread. */
-export const CACHE_VERSION = 'phase3-ux-1';
+export const CACHE_VERSION = 'new-look-1';
 
 const leaving = new Set<() => void>();
 

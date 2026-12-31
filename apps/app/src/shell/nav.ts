@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { agileNav, PLAN_KINDS, readsTeamChannel, runsProject, type AgileNav } from '@almodeer/domain';
 import { pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { useGlobalSearchParams, usePathname } from '../lib/here';
+import { useArchiveItems } from '../archive/data';
 import { useRegisterReach } from '../registers/data';
 import { useDocuments } from '../screens/hooks';
 import { useDecisionLog } from '../money/data';
@@ -138,6 +139,10 @@ function useNavFacts(): NavFacts {
   const offers = useAgileNav();
   const agile = useMemo(() => (offers ? { backlog: offers.backlog, sprint: offers.sprint, flow: offers.flow } : null), [offers]);
   const documents = useDocuments();
+  const source = documents.data ? documents.data.some((d) => d.access === 'content') : null;
+  // Documents holds the plans, the papers sent and the files added too: who can open one of those reads them there, with no source shared.
+  const files = useArchiveItems(source === false && !runsProject(projectRole));
+  const readsFiles = files.data ? files.data.items.some((i) => i.access === 'content') : files.isError ? false : null;
   const reach = useRegisterReach();
   const decisions = useDecisionLog(projectRole === 'team' || projectRole === 'sponsor');
   const reports = useReportsReach();
@@ -147,7 +152,7 @@ function useNavFacts(): NavFacts {
   const registers = reach.data ? { ...reach.data.views, log: readsDecisions === true } : null;
   const readsChannel = readsTeamChannel({ orgRole, projectRole });
   if (runsProject(projectRole)) return { readsDocuments: true, registers, readsDecisions, readsReports, agile, readsChannel };
-  return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null, registers, readsDecisions, readsReports, agile, readsChannel };
+  return { readsDocuments: source === false ? readsFiles : source, registers, readsDecisions, readsReports, agile, readsChannel };
 }
 
 /**
