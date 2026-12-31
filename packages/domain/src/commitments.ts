@@ -455,20 +455,15 @@ export function byRisk(a: Pick<Commitment, 'reasons' | 'downstream' | 'due' | 'r
   return rank(a) - rank(b) || b.downstream - a.downstream || a.due.localeCompare(b.due) || a.row - b.row;
 }
 
-/**
- * Unfinished commitments that wait on this one, directly or further on. A piece that names one the list doesn't hold is read
- * here, in the lists, the paths and the order of late work as if it didn't: whoever reads a part of the plan is told neither
- * which piece that is nor that there is one.
- */
+/** Unfinished commitments that wait on this one, directly or further on. */
 export function downstreamOf(index: ReadonlyMap<string, Commitment>, from: string): string[] {
   const seen = new Set<string>();
   const queue = [...(index.get(from)?.waitedOnBy ?? [])];
   while (queue.length > 0) {
     const id = queue.shift()!;
-    const c = index.get(id);
-    if (!c || seen.has(id) || id === from) continue;
+    if (seen.has(id) || id === from) continue;
     seen.add(id);
-    queue.push(...c.waitedOnBy);
+    queue.push(...(index.get(id)?.waitedOnBy ?? []));
   }
   return [...seen];
 }
@@ -497,7 +492,7 @@ function pathFrom(index: ReadonlyMap<string, Commitment>, start: Commitment): st
   const steps = [start.taskId];
   let at = start;
   while (steps.length < MAX_STEPS) {
-    const options = at.waitedOnBy.flatMap((id) => (steps.includes(id) ? [] : (index.get(id) ?? [])));
+    const options = at.waitedOnBy.map((id) => index.get(id)!).filter((c) => !steps.includes(c.taskId));
     if (options.length === 0) break;
     options.sort((a, b) => Number(b.critical) - Number(a.critical) || a.slack - b.slack || a.finish.localeCompare(b.finish) || a.row - b.row);
     at = options[0]!;
@@ -510,11 +505,10 @@ function pathFrom(index: ReadonlyMap<string, Commitment>, start: Commitment): st
 export function blockedChains(list: readonly Commitment[]): Chain[] {
   const index = new Map(list.map((c) => [c.taskId, c]));
   return chainRoots(list)
-    .filter((root) => root.waitedOnBy.some((id) => index.has(id)))
+    .filter((root) => root.waitedOnBy.length > 0)
     .map((root) => {
       const steps = pathFrom(index, root);
-      const downstream = downstreamOf(index, root.taskId).length;
-      return { steps, more: Math.max(0, downstream - (steps.length - 1)), downstream };
+      return { steps, more: Math.max(0, root.downstream - (steps.length - 1)), downstream: root.downstream };
     })
     .sort((a, b) => b.downstream - a.downstream);
 }
@@ -624,7 +618,7 @@ export function whatMattersNow(list: readonly Commitment[], personId: string): W
   const waiting = new Map<string, string[]>();
   for (const c of toDo) if (c.waitingSource === 'linked') for (const p of c.waiting) if (p !== personId) waiting.set(p, [...(waiting.get(p) ?? []), c.taskId]);
   const upstream = new Set<string>();
-  for (const c of mine) for (const id of c.waitsOn) if (index.get(id)?.owners.every((o) => o.personId !== personId)) upstream.add(id);
+  for (const c of mine) for (const id of c.waitsOn) if (!index.get(id)?.owners.some((o) => o.personId === personId)) upstream.add(id);
   return {
     next: toDo[0]?.taskId ?? null,
     mine: mine.map((c) => c.taskId),

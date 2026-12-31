@@ -338,8 +338,8 @@ test('F4f: on a 390-wide phone the answer follows the handle before it is let go
   while (Number(await slider.getAttribute('aria-valuenow')) !== REVIEW_LONGER.to && x < track.x + track.width) await page.mouse.move((x += 3), y);
   expect(at).toBe(REVIEW_LONGER.from);
   await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.to));
-  // Still held: the answer is the one for the days under the finger already, worked out on the phone.
-  await expect.poll(() => answerNow(page)).toMatch(words('Go-live moves to 3 October, 33 days late instead of 26 September'));
+  // Still held: the answer has changed already, worked out on the phone.
+  await expect(answer(page)).not.toHaveText(words(drawn('Go-live stays on 26 September, 26 days late')));
   const live = await answerNow(page);
   await page.mouse.up();
   expect(await rested(page)).toBe(live);

@@ -44,7 +44,7 @@ export function ClosePanel({ page, sprint, retrospective }: { page: Work; sprint
     >
       {data ? (
         <View style={{ gap: 26 }}>
-          <Recorded count={data.count} w={w} />
+          <Recorded data={data} w={w} />
           <View>
             <Words as="name" heading={3}>
               {data.unfinished.length ? (data.next ? w.count(w.closing.open, data.unfinished.length, { sprint: w.sprint(data.next) }) : w.count(w.closing.openNoNext, data.unfinished.length)) : w.closing.all}
@@ -77,10 +77,11 @@ export function ClosePanel({ page, sprint, retrospective }: { page: Work; sprint
   );
 }
 
-/** What closing it records, as every page of the closed sprint will say it. */
-function Recorded({ count: { unit, done, total, added }, w }: { count: CloseSheetPage['count']; w: Work['w'] }) {
-  const came = w.onTheWay(unit, added);
-  return <Words>{`${w.doneOf(w.closing.counts, unit, done, total)}${came ? ` ${came}.` : ''}`}</Words>;
+function Recorded({ data, w }: { data: CloseSheetPage; w: Work['w'] }) {
+  const { done, held } = data.sheet;
+  const points = data.estimates === 'points' && done.pointsTenths !== null && held.pointsTenths !== null;
+  const size = (x: { pointsTenths: number | null; items: number }) => (points ? x.pointsTenths! / 10 : x.items);
+  return <Words>{w.doneOf(w.closing.counts, points ? 'points' : 'items', size(done), size(held))}</Words>;
 }
 
 /** An open item, where it goes, and the way to send it the other way. */

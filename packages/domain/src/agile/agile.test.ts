@@ -9,7 +9,7 @@ import { itemAcceptedBy, itemDue, itemIsCommitment } from './itemCommitments';
 import { estimateTenths, tally } from './model';
 import { againstDue, likelyAfterDue, releaseBars, releaseForecasts, releaseProgress, type ForecastItem, type ReleaseRow } from './releaseForecast';
 import { activeSprint, closeSheet, firstItemsUpTo, nextSprint, planningGuide, sprintsAhead, workingDaysToGo, type SprintRow } from './sprints';
-import { recordedTotals, sprintCount, velocity } from './velocity';
+import { velocity } from './velocity';
 
 const cal = createCalendar({ workingWeekdays: SAUDI_WEEK });
 
@@ -107,6 +107,8 @@ describe('sprints', () => {
       unfinished: [{ itemId: 'c', choice: 'next' }],
       waitingForAnswer: ['b'],
       nextSprintId: 's5',
+      done: { pointsTenths: 80, items: 2 },
+      held: { pointsTenths: 100, items: 3 },
       canClose: true,
     });
     expect(closeSheet(sprints[3]!, items, null, '2027-03-10')).toMatchObject({ unfinished: [{ itemId: 'c', choice: 'backlog' }], canClose: false });
@@ -241,57 +243,6 @@ describe('the burndown’s other cases', () => {
     const closed = { ...s, state: 'closed' as const, closedAt: '2027-02-11T15:00:00Z', closedOn: '2027-02-11' };
     expect(burndown(closed, [...planned, row('c', '2027-02-11', 14, { estimateTenths: null })], '2027-03-10', 'points', cal)).toMatchObject({ unit: 'items' });
     expect(burndown(closed, [...planned, row('c', '2027-02-11', 16, { sprintId: null, estimateTenths: null })], '2027-03-10', 'points', cal)).toMatchObject({ unit: 'points', start: 10 });
-  });
-});
-
-describe('what a sprint came to, in one count', () => {
-  const closed = { id: 'S', state: 'closed' as const, startedAt: '2027-01-31T06:00:00Z', closedAt: '2027-02-11T15:00:00Z' };
-  const row = (itemId: string, at: string, change: Partial<ItemStateRow> = {}): ItemStateRow => ({ itemId, on: at.slice(0, 10), at: `${at}:00Z`, sprintId: 'S', releaseId: null, category: 'not_started', estimateTenths: 50, ...change });
-  // Planned at 13: a at 5 and b at 8. a is done during the sprint, and b moves on as it closes.
-  const [a, b] = [row('a', '2027-01-28T09:00'), row('b', '2027-01-28T09:00', { estimateTenths: 80 })];
-  const kept = [a, b, row('a', '2027-02-03T12:00', { category: 'done' }), row('b', '2027-02-11T15:00', { sprintId: 'next', estimateTenths: 80 })];
-  const count = (...more: ItemStateRow[]) => sprintCount([...kept, ...more], closed, 'points');
-
-  it('with nothing added, is done of what was planned', () => {
-    expect(count()).toEqual({ unit: 'points', done: 5, total: 13, added: 0, planned: 13 });
-  });
-
-  it('with something added, counts it in the total, says how much came in, and keeps the plan as it was', () => {
-    const c = row('c', '2027-02-03T10:00', { estimateTenths: 20 });
-    expect(count(c)).toEqual({ unit: 'points', done: 5, total: 15, added: 2, planned: 13 });
-    expect(count(c, row('c', '2027-02-04T10:00', { estimateTenths: 20, category: 'done' }))).toMatchObject({ done: 7, total: 15, added: 2 });
-    // One that came in after the close, and one that only passed through, are in none of it.
-    expect(count(row('late', '2027-02-14T10:00'), c, row('d', '2027-02-04T10:00'), row('d', '2027-02-04T11:00', { sprintId: null }))).toEqual({ unit: 'points', done: 5, total: 15, added: 2, planned: 13 });
-  });
-
-  it('with something taken out, is of what was left in it, and one taken out and put back never came in', () => {
-    const out = row('b', '2027-02-02T10:00', { sprintId: null, estimateTenths: 80 });
-    expect(sprintCount([a, b, kept[2]!, out], closed, 'points')).toEqual({ unit: 'points', done: 5, total: 5, added: 0, planned: 13 });
-    expect(count(out, row('b', '2027-02-02T11:00', { estimateTenths: 80 }))).toEqual({ unit: 'points', done: 5, total: 13, added: 0, planned: 13 });
-  });
-
-  it('with an item estimated anew during it, counts the item at its size at the close, and nothing as added', () => {
-    expect(count(row('b', '2027-02-02T10:00', { estimateTenths: 130 }))).toEqual({ unit: 'points', done: 5, total: 18, added: 0, planned: 13 });
-    expect(count(row('a', '2027-02-02T10:00', { estimateTenths: 30 }), row('a', '2027-02-03T13:00', { estimateTenths: 30, category: 'done' }))).toEqual({ unit: 'points', done: 3, total: 11, added: 0, planned: 13 });
-  });
-
-  it('counts items where one had no estimate at the close, or the project counts items', () => {
-    expect(count(row('c', '2027-02-03T10:00', { estimateTenths: null }))).toEqual({ unit: 'items', done: 1, total: 3, added: 1, planned: 2 });
-    expect(sprintCount(kept, closed, 'items')).toEqual({ unit: 'items', done: 1, total: 2, added: 0, planned: 2 });
-    // One without an estimate at the start alone: the count is in points, and the plan has no number of them.
-    expect(count(row('b', '2027-01-29T09:00', { estimateTenths: null }), row('b', '2027-02-02T10:00', { estimateTenths: 80 }))).toEqual({ unit: 'points', done: 5, total: 13, added: 0, planned: null });
-  });
-
-  it('says of a sprint that runs what closing it now would record, and nothing of one that never started or was cancelled', () => {
-    expect(sprintCount(kept.slice(0, 3), { ...closed, state: 'active', closedAt: null }, 'points')).toEqual({ unit: 'points', done: 5, total: 13, added: 0, planned: 13 });
-    expect(sprintCount([a, b], { ...closed, state: 'planned', startedAt: null, closedAt: null }, 'points')).toBeNull();
-    expect(sprintCount(kept, { ...closed, state: 'cancelled', closedAt: null }, 'points')).toBeNull();
-  });
-
-  it('is done as the close records it, which is what the average and the forecasts go on counting', () => {
-    const more = [row('c', '2027-02-03T10:00', { estimateTenths: 20 }), row('c', '2027-02-04T10:00', { estimateTenths: 20, category: 'done' })];
-    expect(recordedTotals([...kept, ...more], closed)).toEqual({ planned: { pointsTenths: 130, items: 2 }, done: { pointsTenths: 70, items: 2 } });
-    expect(count(...more)).toMatchObject({ done: 7, planned: 13 });
   });
 });
 

@@ -66,10 +66,10 @@ export function ritualShots(): RitualShot[] {
       ready: async (p, ar) => {
         const { standup, sprint } = sprintPageWords(localeOf(ar), DAY);
         await whole(p, sprint({ number: 4, name: null }));
-        // How many answers have come, and a row of each who can tell him in person, with the one way to write it down.
+        // How many answers have come, and an item of each who told him in person.
         await expect(p.getByRole('main').getByRole('heading', { level: 2 }).first()).toBeVisible();
         const others = p.getByRole('main').getByRole('list', { name: standup.others });
-        await expect(others.getByRole('listitem').first().getByRole('button')).toBeVisible();
+        await expect(others.getByRole('heading', { level: 3 }).first()).toBeVisible();
       },
     },
     {

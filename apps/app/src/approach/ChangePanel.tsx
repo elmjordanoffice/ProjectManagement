@@ -12,7 +12,7 @@ import {
   milestonesStayText,
   pluralise,
   settingsPageWords,
-  sprintsEndedTexts,
+  sprintEndedText,
   sprintsAddedText,
   stayInBacklogText,
   type ChangeForWords,
@@ -171,7 +171,7 @@ function Preview({ preview }: { preview: ConversionPreview }) {
   // A year of sprints is said by its first day and its last: which of them a phase takes stands with the phase.
   const sprints = laid.length > FEW ? pluralise(locale, settingsPageWords(locale).way.laidOut, laid.length, { dates: formatDateSpan(locale, laid[0]!.startsOn, laid.at(-1)!.endsOn) }) : sprintsAddedText(locale, laid, preview.from === 'flow');
   const around = [sprints, stayInBacklogText(locale, preview.stayInBacklog), milestonesStayText(locale, preview.milestonesStay)];
-  const ends = sprintsEndedTexts(locale, preview.sprintsEnded);
+  const ends = preview.sprintsEnded.map((s) => sprintEndedText(locale, s));
   const said = (lines: readonly (string | null)[]) => lines.filter((line) => line !== null).map((line) => <Words key={line}>{line}</Words>);
   return (
     <View style={{ gap: 20 }} testID="convert-preview">

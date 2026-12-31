@@ -31,7 +31,7 @@ export function mineDayWords(locale: Locale, today: string) {
   const m = locale === 'ar' ? ar : en;
   const w = m.mineDay;
   const { date } = dayWords(locale, today);
-  const { due, dueLine, late } = chainWords(locale, today);
+  const { due, dueLine, workLate, stands } = chainWords(locale, today);
   /** Pieces of work inside a sentence, set apart from its own words. */
   const pieces = (of: readonly string[]) => piecesText(locale, of);
   const plural = (forms: Plural, n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
@@ -44,7 +44,7 @@ export function mineDayWords(locale: Locale, today: string) {
     date,
     levels: m.confidence,
     /** How late a piece is, a task or a milestone each in its own words. */
-    late,
+    late: (days: number, milestone: boolean) => (milestone ? stands(days).words : workLate(days)),
     /** "Due 18 March", both dates while the contract holds two. */
     dueOn: (on: string, or: string | null) => dueLine(due(on, or)),
     allDone: (n: number) => plural(w.lead.allDone, n, { count: secondCount(locale, n, 'feminine') }),

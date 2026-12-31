@@ -209,24 +209,20 @@ function Phase({ group, page, shape, faces, first }: { group: Group; page: Tasks
       </View>
     </View>
   ) : (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 4 }}>
-      <Target {...press} style={{ flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 6 }}>
-        {({ hovered }) => (
-          <>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              {caret}
-              <View style={{ flex: 1, minWidth: 0 }}>{title(hovered)}</View>
-              <Words as="note" tone="mute" piece>
-                {w.schedule.phase(group.done, group.all.length)}
-              </Words>
-            </View>
-            <View style={{ paddingStart: 20, paddingTop: 4, paddingBottom: 5 }}>{stones}</View>
-          </>
-        )}
-      </Target>
-      {/* A phone's own button asks for the phase. A wide window whose text is large draws this list too, and keeps what its table offers. */}
-      {page.phone ? null : plus}
-    </View>
+    <Target {...press} style={{ minHeight: 44, paddingVertical: 6 }}>
+      {({ hovered }) => (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {caret}
+            <View style={{ flex: 1, minWidth: 0 }}>{title(hovered)}</View>
+            <Words as="note" tone="mute" piece>
+              {w.schedule.phase(group.done, group.all.length)}
+            </Words>
+          </View>
+          <View style={{ paddingStart: 20, paddingTop: 4, paddingBottom: 5 }}>{stones}</View>
+        </>
+      )}
+    </Target>
   );
   return (
     <View role={shape ? 'rowgroup' : 'group'} aria-label={name} style={shape ? { borderTopWidth: first ? 0 : 1, borderColor: c.hair } : { marginTop: 10, borderBottomWidth: folded ? 1 : 0, borderColor: c.hair }}>

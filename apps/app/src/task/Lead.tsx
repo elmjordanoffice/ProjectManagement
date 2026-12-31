@@ -28,18 +28,9 @@ export function PersonRow() {
   const [first] = owners;
   const late = task.late && c ? pastDates(today, c.otherDue ? [c.due, c.otherDue] : [c.due], w.schedule, task.milestone) : null;
   // What was said of a day to come no longer matters once it is delivered.
-  const said =
-    task.delivered || lead === 'lands'
-      ? []
-      : owners.flatMap((o) => {
-          const words = sayingOf(o, today, w);
-          return words === null ? [] : [{ id: o.id, words: owners.length > 1 ? `${w.record(o.name)}: ${words}` : words }];
-        });
+  const said = task.delivered ? [] : owners.map((o) => ({ o, words: sayingOf(o, today, w) })).filter((x) => x.words !== null);
   const large = scale >= LARGE;
-  const press = owners.length ? w.fill(canEdit ? w.who.change : w.who.see, { names }) : w.who.nobody;
-  // What stands under the names in the same button is read after them, as sentences of its own.
-  const under = [...said.map(({ words }) => words), ...(large && late ? [late] : [])];
-  const heard = heardAs([press, ...under].join('. '), under.length ? `${press}.` : press);
+  const heard = heardAs(owners.length ? w.fill(canEdit ? w.who.change : w.who.see, { names }) : w.who.nobody);
   const end = late ? (
     <Words weight="600" tone="lateInk" align={large ? undefined : 'end'}>
       {late}
@@ -59,11 +50,13 @@ export function PersonRow() {
                 </Words>
                 {owners.length || canEdit ? <Icon icon={CaretDownIcon} weight="bold" size={12} color={colour.mute} /> : null}
               </View>
-              {said.map(({ id, words }) => (
-                <Words key={id} as="note" tone="mute">
-                  {words}
-                </Words>
-              ))}
+              {lead === 'lands'
+                ? null
+                : said.map(({ o, words }) => (
+                    <Words key={o.id} as="note" tone="mute">
+                      {owners.length > 1 ? `${w.record(o.name)}: ${words}` : words}
+                    </Words>
+                  ))}
               {large ? end : null}
             </View>
           </>

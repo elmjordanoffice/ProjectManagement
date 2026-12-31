@@ -99,7 +99,7 @@ export function dayOf(w: WaitWords, { piece, stands }: Pick<Wait, 'piece' | 'sta
   if (piece.delivered) return [{ words: w.delivered(piece.delivered) }];
   const comma: Bit = { words: w.comma, tone: 'mute' };
   const said = piece.expected;
-  if (stands === 'late') return [{ words: w.late(piece.lateBy, piece.milestone), tone: 'late', strong: true }, ...(said ? [comma, { words: w.expected(said) }] : [])];
+  if (stands === 'late') return [{ words: w.late(piece.lateBy), tone: 'late', strong: true }, ...(said ? [comma, { words: w.expected(said) }] : [])];
   if (piece.owesNoDay) return [];
   const due: Bit = { words: w.due(piece.due, piece.otherDue), tone: 'mute' };
   if (stands !== 'miss' && stands !== 'moved') return [due];

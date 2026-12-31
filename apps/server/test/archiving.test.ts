@@ -37,8 +37,7 @@ describe('the archive check', () => {
     expect(code(await p.api('hana').archive.dismissCheck.mutate({ projectId: P(), check: 'signed_copy_missing', reason: '' }).catch((e) => e))).toBe('BAD_REQUEST');
     await p.api('hana').archive.dismissCheck.mutate({ projectId: P(), check: 'signed_copy_missing', reason: 'Qamar is sending the paper copy.' });
     check = await p.api('hana').archive.check.query({ projectId: P() });
-    // The reason answers the gap, and the copy still isn't kept.
-    expect(check.summary).toEqual({ met: 9, total: 10, gaps: 0 });
+    expect(check.summary).toEqual({ met: 10, total: 10, gaps: 0 });
     await p.owner.query("delete from gap_check_answer where project_id = $1 and subject_key = 'archive'", [P()]);
     const res = await p.addFile('hana', 'archive/qlr-cr2-signed-scan.pdf', 'CR-2 signed.pdf', { signedCopyOf: p.qlr.outgoing.cr2, description: 'CR-2, Add a results history screen, signed by both parties.' });
     expect(res.status).toBe(201);

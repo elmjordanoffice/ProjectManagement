@@ -8,7 +8,6 @@ import {
   burndownListRows,
   burndownTextEquivalent,
   burndownTitle,
-  onTheWayText,
   countedInItemsText,
   countPhrase,
   doneOfText,
@@ -93,17 +92,6 @@ describe('the burndown on 10 March 2027', () => {
   it('says what was added after the start, and the whole chart in words', () => {
     expect(both((l) => burndownAddedLabel(l, 2, '2027-03-03'))).toEqual(['+2 added 3 Mar', '+2 بعد البدء · 3 مارس']);
     expect(plain(burndownTextEquivalent('en', SPRINT4, '2027-03-10'))).toBe('Sprint 4: started with 19 points; 2 points added on 3 March 2027; 9 points left on 10 March 2027; 2 working days to go.');
-  });
-
-  it('says once, beside the count, what came in on the way, with its verb in Arabic, and nothing when nothing did', () => {
-    expect([1, 2, 4, 11].map((n) => both((l) => onTheWayText(l, 'points', n) ?? ''))).toEqual([
-      ['1 point was added on the way', 'أُضيفت نقطة واحدة في أثناء الدورة'],
-      ['2 points were added on the way', 'أُضيفت نقطتان في أثناء الدورة'],
-      ['4 points were added on the way', 'أُضيفت 4 نقاط في أثناء الدورة'],
-      ['11 points were added on the way', 'أُضيفت 11 نقطة في أثناء الدورة'],
-    ]);
-    expect([1, 2, 4, 11].map((n) => onTheWayText('ar', 'items', n))).toEqual(['أُضيف بند واحد في أثناء الدورة', 'أُضيف بندان في أثناء الدورة', 'أُضيفت 4 بنود في أثناء الدورة', 'أُضيف 11 بندًا في أثناء الدورة']);
-    expect(onTheWayText('en', 'points', 0)).toBeNull();
   });
 
   it('words its last day, nothing left, past its last day and closed, and counts items when it must', () => {

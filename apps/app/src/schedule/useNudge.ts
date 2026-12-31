@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { changeOf, stepped, type Pull, type PulledOn, type Shifted } from './pull';
+import type { Calendar } from '@almodeer/schedule';
+import type { PlanSnapshot } from '../plan/data';
+import { changeOf, stepped, type Pull, type Shifted } from './pull';
 
 /** Presses that come one after the other are one change, saved once they have rested this long, and said a little before. */
 const RESTS = 600;
 const SAYS = 500;
 
 export interface NudgeOf {
-  on: PulledOn;
+  snapshot: PlanSnapshot;
+  calendar: Calendar;
   onPull: (pull: Pull | null) => void;
   onDrop: (pull: Shifted) => void;
   /** Its days, for someone who can't see them move. */
@@ -39,14 +42,13 @@ export function useNudge(of: NudgeOf): { nudge: (id: string, kind: Shifted['kind
         const was = going.current?.pull;
         const same = was?.id === id && was.kind === kind;
         if (was && !same) save();
-        const { on, onPull, onRest } = now.current;
-        const next = stepped(on, id, kind, same ? was.days : 0, by);
-        if (!next) return;
-        const pull: Shifted = { ...next, keys: true };
+        const { snapshot, calendar, onPull, onRest } = now.current;
+        const pull = stepped(snapshot, calendar, id, kind, same ? was.days : 0, by);
+        if (!pull) return;
         end();
         // Brought back to where it was, there is nothing to save.
-        if (!changeOf(on, pull)) return onPull(null);
-        onPull(pull);
+        if (!changeOf(snapshot, calendar, pull)) return onPull(null);
+        onPull({ ...pull, keys: true });
         going.current = { pull, waits: [setTimeout(() => onRest(pull), SAYS), setTimeout(save, RESTS)] };
       },
       giveUp: () => {

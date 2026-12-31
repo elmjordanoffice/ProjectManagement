@@ -1,14 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import type { TileSize } from '@almodeer/tokens';
 import type { Finish } from '@almodeer/domain';
-import { acceptedOn, clauseLabel, finishedText, noteMeta, projectStatusWord } from '@almodeer/i18n';
+import { acceptedOn, clauseLabel, finishedText, noteMeta, projectStatusWord, updatedLine } from '@almodeer/i18n';
 import { Stone } from '../../drawings';
 import { Second, Third, Tile, TileActs, useLook, Words, type Headline } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import type { SponsorHome } from '../../status/data';
-import { workingSaid } from '../../status/words';
 import { useSession } from '../../state/session';
 import { useDayPage } from '../day';
 import { spoken } from '../says';
@@ -38,19 +36,15 @@ interface OfHome {
   size: TileSize;
 }
 
-/**
- * How the project stands and why, with the project manager's own words beside it. `leads`: how it stands is what the page
- * itself says. The organisation's leaders aren't given the reasons, so it says who reads them, and `ask` is the way to them.
- */
-export function StatusTile({ home, leads, preview = false, size, ask }: OfHome & { leads: boolean; ask?: ReactNode }) {
+/** How the project stands and why, with the project manager's own words beside it. `leads`: how it stands is what the page itself says. */
+export function StatusTile({ home, leads, preview = false, size }: OfHome & { leads: boolean }) {
   const { locale } = useLook();
   const say = useSponsorWords();
   const says = useStanding(home);
-  const { note, reader, reasons, shown } = home.status;
-  const untold = reader === 'leader' && (shown === 'at_risk' || shown === 'off_track');
+  const { updated, timeZone, note, reasons, shown } = home.status;
   const why = reasonsOf(locale, home.status, say).slice(0, REASONS);
   return (
-    <Tile size={size} name={!leads ? say.status.title : !shown ? say.know.whyNone : reasons.length || untold ? say.why(projectStatusWord(locale, shown)) : say.status.title}>
+    <Tile size={size} name={!leads ? say.status.title : !shown ? say.know.whyNone : reasons.length ? say.why(projectStatusWord(locale, shown)) : say.status.title}>
       {leads ? null : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 }}>
           {says.stone ? <Stone state={says.stone} size={1.25} /> : null}
@@ -71,11 +65,13 @@ export function StatusTile({ home, leads, preview = false, size, ask }: OfHome &
           </Words>
         ))}
         {why.length ? null : (
-          <Words tone={leads ? 'ink' : 'mute'}>{untold ? say.know.theirs : say.know.nothing}</Words>
+          <Words as="note" tone="mute">
+            {updatedLine(locale, updated.at, timeZone, updated.on)}
+          </Words>
         )}
       </View>
       {note ? <TheNote note={note} /> : null}
-      <Behind status={home.status} preview={preview} ask={untold ? ask : null} />
+      <Behind preview={preview} />
     </Tile>
   );
 }
@@ -96,15 +92,13 @@ export function EndedTile({ home, preview = false, size, of }: OfHome & { of: No
         </Words>
       ) : null}
       {note ? <TheNote note={note} /> : null}
-      <Behind status={home.status} preview={preview} />
+      <Behind preview={preview} />
     </Tile>
   );
 }
 
-/** How it is known, and the last report the sponsor was sent. Who can say more comes before both. */
-function Behind({ status, preview, ask }: { status: SponsorHome['status']; preview: boolean; ask?: ReactNode }) {
-  const { locale } = useLook();
-  const How = ask ? Third : Second;
+/** How it is known, and the last report the sponsor was sent. */
+function Behind({ preview }: { preview: boolean }) {
   const { go, open, projectId } = useDayPage();
   const say = useSponsorWords();
   // The managers read other reports than the sponsor does, so theirs isn't offered in the preview.
@@ -112,8 +106,7 @@ function Behind({ status, preview, ask }: { status: SponsorHome['status']; previ
   const latest = reports.data?.reports[0];
   return (
     <TileActs>
-      {ask}
-      <How onPress={() => open('know')}>{workingSaid(locale, status)}</How>
+      <Second onPress={() => open('know')}>{say.status.how}</Second>
       {latest ? <Third {...go({ href: `/report/reports/${latest.id}` })}>{say.status.report}</Third> : null}
     </TileActs>
   );

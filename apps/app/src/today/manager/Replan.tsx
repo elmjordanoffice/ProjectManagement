@@ -6,7 +6,7 @@ import { useMovingWorkList } from '../../drawings';
 import { Done, ListPanel, Loading, MoveBars, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, Words } from '../../kit';
 import { GoLiveAct } from '../../plan/GoLiveAct';
 import { useGoLiveWaits } from '../../plan/goLiveWaits';
-import { moveGroups } from '../../plan/moveGroups';
+import { useMoveGroups } from '../../plan/moveGroups';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { sprintLabel } from '../../sprints/words';
 import { useDayPage, useSays, type DayPage } from '../day';
@@ -107,11 +107,10 @@ export function MovesPanel() {
 }
 
 function MovesList({ moves, preview }: { moves: Moves; preview: MovePreview }) {
-  const { m } = useLook();
   const { go, over, openTask, shut, say } = useDayPage();
   const { keyDate } = preview;
   const { groups, ...list } = useMovingWorkList(moves.list);
-  const more = moveGroups(m, preview, openTask, say.date);
+  const more = useMoveGroups(preview, openTask, say.date);
   const back = keyDate && keyDate.after > keyDate.deadline ? <Second {...go({ href: PAGE_HREF.whatIf })}>{say.bringsBack(keyDate.deadline, false)}</Second> : undefined;
   return <ListPanel {...list} groups={[...groups, ...more]} open={over === 'moves'} onClose={shut} foot={back} />;
 }

@@ -17,10 +17,6 @@ describe('how it stands, for someone who only follows the project', () => {
   it('says the status they were given, though no milestone was given with it', () => {
     expect([read({}), read({ forecast: null }), read({ shown: 'at_risk' }), read({ shown: null, noStatus: 'no_schedule' }), read({ shown: null, noStatus: 'unlinked' })]).toEqual(['track', 'track', 'trouble', 'began', 'none']);
   });
-  it('says the day it went live, and the day its status was set only while that is all there is', () => {
-    const live = (on?: string) => statusSaid(stoodOf(status({ shown: 'finished', since: '2027-08-27' }), on), null);
-    expect([live('2027-08-25'), live()]).toEqual([{ kind: 'live', on: '2027-08-25' }, { kind: 'live', on: '2027-08-27' }]);
-  });
 });
 
 describe('what is asked of the sponsor', () => {

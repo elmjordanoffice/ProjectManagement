@@ -5,7 +5,7 @@
  * (docs/prd.md section 3); an owner's word is the owner's and the project manager's.
  */
 import type { StoneState } from '@almodeer/charts';
-import { calendarDaysBetween, causeGroupOf, datedReasons, downstreamOf, holdingUp, lateOrder, promisesOf, shouldHaveStarted, type CauseGroup, type Confidence, type Delivered, type PartyKind, type RiskReason } from '@almodeer/domain';
+import { calendarDaysBetween, causeGroupOf, datedReasons, holdingUp, lateOrder, promisesOf, shouldHaveStarted, type CauseGroup, type Confidence, type Delivered, type PartyKind, type RiskReason } from '@almodeer/domain';
 import { interpolate as fill, type Awaited, type CommitmentPageWords, type DeliveredHere } from '@almodeer/i18n';
 import type { Day, Person } from '../../kit/hand';
 import type { PlanTask } from '../../plan/data';
@@ -130,7 +130,6 @@ export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { ma
   const waitsWith = (id: string, d: Delivered | null | undefined) => (d ? { ...d, party: partyName.get(owedTo.get(id) ?? '') ?? null } : null);
   const told = new Map(data.told.map((d) => [d.taskId, d.expectedOn]));
   const outside = new Map(data.parties.filter((p) => p.kind !== 'internal').map((p) => [p.id, p.name]));
-  const index = new Map(data.commitments.map((c) => [c.taskId, c]));
   const all = data.commitments.map((c): Piece => {
     const t = task.get(c.taskId);
     const read = dated ? { ...c, reasons: datedReasons(c.reasons) } : c;
@@ -161,7 +160,7 @@ export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { ma
       underway,
       reason: c.kept || c.overdue ? null : (reasons[0] ?? null),
       plannedAfter: !c.kept && !c.overdue && read.reasons.includes('lands_late') ? c.lateBy : 0,
-      downstream: downstreamOf(index, c.taskId).length,
+      downstream: c.downstream,
       before: c.waitsOn,
       owedTo: c.owedToPartyId,
       owedToName: outside.get(c.owedToPartyId ?? '') ?? null,
@@ -265,7 +264,7 @@ const endOf = (c: Piece): { on: Day; planned: boolean } | null => (c.lands ? { o
 /** How far past its date a piece lands that isn't late yet: "42 days late". Null while it keeps it, and where it is late already, which is said as that. */
 export function landsLate(w: CommitmentPageWords, c: Piece): string | null {
   const end = c.state === 'open' || c.state === 'risk' ? endOf(c) : null;
-  return end && !c.delivered && !c.owesNoDay ? w.pastDate(end.on, c) : null;
+  return end && !c.delivered && !c.owesNoDay ? w.pastDate(end.on, c.due, c.otherDue) : null;
 }
 
 /** Where a piece ends, with how far past its date that is: "lands 30 May, 42 days late". What the day rests on is said once, beside the whole. */
@@ -298,7 +297,7 @@ export function standing(w: CommitmentPageWords, c: Piece, { brief = false, tied
   if (c.group === 'kept') return [mute(c.doneOn ? fill(w.kept, { date: w.day(c.doneOn) }) : w.keptAlone)];
   if (c.delivered) return [{ words: w.delivered(c.delivered) }];
   if (c.state === 'late') {
-    const late: Bit = { words: w.lateBy(c.lateBy, c.milestone), tone: 'late', strong: true };
+    const late: Bit = { words: w.lateBy(c.lateBy), tone: 'late', strong: true };
     return c.group === 'behind' && c.waitsFor.length > 0 ? [late, mute(comma(w) + fill(w.waitsOn, { what: w.awaited(c.waitsFor.slice(0, brief ? 1 : 2)) }))] : [late];
   }
   const ends = landing(w, c);
@@ -315,7 +314,7 @@ export function listState(w: CommitmentPageWords, c: Piece): { first: Bit; under
   if (c.state === 'late') {
     const waits = c.group === 'behind' && c.waitsFor.length > 0 ? startOf(fill(w.waitsOn, { what: w.awaited(c.waitsFor.slice(0, 1)) })) : null;
     const under = [waits, c.expected ? fill(w.land.expected, { date: w.day(c.expected) }) : null, c.percent > 0 ? w.percentDone(c.percent) : null, c.word?.note ? w.quoted(c.word.note) : null];
-    return { first: { words: w.lateBy(c.lateBy, c.milestone), tone: 'late', strong: true }, under: under.flatMap((line) => (line ? [[mute(line)]] : [])) };
+    return { first: { words: w.lateBy(c.lateBy), tone: 'late', strong: true }, under: under.flatMap((line) => (line ? [[mute(line)]] : [])) };
   }
   if (c.state === 'risk') {
     // Where its owner's word is the reason, what they wrote with it says the most.

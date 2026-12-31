@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { commitmentPageWords } from './commitmentPageWords';
-import { dayWords } from './dayWords';
 
 const TODAY = '2027-03-10';
 const en = commitmentPageWords('en', TODAY);
@@ -18,13 +17,9 @@ describe('the words of the Commitments page', () => {
     expect(ar.counted({ open: 2, late: 0, risk: 0 })).toBe('التزامان مفتوحان، غير متأخرين');
   });
 
-  it('says how late a piece is as Today does, a task in the feminine and a milestone in the masculine, with one and two as words', () => {
-    expect([1, 2, 3, 11, 100].map((n) => ar.lateBy(n, true))).toEqual(['متأخر يومًا واحدًا', 'متأخر يومين', 'متأخر 3 أيام', 'متأخر 11 يومًا', 'متأخر 100 يوم']);
-    expect([1, 2, 3, 11, 100].map((n) => ar.lateBy(n, false))).toEqual(['متأخرة يومًا واحدًا', 'متأخرة يومين', 'متأخرة 3 أيام', 'متأخرة 11 يومًا', 'متأخرة 100 يوم']);
-    for (const milestone of [true, false]) {
-      expect(en.lateBy(1, milestone)).toBe('1 day late');
-      expect([2, 28].map((n) => ar.lateBy(n, milestone))).toEqual([2, 28].map((n) => dayWords('ar', '2027-03-10').late(n, milestone)));
-    }
+  it('says a commitment is late in the masculine, with one and two as words', () => {
+    expect([1, 2, 3, 11, 100].map(ar.lateBy)).toEqual(['متأخر يومًا واحدًا', 'متأخر يومين', 'متأخر 3 أيام', 'متأخر 11 يومًا', 'متأخر 100 يوم']);
+    expect(en.lateBy(1)).toBe('1 day late');
   });
 
   it('gives both days while the contract gives two', () => {

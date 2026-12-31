@@ -8,7 +8,7 @@ import { Face } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
 import { CheckIcon } from '../../ui/icons';
 import { domProps, isWeb } from '../../ui/web';
-import { FaceRow } from '../FaceRow';
+import { useGround } from '../Ground';
 import { useLook } from '../look';
 import { Act, Acts, Done } from '../parts/Buttons';
 import { Facts } from '../parts/Rows';
@@ -208,7 +208,13 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
   );
 }
 
+const OVER = 5;
+
 function Behind({ people = [], more, words }: NonNullable<LeadFootProps['behind']>) {
+  const { c, letters } = useLook();
+  const ground = useGround();
+  // The line of the tile's own colour that keeps two faces apart where one stands over the other.
+  const apart = { borderRadius: 20, boxShadow: `0px 0px 0px 2px ${ground}` } as const;
   if (!people.length && !more && typeof words === 'string')
     return (
       <Words tone="mute" balance>
@@ -217,7 +223,20 @@ function Behind({ people = [], more, words }: NonNullable<LeadFootProps['behind'
     );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <FaceRow people={people.map((who, i) => ({ id: `${who.name}-${i}`, ...who }))} more={more} />
+      <View aria-hidden style={{ flexDirection: 'row' }}>
+        {people.map((who, i) => (
+          <View key={`${who.name}-${i}`} style={[apart, i ? { marginStart: -OVER } : null]}>
+            <Face {...who} size="close" />
+          </View>
+        ))}
+        {more ? (
+          <View style={[apart, people.length ? { marginStart: -OVER } : null, { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: c.faceUs }]}>
+            <Words hidden as="small" weight="600" grows={1} style={{ color: c.onFaceUs, fontFamily: letters('small', { weight: '600', script: 'en' }).fontFamily, fontSize: 13, lineHeight: 16, writingDirection: 'ltr' }}>
+              {`+${more}`}
+            </Words>
+          </View>
+        ) : null}
+      </View>
       {typeof words === 'string' ? (
         <Words as="note" tone="mute" balance style={{ flex: 1 }}>
           {words}

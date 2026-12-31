@@ -58,8 +58,8 @@ export function useDuties(read: Pick<TeamRead, 'parties' | 'today'>): { of: Duti
         const by = near.get(key);
         // One that no milestone is linked to yet is owed when the milestone it is suggested to hang on is, as Scope and quality says.
         const c = due.get(taskId ?? by?.taskId ?? '');
-        if (c) return { on: c.due, or: c.otherDue, lateBy: c.overdue ? c.lateBy : 0, milestone: c.milestone };
-        return by?.due ? { on: by.due, or: by.or, lateBy: 0, milestone: true } : null;
+        if (c) return { on: c.due, or: c.otherDue, lateBy: c.overdue ? c.lateBy : 0 };
+        return by?.due ? { on: by.due, or: by.or, lateBy: 0 } : null;
       },
     };
   }, [letters.data, deliverables.data, gaps.data, owed.data, owed.isLoading, manages, edits, parties]);

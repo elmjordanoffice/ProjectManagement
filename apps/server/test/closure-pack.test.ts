@@ -116,7 +116,7 @@ describe('the document, from records (gate item 3)', () => {
 
   it('says why Go-live was late in a manager’s words, keeps them when the pack is composed again, and takes them out with none', async () => {
     const goLive = async () => (await managerView()).sheet.milestones[0]!;
-    const say = async (who: 'hana' | 'yousef', milestoneId: string, why: string) => p.api(who).closurePack.sayWhyLate.mutate({ id: pack, version: (await managerView()).version, late: [{ milestoneId, why }] }).catch((e: unknown) => e);
+    const say = async (who: 'hana' | 'yousef', milestoneId: string, why: string) => p.api(who).closurePack.sayWhyLate.mutate({ id: pack, version: (await managerView()).version, reasons: [{ milestoneId, why }] }).catch((e: unknown) => e);
     const { id } = await goLive();
     await say('hana', id, '  The hosting approval came on 14 October.  ');
     expect((await goLive()).lateWhy).toBe('The hosting approval came on 14 October.');

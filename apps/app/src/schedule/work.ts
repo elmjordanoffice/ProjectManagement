@@ -2,7 +2,6 @@
  * The Schedule's rows from the plan's snapshot: what each piece of work is to the drawing, how many a filter leaves,
  * and what a row says of itself. Apart from React, so that it can be tested. How a row stands is `rowState`'s to say.
  */
-import { replaceEqualDeep } from '@tanstack/react-query';
 import { calendarDaysBetween } from '@almodeer/domain';
 import type { GanttReading, GanttWork, KeyMark } from '@almodeer/charts';
 import type { SayPart, ScheduleWords } from '@almodeer/i18n';
@@ -25,10 +24,6 @@ export function daysFromToday(task: Pick<PlanTask, 'status' | 'milestone' | 'sta
   const start = task.percentComplete > 0 ? today : calendar.addWorkdays(expected, 1 - task.duration);
   return [start < today ? (today < expected ? today : expected) : start, expected];
 }
-
-/** The days it has by the plan, or if everything unfinished starts today. */
-export const shownDays = (task: Parameters<typeof daysFromToday>[0], reading: GanttReading, today: string, calendar: Pick<Calendar, 'addWorkdays'>): readonly [start: string, finish: string] =>
-  (reading === 'today' ? daysFromToday(task, today, calendar) : null) ?? [task.start, task.finish];
 
 /** The day a piece of work ended, as far as the project holds it. */
 export const endedOn = (task: Pick<PlanTask, 'status' | 'doneOn' | 'actualFinishOn'>): string | null => (task.status === 'done' ? (task.doneOn ?? task.actualFinishOn) : null);
@@ -154,9 +149,6 @@ export function rowsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'people' | 'partie
     }),
   );
 }
-
-/** The rows after a change. One that says what it said before is the same row still, so that only those that changed are drawn again. */
-export const keptRows = <Row extends object>(was: ReadonlyMap<string, Row>, now: ReadonlyMap<string, Row>): Map<string, Row> => new Map([...now].map(([id, row]) => [id, replaceEqualDeep(was.get(id), row) as Row]));
 
 /** Rows the plan can't keep as they are written, each with why (`Issue`). */
 export type Conflict = 'link' | 'cycle' | 'summaryLink' | 'summaryRule';

@@ -4,7 +4,7 @@
  * A count that can be nought has a sentence of its own. Names written in English keep their own
  * direction in an Arabic line, and no line guesses anyone's gender.
  */
-import { amountPhrase, countPhrase, onTheWayText, releaseNameOf, workPhrase, type ApproachWord, type ReleaseForWords } from './agileWords';
+import { amountPhrase, countPhrase, releaseNameOf, workPhrase, type ApproachWord, type ReleaseForWords } from './agileWords';
 import { formatDate, formatDateSpan, formatNumber, FSI, interpolate, isolate, PDI, pluralise, type Locale, type Plural } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -193,18 +193,10 @@ export function stayInBacklogText(locale: Locale, n: number): string | null {
   return n === 0 ? null : pluralise(locale, words(locale).convert.stayInBacklog, n);
 }
 
-/** The sprints a conversion ends: the active one closes today, and the planned ones end before they start, those that follow each other in one line. */
-export function sprintsEndedTexts(locale: Locale, sprints: readonly { number: number; becomes: 'closed' | 'cancelled' }[]): string[] {
+/** A sprint the conversion ends: the active one closes today, a planned one ends before it starts. */
+export function sprintEndedText(locale: Locale, s: { number: number; becomes: 'closed' | 'cancelled' }): string {
   const w = words(locale).convert;
-  const runs: { becomes: 'closed' | 'cancelled'; from: number; to: number }[] = [];
-  for (const { number: n, becomes } of sprints) {
-    const last = runs.at(-1);
-    if (last && becomes === 'cancelled' && last.becomes === 'cancelled' && last.to + 1 === n) last.to = n;
-    else runs.push({ becomes, from: n, to: n });
-  }
-  return runs.map(({ becomes, from, to }) =>
-    becomes === 'closed' ? interpolate(w.closes, { number: number(locale, from) }) : pluralise(locale, w.ends, to - from + 1, { from: number(locale, from), to: number(locale, to) }),
-  );
+  return interpolate(s.becomes === 'closed' ? w.closes : w.ends, { number: number(locale, s.number) });
 }
 
 /** The preview's foot: how many rows change, and that nothing is deleted. */
@@ -277,13 +269,14 @@ export function recordSprintsLine(locale: Locale, sprints: readonly [{ number: n
   return interpolate(words(locale).records.sprints, { from: number(locale, first.number), to: number(locale, last.number), dates: formatDateSpan(locale, first.startsOn, last.endsOn) });
 }
 
-/** What a kept sprint did: how it ended, done of what was in it as it closed, and the product owner's answers. */
+/** What a kept sprint did: done of what it planned, how it ended, and the product owner's answers. */
 export function recordSprintFacts(
   locale: Locale,
   s: {
     state: 'planned' | 'active' | 'closed' | 'cancelled';
-    /** What it came to; null of one that never closed. */
-    count: { unit: 'points' | 'items'; done: number; total: number; added: number } | null;
+    unit: 'points' | 'items';
+    planned: number | null;
+    done: number | null;
     cancelReason: string | null;
     /** Whether the sprint ever started; a sprint ended before it started says "Not started". */
     started?: boolean;
@@ -305,11 +298,12 @@ export function recordSprintFacts(
       out.push(interpolate(started ? w.cancelled : w.notStartedReason, { reason: own(locale, inReadersWords(locale, s.cancelReason ?? '')) }));
     }
   } else if (s.state === 'planned') out.push(w.notStarted);
-  if (s.count) {
-    const { unit, done, total, added } = s.count;
-    out.push(interpolate(w.done, { done: number(locale, done), total: amountPhrase(locale, unit, total, 'of') }));
-    const came = onTheWayText(locale, unit, added);
-    if (came) out.push(came);
+  if (s.done !== null) {
+    out.push(
+      s.planned !== null
+        ? interpolate(w.done, { done: number(locale, s.done), planned: amountPhrase(locale, s.unit, s.planned, 'of') })
+        : interpolate(w.doneOnly, { done: amountPhrase(locale, s.unit, s.done) }),
+    );
   }
   if (s.accepted + s.returned > 0) out.push(interpolate(w.answers, { accepted: number(locale, s.accepted), returned: number(locale, s.returned) }));
   return out;

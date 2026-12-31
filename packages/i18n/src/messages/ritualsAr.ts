@@ -160,7 +160,6 @@ export const ritualsAr: typeof ritualsEn = {
     roles: {
       done: '{name}: المنجز',
       scope: '{name}: النطاق',
-      added: '{name}: المضاف بعد البدء',
       carried: '{name}: المُرحَّل',
       accepted: '{name}: المقبول',
       returned: '{name}: المُعاد',

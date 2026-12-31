@@ -51,7 +51,7 @@ const course = (): Answers => {
   return {
     'closurePack.get': () => ({ ...at }),
     'closurePack.setItems': ({ items }: { items: { id: string }[] }) => to({ ...at, version: at.version + 1, sheet: { ...at.sheet, items: at.sheet.items.filter((i) => items.some((x) => x.id === i.id)) } }),
-    'closurePack.sayWhyLate': ({ late }: { late: { milestoneId: string; why: string }[] }) => to({ ...at, version: at.version + 1, sheet: { ...at.sheet, milestones: at.sheet.milestones.map((m) => ({ ...m, lateWhy: late.find((l) => l.milestoneId === m.id)?.why || undefined })) } }),
+    'closurePack.sayWhyLate': ({ reasons }: { reasons: { milestoneId: string; why: string }[] }) => to({ ...at, version: at.version + 1, sheet: { ...at.sheet, milestones: at.sheet.milestones.map((m) => ({ ...m, lateWhy: reasons.find((r) => r.milestoneId === m.id)?.why || undefined })) } }),
     'closurePack.approve': () => to(approved),
     'closurePack.reopen': () => ({ ...to(draft), composed: true }),
     'closurePack.cancel': () => to({ ...draft, state: 'cancelled', actions: nothing }),

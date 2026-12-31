@@ -28,12 +28,9 @@ export interface PullsOf {
   rowHeight: number;
   /** What stays at the reading side, over the days. */
   pane: number;
-  /** What the bar that answers takes of the drawing's foot. */
-  foot: number;
-  still: boolean;
   rowAt: (id: string, rowsDown: number) => string | null;
-  /** Whether the hand moves it, or its end alone wherever it is taken, or finds that something else gives it its days. */
-  takes: (id: string, touch: boolean) => 'moves' | 'ends' | 'fixed' | null;
+  /** Whether the hand moves it, or finds that something else gives it its days. */
+  takes: (id: string, touch: boolean) => 'moves' | 'fixed' | null;
   onPull: (pull: Pull | null) => void;
   onDrop: (pull: Pull) => void;
   onPress: (id: string, e: PointerEvent) => void;
@@ -59,11 +56,6 @@ export function usePulls(area: RefObject<ComponentRef<typeof View> | null>, of: 
       const [left, top] = [scroller.scrollLeft, scroller.scrollTop];
       const line = at.getBoundingClientRect();
       const { cursor } = at.style;
-      // A row that the answer would lie on comes up from behind it as it is taken, and never later. The hand's own way down is counted from there.
-      let climbs = 0;
-      let rest = top;
-      const pulls = takes === 'moves' || takes === 'ends';
-      const byEnd = part === 'end' || takes === 'ends';
       let pull: Pull | null = null;
       let moved = false;
       let ends: Ends | null = null;
@@ -80,23 +72,16 @@ export function usePulls(area: RefObject<ComponentRef<typeof View> | null>, of: 
       /** Once a frame: the bar first, and the page only when the hand has come to another day, or row. */
       const follow = () => {
         frame = 0;
-        const { hand, per, rtl, rowHeight, pane, still, rowAt, onPull } = now.current;
+        const { hand, per, rtl, rowHeight, pane, rowAt, onPull } = now.current;
         ends ??= hand.at(id);
         if (!ends) return;
         const seen = scroller.getBoundingClientRect();
         const slide = slideBy(last.clientX, rtl ? [seen.left, seen.right - pane] : [seen.left + pane, seen.right], last.clientX - e.clientX);
         const before = scroller.scrollLeft;
         if (slide) scroller.scrollLeft += slide;
-        if (climbs) {
-          const from = scroller.scrollTop;
-          scroller.scrollTop = from + (still ? climbs : Math.max(1, climbs / 4));
-          const by = scroller.scrollTop - from;
-          rest += by;
-          climbs = by > 0 && climbs - by > 0.5 ? climbs - by : 0;
-        }
         const across = (last.clientX - e.clientX + scroller.scrollLeft - left) * (rtl ? -1 : 1);
-        const rows = Math.round((last.clientY - e.clientY + scroller.scrollTop - rest) / rowHeight);
-        const next: Pull = part === 'end' && rows !== 0 ? { id, kind: 'link', to: rowAt(id, rows) } : { id, kind: byEnd ? 'length' : 'start', days: Math.round(across / per) };
+        const rows = Math.round((last.clientY - e.clientY + scroller.scrollTop - top) / rowHeight);
+        const next: Pull = part === 'end' && rows !== 0 ? { id, kind: 'link', to: rowAt(id, rows) } : { id, kind: part === 'end' ? 'length' : 'start', days: Math.round(across / per) };
         const [from, to] = ends;
         const eye: Ends = next.kind === 'link' ? ends : next.kind === 'length' ? [from, Math.max(from + per / 2, to + across)] : [from + across, to + across];
         hand.hold(id, eye);
@@ -109,7 +94,7 @@ export function usePulls(area: RefObject<ComponentRef<typeof View> | null>, of: 
           pull = next;
           onPull(next);
         }
-        if (scroller.scrollLeft !== before || climbs) frame = requestAnimationFrame(follow);
+        if (scroller.scrollLeft !== before) frame = requestAnimationFrame(follow);
       };
 
       const move = (m: PointerEvent) => {
@@ -120,9 +105,8 @@ export function usePulls(area: RefObject<ComponentRef<typeof View> | null>, of: 
           node.dataset.held = '';
           if (takes) at.setPointerCapture(e.pointerId);
           if (takes === 'fixed') now.current.onPull({ id, kind: 'fixed' });
-          if (pulls) climbs = Math.max(0, line.bottom - scroller.getBoundingClientRect().bottom + now.current.foot);
         }
-        if (!pulls) return;
+        if (takes !== 'moves') return;
         m.preventDefault();
         again();
       };
@@ -131,7 +115,7 @@ export function usePulls(area: RefObject<ComponentRef<typeof View> | null>, of: 
       };
       // The rows may go on under a hand that keeps still.
       const slides = () => {
-        if (moved && pulls) again();
+        if (moved && takes === 'moves') again();
       };
       const end = (u: PointerEvent) => {
         // Let go within the frame of its last movement, it is still put where the hand was.

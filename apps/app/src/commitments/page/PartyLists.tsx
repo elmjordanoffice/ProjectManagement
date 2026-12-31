@@ -145,8 +145,7 @@ function Row({ w, t, c, led, top, rule, me, links, today, said, ask, onSay }: Ro
   const stands = [
     { words: c.kept ? doneText(locale, c.doneOn, 'medium') : '', tone: 'ink' as const },
     { words: date, tone: 'mute' as const },
-    // Their pieces come without saying which is a milestone, and their Today says it of each as of a task.
-    { words: late ? w.lateBy(calendarDaysBetween(late, today), false) : '', tone: 'lateInk' as const },
+    { words: late ? w.lateBy(calendarDaysBetween(late, today)) : '', tone: 'lateInk' as const },
     ...facts.map((words) => ({ words, tone: 'mute' as const })),
   ].filter((part) => part.words);
   const about = [

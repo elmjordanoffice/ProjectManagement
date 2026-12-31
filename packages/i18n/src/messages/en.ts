@@ -30,7 +30,6 @@ import { scopePageEn } from './scopePageEn';
 import { stagesViewEn } from './stagesViewEn';
 import { closureEn } from './closureEn';
 import { dayEn } from './dayEn';
-import { handEn } from './handEn';
 import { allDayEn } from './allDayEn';
 import { callDayEn } from './callDayEn';
 import { mineDayEn } from './mineDayEn';
@@ -2144,7 +2143,6 @@ export const en = {
   benefits: benefitsEn,
   closure: closureEn,
   day: dayEn,
-  hand: handEn,
   allDay: allDayEn,
   callDay: callDayEn,
   mineDay: mineDayEn,

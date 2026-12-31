@@ -2912,7 +2912,7 @@ const checks: Check[] = [
     run: async (page, lang) => {
       const [before, advice] = ['Layla asks the client’s IT office for a date.', 'Send the hosting form'];
       const panel = page.getByRole('dialog');
-      await panel.getByRole('button', { name: lang === 'ar' ? /^إضافة النصيحة إليه: / : /^Add the advice to it: / }).click();
+      await panel.getByRole('button', { name: lang === 'ar' ? /^إضافة النصيحة إلى/ : /^Add the advice to/ }).click();
       await panel.waitFor({ state: 'detached', timeout: 3000 });
       const response = () => page.evaluate(() => document.documentElement.dataset.response ?? '');
       if (!(await response()).startsWith(`${before}\n${advice}`)) return `the risk says "${await response()}"`;

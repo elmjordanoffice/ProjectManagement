@@ -15,7 +15,7 @@ import { useSaid } from '../plan/said';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { NONE, useChoosing } from '../plan/useChoosing';
 import { toggled } from '../plan/selection';
-import { keptRows, rowsOf, standingOf } from '../schedule/work';
+import { rowsOf, standingOf } from '../schedule/work';
 import { useHere } from '../shell/usePlaces';
 import { canUpdateProgress } from '../task/view';
 import { behindEach, boardOf, heldBy, type Column, type Row } from './board';
@@ -77,8 +77,7 @@ export function useTasks(snapshot: PlanSnapshot) {
 
   const said = useCommitments();
   const commitments = said.data ?? null;
-  const had = useRef<ReadonlyMap<string, Row>>(new Map());
-  const every = useMemo(() => (had.current = keptRows(had.current, rowsOf(snapshot))), [snapshot]);
+  const every = useMemo<ReadonlyMap<string, Row>>(() => rowsOf(snapshot), [snapshot]);
   const pieces = useMemo(() => snapshot.tasks.filter((task) => !task.summary), [snapshot.tasks]);
   const held = useMemo(() => heldBy(snapshot.tasks), [snapshot.tasks]);
   const behind = useMemo(() => behindEach(held), [held]);

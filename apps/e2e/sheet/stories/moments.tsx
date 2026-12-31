@@ -25,7 +25,7 @@ function Anywhere() {
 }
 const answers = { ...(plan as Answers), ...(today as Answers), 'ask.offered': { offered: true } };
 
-/** The Schedule with a server that keeps the days it is sent. */
+/** The Schedule with a server that keeps the days it is sent, and counts what took other days with them. */
 function kept(): Answers {
   const said = plan as unknown as { 'plan.get': AppRouterOutputs['plan']['get'] } & Answers;
   let now = said['plan.get'];
@@ -34,8 +34,9 @@ function kept(): Answers {
     'plan.get': () => now,
     'plan.updateTask': ({ version, ...change }: AppRouterInputs['plan']['updateTask']) => {
       const next = withDates(now, change);
+      const other = next.tasks.filter((task, i) => task.id !== change.taskId && !task.summary && (task.start !== now.tasks[i]!.start || task.finish !== now.tasks[i]!.finish));
       now = { ...next, tasks: next.tasks.map(({ proposed: _, ...task }) => (task.id === change.taskId ? { ...task, version: version + 1 } : task)) };
-      return { version: version + 1 };
+      return { version: version + 1, moved: other.length };
     },
   };
 }

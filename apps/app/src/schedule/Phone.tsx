@@ -38,8 +38,6 @@ interface PhoneProps {
   detailOf: ((row: ScheduleRow) => string | null) | null;
   /** A row in one sentence, as the timeline says it: its days, how it stands and whose it is. */
   saidOf: (row: ScheduleRow) => string;
-  /** The rows that would stand on other days, while one is held. They say so where they are, and take their order once it is let go. */
-  moved: ReadonlyMap<string, ScheduleRow>;
 }
 
 const DOT: SayPart = { words: ' · ', tone: 'mute' };
@@ -159,7 +157,7 @@ const DayRow = memo(function DayRow({ row, wash, picked, said, on, what, note, f
           </View>
         )}
         <View style={big ? { flexDirection: 'row', alignItems: 'center', gap: 10 } : { width: column }}>
-          <Text style={{ ...faces.of('note', '600', locale), lineHeight: line, color: late ? c.lateInk : c.ink, fontVariant: ['tabular-nums'], ...web({ whiteSpace: 'nowrap' }) }}>{runs(faces, w.day(on), 'note', '600')}</Text>
+          <Text style={{ ...faces.of('note', '600', locale), lineHeight: line, color: late ? c.lateInk : c.ink, fontVariant: ['tabular-nums'] }}>{runs(faces, w.day(on), 'note', '600')}</Text>
           {task.milestone ? (
             <View style={{ marginTop: big ? 0 : 3 }}>
               <Diamond state={day === 'late' ? 'forecast' : day} {...(day === 'late' ? { tone: 'late' as const } : {})} />
@@ -223,10 +221,7 @@ export function ByDate(p: PhoneProps) {
                   </View>
                 )}
                 <Unfolds open={!past || doneOpen} role="list" id={past ? 'schedule-done' : undefined} style={{ marginTop: washOf(section.rows[0]!.row.task, today) ? 6 : 0 }}>
-                  {section.rows.map((at, n) => {
-                    const other = p.moved.get(at.row.task.id);
-                    const its = other ? byDate([other], reading, today)[0]! : section;
-                    const { row, on, what } = other ? its.rows[0]! : at;
+                  {section.rows.map(({ row, on, what }, n) => {
                     const over = reading === 'today' && !!endsLate(row, reading, w);
                     return (
                       <DayRow
@@ -237,9 +232,9 @@ export function ByDate(p: PhoneProps) {
                         said={p.picks ? p.saidOf(row) : null}
                         on={on}
                         what={what}
-                        note={[...noteOf(row, its.id, p), ...lineOf(p.detailOf?.(row))]}
+                        note={[...noteOf(row, section.id, p), ...lineOf(p.detailOf?.(row))]}
                         first={n === 0}
-                        late={its.id === 'late'}
+                        late={section.id === 'late'}
                         day={past ? 'met' : over ? 'late' : reading === 'today' && !row.task.delivered && row.task.expected !== null ? 'forecast' : 'promised'}
                         column={column}
                         wide={wide}
@@ -326,10 +321,7 @@ const LaneRow = memo(function LaneRow({ row, wash, detail, picked, said, scale, 
           <Parts key={i} of={of} faces={faces} />
         ))}
         <View style={{ marginTop: 6 }}>
-          <Strokes ground={ground} width={wide} height={LANE} of={lines} />
-          <View {...mark({ marks: '' })} style={{ position: 'absolute', top: 0, start: 0 }}>
-            <Strokes ground={ground} width={wide} height={LANE} of={[...marks.under, ...marks.over]} />
-          </View>
+          <Strokes ground={ground} width={wide} height={LANE} of={[...lines, ...marks.under, ...marks.over]} />
         </View>
       </Press>
     </View>
@@ -390,7 +382,6 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
       </View>
     );
   }
-  const now = (row: ScheduleRow) => p.moved.get(row.task.id) ?? row;
   const groups: { phase: ScheduleRow | null; rows: ScheduleRow[] }[] = [];
   for (const row of rows) {
     if (row.phase) groups.push({ phase: row, rows: [] });
@@ -408,10 +399,10 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
       {wide
         ? groups.map(({ phase, rows: under }) => (
             <View key={phase?.task.id ?? 'none'} role="group" aria-label={phase?.task.name}>
-              {phase ? <PhaseHead row={now(phase)} detail={p.detailOf?.(phase) ?? null} w={w} faces={faces} reading={reading} wide={wide} onFold={p.onFold} onOpen={p.onOpen} /> : null}
+              {phase ? <PhaseHead row={phase} detail={p.detailOf?.(phase) ?? null} w={w} faces={faces} reading={reading} wide={wide} onFold={p.onFold} onOpen={p.onOpen} /> : null}
               {under.length ? (
                 <View role="list" aria-label={phase ? undefined : w.byPhase} style={{ paddingBottom: 14 }}>
-                  {under.map(now).map((row) => (
+                  {under.map((row) => (
                     <LaneRow key={row.task.id} row={row} wash={washOver(row.task, today, reading)} detail={p.detailOf?.(row) ?? null} picked={p.picks ? p.picks.has(row.task.id) : null} said={p.saidOf(row)} scale={scale} contract={due} reading={reading} today={today} w={w} faces={faces} wide={wide} onOpen={p.onOpen} onChoose={p.onChoose} />
                   ))}
                 </View>

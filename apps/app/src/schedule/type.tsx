@@ -117,12 +117,12 @@ export function Name({ faces, name, weight, hovered }: { faces: Faces; name: str
   );
 }
 
-/** The lines words take in a width, breaking where they do on the page: at their ends, and never inside a date or an amount. */
+/** The lines words take in a width, breaking at their ends. */
 export function linesIn(text: string, width: number, wide: (text: string) => number): number {
   let lines = 1;
   let at = 0;
   const space = wide(' ');
-  for (const word of keepTogether(text).split(' ')) {
+  for (const word of text.split(' ')) {
     const w = wide(word);
     if (at > 0 && at + space + w > width) {
       lines++;

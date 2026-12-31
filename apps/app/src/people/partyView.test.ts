@@ -32,7 +32,7 @@ describe('what a party’s page says over it', () => {
 describe('what stands beside each piece', () => {
   it('says how late ours is, and never that theirs is', () => {
     const of = drawn([piece('data', { owners: [them], state: 'late', lateBy: 9 })], [piece('design', { state: 'late', lateBy: 3 })]);
-    expect(of.get('design')?.stands).toEqual({ words: cw.lateBy(3, false), tone: 'late' });
+    expect(of.get('design')?.stands).toEqual({ words: cw.lateBy(3), tone: 'late' });
     expect(of.get('data')?.stands).toBeNull();
   });
 

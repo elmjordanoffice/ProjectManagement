@@ -22,7 +22,6 @@ const READS_PLAN: readonly (ProjectRole | null)[] = ['manager', 'co_manager', 't
 /** Where each kind of line opens for a reader in this role. */
 export function sinceOpen(target: SinceTargetView, role: ProjectRole | null): SinceOpen {
   if ('task' in target) return READS_PLAN.includes(role) ? { task: target.task } : { href: '/run/commitments' };
-  if ('mine' in target) return { href: `${PAGE_HREF.tasks}?view=mine` };
   // The sponsor reads the status and the budget's totals on their own home, which takes the place of their Today; everyone else reads the status on Report's home.
   if ('status' in target) return { href: role === 'sponsor' ? PAGE_HREF.sponsorHome : '/report' };
   if ('entry' in target) return { href: `/plan/risks?entry=${target.entry}` };

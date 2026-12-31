@@ -38,7 +38,7 @@ const env = loadEnv({ ...baseEnv, ALMODEER_TODAY: '2027-03-10' });
 let pools: { app: pg.Pool; auth: pg.Pool };
 let built: ReturnType<typeof createApp>;
 let owner: pg.Client;
-type Who = 'layla' | 'hana' | 'yousef' | 'omar' | 'salma' | 'rami' | 'observer' | 'maha' | 'faris' | 'noura';
+type Who = 'layla' | 'hana' | 'yousef' | 'omar' | 'salma' | 'rami' | 'observer';
 const cookies = {} as Record<Who, string>;
 const api = (who: Who) => clientFor(built.app, cookies[who]);
 
@@ -84,9 +84,6 @@ beforeAll(async () => {
     ['salma', DEMO.users.salma.email],
     ['rami', DEMO.users.rami.email],
     ['observer', OBSERVER.email],
-    ['maha', DEMO.users.maha.email],
-    ['faris', DEMO.users.faris.email],
-    ['noura', DEMO.users.noura.email],
   ] as const) {
     cookies[who] = await signIn(built.app, email);
   }
@@ -125,18 +122,6 @@ describe('the seeded first snapshot and the evidence', () => {
     expect(omar.forecast).toMatchObject({ earliest: '2027-09-26', likely: '2027-12-08', contract: { date: '2027-08-31', source: 'Clause 4.4' } });
     // Exactly one snapshot: the seed's, which the first reads found unchanged.
     expect((await owner.query('select count(*)::int as n from status_snapshot where project_id = $1', [P])).rows[0].n).toBe(1);
-  });
-
-  it('gives the organisation’s leaders without a part in the project its status and the day it was set, and no reason, forecast, note or name', async () => {
-    for (const who of ['maha', 'faris', 'noura'] as const) {
-      const said = await read(who);
-      expect([who, said]).toMatchObject([
-        who,
-        { reader: 'leader', status: 'at_risk', shown: 'at_risk', since: '2027-03-08', snapshotId: null, reasons: [], building: [], owedNames: [], forecast: null, note: null, sponsorName: null, rule: { key: null } },
-      ]);
-      // Neither the work that counts against it nor a day it may land on is anywhere in what they are sent.
-      expect(JSON.stringify(said, (_, value: unknown) => (typeof value === 'bigint' ? String(value) : value))).not.toMatch(/Solution design|2027-03-07|2027-09-26|2027-12-08|Go-live|contract_date_missed|likely_after_contract/);
-    }
   });
 
   it('maps app.status_evidence to what the rule reads, with the seed’s own figures, and the domain writes its text as Postgres does', async () => {

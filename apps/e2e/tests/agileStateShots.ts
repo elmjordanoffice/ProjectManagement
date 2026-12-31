@@ -400,14 +400,14 @@ export function agileStateShots(): AgileStateShot[] {
       project: on('2027-03-10', firstSprint),
       ready: (p, ar) => page(p, words(ar).sprint({ number: 1, name: null }), (all) => all.getByText(words(ar).left.noItems.title, { exact: true })),
     },
-    // A planned sprint with nothing in it so far: it says that it hasn't started.
+    // A planned sprint: it says that it has not started.
     {
       name: 'burndown-not-started',
       signedIn: true,
       as: 'layla',
       path: '/run/sprint/2',
       project: on('2027-03-10', firstSprint),
-      ready: (p, ar) => page(p, words(ar).sprint({ number: 2, name: null }), (all) => all.getByText(like(words(ar).one.emptyYet.words))),
+      ready: (p, ar) => page(p, words(ar).sprint({ number: 2, name: null }), (all) => all.getByRole('heading', { name: like(words(ar).one.planned) })),
     },
     // Items in no release and no sprint that is running.
     {

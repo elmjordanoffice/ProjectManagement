@@ -146,7 +146,6 @@ export const ritualsEn = {
     roles: {
       done: '{name}: done',
       scope: '{name}: scope',
-      added: '{name}: added after the start',
       carried: '{name}: carried over',
       accepted: '{name}: accepted',
       returned: '{name}: returned',

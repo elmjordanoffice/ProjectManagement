@@ -38,7 +38,7 @@ export function dayWords(locale: Locale, today: string) {
   const date = (on: string) => formatDate(locale, on, on.slice(0, 4) === today.slice(0, 4) ? 'dayMonth' : 'long').replaceAll(' ', NB);
   const weekday = (on: string) => new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(on));
   const { askedOn: askedBefore, ...asks } = askDateWords(locale);
-  const { late } = chainWords(locale, today);
+  const { stands, workLate } = chainWords(locale, today);
   /** A company as a sentence names it. An Arabic one says «العميل» where the name is in Latin letters. */
   const party = (name: string | null, client: boolean) => (name !== null && (inOwnLetters(locale, name) || !client) ? isolateName(locale, name) : w.client);
   const plural = (forms: Parameters<typeof pluralise>[1], n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
@@ -49,7 +49,7 @@ export function dayWords(locale: Locale, today: string) {
     either: (list: readonly string[]) => joinList(locale, list.map((words) => (locale === 'en' && list[0] !== words && /^[A-Z][a-z]/.test(words) ? words[0]!.toLowerCase() + words.slice(1) : words)), 'or'),
     date,
     /** How late a piece of work is; a milestone is a date of the contract, and in Arabic has a form of its own. */
-    late,
+    late: (days: number, milestone: boolean) => (milestone ? stands(days).words : workLate(days)),
     party,
     /** The two lines of a form, as `LargeThing` takes them. */
     lines: ({ one, two }: TwoLines): HeadlineSaid => ({ lines: [one, two] }),

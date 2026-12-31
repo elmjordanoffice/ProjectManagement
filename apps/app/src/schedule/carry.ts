@@ -35,12 +35,10 @@ const APART = 28;
 const MOST = 7;
 /** The links are seen one step after the other. */
 export const TIES = { waits: 40, apart: 45, comes: 150, stays: 260, goes: 300, strength: 0.8 } as const;
-/** The words of the bar in the hand go this soon: the bubble says its day. */
-export const HUSH = 90;
-/** The bars that don't hang on it take a quieter tone, and have their own again. */
-export const DIMS = 150;
-/** That tone. No word beside them has it: whoever reads one goes on reading. */
-export const QUIET = 0.42;
+/** The words of what moves go at once, and are written again where it stands. */
+export const WORDS = { goes: 90, comes: 180 } as const;
+/** What doesn't hang on it steps back, and comes forward again. */
+export const DIMS = 160;
 
 /** How many steps along the links each task is from the one that is moved. What nothing leads to isn't in it. */
 export function stepsFrom(id: string, links: readonly { predecessorId: string; successorId: string }[]): Map<string, number> {
@@ -106,19 +104,12 @@ export function wayTo(on: { frames: Frames; ms: number }, to: Ends, { soon, damp
 /** The bubble with the day, in points: how far it stands from the middle of its bar, and its neck. */
 export const BUBBLE = { away: 30, edge: 8, corner: 26, neck: { width: 56, height: 15 } } as const;
 
-/** What the hand holds, in the window: along it, its middle, and whether its day has to stand under it, where that is known already. */
-export interface Held {
-  x: number;
-  y: number;
-  under?: boolean;
-}
-
 /** Where the bubble stands for a bar at `y` that is held at `x`: over it, or under it where the window has no room above. */
-export function bubbleAt({ x, y, under }: Held, { width, height }: { width: number; height: number }, room: { from: number; to: number; top: number }): { from: number; top: number; under: boolean } {
+export function bubbleAt({ x, y }: { x: number; y: number }, { width, height }: { width: number; height: number }, room: { from: number; to: number; top: number }): { from: number; top: number; under: boolean } {
   const half = width / 2;
   const middle = Math.max(room.from + BUBBLE.edge + half, Math.min(x, room.to - BUBBLE.edge - half));
-  const below = under ?? y - BUBBLE.away - height < room.top + BUBBLE.edge;
-  return { from: middle - half, top: below ? y + BUBBLE.away : y - BUBBLE.away - height, under: below };
+  const under = y - BUBBLE.away - height < room.top + BUBBLE.edge;
+  return { from: middle - half, top: under ? y + BUBBLE.away : y - BUBBLE.away - height, under };
 }
 
 /**

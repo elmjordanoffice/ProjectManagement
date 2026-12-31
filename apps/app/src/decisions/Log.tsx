@@ -166,7 +166,6 @@ function EndOf({ d, log, w }: { d: DecisionItem; log: DecisionLog; w: DecisionPa
   const { layout } = useLook();
   // On a phone the line under the question says who, and the question has their room.
   const name = layout === 'phone' ? null : d.askedOf ? d.askedOf.name : log.canDecide ? (me?.user.name ?? null) : null;
-  const mine = d.askedOf ? d.askedOf.me : log.canDecide;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       {d.late ? (
@@ -174,7 +173,7 @@ function EndOf({ d, log, w }: { d: DecisionItem; log: DecisionLog; w: DecisionPa
           {w.lateOf(calendarDaysBetween(d.decideBy!, log.today))}
         </Words>
       ) : null}
-      {name ? <Face size="small" initials={initialsOf(name)} side={mine ? 'you' : 'us'} /> : null}
+      {name ? <Face size="small" initials={initialsOf(name)} side="us" /> : null}
     </View>
   );
 }

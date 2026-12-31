@@ -1,7 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
-import { estimateTextWidth } from '@almodeer/charts/geometry';
-import { corner, FIGURE_GROWS, growthOf, styleOf, tilePlace, TILES_MOST, WIDE } from '@almodeer/tokens';
+import { corner, FIGURE_GROWS, tilePlace, TILES_MOST, WIDE } from '@almodeer/tokens';
 import { formatDate, formatNumber, tileWords } from '@almodeer/i18n';
 import { DeputyStone } from '../../ui/DeputyStone';
 import { domProps } from '../../ui/web';
@@ -68,9 +67,6 @@ const LINE = 720;
 /** Words somebody wrote that are more than this take more than about four lines of a title, and have the next size. */
 const MOST = { phone: 90, other: 190 };
 
-/** The way back, with the air to the name after it. */
-const BACK = 44 + 18;
-
 /** What a page leaves over its head, beside it, and between it and the first tile. */
 export function useHeadRoom(): { over: number; sides: number; under: number } {
   const { layout, window } = useLook();
@@ -90,16 +86,13 @@ export function PageHead(props: PageHeadProps) {
 
 /** The head itself, without its room: a page that says one thing fills it with its large thing. */
 export function HeadRow({ on, title, record = false, stands, line, awaits = false, back, onAsk, end, landing, live = false }: Omit<PageHeadProps, 'title' | 'line'> & { title: ReactNode; line?: ReactNode; /** The key `useLanding` finds the title by. */ landing?: string; /** What it says changes while it is read, and is told. */ live?: boolean }) {
-  const { layout, letters, locale, scale, window } = useLook();
+  const { layout, letters, scale, window } = useLook();
   const { width } = usePage();
   const node = usePlace<TextNode>(landing);
   const phone = layout === 'phone';
   // With larger text a phone has no room for a long word beside the date or the way back: the title has a line of its own.
   const own = phone && scale >= 1.25;
   const long = record && typeof title === 'string' && title.length > MOST[phone ? 'phone' : 'other'];
-  const as = long ? 'title' : 'lead';
-  // What stands at the end goes under a name whose longest word would break beside it.
-  const word = record && typeof title === 'string' ? Math.max(...title.split(/\s+/).map((one) => estimateTextWidth(one, styleOf(as, locale, layout).size * growthOf(as, scale)))) : 0;
   // The field needs its own words and the title's beside it.
   const asks = !!onAsk && !phone && width / scale >= 640;
   return (
@@ -107,8 +100,8 @@ export function HeadRow({ on, title, record = false, stands, line, awaits = fals
       {back}
       {on ? <RoundDate on={on} /> : null}
       {/* A long name takes more lines beside the way back, and never a place under it. */}
-      <View aria-live={live ? 'polite' : undefined} style={{ flexShrink: 1, flexGrow: 1, minWidth: 0, ...(own ? { flexBasis: '100%' } : record ? { flexBasis: 0, minWidth: Math.max(0, Math.min(word, width - (back ? BACK : 0))) } : typeof title === 'string' && title.length > 60 ? { flexBasis: 320 * scale } : null) }}>
-        <Words ref={node} as={as} heading={1} landing={!!landing} grows={window.width / scale < NARROW ? 1.25 : undefined} {...(record ? { record: 'whole' as const } : null)}>
+      <View aria-live={live ? 'polite' : undefined} style={{ flexShrink: 1, flexGrow: 1, minWidth: 0, ...(own ? { flexBasis: '100%' } : record ? { flexBasis: 0 } : typeof title === 'string' && title.length > 60 ? { flexBasis: 320 * scale } : null) }}>
+        <Words ref={node} as={long ? 'title' : 'lead'} heading={1} landing={!!landing} grows={window.width / scale < NARROW ? 1.25 : undefined} {...(record ? { record: 'whole' as const } : null)}>
           {title}
         </Words>
         {stands || line ? (

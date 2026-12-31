@@ -1007,30 +1007,20 @@ test.describe('on a wide screen', () => {
       return null;
     });
 
-  /** The tile that something stands on: the nearest box around it with round corners and a ground of its own. */
-  const tileOf = (inside: Locator) =>
-    inside.evaluate((el) => {
-      for (let n = el.parentElement; n; n = n.parentElement) {
-        const { borderTopLeftRadius, backgroundColor } = getComputedStyle(n);
-        if (parseFloat(borderTopLeftRadius) >= 12 && backgroundColor !== 'rgba(0, 0, 0, 0)') return { left: n.getBoundingClientRect().left, right: n.getBoundingClientRect().right };
-      }
-      return null;
-    });
-
   test('every page starts at the same edge, a paper stands narrower in the middle, and a working page has the compact header with its count (UX-61, UX-62)', async ({ page }) => {
     await signInAs(page, USERS.layla.email, null);
     await setLanguage(page.request, 'en');
 
-    // A working page: its list stands on one tile, which takes the window from that edge to its margin at the end, and its title is compact, with the page's count beside it.
+    // A working page: its list takes the window from that edge to its margin at the end, and its title is compact, with the page's count beside it.
     await page.goto('/run/tasks?view=list');
     const tasks = heading(page, 'Tasks');
     await expect(tasks).toBeVisible();
     // Beside it, on the project's tasks, how many there are.
     await expect(page.getByText(/^\d+\stasks$/)).toBeVisible();
-    const working = (await tileOf(page.getByRole('table', { name: 'Every task, by phase' })))!;
-    // On every page of tiles the title stands 4 points inside their edge.
-    expect(Math.abs((await tasks.boundingBox())!.x - 4 - working.left)).toBeLessThan(1);
-    expect(working.right).toBeGreaterThanOrEqual(1920 - 24);
+    const working = { left: (await tasks.boundingBox())!.x };
+    const list = (await page.getByRole('table', { name: 'Every task, by phase' }).boundingBox())!;
+    expect(Math.abs(list.x - working.left)).toBeLessThan(1);
+    expect(list.x + list.width).toBeGreaterThanOrEqual(1920 - 24);
     const compact = await tasks.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 
     await page.goto('/run/commitments?view=list');

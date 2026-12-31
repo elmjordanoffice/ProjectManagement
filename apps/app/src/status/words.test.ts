@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReasonView, StatusView } from './data';
-import { buildingLines, forWords, topRisks, whyLines, wordsReader, workingSaid } from './words';
+import { buildingLines, forWords, topRisks, whyLines, wordsReader } from './words';
 
 const MONEY = { currency: 'SAR', digits: 2 };
 const base = { since: '2027-03-08', counting: true, countsFrom: null, held: null, count: 1 };
@@ -39,11 +39,6 @@ describe('the status in each reader’s words', () => {
     expect(whyLines('en', view('other', [counting])).map((l) => l.text)).toEqual(['Since 10 March 2027, the work would cost more than the budget if costs carry on as they have so far.']);
     expect(wordsReader({ reader: 'sponsor' })).toBe('sponsor');
     expect(wordsReader({ reader: 'leader' })).toBe('other');
-  });
-
-  it('names the working by what a reader finds in it: the leaders of the organisation the rule alone', () => {
-    expect((['manager', 'sponsor', 'other', 'leader'] as const).map((reader) => workingSaid('en', { reader }))).toEqual(['How we know', 'How we know', 'How we know', 'How this status is set']);
-    expect(workingSaid('ar', { reader: 'leader' })).toBe('كيف تُحدَّد هذه الحالة');
   });
 
   it('says why there is no status in the place of reasons, while no work leads to go-live', () => {

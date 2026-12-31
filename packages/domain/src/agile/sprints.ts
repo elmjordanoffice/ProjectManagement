@@ -166,6 +166,9 @@ export interface CloseSheet {
   waitingForAnswer: string[];
   /** The sprint the unfinished items go to, if one is planned. */
   nextSprintId: string | null;
+  /** What closing records: the points or items done, and what the sprint held. */
+  done: SprintTotals;
+  held: SprintTotals;
   /** A sprint closes on or after its last day. */
   canClose: boolean;
 }
@@ -173,10 +176,13 @@ export interface CloseSheet {
 /** The close sheet, prepared so one tap closes the sprint (section 7.3). */
 export function closeSheet(sprint: Pick<SprintRow, 'endsOn'>, items: readonly (SprintItem & { answered: boolean })[], next: Pick<SprintRow, 'id'> | null, today: string): CloseSheet {
   const done = items.filter((i) => i.category === 'done');
+  const totals = (list: readonly SprintItem[]): SprintTotals => ({ pointsTenths: list.every((i) => i.estimateTenths !== null) ? wholeOf(list, 'points') : null, items: list.length });
   return {
     unfinished: items.filter((i) => i.category !== 'done').map((i) => ({ itemId: i.id, choice: next ? 'next' : 'backlog' })),
     waitingForAnswer: done.filter((i) => !i.answered).map((i) => i.id),
     nextSprintId: next?.id ?? null,
+    done: totals(done),
+    held: totals(items),
     canClose: today >= sprint.endsOn,
   };
 }

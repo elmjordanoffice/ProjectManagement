@@ -468,8 +468,6 @@ Run → Sprint → "Plan Sprint {n}" «تخطيط الدورة {n}» (`/run/spri
   - "Close Sprint {n}" «إغلاق الدورة {n}».
 
   Closing records the sprint's points or items done, which its velocity bar shows, and moves the unfinished items as chosen, each marked "Carried over from Sprint {n}" «مُرحَّل من الدورة {n}». A sprint not closed by the day after its last day shows on the team lead's Today as "Close Sprint {n}" until it is.
-
-  **A closed sprint has one count on every page** (`sprintCount`): what was done, of what was in it when it closed, "7 of 21 points", with "2 points were added on the way" «أُضيفت نقطتان في أثناء الدورة» beside it once where something came in after the start and stayed. An item taken out during the sprint is in none of it, and one estimated anew counts at its new size. What was planned at the start is said only where the plan is the subject, and with that word: "19 planned".
 - **Done means the column.** An item is done when it is in the board's last column, whose category is `done` (section 9.1): the same as its task's status `done` and 100%.
 
 ### 7.4 Run → Sprint

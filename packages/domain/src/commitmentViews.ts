@@ -38,7 +38,7 @@ export interface HoldingUp {
 /** The late pieces everything hangs from, and what hangs from them. A late piece that only waits is not one of them. */
 export function holdingUp(list: readonly Commitment[]): HoldingUp {
   const index = new Map(list.map((c) => [c.taskId, c]));
-  const roots = list.filter((c) => causeGroupOf(c) === 'own' && c.waitedOnBy.some((id) => index.has(id))).sort((a, b) => b.downstream - a.downstream || a.row - b.row);
+  const roots = list.filter((c) => causeGroupOf(c) === 'own' && c.waitedOnBy.length > 0).sort((a, b) => b.downstream - a.downstream || a.row - b.row);
   const seen = new Set<string>();
   const queue = roots.flatMap((c) => c.waitedOnBy);
   while (queue.length > 0) {

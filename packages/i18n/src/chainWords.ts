@@ -297,8 +297,6 @@ export function chainWords(locale: Locale, today: string) {
     stands,
     /** A task past its date. */
     workLate: (n: number) => inDays(w.workLate, n),
-    /** How late a piece of work is: a task in the feminine. A milestone is a date of the contract, and in the masculine, as two dates that nobody has settled are. */
-    late: (days: number, milestone: boolean, or?: number) => (milestone || (or !== undefined && or !== days) ? stands(days, or).words : inDays(w.workLate, days)),
     /** Work that moves, against where it stands in the Schedule. */
     moved: (n: number) => (n === 0 ? w.notMoved : inDays(n > 0 ? w.later : w.sooner, Math.abs(n))),
     was: (on: string) => interpolate(w.was, { date: date(on, true) }),

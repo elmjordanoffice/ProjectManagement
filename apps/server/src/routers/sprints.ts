@@ -14,7 +14,7 @@
  * A limit never refuses a move (decision E51): the answer says how many the column now holds.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { closeSheet, columnsProblems, columnsToMoveTo, comingOver, inSprint, limitState, planningGuide, closedSprints, sprintCount, statesBefore, type CloseChoice, type ColumnCategory } from '@almodeer/domain';
+import { closeSheet, columnsProblems, columnsToMoveTo, comingOver, inSprint, limitState, planningGuide, closedSprints, statesBefore, type CloseChoice, type ColumnCategory } from '@almodeer/domain';
 import { laySprints, sprintWorkingDays, weekStartOnOrAfter } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -126,8 +126,6 @@ export const sprintsRouter = router({
         estimates: data.setup.estimates,
         can: sprintCan(data),
         sprint: sprint ? { ...sprintOut(sprint), recorded: records.get(sprint.id) ?? { review: false, retrospective: false } } : null,
-        /** What closing the sprint now would record, and what was planned for it. */
-        count: sprint ? sprintCount(data.rows, sprint, data.setup.estimates) : null,
         burndown,
         /** The burndown as packages/charts draws it, the same as in an exported report. */
         burndownChart: burndown ? burndownChartOf(data, burndown) : null,
@@ -144,7 +142,7 @@ export const sprintsRouter = router({
         planningOffered: !!next && (!sprint || data.today >= data.calendar.previousWorkday(sprint.endsOn)),
         past: [...closedSprints(data.sprints), ...data.sprints.filter((s) => s.state === 'cancelled')]
           .reverse()
-          .map((s) => ({ ...sprintOut(s), count: sprintCount(data.rows, s, data.setup.estimates), recorded: records.get(s.id) ?? { review: false, retrospective: false } })),
+          .map((s) => ({ ...sprintOut(s), done: s.done, planned: s.planned, recorded: records.get(s.id) ?? { review: false, retrospective: false } })),
         velocity,
         velocityChart: velocityChartOf(velocity),
       };
@@ -171,8 +169,6 @@ export const sprintsRouter = router({
         today: data.today,
         estimates: data.setup.estimates,
         sprint: { ...sprintOut(sprint), recorded: records.get(sprint.id) ?? { review: false, retrospective: false } },
-        /** What it came to, as every page says it. */
-        count: sprintCount(data.rows, sprint, data.setup.estimates),
         burndown,
         burndownChart: burndown ? burndownChartOf(data, burndown) : null,
         done: items.filter((i) => doneAtClose.has(i.id) || (i.sprint?.id === sprint.id && i.status === 'done')),
@@ -414,8 +410,6 @@ export const sprintsRouter = router({
         sprint: sprintOut(sprint),
         next: next ? sprintOut(next) : null,
         sheet,
-        /** What closing it records. */
-        count: sprintCount(data.rows, sprint, data.setup.estimates)!,
         unfinished: sheet.unfinished.map((u) => ({ item: byId.get(u.itemId)!, choice: u.choice })),
         waiting: sheet.waitingForAnswer.map((id) => byId.get(id)!),
         burndown: burndownOf(data, sprint),

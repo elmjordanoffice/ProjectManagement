@@ -11,12 +11,13 @@ import { burnDataOf, LeftDrawing, PastDrawing, useTall, type PastBar } from './P
 import type { Item, Work } from './useWork';
 
 /** The sprints that closed and, where it is counted the same way, the one that runs, as the drawing takes them. */
-export function barsOf(page: Pick<SprintPage, 'velocity' | 'count' | 'sprint' | 'past'>, name: (s: { number: number; name: string | null }) => string): PastBar[] {
-  const { velocity, count, sprint, past } = page;
+export function barsOf(page: Pick<SprintPage, 'velocity' | 'burndown' | 'sprint' | 'past'>, name: (s: { number: number; name: string | null }) => string): PastBar[] {
+  const { velocity, burndown, sprint, past } = page;
   const known = new Map(past.map((s) => [s.number, s]));
   const bars: PastBar[] = velocity.sprints.map((s) => ({ number: s.number, name: name(known.get(s.number) ?? { number: s.number, name: null }), planned: s.planned, done: s.done, href: `/run/sprint/${s.number}` }));
-  if (!sprint || !count || count.unit !== velocity.unit) return bars;
-  return [...bars, { number: sprint.number, name: name(sprint), planned: count.planned, done: count.done }];
+  if (!sprint || !burndown || burndown.now === null || burndown.unit !== velocity.unit) return bars;
+  const held = burndown.start + burndown.addedTotal;
+  return [...bars, { number: sprint.number, name: name(sprint), planned: held, done: Math.max(0, held - burndown.now) }];
 }
 
 export function LeftView({ page, data }: { page: Work; data: SprintPage & { retrospective: boolean; records: boolean } & { sprint: NonNullable<SprintPage['sprint']>; burndown: NonNullable<SprintPage['burndown']> } }) {

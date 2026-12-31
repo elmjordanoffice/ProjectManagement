@@ -44,7 +44,7 @@ const ofPlan = (from: PathFrom) => {
 };
 
 /**
- * Late work and what stands behind it. The late pieces come in the order the matter has them, which is every page's; the steps they share run
+ * Late work and what stands behind it. The late pieces come in the order of what each holds up; the steps they share run
  * to the first date the contract sets; what is left either waits on all of it or on one late piece alone.
  */
 export function pathOfWork({ tasks, next }: Pick<Extract<Matter, { kind: 'chain' }>, 'tasks' | 'next'>, from: PathFrom): PathOfWork {
@@ -70,8 +70,9 @@ export function pathOfWork({ tasks, next }: Pick<Extract<Matter, { kind: 'chain'
 
   const all = new Set(tasks.flatMap((t) => [...held.get(t.taskId)!]));
   const rest = [...all].filter((id) => !shown.has(id) && !tasks.some((t) => t.taskId === id)).map((id) => byId.get(id)!);
+  const late = [...tasks].sort((a, b) => held.get(b.taskId)!.size - held.get(a.taskId)!.size || b.daysLate - a.daysLate);
   return {
-    late: tasks.map((t) => ({
+    late: late.map((t) => ({
       id: t.taskId,
       who: faceOf(t.owners[0], from.me),
       name: t.name,

@@ -73,18 +73,17 @@ export const nothingLeft = (page: Page) =>
 
 export type Wash = 'blue' | 'amber' | 'both sides differ' | null;
 
-/** Each row of the Schedule in the window by its name: the wash that lies under it, read from a picture at the start of the row and at its end in what it scrolls in, and all that is said of it. */
+/** Each row of the Schedule in the window by its name: the wash that lies under it, read from a picture at the start of the row and at its end, and all that is said of it. */
 export async function washesOf(page: Page): Promise<Record<string, { wash: Wash; said: string }>> {
   const rows = await page.locator('main [role=list] [role=listitem]:has([data-row]), main [role=row]:has([data-row])').evaluateAll((all) => {
-    const scrolls = (node: Element | null): Element => (!node ? document.documentElement : /auto|scroll/.test(getComputedStyle(node).overflowX) ? node : scrolls(node.parentElement));
+    const { left, right } = document.querySelector('main')!.getBoundingClientRect();
     return all.flatMap((row) => {
-      const { left, right } = scrolls(row.parentElement).getBoundingClientRect();
       const { top, bottom, left: from, right: to } = row.getBoundingClientRect();
       const it = row.querySelector('[data-row]')!;
       const name = it.querySelector('[lang]')?.textContent ?? '';
       const said = `${it.getAttribute('aria-label') ?? ''} ${row.textContent}`;
-      // Up to a table's far edge, where its columns fade out over their last 28 points.
-      const [near, far] = [3, innerWidth < 700 ? 3 : 32];
+      // Clear of a table's far edge, where its columns fade out.
+      const [near, far] = [3, innerWidth < 700 ? 3 : 64];
       const back = document.documentElement.dir === 'rtl';
       const [start, end] = [Math.max(from, left) + (back ? far : near), Math.min(to, right, innerWidth) - (back ? near : far)];
       return top >= 0 && bottom <= innerHeight ? [{ name, said, y: Math.round(top) + 4, start: Math.round(start), end: Math.round(end) }] : [];

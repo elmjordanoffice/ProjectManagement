@@ -45,7 +45,7 @@ export default function PastSprintScreen() {
 }
 
 function Held({ data, rituals, open }: { data: NonNullable<ReturnType<typeof usePastSprint>['data']>; rituals: { retrospective: boolean; records: boolean }; open: string | null }) {
-  const { sprint, count, burndown, today } = data;
+  const { sprint, burndown, today } = data;
   const router = useRouter();
   const w = useSprintWords(today);
   const voices = useVoices(today);
@@ -63,19 +63,15 @@ function Held({ data, rituals, open }: { data: NonNullable<ReturnType<typeof use
   const yet = sprint.state === 'planned' && !groups.length;
   const size = burndown ? burnDataOf(burndown) : null;
   const most = size ? Math.max(1, size.added.reduce((sum, { amount }) => sum + amount, size.start), ...size.remaining) : 1;
-  const stands = sprint.state === 'cancelled' ? w.fill(w.one.cancelled, { reason: w.own(sprint.cancelReason ?? '') }) : sprint.state === 'planned' ? w.one.planned : count?.total ? w.doneOf(w.one.closed, count.unit, count.done, count.total) : null;
-  const came = count ? w.onTheWay(count.unit, count.added) : null;
+  const stands = sprint.state === 'cancelled' ? w.fill(w.one.cancelled, { reason: w.own(sprint.cancelReason ?? '') }) : sprint.state === 'planned' ? w.one.planned : burndown?.scope != null && burndown.done != null ? w.doneOf(w.one.closed, burndown.unit, burndown.done, burndown.scope) : null;
   return (
     <View style={{ gap: 36, paddingTop: 8, maxWidth: 1104 }}>
       {yet ? (
         <Empty title={w.one.emptyYet.title} words={w.one.emptyYet.words} start={plans ? { words: w.of(w.plan, sprint), href: '/run/sprint/next' } : undefined} />
       ) : stands ? (
-        <View style={{ gap: 4 }}>
-          <Words as="title" heading={2}>
-            {stands}
-          </Words>
-          {came ? <Words tone="mute">{came}</Words> : null}
-        </View>
+        <Words as="title" heading={2}>
+          {stands}
+        </Words>
       ) : null}
       {sprint.goal ? <Goal w={w}>{sprint.goal}</Goal> : null}
       {burndown && burndown.case !== 'not_started' && burndown.case !== 'no_items' ? <LeftDrawing b={burndown} w={w} today={today} endsOn={sprint.endsOn} scale={{ most, height }} told={stands !== null} /> : null}

@@ -73,6 +73,20 @@ export const knowledgeEn = {
   },
 
   offers: {
+    view: 'From other projects',
+    sentence: plural({
+      zero: 'No lesson from other projects fits this one yet.',
+      one: '1 lesson from other projects may help here.',
+      other: '{count} lessons from other projects may help here.',
+    }),
+    /** After the sentence, once some of the offers are answered: how many are still to answer. */
+    open: plural({
+      zero: 'Each one is answered.',
+      one: '1 is not answered yet.',
+      other: '{count} are not answered yet.',
+    }),
+    card: 'From earlier projects: a lesson from {project} may help.',
+    nextTime: 'Next time: {text}',
     why: {
       client: 'Same client, {client}.',
       term: {
@@ -87,8 +101,13 @@ export const knowledgeEn = {
       },
       approach: 'Ran the same way: {approach}.',
     },
+    answers: { useful: 'Keep for this project', not_relevant: 'Not for this project', made_risk: 'Make it a risk' },
     answered: { useful: 'Kept for this project', not_relevant: 'Not for this project', made_risk: 'Made a draft risk' },
+    unanswered: 'Not answered yet',
+    madeRisk: 'A draft risk was made from the lesson. Confirm it in Risks and issues.',
+    openLesson: 'Open the lesson',
     openRisk: 'Open the risk',
+    answerError: 'The answer could not be saved.',
   },
 
   moments: {

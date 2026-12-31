@@ -4,11 +4,11 @@
  */
 import { askDateWords } from './askDateWords';
 import { bothDays } from './bothDays';
-import { chainWords } from './chainWords';
 import { deliveredText } from './finishWords';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
 import type { DeliveredHere } from './commitmentPageWords';
 import { firstName, isolateName, joinList, personName } from './names';
+import { slipLateness } from './slipWords';
 
 const plural = (p: Plural): Plural => p;
 /** From one more on, a row says how many others there are. */
@@ -115,7 +115,6 @@ export function waitWords(locale: Locale, today: string) {
   const first = (full: string) => personName(locale, firstName(full));
   const due = (on: string, or: string | null) => bothDays(locale, on, or, { day });
   const asks = askDateWords(locale);
-  const { late } = chainWords(locale, today);
   const good = (of: Record<'waitsFor' | 'waitedOn', { me: string; other: string }>) => (list: 'waitsFor' | 'waitedOn', name: string | null) => (name === null ? of[list].me : interpolate(of[list].other, { name: first(name) }));
   return {
     ...w,
@@ -125,7 +124,7 @@ export function waitWords(locale: Locale, today: string) {
     due: (on: string, or: string | null) => interpolate(w.due, { due: due(on, or) }),
     expected: (on: string) => interpolate(w.expected, { date: day(on) }),
     earliest: (on: string) => interpolate(w.earliest, { date: day(on) }),
-    late,
+    late: (days: number) => slipLateness(locale, days),
     askedOn: (on: string) => asks.askedOn(on === today ? null : day(on)),
     delivered: (d: DeliveredHere) => deliveredText(locale, d, { party: d.party, length: near(d.on) ? 'short' : 'medium' }),
     /** Whoever a row names: one in full, more of them as they are called, and of a crowd the first three. */

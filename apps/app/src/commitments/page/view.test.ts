@@ -162,8 +162,7 @@ describe('how a piece stands, in words', () => {
     expect(read(standing(en, c))).toBe('Due 25 Apr, lands 30 May, 35 days late');
     expect(standing(en, c, { brief: true })).toEqual(standing(en, c));
     expect(standing(en, c).at(-1)).toMatchObject({ words: '35 days late', tone: 'late', strong: true });
-    expect(read(standing(ar, c))).toContain('متأخرة 35 يومًا');
-    expect(read(standing(ar, one({ milestone: true }, { expected: '2027-05-30' })))).toContain('متأخر 35 يومًا');
+    expect(read(standing(ar, c))).toContain('متأخر 35 يومًا');
     expect(landsLate(en, one({ otherDue: '2027-05-02' }, { expected: '2027-05-30' }))).toBe('28 or 35 days late');
     // What is late already is said as that, and what lands before its date isn't late.
     expect(landsLate(en, one({ overdue: true, lateBy: 3, reasons: ['overdue'] }, { expected: '2027-05-30' }))).toBeNull();
