@@ -15,7 +15,7 @@ import { ensureWadiGhaim } from './wadi-ghaim';
  */
 test.describe.configure({ mode: 'serial' });
 
-async function open(browser: Browser, who: keyof typeof USERS, path: string): Promise<Page> {
+async function open(browser: Browser, who: keyof typeof USERS, path: string | null): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   await presetLook(page, 'en', 'light');
@@ -80,7 +80,7 @@ async function taskId(layla: Page, name: string): Promise<string> {
   return tasks.find((t) => t.name === name)!.id;
 }
 
-test('T2: “Not this week” lets Yousef’s late work go from what needs him until Layla asks about it, and Omar’s question until Layla reminds him', async ({ browser }) => {
+test('T2: “Not this week” lets Yousef’s late work go from what needs him until Layla asks about it', async ({ browser }) => {
   const layla = await open(browser, 'layla', '/today/all');
   await allReady(layla);
   const sdd = 'Write the solution design document';
@@ -124,18 +124,23 @@ test('T2: “Not this week” lets Yousef’s late work go from what needs him u
   await expect(own.getByText('Layla asked today', { exact: true })).toBeVisible();
   await expect(mainNav(yousef).getByRole('link', { name: 'Today, 1 thing needs you', exact: true })).toBeVisible();
   await yousef.context().close();
+  await layla.context().close();
+});
 
+test('T2: “Not this week” lets Omar’s question go from what needs him until Layla reminds him', async ({ browser }) => {
+  const layla = await open(browser, 'layla', null);
   const omar = await open(browser, 'omar', `/sponsor?project=${DEMO.project}`);
   const his = omar.getByRole('main');
   await expect(heading(omar, '2 things need you')).toBeVisible();
   // One question is asked at a time: this one waits beside it with why and by when, and a press brings it up.
-  const waits = tile(omar, '1 more thing needs you');
+  const waits = tile(omar, 'A decision to make');
   await expect(waits).toContainText('By 24 March');
   await waits.getByRole('button', { name: /^Give your decision: Ask Qamar for the interface specification/ }).click();
   await darkTile(omar)
     .getByRole('button', { name: /^Not this week: Ask Qamar for the interface specification/ })
     .click();
   await expect(heading(omar, '1 thing needs you')).toBeVisible();
+  await expect(his.getByText(/^Not this week: Ask Qamar for the interface specification/)).toBeVisible();
   await omar.reload();
   await expect(heading(omar, '1 thing needs you')).toBeVisible();
   await expect(darkTile(omar).getByRole('heading', { name: /^Add a second developer/ })).toBeVisible();
@@ -238,13 +243,20 @@ test('T2: what needs Salma is her side’s, on QPP and QLR, and nothing is asked
   await row.getByRole('button').first().click();
   await expect(page).toHaveURL(/\/today$/);
   await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
-  await expect(leads(page, '1 of your tasks is past its date')).toBeVisible();
-  await expect(page.getByRole('radiogroup', { name: 'The day it will be done' })).toBeVisible();
+  await expect(leads(page, '10 days late')).toBeVisible();
+  await expect(darkTile(page).getByRole('heading', { name: 'Client review of the design', exact: true })).toBeVisible();
+  await darkTile(page).getByRole('button', { name: 'Say when it will be done', exact: true }).click();
+  const asked = page.getByRole('dialog');
+  await expect(asked.getByRole('radiogroup', { name: 'The day it will be done' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(asked).toHaveCount(0);
   // Put off, it no longer leads there or needs her, and what comes next does.
-  await page.getByRole('main').getByRole('button', { name: 'Not this week', exact: true }).click();
+  await darkTile(page).getByRole('button', { name: 'Not this week', exact: true }).click();
+  await expect(page.getByRole('main').getByText('Not this week: Client review of the design', { exact: true })).toBeVisible();
   await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
   await page.reload();
-  await expect(heading(page, /^Your (first|next) date is 23 May$/)).toBeVisible();
+  await expect(heading(page, 'Nothing needs you today')).toBeVisible();
+  await expect(tile(page, /^74 days to the next date/)).toContainText(/23\sMay/);
   await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
   await page.context().close();
 });
@@ -263,7 +275,7 @@ for (const locale of ['en', 'ar'] as const)
     const why = tile(page, en ? 'Why it’s at risk' : 'سبب الحالة: معرّض للخطر');
     await expect(why).toContainText(en ? 'The project’s own people read the reasons' : 'يطّلع فريق المشروع على أسباب هذه الحالة');
     await expect(why.getByRole('button', { name: en ? 'Message Layla Haddad' : /^رسالة إلى .*Layla Haddad/ })).toBeVisible();
-    await expect(tile(page, en ? 'Go-live' : 'التشغيل')).toContainText(en ? /174\s*days left.*31\sAug, contract/s : /174.*31\sأغسطس، العقد/s);
+    await expect(tile(page, en ? 'Go-live' : 'التشغيل')).toContainText(en ? /174\s*days left.*31\sAug,\scontract/s : /174.*31\sأغسطس،\sالعقد/s);
     const kept = en ? /Solution design|late\b|likely|pace|if the rest goes to plan|December|September|Last changed/i : /Solution design|متأخر|المتوقَّع|الوتيرة|وفق الخطة|ديسمبر|سبتمبر|آخر تغيير/;
     await expect(page.getByRole('main')).not.toContainText(kept);
     await expectAccessible(page);
@@ -272,6 +284,7 @@ for (const locale of ['en', 'ar'] as const)
     await why.getByRole('button', { name: rule, exact: true }).click();
     const panel = page.getByRole('dialog', { name: rule });
     await expect(panel).toContainText(en ? 'Nobody chooses it.' : 'ولا يختارها أحد');
-    await expect(panel).not.toContainText(en ? /Solution design|Go-\u2060?live|Why it’s|no milestone|December 2027|September 2027/ : /Solution design|التشغيل|سبب الحالة|لا يحمل أي مَعلَم|ديسمبر 2027|سبتمبر 2027/);
+    // The rule speaks of go-live once, for any project; this one's day is not among its words.
+    await expect(panel).not.toContainText(en ? /Solution design|Go-\u2060?live|Why it’s|no milestone|31\sAug|December 2027|September 2027/ : /Solution design|(?<!يوصل إلى )التشغيل|سبب الحالة|لا يحمل أي مَعلَم|31\sأغسطس|ديسمبر 2027|سبتمبر 2027/);
     await page.context().close();
   });

@@ -17,17 +17,39 @@ export interface Handled {
   chosen: string | null;
   /** What was kept, in the words that were kept. */
   kept: string | null;
+  /** The work whose owners were asked for a day by it, and when the server had that. */
+  asked: Asked | null;
+  /** It is put off, for so long. */
+  later: Later | null;
+  /** Something of it is left to do, so it stays in hand. */
+  part: boolean;
+  /** Its turn among all that was done on this visit. */
+  turn: number;
   /** What it failed with; nothing was kept. */
   error: unknown;
 }
 
-const UNTOUCHED: Handled = { busy: false, did: null, earlier: null, still: false, chosen: null, kept: null, error: null };
+/** For this week, or for today alone where tomorrow asks for it again. */
+export type Later = 'week' | 'day';
+
+interface Asked {
+  tasks: readonly string[];
+  at: number;
+}
+
+const UNTOUCHED: Handled = { busy: false, did: null, earlier: null, still: false, chosen: null, kept: null, asked: null, later: null, part: false, turn: 0, error: null };
 
 /** What a press did, and what the page says of it. Where there is a way back it is a step of the app's one history. */
 export interface Done {
   words: string;
   kept?: string;
   still?: boolean;
+  /** Something of it is left: some were asked, and others can still be. */
+  part?: boolean;
+  /** The work whose owners it asked for a day. */
+  asked?: readonly string[];
+  /** It put the matter off. */
+  later?: Later;
   /** Puts it back on the server. The step is kept here, and doing it again is the same press. */
   undo?: () => Promise<unknown>;
   /** The press that undoes a change whose step is kept already, such as the plan's. */
@@ -74,17 +96,19 @@ const matterKey = (m: Matter) => m.key;
 const questionKey = (q: OpenQuestion) => q.key;
 
 /**
- * What the reader has done on this visit. A matter that is settled leaves the count as soon as the server says so, and
- * keeps its place on the page, with what was done and the way back, until the page is left (docs/one-today.md
- * section 5.3). The count is always the server's: what is drawn here never adds to it or takes from it.
+ * What the reader has done on this visit (docs/one-today.md section 5.3). A matter leaves the count and the page as soon as
+ * the server has what was done with it, and what that was stays in the order it was done in, with the way back, until the page
+ * is left. On a page of several projects it keeps its place instead. The count is always the server's: what is drawn here never
+ * adds to it or takes from it.
  */
-export function useVisit(live: readonly Matter[], /** Keeps the way back in the app's one history. */ keep: ReturnType<typeof useDid>) {
+export function useVisit(live: readonly Matter[], /** Keeps the way back in the app's one history. */ keep: ReturnType<typeof useDid>, /** One was taken back, so it is the thing in hand again. */ onBack?: (key: string) => void) {
   const [handled, setHandled] = useState<Record<string, Handled & { at: readonly Matter[] }>>({});
   const questions = questionsIn(live);
   // Remembering what was drawn is what keeps a settled matter in its place.
   const [seen, setSeen] = useState(() => ({ live, matters: remember(new Map(), live, matterKey), questions: remember(new Map(), questions, questionKey) }));
   if (seen.live !== live) setSeen({ live, matters: remember(seen.matters, live, matterKey), questions: remember(seen.questions, questions, questionKey) });
   const now = useRef(live);
+  const turns = useRef(0);
   useEffect(() => {
     now.current = live;
   }, [live]);
@@ -97,6 +121,12 @@ export function useVisit(live: readonly Matter[], /** Keeps the way back in the 
   const touched = (key: string) => of(key).busy || of(key).did !== null || handled[key]?.at === live;
   const stays = (key: string) => touched(key) || (seen.matters.get(key)?.kind === 'questions' && [...seen.questions.keys()].some(touched));
 
+  /** Done with, for this visit: there is nothing more to do about it, and it says so elsewhere. */
+  const gone = (key: string) => {
+    const { did, still, part } = of(key);
+    return did !== null && !still && (!part || !isLive(key));
+  };
+
   const set = (key: string, next: Partial<Handled>) => setHandled((was) => ({ ...was, [key]: { ...UNTOUCHED, ...was[key], ...next, at: now.current } }));
 
   /** Does it, says it in the button's place, and gives the way back. */
@@ -106,21 +136,24 @@ export function useVisit(live: readonly Matter[], /** Keeps the way back in the 
     const was = handled[key];
     const part = was?.did ?? was?.earlier ?? null;
     const read = returned(key) ? now.current : null;
-    set(key, { busy: true, error: null, chosen });
+    // One that came back is open again, and what was done before it did says nothing of this press.
+    set(key, { ...(returned(key) ? { ...UNTOUCHED, earlier: part } : {}), busy: true, error: null, chosen });
     try {
       const done = await doing();
       if (!done) {
         set(key, { ...UNTOUCHED, earlier: part });
         return;
       }
-      const { words, kept = null, still = false } = done;
-      const said = { busy: false, still, kept, chosen, error: null };
+      const { words, kept = null, still = false, part: some = false, asked, later = null } = done;
+      turns.current += 1;
+      const said = { busy: false, still, kept, chosen, asked: asked ? { tasks: asked, at: Date.now() } : null, later, part: some, turn: turns.current, error: null };
       let { undo } = done;
       const back = async () => {
         set(key, { busy: true });
         try {
           await undo!();
           set(key, putBack(was, now.current === read));
+          onBack?.(key);
         } catch (refused) {
           // The history says why. It stands as it was done, with no way back any more.
           set(key, { ...said, did: { words } });
@@ -151,6 +184,12 @@ export function useVisit(live: readonly Matter[], /** Keeps the way back in the 
     /** It keeps its place: something was done with it, or it was put back and not read again since. */
     stands: touched,
     settled: (key: string) => of(key).did !== null && !of(key).still,
+    gone,
+    /** All that was done and stands on the page no more, the first of it first: with what has left, or, as "Not yet", with what hasn't. */
+    done: Object.keys(handled)
+      .filter((key) => gone(key) || (of(key).still && of(key).did !== null))
+      .map((key) => ({ key, ...of(key) }))
+      .sort((a, b) => a.turn - b.turn),
     /** The way back from what was last done with it, though it is open again: part of a matter can be done. */
     back: (key: string) => (handled[key]?.did ?? handled[key]?.earlier)?.undo,
     of,

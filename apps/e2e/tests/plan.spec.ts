@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page, type Rou
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, heading, mainNav, openSpace, presetLook, projectButton, setLanguage, signInAs, trpc, expectPage, tile } from './helpers';
+import { DEMO, USERS, heading, mainNav, needing, openSpace, presetLook, projectButton, setLanguage, signInAs, trpc, expectPage, tile } from './helpers';
 import { asTable, cell, closePanel, editCell, fact, line, openLength, openMore, openTask, panelOf, row, rowNumber, told, type, undoBeside, undoOf, unfold } from './plan-pages';
 
 /**
@@ -1196,26 +1196,31 @@ test('Today offers the project manager to move unfinished work, says where Go-li
   await signInAs(page, USERS.layla.email, '/today');
   await expectPage(page, 'Today');
   const main = page.getByRole('main');
-  const offer = tile(page, /^\d+ tasks are still planned before today$/);
+  // Late work and what the project waits for come before it, so it may wait behind them.
+  const planned = /^\d+ tasks are still planned before today$/;
+  const offer = await needing(page, planned, planned);
   // What the Schedule says of Go-live now, and what it would say.
   await expect(offer).toContainText(/takes go-\u2060?live in the plan from 22\sAugust to 26\sSeptember\./);
-  await offer.getByRole('button', { name: /^See all \d+$/ }).click();
+  await offer.getByRole('button', { name: /^See (all \d+|what moves)$/ }).click();
   const list = page.getByRole('dialog', { name: /^\d+ tasks that would move$/ });
   await expect(list.getByRole('heading', { name: /^Planned before today/ })).toBeVisible();
   await expect(list.getByRole('heading', { name: /^Deadlines missed after the move/ })).toBeVisible();
   await list.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(list).toHaveCount(0);
 
-  // Put off, it says so in its place with the way back, needs nobody, and is gone once the page is opened again.
+  // Put off, it leaves the page, whose own line says so with the way back. It needs nobody, and stays away once the page is opened again.
   const link = mainNav(page).getByRole('link', { name: /^Today, \d+ things? needs? you$/ });
   const before = Number(/\d+/.exec(await link.innerText())![0]);
   await offer.getByRole('button', { name: 'Not this week', exact: true }).click();
-  await expect(offer.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+  await expect(main.getByText('Not this week: tasks planned before today', { exact: true })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
+  await expect(offer).toHaveCount(0);
   await expect(mainNav(page).getByRole('link', { name: new RegExp(`^Today, ${before - 1} things? needs? you$`) })).toBeVisible();
   await page.reload();
   await expectPage(page, 'Today');
   await expect(main.getByRole('heading', { name: 'Coming up', exact: true })).toBeVisible();
   await expect(offer).toHaveCount(0);
+  await expect(main.getByRole('button', { name: planned })).toHaveCount(0);
 });
 
 test('the sponsor sees Go-live’s forecast but is not offered the move; a client representative sees the agreed date alone', async ({ page }) => {
