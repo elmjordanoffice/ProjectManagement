@@ -145,7 +145,7 @@ function Drawn({ page, e, date, w, wait, near }: Top & { wait: ReturnType<typeof
   if (of)
     return (
       <View style={at}>
-        <LateAgain of={of} lesson={lesson} due={page.plan?.tasks.find((t) => t.id === of.task.id)?.due ?? null} today={today} w={w} />
+        <LateAgain of={of} lesson={lesson} task={page.plan?.tasks.find((t) => t.id === of.task.id)} today={today} w={w} />
       </View>
     );
   if (!page.plan || calendarDaysBetween(today, date.on) < 2) return null;

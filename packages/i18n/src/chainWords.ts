@@ -6,6 +6,7 @@
  */
 import { bothDays } from './bothDays';
 import { secondCount } from './counts';
+import { dayOffText, type OffDay } from './dayOff';
 import { formatDate, formatPercent, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { isolateName } from './names';
 import { slipLateness } from './slipWords';
@@ -61,7 +62,7 @@ interface Phrases {
   moreTasks: Plural;
   asList: string;
   cascade: { now: string; tried: string };
-  wait: { what: string; dueOnly: string; clause: string; row: string };
+  wait: { what: string; row: string };
   moves: { said: Plural; follow: Plural; alone: string; short: { follow: Plural; alone: string }; after: string; list: Plural; listNote: string; before: string; following: string };
   countdown: { said: string };
   far: { row: string; and: string };
@@ -113,7 +114,7 @@ const en: Phrases = {
   moreTasks: { one: '{count} more task', other: '{count} more tasks' },
   asList: '{more}, show as a list',
   cascade: { now: '{name} lands on {date}, {stands}, if the rest goes to plan', tried: 'With this change {name} lands on {date}, {stands}. It was {was}' },
-  wait: { what: '{what}, due {date}', dueOnly: 'Due {date}', clause: '{date} in ', row: '{words}: {date}, {stands}' },
+  wait: { what: '{what}, due {date}', row: '{words}: {date}, {stands}' },
   moves: {
     said: { one: '{count} task is still planned before today. Moved, it starts today or later', other: '{count} tasks are still planned before today. Moved, they start today or later' },
     follow: { one: 'With the {count} that follows them, go-live in the Schedule moves', other: 'With the {count} that follow them, go-live in the Schedule moves' },
@@ -204,7 +205,7 @@ const ar: Phrases = {
   moreTasks: { one: 'مهمة أخرى', two: 'مهمتان أخريان', few: '{count} مهام أخرى', other: '{count} مهمة أخرى' },
   asList: '{more}، عرضها كقائمة',
   cascade: { now: '{name}: {date}، {stands}، إذا سار باقي العمل وفق الخطة', tried: 'مع هذا التغيير، {name}: {date}، {stands}، بدلًا من {was}' },
-  wait: { what: '{what}، الموعد {date}', dueOnly: 'الموعد {date}', clause: '{date} في ', row: '{words}: {date}، {stands}' },
+  wait: { what: '{what}، الموعد {date}', row: '{words}: {date}، {stands}' },
   moves: {
     said: {
       one: 'مهمة واحدة ما زالت مخططة قبل اليوم، وبعد النقل تبدأ اليوم أو بعده',
@@ -330,12 +331,10 @@ export function chainWords(locale: Locale, today: string) {
     /** A place and how it stands, as one sentence: for the cascade's last date, before and after a change. */
     cascadeSaid: (c: { name: string; on: string; stands: string; was: string | null }) =>
       interpolate(c.was ? w.cascade.tried : w.cascade.now, { name: named(c.name), date: date(c.on), stands: c.stands, was: c.was ? date(c.was) : '' }),
-    /** The post of the wait: the thing and its date in one line, or its date under the thing's name. */
-    waitDue: (what: string | null, on: string) => (what === null ? interpolate(w.wait.dueOnly, { date: date(on) }) : interpolate(w.wait.what, { what: named(what), date: date(on) })),
-    /** "15 May in ", before the clause itself. */
-    inClause: (on: string) => interpolate(w.wait.clause, { date: date(on) }),
-    waitSaid: (what: string, due: string, rows: readonly { words: string; on: string; stands: string }[]) =>
-      [interpolate(w.wait.what, { what: named(what), date: date(due) }), ...rows.map((r) => interpolate(w.wait.row, { words: r.words, date: date(r.on), stands: r.stands }))].join('. '),
+    /** The post of the wait: the thing and the day it is due, which is the contract's own where that is a day off. The working day before it then stands under it (`soBy`). */
+    waitDue: (what: string, due: string, off?: OffDay | null) => interpolate(w.wait.what, { what: named(what), date: date(off?.on ?? due) }),
+    waitSaid: (what: string, due: string, rows: readonly { words: string; on: string; stands: string }[], off?: OffDay | null) =>
+      [interpolate(w.wait.what, { what: named(what), date: off ? dayOffText(locale, off, { day: date }) : date(due) }), ...rows.map((r) => interpolate(w.wait.row, { words: r.words, date: date(r.on), stands: r.stands }))].join('. '),
     movesSaid: (n: number) => count(w.moves.said, n),
     /** Over go-live's two dates, under the work that moves. */
     /** `short` on a phone, whose card says what the work is and has one line for this. */
