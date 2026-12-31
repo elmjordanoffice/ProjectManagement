@@ -40,7 +40,7 @@ const ROOM = { finger: { top: 4, bottom: 21 }, pointer: { top: 2, bottom: 4 } } 
 /** A browser takes no `hitSlop`, so the room round the words is laid out. */
 const Room = ({ top, bottom }: { top: number; bottom: number }) => <View style={{ position: 'absolute', top: -top, bottom: -bottom, start: -4, end: -4 }} />;
 
-/** The most letters of a place that stays in one piece, "Clause 3.1" or "Annex B, clause 12.4". A document's whole name may be longer than the line it stands in, and breaks between its words. */
+/** The most letters that stay in one piece in a line: a place such as "Clause 3.1" or "Annex B, clause 12.4". A document's whole name, or a longer way, may be longer than its line and breaks between its words. */
 const PLACE = 24;
 
 /** Where the words just before it stand, a press away from the document's own. It stands inside a sentence. */
@@ -167,7 +167,7 @@ export function QuietWay({ words, said, onPress, waiting = false }: NonNullable<
       {({ hovered }) => (
         <>
           <Room top={top} bottom={bottom} />
-          <Words as="small" tone={hovered ? 'ink' : 'mute'} piece style={isWeb ? { borderBottomWidth: 1, borderColor: c.control } : { textDecorationLine: 'underline', textDecorationColor: c.control }}>
+          <Words as="small" tone={hovered ? 'ink' : 'mute'} piece={words.length <= PLACE} style={isWeb ? { borderBottomWidth: 1, borderColor: c.control } : { textDecorationLine: 'underline', textDecorationColor: c.control }}>
             {words}
           </Words>
         </>
