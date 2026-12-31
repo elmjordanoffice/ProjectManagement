@@ -83,16 +83,18 @@ describe('the plan set at a glance', { timeout: 120_000 }, () => {
 });
 
 describe('a draft plan’s dates', { timeout: 120_000 }, () => {
-  it('mark the testing release with both of the contract’s dates, and the design whose date has passed as late', async () => {
+  it('mark the testing release with both of the contract’s dates, the design whose date has passed as late, and a day off with the working day before it', async () => {
     const schedule = await plan('layla', 'schedule');
-    const marks = schedule.marks.map((m) => (m.kind === 'two_dates' ? [m.kind, m.name, m.due, m.source, m.other.date, m.other.source] : m.kind === 'late' ? [m.kind, m.name, m.due, m.days] : [m.kind]));
+    const marks = schedule.marks.map((m) => (m.kind === 'two_dates' ? [m.kind, m.name, m.due, m.source, m.other.date, m.other.source] : m.kind === 'late' ? [m.kind, m.name, m.due, m.days] : m.kind === 'day_off' ? [m.kind, m.name, m.due, m.off.by] : [m.kind]));
     expect(marks).toEqual([
       ['late', 'Solution design accepted', '2027-03-07', 3],
+      ['day_off', 'Integration complete', '2027-04-30', '2027-04-29'],
       ['two_dates', 'Release for user acceptance testing', '2027-06-15', 'Clause 4.3', '2027-06-22', 'Annex B, M4'],
     ]);
     const charter = await plan('layla', 'charter');
     expect(charter.marks.map((m) => [m.kind, m.section])).toEqual([
       ['two_dates', 'deliverables'],
+      ['day_off', 'milestones'],
       ['two_dates', 'milestones'],
     ]);
     expect((await plan('layla', 'scope')).marks.map((m) => [m.kind, m.section])).toEqual([['two_dates', 'deliverables']]);
@@ -114,10 +116,10 @@ describe('a draft plan’s dates', { timeout: 120_000 }, () => {
     const before = await stored();
     const approved = await plan('layla', 'schedule');
     expect(approved.version).toMatchObject({ status: 'approved', content: draft.content });
-    expect(approved.marks.map((m) => m.kind)).toEqual(['late', 'two_dates']);
+    expect(approved.marks.map((m) => m.kind)).toEqual(['late', 'day_off', 'two_dates']);
     // The team reads the approved version with the same notes beside it.
-    expect((await plan('yousef', 'schedule')).marks.map((m) => m.kind)).toEqual(['late', 'two_dates']);
-    expect((await plan('omar', 'schedule')).marks.map((m) => m.kind)).toEqual(['late', 'two_dates']);
+    expect((await plan('yousef', 'schedule')).marks.map((m) => m.kind)).toEqual(['late', 'day_off', 'two_dates']);
+    expect((await plan('omar', 'schedule')).marks.map((m) => m.kind)).toEqual(['late', 'day_off', 'two_dates']);
     const file = await wordsOf(draft.id);
     expect(file).not.toContain('two dates');
     expect(file).not.toContain('days late');
@@ -127,8 +129,33 @@ describe('a draft plan’s dates', { timeout: 120_000 }, () => {
   it('hold one date once the contradiction is settled', async () => {
     const uat = (await l.api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.id === planId('m4'))!;
     await l.api('layla').plan.updateTask.mutate({ taskId: uat.id, version: uat.version, altDeadline: null });
-    expect((await plan('layla', 'charter')).marks).toEqual([]);
-    expect((await plan('layla', 'schedule')).marks.map((m) => m.kind)).toEqual(['late']);
+    expect((await plan('layla', 'charter')).marks.map((m) => m.kind)).toEqual(['day_off']);
+    expect((await plan('layla', 'schedule')).marks.map((m) => m.kind)).toEqual(['late', 'day_off']);
+  });
+
+  it('hold in the contract’s column what the contract says and nothing else, on the page and in the file', async () => {
+    const manager = l.api('layla');
+    // The clause says "ready by 15 May 2027", a Saturday, and the Project plan's task is due on Thursday 13 May; the other day is the manager's own.
+    await manager.plan.addTask.mutate({ projectId: P, name: 'Hosting handed over', milestone: true, deadline: '2027-05-13' });
+    const hosting = (await manager.plan.get.query({ projectId: P })).tasks.find((t) => t.name === 'Hosting handed over')!;
+    await manager.plan.updateTask.mutate({ taskId: hosting.id, version: hosting.version, deadlineSource: 'Annex B, B.5' });
+    await manager.plan.addTask.mutate({ projectId: P, name: 'Team day held', milestone: true, deadline: '2027-06-01' });
+    const { versionId } = await manager.plans.newVersion.mutate({ documentId: (await plan('layla', 'schedule')).documentId! });
+    const draft = await plan('layla', 'schedule');
+    expect(draft).toMatchObject({ version: { id: versionId }, scheduleOutOfDate: true });
+    await manager.plans.refreshMilestones.mutate({ versionId, rowVersion: draft.version!.rowVersion });
+    const now = await plan('layla', 'schedule');
+    expect(now.scheduleOutOfDate).toBe(false);
+    const section = now.version!.content.sections.milestones;
+    if (section?.block !== 'table') throw new Error('a table');
+    const given = new Map(section.rows.map((r) => [r.cells.milestone, r.cells.contract]));
+    // The kick-off's task has no due date, and the contract's own M1 gives its day.
+    expect(['Project kick-off', 'Hosting handed over', 'Team day held', 'Go-live'].map((name) => given.get(name))).toEqual(['2027-01-17', '2027-05-15', '', '2027-08-31']);
+    expect(now.marks).toContainEqual(expect.objectContaining({ kind: 'day_off', name: 'Hosting handed over', due: '2027-05-15', off: { on: '2027-05-15', by: '2027-05-13', holiday: false } }));
+    const english = await wordsOf(versionId);
+    expect(english).toContain('15 May 2027 (a Saturday, so by 13 May)');
+    expect(english).toMatch(/Team day held\s+None given/);
+    expect(await wordsOf(versionId, 'ar')).toContain('لم يُحدَّد');
   });
 });
 

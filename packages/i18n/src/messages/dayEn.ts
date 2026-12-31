@@ -135,7 +135,7 @@ export const dayEn = {
     /** After a kind and its number, as they are drawn. */
     toCheck: '{count} {kind}, to check',
   },
-  met: { request: 'Prepare the payment request', acceptance: 'Read the acceptance' },
+  met: { request: 'Prepare the payment request', acceptance: 'Read the acceptance', milestone: 'Open the milestone' },
   contract: { add: 'Add the contract', note: 'Planning starts from the dates and promises in it, once you confirm them.' },
   plan: { open: 'Open the Schedule', note: 'Once the work has its dates, this page says each day what needs you.' },
   clear: { contract: 'Its date in the contract' },

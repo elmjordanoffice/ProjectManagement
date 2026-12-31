@@ -28,7 +28,8 @@ export function CostsTile({ seen, open, enters, fits, href, told }: { seen: Budg
   const behind = useBehind(seen);
   const { months } = costMonths(page.costs, { today });
   const shown = months.slice(0, MONTHS);
-  const most = Math.max(1, ...shown.map((month) => Number(month.totalMinor)));
+  // Each month's bar is its part of the sum over them. What came back later can leave that sum under a month's own.
+  const whole = Math.max(1, Number(page.spentMinor), ...shown.map((month) => Number(month.totalMinor)));
   return (
     <Tile size="beside" fits={fits} name={tiles.costs} under={behind && enters ? interpolate(tiles.behind, { months: behind }) : undefined} open={shown.length ? { href, words: tiles.costsAll } : undefined}>
       {shown.length ? (
@@ -39,7 +40,7 @@ export function CostsTile({ seen, open, enters, fits, href, told }: { seen: Budg
           </Words>
         </>
       ) : null}
-      <TrackBars none={w.none} rows={shown.map(({ month, totalMinor }) => ({ id: month, name: budgetMonth(locale, month, today), amount: table(totalMinor), share: Math.max(0, Number(totalMinor)) / most }))} />
+      <TrackBars none={w.none} rows={shown.map(({ month, totalMinor }) => ({ id: month, name: budgetMonth(locale, month, today), amount: table(totalMinor), share: Math.max(0, Number(totalMinor)) / whole }))} />
       {readOnly || !enters ? null : (
         <TileActs>
           <Second onPress={() => open({ is: 'import' })}>{m.money.budget.importCosts}</Second>

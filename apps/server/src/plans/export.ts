@@ -4,7 +4,7 @@
  * downloaded through a link signed for one person (exports/links.ts).
  */
 import { isIsoDate, sectionsIn, type ColumnType, type PlanContent, type PlanKind, type PlanMark, type PlanRef } from '@almodeer/domain';
-import { formatDate, interpolate, messages, planCellText, pluralise, type Locale } from '@almodeer/i18n';
+import { formatDate, interpolate, messages, planCellText, planPageWords, pluralise, type Locale } from '@almodeer/i18n';
 import { signLink, verifyLink, type ExportFormat } from '../exports/links';
 import { WIDE_TABLE, type ExportBlock, type ExportDoc } from '../exports/render';
 
@@ -97,7 +97,8 @@ export function layoutPlan(src: ExportSource, language: Locale): ExportDoc {
             header: withSources ? [...header, m.exports.source] : header,
             rows: value.rows.map((r) => {
               const marked = (column: string) => (src.marks ?? []).filter((x) => x.section === def.key && x.entryId === r.id && x.column === column);
-              const cells = def.columns.map((c) => planCellText(language, cell(c.type, r.cells[c.key] ?? ''), marked(c.key)));
+              // The contract's own column says that it gives no date: an empty cell reads as one that was forgotten.
+              const cells = def.columns.map((c) => planCellText(language, cell(c.type, r.cells[c.key] ?? '') || (c.key === 'contract' ? planPageWords(language).sheet.missing.contract : ''), marked(c.key)));
               return withSources ? [...cells, sourcesOf(language, r.refs) ?? ''] : cells;
             }),
           },

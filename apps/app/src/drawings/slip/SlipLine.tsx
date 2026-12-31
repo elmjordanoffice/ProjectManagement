@@ -9,6 +9,7 @@ import { goLiveSaid, slipFixed, slipResult, slipSentences, slipTold, slipWords }
 import { formOf } from '@almodeer/tokens';
 import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
+import { Measured } from '../../ui/Measured';
 import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
 import { useToldChange } from '../told';
@@ -51,7 +52,7 @@ export function SlipLine({ onList, ...props }: SlipLineProps) {
   const hand = useSlip(props);
   const lay = useMemo(() => layLine(hand, rtl), [hand, rtl]);
   const write = useCallback((piece: Piece) => (piece.is === 'caption' ? <Caption hand={hand} plan={piece.plan} show={piece.show} /> : <SlipWords piece={piece} of={hand} onList={onList} />), [hand, onList]);
-  const { onLayout, laid, pen, unseen } = useLaid(lay, write, hand.key + JSON.stringify(hand.plans.map(({ change }) => change?.words)));
+  const { onSize, laid, pen, unseen } = useLaid(lay, write, hand.key + JSON.stringify(hand.plans.map(({ change }) => change?.words)));
   const drawn = laid?.of ?? hand;
   const { facts, shown } = drawn;
   const bend = useBend(drawn.days, shown);
@@ -68,7 +69,7 @@ export function SlipLine({ onList, ...props }: SlipLineProps) {
   useToldChange(change ? `${w.withChange} ${changeSaid(hand)}` : said);
   const still = laid && (lies ? lyingStill(lies, facts, shown, pen) : standingStill(stands!, facts, shown));
   return (
-    <View onLayout={onLayout}>
+    <Measured onSize={onSize}>
       <View style={laid?.caption ? { minHeight: laid.caption, marginTop: CAPTION.over, marginBottom: CAPTION.under } : change ? { marginVertical: CAPTION.over } : null}>
         {change && laid ? (
           <>
@@ -103,7 +104,7 @@ export function SlipLine({ onList, ...props }: SlipLineProps) {
         />
       </ClockProvider>
       {unseen}
-    </View>
+    </Measured>
   );
 }
 
