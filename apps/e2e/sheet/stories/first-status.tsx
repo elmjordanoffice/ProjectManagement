@@ -3,14 +3,18 @@
  * (docs/reports-and-sponsor.md sections 6.3 and 9.3).
  */
 import { milestoneDates } from '@almodeer/domain';
+import { partsWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import ContractPage from '@/contract/ContractPage';
 import { withDates } from '@/lib/instant/kinds/taskDates';
 import { calendarOf, fromToday } from '@/plan/engine';
 import { ScheduleScreen } from '@/schedule/ScheduleScreen';
 import Sponsor from '../../../app/app/(app)/sponsor';
+import { said as contracted } from '../answers/contract';
 import captured from '../answers/p1-sponsor.json';
 import others from '../answers/p2-plan.json';
 import project from '../answers/schedule.json';
+import { bare, Pressed, type Name } from '../pressed';
 import { served, type Answers } from '../served';
 import type { Stories } from '../story';
 
@@ -26,7 +30,7 @@ const said = captured as unknown as Answers & { 'sponsor.home': Home; 'matters.l
 const home = said['sponsor.home'];
 /** Sums travel as whole numbers of the currency's smallest part, which a file of answers can only hold as text. */
 const whole = <T extends object>(of: T): T => Object.fromEntries(Object.entries(of).map(([k, v]) => [k, k.endsWith('Minor') && typeof v === 'string' ? BigInt(v) : v])) as T;
-const { contract, likely } = home.status.forecast!;
+const { contract: asked, likely } = home.status.forecast!;
 const TODAY = home.today;
 
 /** Go-live lands after its contract date since today: ten working days on, that counts. */
@@ -37,7 +41,7 @@ const status: Home['status'] = {
   noStatus: 'building',
   since: TODAY,
   reasons: [],
-  first: [{ on: '2027-03-24', status: 'off_track', reasons: [{ key: 'likely_after_contract', since: TODAY, counting: false, countsFrom: '2027-03-24', held: null, count: 1, firstOn: TODAY, likely, contract: contract!.date, back: null }] }],
+  first: [{ on: '2027-03-24', status: 'off_track', reasons: [{ key: 'likely_after_contract', since: TODAY, counting: false, countsFrom: '2027-03-24', held: null, count: 1, firstOn: TODAY, likely, contract: asked!.date, back: null }] }],
 };
 /** The design is on time, so that what keeps the status back is go-live alone. */
 const milestones = (apart: readonly string[]): Home['milestones'] =>
@@ -78,11 +82,23 @@ function apart(plan: Plan, names: readonly string[]): Plan {
 const answers = { ...(others as unknown as { manager: Answers }).manager, ...(project as unknown as Answers & { 'plan.get': Plan }) };
 const schedule = (names: readonly string[]) => served({ at: '/plan/schedule', answers: { ...answers, 'plan.get': apart(answers['plan.get'], names) } }, ScheduleScreen);
 
+/* ---- the contract ---- */
+
+const contract = (press: readonly Name[] = []) =>
+  served({ at: '/plan/contract', answers: { ...contracted, 'plan.get': apart(answers['plan.get'], APART) } }, () => (
+    <Pressed each={press}>
+      <ContractPage />
+    </Pressed>
+  ));
+const AS_LIST = [bare(partsWords('en').asList), bare(partsWords('ar').asList)] as const;
+
 const stories: Stories = {
   sponsor: sponsor([]),
   'sponsor-apart': sponsor(APART),
   schedule: schedule(APART),
   'schedule-one': schedule([APART[0]!]),
+  contract: contract(),
+  'contract-dates': contract([AS_LIST]),
 };
 
 export default stories;
