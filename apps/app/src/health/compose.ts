@@ -111,9 +111,10 @@ export const countAreas = (areas: readonly Area[]) => ({
 
 /** What an area's checks say, in their order. */
 export function checkedOf(at: HealthAt, area: Area, { forecast }: Pick<HealthSeen, 'forecast'>): { key: HealthCheckKey; state: StoneState; words: SlipBit[] }[] {
-  const missed = area.checks.find(({ key }) => key === 'dates_missed')?.count ?? 0;
+  const countOf = (of: HealthCheckKey) => area.checks.find(({ key }) => key === of)?.count ?? 0;
+  const [missed, unlinked] = [countOf('dates_missed'), countOf('dates_unlinked') > 0];
   const finish = { name: forecast.key?.name ?? null, on: forecast.likely };
-  return area.checks.map((check) => ({ key: check.key, state: STONE[check.state], words: healthCheckSaid(at, check, { missed, finish }) }));
+  return area.checks.map((check) => ({ key: check.key, state: STONE[check.state], words: healthCheckSaid(at, check, { missed, unlinked, finish }) }));
 }
 
 /* ---------------------------------------------------------------- what is wrong in the open one */

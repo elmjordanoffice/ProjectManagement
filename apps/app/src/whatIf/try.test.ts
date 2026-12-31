@@ -236,7 +236,8 @@ describe('the day a task reaches a share', () => {
 describe('side by side', () => {
   const option = (changes: WhatIfChange[], p = plan): SideOption => {
     const result = workOutScenario(p, changes, 'plan', undefined, { chances: false });
-    return { milestones: changeDates(p, changes, result).milestones, money: result.money };
+    const { milestones, unlinked } = changeDates(p, changes, result);
+    return { milestones, unlinked, money: result.money };
   };
   const at = (locale: Locale, base: 'plan' | 'pace' = 'plan') => ({ w: words(locale), m: locale === 'ar' ? ar : en, locale, base, today: plan.today, plan });
   const daysOff: WhatIfChange = { kind: 'daysOff', from: '2027-05-16', to: '2027-05-20' };
@@ -264,6 +265,20 @@ describe('side by side', () => {
     const nothing: WhatIfPlan = { ...unread, unread: { payments: 'terms', instalments: [], penalties: 'none' } };
     const bare = setApart(at('en'), [option([], nothing), option([overlap], nothing)]).alike;
     expect(bare).toEqual(expect.arrayContaining(['No payment term is confirmed.', 'No delay penalty is confirmed.']));
+  });
+
+  it('gives no day to a milestone that no work leads to, whichever of them leaves it so', () => {
+    const { id, name } = plan.schedule.tasks.find((t) => t.name === 'Integration complete')!;
+    const apart: WhatIfPlan = { ...plan, schedule: { ...plan.schedule, links: plan.schedule.links.filter((l) => l.successorId !== id) } };
+    const always = setApart(at('en'), [option([], apart), option([daysOff], apart)]);
+    expect(always.rows.map((row) => row.name)).not.toContain(name);
+    expect(read(always.alike[0]!)).toBe('No work leads to Integration complete yet.');
+    // Of one that work leads to until a change takes it away, the plan as it is still says when.
+    const asIs = option([]);
+    const gone = { ...asIs, milestones: asIs.milestones.filter((m) => m.taskId !== id), unlinked: asIs.milestones.filter((m) => m.taskId === id) };
+    const { rows, alike } = setApart(at('en'), [asIs, gone]);
+    expect(rows.find((row) => row.name === name)!.cells.map((cell) => read(cell.words))).toEqual(['30 May', 'No work leads to it yet']);
+    expect(alike.join(' ')).not.toContain('No work leads');
   });
 
   it('reads every date at the pace so far when that is chosen, and says nothing of nothing', () => {

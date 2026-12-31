@@ -33,6 +33,9 @@ type Forecast = Pick<FinishForecast, 'pace'> & { agile?: unknown };
 const ROOM = 10;
 const LANES = 2;
 
+/** No day for one that no work leads to yet, and that is said in its place. */
+const noDay = ({ unlinked }: Pick<PlanTask, 'unlinked'>): Landings[string] => ({ plan: null, pace: null, ...(unlinked ? { unlinked } : {}) });
+
 /** A milestone the contract gives no date was met on the only day there is to say of it. */
 const dueOf = (task: PlanTask): Milestone['due'] => ({ on: task.deadlines[0]?.date ?? task.doneOn!, or: task.deadlines[1]?.date ?? null });
 
@@ -72,6 +75,7 @@ export function landsFrom(plan: Snapshot, finish: Finish | null, forecast: Forec
         if (task.id === plan.keyDate?.taskId) return [task.id, finish ? goLiveLands(finish) : { plan: null, pace: null }];
         // A day that has passed says nothing of when something still to be done will land.
         const lands = task.expected && task.expected >= plan.today ? task.expected : null;
+        if (task.unlinked) return [task.id, noDay(task)];
         return [task.id, { plan: lands, pace: task.atPace ?? (lands && likelyOf(lands, plan.today, calendar, pace)) }];
       }),
   );
@@ -107,7 +111,7 @@ export function contractLine(plan: Snapshot, lands: Landings): ContractLine {
   });
   const milestones = [...before, goLive].map(milestone);
   return {
-    line: { today: plan.today, start: plan.projectStart ?? plan.today, milestones, lands: Object.fromEntries(milestones.filter(({ metOn }) => !metOn).map(({ id }) => [id, lands[id] ?? { plan: null, pace: null }])) },
+    line: { today: plan.today, start: plan.projectStart ?? plan.today, milestones, lands: Object.fromEntries([...before, goLive].filter(({ status, doneOn }) => status !== 'done' || !doneOn).map((task) => [task.id, lands[task.id] ?? noDay(task)])) },
     others: set.filter((task) => task !== goLive && !before.includes(task)).sort(byDue).map(other),
   };
 }

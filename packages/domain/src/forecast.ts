@@ -20,6 +20,7 @@ import {
   createCalendar,
   moveUnfinishedWork,
   plannedPercentAt,
+  rowsLeftOut,
   waitingOn,
   type Calendar,
   type ConstraintType,
@@ -228,41 +229,60 @@ export interface LeadingPlan {
   inSprints?: ReadonlySet<string>;
 }
 
+/** A project's own plan read that way: with work in sprints, what the engine schedules of it (`rowsLeftOut`). */
+export function leadingPlanOf({ tasks, links }: Pick<ScheduleEvidence, 'tasks'> & Pick<LeadingPlan, 'links'>, agile?: { phases: readonly { id: string }[]; items: readonly { id: string }[]; releases: readonly { milestoneId: string | null }[] }): LeadingPlan {
+  if (!agile) return { tasks, links };
+  const out = rowsLeftOut(tasks, agile);
+  return { tasks: tasks.filter((t) => !out.has(t.id)), links, inSprints: new Set([...agile.phases, ...agile.items].map((t) => t.id).concat(agile.releases.flatMap((r) => r.milestoneId ?? []))) };
+}
+
 /** A row of a plan as the fact below reads it. */
 export type PlannedWork = Pick<ScheduleTaskEvidence, 'id' | 'parentId' | 'duration' | 'status' | 'percentComplete' | 'deliveredOn'>;
 
-/** Whether any work leads to a milestone, straight to it or through other milestones: a milestone is no work of its own, so a chain of them alone leads nowhere. */
-export function workLeadsTo(milestone: string, { tasks, links, inSprints }: LeadingPlan): boolean {
+/**
+ * Tells of a plan's milestones whether any work leads to them, straight to it or through other milestones: a milestone is no work
+ * of its own, so a chain of them alone leads nowhere.
+ */
+function workLeadsTo({ tasks, links, inSprints }: LeadingPlan): (milestone: string) => boolean {
   const phases = new Set(tasks.map((t) => t.parentId));
   const rows = new Map(tasks.filter((t) => !phases.has(t.id)).map((t) => [t.id, t]));
   const before = new Map<string, string[]>();
   for (const { predecessorId, successorId } of links) if (rows.has(predecessorId) && rows.has(successorId)) before.set(successorId, [...(before.get(successorId) ?? []), predecessorId]);
-  const seen = new Set<string>();
-  const reach = [milestone];
-  while (reach.length > 0) {
-    const id = reach.pop()!;
-    if (seen.has(id)) continue;
-    seen.add(id);
-    if (inSprints?.has(id) || (rows.get(id)?.duration ?? 0) > 0) return true;
-    reach.push(...(before.get(id) ?? []));
-  }
-  return false;
+  return (milestone) => {
+    const seen = new Set<string>();
+    const reach = [milestone];
+    while (reach.length > 0) {
+      const id = reach.pop()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (inSprints?.has(id) || (rows.get(id)?.duration ?? 0) > 0) return true;
+      reach.push(...(before.get(id) ?? []));
+    }
+    return false;
+  };
 }
 
 const isDone = (t: Pick<ScheduleTaskEvidence, 'status' | 'percentComplete'>) => t.status === 'done' || t.percentComplete >= 100;
 
 /**
- * Whether the key date's milestone stands where no work leads to it: whatever the rest of the plan does, it stays on
+ * Which of a plan's milestones stand where no work leads to them: whatever the rest of the plan does, such a one stays on
  * the date it was given, so its place in the plan says nothing of when it will be done. A plan that holds milestones
  * alone, as one does before its work is planned, is the same. Not so once it is done or delivered, or once all the
  * work there was is done. Work that ends after it although some work does lead to it, as a warranty does, is another matter.
+ *
+ * It is asked of the milestones the contract dates: go-live's own is the finish forecast's case `unlinked`, and the others are
+ * expected on no day while it holds (`contractDates` in status.ts; decisions E181 and E185).
  */
-export function isUnlinked(key: string, evidence: { tasks: readonly PlannedWork[] }, plan: LeadingPlan): boolean {
-  const own = evidence.tasks.find((t) => t.id === key);
-  if (!own || isDone(own) || isDelivered(own)) return false;
+export function unlinkedAmong(milestones: readonly string[], evidence: { tasks: readonly PlannedWork[] }, plan: LeadingPlan): ReadonlySet<string> {
   const work = workOf(evidence, plan.inSprints);
-  return !(work.length > 0 && work.every(isDone)) && !workLeadsTo(key, plan);
+  if (milestones.length === 0 || (work.length > 0 && work.every(isDone))) return new Set();
+  const rows = new Map(evidence.tasks.map((t) => [t.id, t]));
+  const led = workLeadsTo(plan);
+  return new Set(milestones.filter((id) => rows.has(id) && !isDone(rows.get(id)!) && !isDelivered(rows.get(id)!) && !led(id)));
 }
+
+/** The same of one milestone. */
+export const isUnlinked = (milestone: string, evidence: { tasks: readonly PlannedWork[] }, plan: LeadingPlan): boolean => unlinkedAmong([milestone], evidence, plan).has(milestone);
 
 /** The work of a plan: its rows that are neither phases nor milestones, and those of a backlog, which has no length of its own. */
 const workOf = (evidence: { tasks: readonly PlannedWork[] }, inSprints?: ReadonlySet<string>) => {

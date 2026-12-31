@@ -170,9 +170,11 @@ function DayCard({ on, tone, name, note, open }: Omit<DayCardsProps['cards'][num
       <Words weight="600" record={recordLines(scale) + 4} tight style={{ marginTop: 2 }}>
         {name}
       </Words>
-      <Words as="small" weight="400" tone="mute" style={{ marginTop: 'auto' }}>
-        {note}
-      </Words>
+      {note ? (
+        <Words as="small" weight="400" tone="mute" style={{ marginTop: 'auto' }}>
+          {note}
+        </Words>
+      ) : null}
     </Ground>
   );
   return open ? (

@@ -6,12 +6,12 @@
  * early until four of the last six weeks hold a finished item. With it, the stand-up of continuous flow
  * asks everyone with an item in progress and names nobody who has not answered, the retrospective is
  * offered four weeks on, an item in progress with no deadline is a commitment that is never overdue,
- * and the status is set by the rule's version 2 with its forecast by the week.
+ * and the status is set by the rule for work in sprints or in a flow, with its forecast by the week.
  */
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
-import type { FlowReleaseForecast } from '@almodeer/domain';
+import { STATUS_RULE_SPRINTS, type FlowReleaseForecast } from '@almodeer/domain';
 import { forecastSentence } from '@almodeer/i18n';
 import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
@@ -227,10 +227,10 @@ describe('Jabal Sahr clinics booking in continuous flow (gate item 25)', () => {
     expect(list.commitments.some((c) => c.name === 'Book a slot')).toBe(false);
   });
 
-  it('sets the status by the rule’s version 2, its forecast from the items finished per week', async () => {
+  it('sets the status by the rule for work in sprints or in a flow, its forecast from the items finished per week', async () => {
     day('2027-04-11');
     const v = await api('layla').status.read.query({ projectId: J });
-    expect([v.rule.version, v.rule.agile]).toEqual([2, 'flow']);
+    expect([v.rule.version, v.rule.agile]).toEqual([STATUS_RULE_SPRINTS.version, 'flow']);
     expect(v.forecast?.agile?.method).toBe('flow');
     expect((await api('omar').status.read.query({ projectId: J })).status).toBe(v.status);
   });

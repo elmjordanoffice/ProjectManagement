@@ -1,4 +1,4 @@
-import { tilePlace, TILES_MOST } from '@almodeer/tokens';
+import { tilePlace, TILES_ASIDE, TILES_MOST } from '@almodeer/tokens';
 import { useLook } from '../look';
 
 /**
@@ -8,6 +8,6 @@ import { useLook } from '../look';
 export function useEdges(): { start: number; end: number } {
   const { frame, window } = useLook();
   const { start, end } = tilePlace[frame];
-  const spare = frame === 'phone' ? 0 : Math.min(8, Math.max(0, (window.width - start - end - TILES_MOST) / 2));
+  const spare = frame === 'phone' ? 0 : Math.min(TILES_ASIDE, Math.max(0, (window.width - start - end - TILES_MOST) / 2));
   return { start: start + spare, end: end + spare };
 }

@@ -75,6 +75,7 @@ export function milestonesOf(run: StatusRun): MilestoneView[] {
             source: date?.source ?? task.deadlineSource,
             other: date?.other ?? null,
             moved: t.finish,
+            unlinked: !!date && !date.met && !date.delivered && date.expected === null,
             release: releases.get(t.id) ?? null,
             finish: key ? finish : null,
           },

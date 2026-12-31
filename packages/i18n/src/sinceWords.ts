@@ -42,7 +42,7 @@ export type SinceLineForWords =
   | { kind: 'milestone_done'; task: string }
   | { kind: 'overdue'; task: string; due: string }
   | { kind: 'baseline'; again: boolean }
-  /** `status` is null where what counted against the project no longer does and it has no status yet (packages/domain `noStatusYet`). */
+  /** `status` is null where what counted against the project no longer does and it has no status yet (packages/domain `NoStatusReason`). */
   | { kind: 'status'; status: ProjectStatusWord | null; since: string; likely: string | null; finished?: { on: string | null; days: number | null } | null; before: { status: ProjectStatusWord; likely: string | null } | null }
   | { kind: 'note'; body: string }
   | { kind: 'risk'; risk: string; change: 'added' | 'closed' | 'changed' }

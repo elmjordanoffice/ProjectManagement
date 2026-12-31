@@ -22,7 +22,7 @@ export function contractOf(snapshot: Pick<PlanSnapshot, 'keyDate' | 'tasks' | 'c
 /** Whether nothing moves it any more: it is done, or was delivered and waits for its party. */
 const stands = (task: Pick<PlanTask, 'status' | 'delivered'>) => task.status === 'done' || !!task.delivered;
 
-/** Go-live by one reading. Where no milestone carries it, it is the last day of the work; while no work leads to it, no day follows from what is moved. */
+/** Go-live by one reading. Where no milestone carries it, it is the last day of the work, which no milestone that nothing leads to can be; while no work leads to it, no day follows from what is moved. */
 function liveIn({ tasks, keyDate }: PlanSnapshot, reading: GanttReading): string | null {
   const endOf = (task: PlanTask) => (reading === 'today' ? task.expected : task.finish);
   if (keyDate?.unlinked) return null;
@@ -30,7 +30,7 @@ function liveIn({ tasks, keyDate }: PlanSnapshot, reading: GanttReading): string
     const key = tasks.find((task) => task.id === keyDate.taskId);
     return !key || stands(key) ? null : endOf(key);
   }
-  return tasks.reduce<string | null>((last, task) => (task.summary || stands(task) || (endOf(task) ?? '') <= (last ?? '') ? last : endOf(task)), null);
+  return tasks.reduce<string | null>((last, task) => (task.summary || stands(task) || task.unlinked || (endOf(task) ?? '') <= (last ?? '') ? last : endOf(task)), null);
 }
 
 export function newDays({ was, now, taskId, reading, calendar }: { was: PlanSnapshot; now: PlanSnapshot; taskId: string; reading: GanttReading; calendar: Pick<Calendar, 'addWorkdays'> }): NewDaysOf {

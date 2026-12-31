@@ -198,9 +198,11 @@ describe('what a row says', () => {
     expect(says(m, 'today')[0]).toBe('30 May, 30 days late');
     expect(says(m)[0]).toBe('25 Apr, due 30 Apr');
     expect(says(m, 'today', 'ar')[0]).toMatch(/^30 مايو، متأخر /);
-    // A go-live that no work leads to lands on no day: only the contract's is said, as it is planned and from today alike.
-    const apart = { ...m, start: '2027-04-30', finish: '2027-04-30', expected: null };
-    expect([says(apart), says(apart, 'today'), says(apart, 'today', 'ar')]).toEqual([['Due 30 Apr'], ['Due 30 Apr'], ['الاستحقاق 30 أبريل']]);
+    // One that no work leads to lands on no day: the contract's is said, and why there is no other, as it is planned and from today alike.
+    // With room for one of the two, the reason stays: the contract's day has its mark on the line.
+    const apart = { ...m, start: '2027-04-30', finish: '2027-04-30', expected: null, unlinked: true };
+    const [en, ar] = [['Due 30 Apr · No work leads to it yet', 'No work leads to it yet'], ['الاستحقاق 30 أبريل · لا عمل يوصل إليه بعد', 'لا عمل يوصل إليه بعد']];
+    expect([says(apart), says(apart, 'today'), says(apart, 'today', 'ar')]).toEqual([en, en, ar]);
     const own = { start: '2027-03-01', finish: '2027-04-25', expected: '2027-05-30', due: '2027-04-18', dueSource: 'baseline' } as Partial<PlanTask>;
     expect(says(own, 'today')).toEqual(['30 May, 42 days late']);
     expect(says(own, 'today', 'ar')[0]).toMatch(/^30 مايو، متأخرة /);
@@ -316,6 +318,11 @@ describe('how a row stands', () => {
     const m = { milestone: true, late: false, due: '2027-03-07', delivered: { on: today, daysAfter: 3, to: 'client' } } as Partial<PlanTask>;
     expect(stands(m, ['Client review']).map((x) => x!.replaceAll('\u00A0', ' '))).toEqual(['open', 'Delivered on 10 Mar', 'waiting for the client']);
     expect(stands({ ...m, delivered: null, late: true })[0]).toBe('late');
+  });
+  it('can’t start while no work leads to it: that is what is said, and late still comes first', () => {
+    const m = { milestone: true, ready: true, unlinked: true } as Partial<PlanTask>;
+    expect(stands(m)).toEqual(['open', 'No work leads to it yet', '']);
+    expect(stands({ ...m, late: true, due: '2027-03-07' })[0]).toBe('late');
   });
   it('is done once it is done', () => {
     expect(stands({ status: 'done', late: true })[0]).toBe('done');

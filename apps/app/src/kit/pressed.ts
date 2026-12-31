@@ -55,6 +55,10 @@ export const pressed = {
     if (count === 'alone' || !isSoon(last.time, drawn ?? last.time, time, count)) return false;
     return lit.has(id) || (!!opens && (typeof open !== 'boolean' || open !== last.was));
   },
+  /** What opens next is asked for with a key of the app's own, such as Ctrl K, so the press before that didn't open it. */
+  byKey(): void {
+    last = null;
+  },
   /** Where what is opening now was opened from. */
   at(): Pressed['at'] {
     return last && performance.now() - last.time < RECENT ? last.at : null;

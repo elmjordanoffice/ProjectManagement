@@ -7,8 +7,8 @@ const plural = (p: Plural): Plural => p;
  * benefit's values show is said in `benefits`, the same in the reports; what a server refuses keeps its words there too.
  */
 export const benefitPageEn = {
-  /** The page's head before go-live. */
-  liveBy: 'Benefits are measured after go-live, planned for {date}',
+  /** The page's head before go-live, with the day the contract gives it or, where it gives none, the plan's. */
+  liveBy: { contract: 'Benefits are measured after go-live, due {date}', plan: 'Benefits are measured after go-live, planned for {date}' },
   asList: 'Show as a list',
   /** The list's own name. */
   all: plural({ one: 'One benefit', other: '{count} benefits' }),
@@ -104,7 +104,7 @@ export const benefitPageEn = {
   /** One benefit. */
   page: {
     name: 'Benefit {label}',
-    liveBy: 'Measured after go-live, planned for {date}',
+    liveBy: { contract: 'Measured after go-live, due {date}', plan: 'Measured after go-live, planned for {date}' },
     markedToday: 'Marked today by {name}',
     record: 'Record {period}’s value',
     recordOne: 'Record a value',

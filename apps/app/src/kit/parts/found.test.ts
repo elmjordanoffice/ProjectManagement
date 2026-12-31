@@ -32,7 +32,8 @@ export function readOut(text: string): number[] {
   return lines;
 }
 
-describe('a search', () => {
+/** Both read every page of the app from the disk, which takes a busy machine longer than a test's five seconds. */
+describe('a search', { timeout: 30_000 }, () => {
   it('tells how much it found', () => {
     const searches = pages.filter((file) => /<Field\b[^>]*\bkind="search"|<FindBox\b/.test(read(file).replace(/=>/g, '')));
     expect(searches.length).toBeGreaterThan(5);

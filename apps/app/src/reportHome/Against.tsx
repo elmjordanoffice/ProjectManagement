@@ -30,7 +30,7 @@ export interface AgainstProps {
  */
 export function Against({ status, lanes, budget, sums, talk = true, children }: AgainstProps) {
   const { layout, locale } = useLook();
-  const today = status.updated.on;
+  const { today } = status;
   const [open, setOpen] = useState(false);
   const w = reportHomeWords(locale);
   // On a phone the line and the actions stand before the drawing, or the tab bar would cover them.

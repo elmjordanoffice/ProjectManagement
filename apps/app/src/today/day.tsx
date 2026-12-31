@@ -17,7 +17,7 @@ import type { Opens } from './manager/rows';
 import { matterSays } from './says';
 
 /** What opens over the page. One at a time. */
-export type Over = 'chain' | 'moves' | 'message' | 'people' | 'since' | 'meeting' | 'standup' | 'accept' | 'dates' | 'ends' | 'know' | 'coming' | 'spare' | 'private' | { value: string } | { decide: string } | { ask: string } | { write: string } | { letter: string };
+export type Over = 'chain' | 'moves' | 'waits' | 'message' | 'people' | 'since' | 'meeting' | 'standup' | 'accept' | 'dates' | 'ends' | 'know' | 'coming' | 'spare' | 'private' | { value: string } | { decide: string } | { ask: string } | { write: string } | { letter: string };
 
 export interface DayPage {
   projectId: string;
@@ -84,7 +84,7 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, leav
   useEffect(() => {
     if (!asked) return;
     setOver(asked);
-    router.setParams({ people: undefined, accept: undefined, brief: undefined, moves: undefined });
+    router.setParams({ people: undefined, accept: undefined, brief: undefined, moves: undefined, waits: undefined });
   }, [asked, router]);
   const [moved, keepMoves] = useState<MovePreview | null>(null);
   const say = useMemo(() => dayWords(locale, today), [locale, today]);

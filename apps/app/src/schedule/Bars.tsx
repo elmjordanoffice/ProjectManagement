@@ -10,7 +10,7 @@ import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { usePlanActions } from '../plan/actions';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
-import type { GoLiveWaits } from '../plan/goLiveWaits';
+import type { Waits } from '../plan/waits';
 import type { PlanSaid } from '../plan/said';
 import { canIndent, canMove, canOutdent, sequenceLinks, tasksIn, topMost } from '../plan/selection';
 import { LastElsewhere, Saving } from '../state/historyParts';
@@ -22,7 +22,7 @@ import { NewDaysEnd, NewDaysLines, NewDaysOnPhone, NewDaysStacked, type Answer }
 
 /** Where the project's own milestone lands if everything unfinished starts today, and what the plan would lose by it. */
 export interface Landing {
-  /** If the rest goes to plan. Null while no work leads to it, which is said in its place (`GoLiveWaits`). */
+  /** If the rest goes to plan. Null while no work leads to it, which is said in its place (`Waits`). */
   on: string | null;
   late: boolean;
   /** The plan's own day for it, while that is another. */
@@ -49,7 +49,7 @@ const LAND = 'schedule-move';
 const STAYS = 6000;
 
 /** When it lands, or that no work leads to it yet. */
-function Lands({ landing, waits, w }: { landing: Landing | null; waits: GoLiveWaits | null; w: ScheduleWords }) {
+function Lands({ landing, waits, w }: { landing: Landing | null; waits: Waits | null; w: ScheduleWords }) {
   if (!landing?.on) return waits ? <Words weight="600">{waits.title}</Words> : null;
   return (
     <Words weight="600">
@@ -65,7 +65,7 @@ function Lands({ landing, waits, w }: { landing: Landing | null; waits: GoLiveWa
 }
 
 /** Trying a change; or, while no work leads to go-live and no change can move it, choosing what comes before it. */
-function Try({ small, waits, whatIf, w }: { small?: boolean; waits: GoLiveWaits | null; whatIf: string | null; w: ScheduleWords }) {
+function Try({ small, waits, whatIf, w }: { small?: boolean; waits: Waits | null; whatIf: string | null; w: ScheduleWords }) {
   if (waits?.way) {
     const { words, ...way } = waits.way;
     return (
@@ -84,13 +84,13 @@ function Try({ small, waits, whatIf, w }: { small?: boolean; waits: GoLiveWaits 
 interface Answers {
   landing: Landing | null;
   /** What stands in the place of the day while no work leads to go-live. */
-  waits: GoLiveWaits | null;
+  waits: Waits | null;
   w: ScheduleWords;
   whatIf: string | null;
 }
 
 /** What the plan says until it is moved, and what would be missed. */
-function under(landing: Landing | null, waits: GoLiveWaits | null, move: Move | null, w: ScheduleWords, short: boolean): string {
+function under(landing: Landing | null, waits: Waits | null, move: Move | null, w: ScheduleWords, short: boolean): string {
   const said = [
     waits?.dates,
     !short && landing?.planned ? w.fill(w.foot.until, { date: w.long(landing.planned) }) : null,

@@ -91,6 +91,8 @@ export interface MilestoneFacts {
   other: { date: string; source: string | null } | null;
   /** Its finish with unfinished work moved to after today. */
   moved: string | null;
+  /** The contract dates it and no work leads to it yet (`unlinkedAmong` in forecast.ts): where it stands in the plan is then no day of its own. */
+  unlinked?: boolean;
   /** The likely date of the release it delivers, at the pace so far. */
   release: string | null;
   /** For the key date's milestone, the project's own finish. */
@@ -114,6 +116,8 @@ export interface MilestoneDates {
   atPace: string | null;
   /** Delivered, and waiting for its party: neither late nor expected after its date, and no day is given for it to land. */
   delivered?: Delivered;
+  /** No work leads to it yet, so it is expected on no day, and nothing says that it is on time. */
+  unlinked?: true;
   /** Not done and past its due date (`isLate`). */
   late: boolean;
   /** Not late yet, and expected after its due date. */
@@ -127,6 +131,8 @@ export function milestoneDates(m: MilestoneFacts, today: string): MilestoneDates
   if (done) return { ...base, restToPlan: null, atPace: null, late: false, after: false };
   const delivered = deliveredOf({ status: 'not_started', deliveredOn: m.deliveredOn, deliveredTo: m.deliveredTo, dates: [due, other?.date ?? null].filter((d): d is string => d !== null).sort() });
   if (delivered) return { ...base, delivered, restToPlan: null, atPace: null, late: false, after: false };
+  const late = due !== null && due < today;
+  if (m.unlinked) return { ...base, unlinked: true, restToPlan: null, atPace: null, late, after: false };
   const ahead = (on: string | null) => (on !== null && on >= today ? on : null);
   const { restToPlan, atPace } = m.finish
     ? { restToPlan: m.finish.restToPlan?.on ?? null, atPace: m.finish.oneDate ? null : (m.finish.atPace?.on ?? null) }
@@ -134,6 +140,5 @@ export function milestoneDates(m: MilestoneFacts, today: string): MilestoneDates
       ? { restToPlan: null, atPace: ahead(m.release) }
       : { restToPlan: ahead(m.moved), atPace: null };
   const expected = restToPlan ?? atPace;
-  const late = due !== null && due < today;
   return { ...base, restToPlan, atPace, late, after: !late && due !== null && expected !== null && expected > due };
 }

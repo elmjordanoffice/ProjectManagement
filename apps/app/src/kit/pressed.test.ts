@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isMeant } from './frame/smooth';
 import { pressed } from './pressed';
 
 describe('what was pressed', () => {
@@ -82,6 +83,20 @@ describe('what was pressed', () => {
     vi.advanceTimersByTime(1600);
     expect(pressed.at()).toBeNull();
     expect(pressed.node()).toBeNull();
+    pressed.hold();
+    expect(pressed.lit('row')).toBe(false);
+  });
+
+  it('has nothing to do with what a key opens straight after, so that a press in that on the same spot is one of its own', () => {
+    vi.useFakeTimers();
+    const spot = { x: 700, y: 250 };
+    pressed.note('row', 'its node', spot);
+    vi.advanceTimersByTime(60);
+    // Ctrl K opens search, and what is pressed there stands where the row stood.
+    expect(isMeant(pressed.asked(), performance.now(), { ...spot, time: performance.now() }, 'alone')).toBe(false);
+    pressed.byKey();
+    expect(isMeant(pressed.asked(), performance.now(), { ...spot, time: performance.now() }, 'alone')).toBe(true);
+    expect([pressed.at(), pressed.node()]).toEqual([null, null]);
     pressed.hold();
     expect(pressed.lit('row')).toBe(false);
   });

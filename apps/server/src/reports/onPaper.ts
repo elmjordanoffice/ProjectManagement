@@ -39,7 +39,7 @@ import {
   type Locale,
 } from '@almodeer/i18n';
 import { fitsOn, ONE_PAGE, ONE_PAGE_ACROSS } from './measure';
-import { asSentence, forecastOf, own, reasonForWords, reportTitle, Shown, type LaidBlock, type LaidReport } from './layout';
+import { asSentence, forecastOf, noWorkSaid, own, reasonForWords, reportTitle, Shown, withoutStatus, type LaidBlock, type LaidReport } from './layout';
 
 type Status = Extract<ContentBlock, { key: 'status' }>;
 type Budget = Extract<ContentBlock, { key: 'budget' }>;
@@ -234,6 +234,7 @@ class Paper {
           end: expects ? (expected ? this.said(this.on(expected), r.figures.expected) : null) : contract?.clause ? { text: contract.clause } : null,
           note: this.notes(
             contract?.off,
+            noWorkSaid(this.locale, r),
             agreed && this.said(interpolate(r.tags.includes('agreed') ? t.note.agreed : t.note.planned, { date: this.on(agreed) }), r.figures.due),
             this.client && expects && contract?.clause && interpolate(t.note.clause, { clause: contract.clause }),
             pace && !expected && this.said(interpolate(t.note.pace, { date: this.on(pace) }), r.figures.atPace),
@@ -372,6 +373,11 @@ class Paper {
     return rule && since ? { word: projectStatusWord(this.locale, shownStatus(rule, block.forecast.case === 'finished')), since: this.on(since) } : null;
   }
 
+  /** Why there is no status yet; null while there is one, and for whoever is told of none. */
+  private noStatus(block: Status): string[] | null {
+    return this.shown.raw(block.figures.word) === null ? withoutStatus(this.locale, block, forecastOf(block, this.shown), this.content.audience) : null;
+  }
+
   private noteOf(block: Status): string | null {
     const l = messages(this.locale).reports.lines;
     return block.note ? interpolate(l.noteLine, { name: own(this.locale, block.note.by), date: this.on(block.note.on), body: own(this.locale, block.note.body) }) : null;
@@ -389,6 +395,8 @@ class Paper {
         });
         facts.push({ label: t.facts.status, value: this.said(interpolate(t.status.since, { status: said.word, date: said.since }), status.figures.word, status.figures.since), note: this.notes(...reasons, this.noteOf(status)), from: 'status' });
       }
+      const none = opened ? null : this.noStatus(status);
+      if (none) facts.push({ label: t.facts.status, value: { text: t.status.none }, note: this.notes(...none, this.noteOf(status)), from: 'status' });
       facts.push(this.finish(status));
     }
     if (budget && budget.case !== 'no_lines') facts.push(this.cost(budget));
@@ -712,6 +720,7 @@ class Paper {
     const summary = content.words[this.locale]?.summary?.text ?? null;
     const status = (full.find((b) => b.block.key === 'status')?.block as Status | undefined) ?? null;
     const said = !summary && !this.client && status ? this.statusWord(status) : null;
+    const waiting = !summary && status ? this.noStatus(status) : null;
     const parts = new Map<string, PaperPart[]>();
     const put = (key: string, part: PaperPart | PaperPart[] | null) => part && parts.set(key, [part].flat());
 
@@ -726,7 +735,7 @@ class Paper {
     put('dates', dates);
     const free = (key: 'status' | 'budget') => (this.held(key) ? null : (full.find((b) => b.block.key === key)?.block ?? null));
     const large = [free('status') as Status | null, free('budget') as Budget | null] as const;
-    put('facts', this.facts(...large, said !== null));
+    put('facts', this.facts(...large, said !== null || waiting !== null));
     for (const b of full) {
       const { block, laid: words } = b;
       if ((dates && dated.includes(block as ListBlock)) || (large as readonly unknown[]).includes(block)) continue;
@@ -752,6 +761,9 @@ class Paper {
       const finished = status.forecast.case === 'finished';
       head = finished ? forecastSentence(this.locale, forecastOf(status, this.shown), 'other') : first ? interpolate(t.status.sinceWhy, { status: said.word, date: said.since, why: first }) : `${interpolate(t.status.since, { status: said.word, date: said.since })}.`;
       sub = [more.length ? pluralise(this.locale, t.status.more, more.length, { whys: more.join(this.locale === 'ar' ? '؛ ' : '; ') }) : null, this.noteOf(status)].filter(Boolean).join(' ') || null;
+    } else if (waiting && status) {
+      head = `${t.status.none}.`;
+      sub = [...waiting, this.noteOf(status)].filter(Boolean).join(' ') || null;
     } else head = this.openingOfDates(dates);
 
     return {

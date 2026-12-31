@@ -117,5 +117,9 @@ describe('what new days do to the plan', () => {
   it('is measured to the last day of the work where no milestone carries go-live', () => {
     const was = { ...snapshot(), keyDate: null };
     expect(tried({ taskId: 'test', start: '2027-03-31' }, 'today', was).live).toEqual({ was: '2027-04-06', now: '2027-04-13', milestone: false, due: { on: '2027-04-08', or: null } });
+    // A milestone that nothing leads to stands on its own date in the plan, whatever the work does.
+    const apart = snapshot({ keyDate: null, links: was.links.filter((one) => one.successorId !== 'live') }, (tasks) => tasks.map((one) => (one.id === 'live' ? { ...one, unlinked: true } : one)));
+    expect(apart.tasks.find((one) => one.id === 'live')!.finish).toBe('2027-04-08');
+    expect(tried({ taskId: 'test', start: '2027-03-31' }, 'plan', apart).live).toMatchObject({ was: '2027-03-25', now: '2027-04-13' });
   });
 });
