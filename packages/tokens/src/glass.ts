@@ -23,7 +23,7 @@ interface Recipe {
       tint: string;
       /** How far what is behind is blurred, in points. */
       blur: number;
-      /** The colour where nothing can be blurred: thick enough to read on, thin enough to tell that something is behind. */
+      /** The colour in the phone apps, where nothing evens out what is behind: thick enough to be read on over anything, thin enough to tell that something is there. */
       solid: string;
     }
   >;

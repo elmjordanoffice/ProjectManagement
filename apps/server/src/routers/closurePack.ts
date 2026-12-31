@@ -489,10 +489,10 @@ export const closurePackRouter = router({
   ),
 
   /** Why milestones were delivered after their day, as a manager words it for the party: under their days, in the pack and its files. No words take the reason out. */
-  sayWhyLate: orgProcedure.input(rowInput.extend({ reasons: z.array(z.object({ milestoneId: z.uuid(), why: z.string().trim().max(PACK_LATE_WHY) })).min(1).max(200) })).mutation(({ ctx, input }) =>
+  sayWhyLate: orgProcedure.input(rowInput.extend({ late: z.array(z.object({ milestoneId: z.uuid(), why: z.string().trim().max(PACK_LATE_WHY) })).min(1).max(200) })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const pack = await draftOf(tx, input.id);
-      const said = new Map(input.reasons.map((r) => [r.milestoneId, r.why]));
+      const said = new Map(input.late.map((r) => [r.milestoneId, r.why]));
       if ([...said.keys()].some((id) => !pack.content.milestones.some((m) => m.id === id))) throw bad('unknownItem');
       const milestones = pack.content.milestones.map(({ lateWhy, ...m }) => {
         const why = said.has(m.id) ? said.get(m.id) : lateWhy;

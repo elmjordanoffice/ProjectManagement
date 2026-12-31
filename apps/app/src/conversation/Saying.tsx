@@ -5,7 +5,7 @@ import { messageRuns, type MessageRun } from '@almodeer/domain';
 import { corner, corners } from '@almodeer/tokens';
 import { Stone } from '../drawings/marks';
 import { Act, Acts, NotSaved, useLook, Words, edge, Target, type Press } from '../kit';
-import { API_URL } from '../lib/config';
+import { apiUrl } from '../lib/config';
 import { fileSize } from '../plan/attachments';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { Icon } from '../ui/Icon';
@@ -166,7 +166,7 @@ function Photo({ file }: { file: Said['files'][number] }) {
       aria-label={interpolate(w.conversation.files.photo, { name: isolate(file.name) })}
       style={({ hovered }) => ({ width: PHOTO.width, maxWidth: '100%', borderRadius: corners.choice, ...corner, overflow: 'hidden', ...edge(hovered ? c.control : c.hair, 1) })}
     >
-      <View style={{ aspectRatio: PHOTO.width / PHOTO.height, backgroundColor: c.quiet }}>{file.thumbnail ? <Image source={{ uri: `${API_URL}${file.thumbnail}` }} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors /> : null}</View>
+      <View style={{ aspectRatio: PHOTO.width / PHOTO.height, backgroundColor: c.quiet }}>{file.thumbnail ? <Image source={{ uri: `${apiUrl()}${file.thumbnail}` }} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors /> : null}</View>
       <View style={{ paddingVertical: 8, paddingHorizontal: 12 }}>
         <Words as="small" tone="mute" record={1}>
           {file.name}

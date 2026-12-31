@@ -4,9 +4,10 @@
  */
 import { useEffect, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { ScrollView, View, type ViewStyle } from 'react-native';
-import { Redirect, usePathname, type Href } from 'expo-router';
+import { Redirect, type Href } from 'expo-router';
 import { newProjectPageWords } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
+import { usePathname } from '../lib/here';
 import { ArchivedBanner, useArchivedLine } from '../archive/ArchivedBanner';
 import { Ground, NotLoaded, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop, useUnderBar } from '../kit';
 import { inKnowledge, KNOWLEDGE_HOME } from '../knowledge/place';

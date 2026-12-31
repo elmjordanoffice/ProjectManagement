@@ -5,7 +5,7 @@
  */
 import { View } from 'react-native';
 import { archivedBanner } from '@almodeer/i18n';
-import { useGlobalSearchParams, usePathname } from 'expo-router';
+import { useGlobalSearchParams, usePathname } from '../lib/here';
 import { useLook, Words } from '../kit';
 import { PAGE_HREF, useInKnowledge, useInOrganisation } from '../shell/nav';
 import { useSponsorChoice } from '../status/data';

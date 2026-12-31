@@ -1,7 +1,8 @@
 import { useContext, useLayoutEffect, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { pageLight } from '@almodeer/tokens';
-import { ToFrameContext } from './frame/room';
+import { ToFrameContext, useOwnHead } from './frame/room';
 import { PageItself } from './Ground';
 import { useLook } from './look';
 import { OnTile, TileLetters, useTiled } from './tiles/look';
@@ -32,13 +33,25 @@ function useLight() {
 function Lit({ children }: { children: ReactNode }) {
   const { dir } = useLook();
   const { under } = useTiled();
+  const { framed } = useOwnHead();
   const light = useLight();
   return (
     <View style={{ flex: 1, backgroundColor: under, direction: dir }}>
       {light ? <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, backgroundImage: light }} /> : null}
       <PageItself colour={under}>{children}</PageItself>
+      {framed ? null : <UnderTheClock />}
     </View>
   );
+}
+
+/** Where a phone shows the time and its signal over a page that no bar stands on: what scrolls is out of sight before it gets there. A browser keeps that line for itself. */
+function UnderTheClock() {
+  const { top } = useSafeAreaInsets();
+  return top ? (
+    <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, end: 0, height: top }}>
+      <GroundBehind above={0} />
+    </View>
+  ) : null;
 }
 
 /** The last of it lets go of what passes, so no line of letters is cut through. */

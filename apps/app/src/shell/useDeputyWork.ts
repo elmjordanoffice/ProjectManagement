@@ -7,9 +7,9 @@
  * "ready" without a reload.
  */
 import { useMemo } from 'react';
-import { usePathname } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { runsProject } from '@almodeer/domain';
+import { usePathname } from '../lib/here';
 import { useTRPC } from '../lib/trpc';
 import { useCommitments, useDrafts, WORKING_POLL_MS } from '../commitments/data';
 import { useSeesPlan } from '../plan/data';

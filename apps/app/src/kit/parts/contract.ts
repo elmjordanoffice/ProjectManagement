@@ -333,7 +333,7 @@ export interface FieldProps {
   value: string;
   onChange: (value: string) => void;
   onSubmit?: () => void;
-  kind?: 'text' | 'lines' | 'search' | 'number' | 'email' | 'password';
+  kind?: 'text' | 'lines' | 'search' | 'number' | 'email' | 'address' | 'password';
   /** With `lines`: it begins as one line and grows with what is typed. */
   low?: boolean;
   placeholder?: string;

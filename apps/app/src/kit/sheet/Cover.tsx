@@ -5,6 +5,7 @@ import { corner, roles } from '@almodeer/tokens';
 import { domProps, web } from '../../ui/web';
 import { edge } from '../edge';
 import { useLook } from '../look';
+import { begins } from '../side';
 import { Words } from '../Words';
 
 /** How tall a page is for its width, and how wide one is where its letters have their own size: it is drawn there and made small. */
@@ -88,7 +89,7 @@ export function Cover({ of, picture, photo = false, width, peek = false }: Cover
       marginTop: s.over,
       marginBottom: s.under,
       writingDirection: rtl ? 'rtl' : 'ltr',
-      textAlign: rtl ? 'right' : 'left',
+      textAlign: begins(rtl),
     };
   };
   return (

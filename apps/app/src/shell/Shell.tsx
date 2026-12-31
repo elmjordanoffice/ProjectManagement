@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import type { ScrollView } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { useGlobalSearchParams, usePathname } from 'expo-router';
+import { useGlobalSearchParams, usePathname } from '../lib/here';
 import { ARRIVES, Frame, NoConnection, opening, useLook, type KeptFold, type Opened } from '../kit';
 import { local } from '../lib/local';
 import { useOnline } from '../lib/query';
@@ -21,7 +21,7 @@ import { ReadOnlyContext, isWeb } from '../ui';
 import { Account } from './Account';
 import { Deputy } from './Deputy';
 import { PAGE_HREF, useInOrganisation } from './nav';
-import { PageHost } from './PageHost';
+import { PageRoom } from './Pages';
 import { AboutPanel, AddDecision, AddRisk, ShortcutsPanel, usePartsAhead } from './parts';
 import { Projects } from './Projects';
 import { Search } from './Search';
@@ -217,9 +217,9 @@ function Framed({ scroller, frame, onAdd, onHow, children }: { scroller: { curre
       search={<Search first={question} sought={sought} onAdd={onAdd} onClose={close} />}
     >
       <SearchEverywhere.Provider value={everywhere}>
-        <PageHost scroller={scroller} beside={beside && !fills}>
+        <PageRoom scroller={scroller} beside={beside && !fills}>
           {children}
-        </PageHost>
+        </PageRoom>
       </SearchEverywhere.Provider>
     </Frame>
   );

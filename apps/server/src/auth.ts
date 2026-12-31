@@ -1,3 +1,4 @@
+import { expo } from '@better-auth/expo';
 import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { createAuthEndpoint } from 'better-auth/api';
@@ -53,6 +54,12 @@ function devSignIn(): BetterAuthPlugin {
   };
 }
 
+/**
+ * How an address of the phone app begins (`scheme` in apps/app/app.json). The system's browser hands somebody who signed in there
+ * back to it, with the session, which that browser can't share with the app. No other app's address is a way back.
+ */
+const PHONE_APP = 'almodeer://';
+
 export function createAuth(env: Env, authPool: pg.Pool) {
   const db = createAuthDb(authPool);
 
@@ -107,7 +114,7 @@ export function createAuth(env: Env, authPool: pg.Pool) {
     baseURL: env.BETTER_AUTH_URL,
     basePath: '/api/auth',
     secret: env.BETTER_AUTH_SECRET,
-    trustedOrigins: [env.APP_ORIGIN],
+    trustedOrigins: [env.APP_ORIGIN, PHONE_APP],
     database: drizzleAdapter(db, { provider: 'pg', schema: authSchema }),
     socialProviders,
     // A sign-in joins an existing account with the same email only when the provider confirms the
@@ -133,6 +140,9 @@ export function createAuth(env: Env, authPool: pg.Pool) {
       database: { generateId: () => uuidv7() },
       cookiePrefix: 'almodeer',
       useSecureCookies: env.NODE_ENV === 'production' || new URL(env.BETTER_AUTH_URL).protocol === 'https:',
+      // Where a sign-in may lead back to, and from where it may be asked for: only this copy's address and the phone app. The
+      // library leaves the question out by its own reading too, wherever a host has a variable named TEST.
+      ...(env.NODE_ENV === 'test' ? {} : { disableOriginCheck: false }),
     },
     databaseHooks: {
       user: {
@@ -148,6 +158,6 @@ export function createAuth(env: Env, authPool: pg.Pool) {
         },
       },
     },
-    plugins: [...oidcPlugins(env), ...(env.devSignIn ? [devSignIn()] : [])],
+    plugins: [expo(), ...oidcPlugins(env), ...(env.devSignIn ? [devSignIn()] : [])],
   });
 }
