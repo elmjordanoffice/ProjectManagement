@@ -584,6 +584,9 @@ test('one press on Reports makes the client’s report, which is set up on its o
   await expect(row).toContainText(/Done\s10\sMarch/);
   await expect(page.getByRole('button', { name: 'Approve the report', exact: true }).or(page.getByRole('button', { name: /^Settle/ }))).toBeVisible();
   expect((await get(id)).status).toBe('draft');
+  // Deputy words it again from the new facts, and words that nobody has read aren't approved with the rest.
+  await worded(page.request, id);
+  await page.reload();
   await approveHere(page);
   await expect(since).toHaveCount(0);
 });
