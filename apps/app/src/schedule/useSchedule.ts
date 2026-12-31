@@ -229,9 +229,11 @@ export function useSchedule(snapshot: PlanSnapshot) {
     const most = phone && (pulling || scale >= LARGE) ? 1 : undefined;
     return of ? { of, said: said(of, most), made: pulling ? null : made } : null;
   }, [pulling, made, said, phone, scale]);
+  /** The days a bar is drawn on, as the bubble over the hand says them, also where the work began on another day. */
+  const drawnOn = useCallback(({ task }: ScheduleRow) => w.between(...shownDays(task, reading, today, calendar)), [w, reading, today, calendar]);
   /** The bar that was just put down says the days it was put on, before anything else it has to say. */
   const [put, setPut] = useState<{ id: string } | null>(null);
-  const daysSaid = useCallback((row: ScheduleRow): Saying[] => [{ parts: [{ words: w.between(...daysOf(row, reading)), tone: 'ink', weight: '600' }], state: true }], [w, reading]);
+  const daysSaid = useCallback((row: ScheduleRow): Saying[] => [{ parts: [{ words: drawnOn(row), tone: 'ink', weight: '600' }], state: true }], [drawnOn]);
   // A change can still be on its way when the page is left: what it did is then said wherever the person is.
   const here = useRef(false);
   useEffect(() => {
@@ -286,7 +288,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
     onDrop: drop,
     onRest: ({ id }) => {
       const row = pulling?.moved.get(id);
-      if (row) tell([`${row.task.name}.`, `${w.between(...daysOf(row, reading))}.`, answer?.said.heard].filter(Boolean).join(' '));
+      if (row) tell([`${row.task.name}.`, `${drawnOn(row)}.`, answer?.said.heard].filter(Boolean).join(' '));
     },
   });
   /** Moves a row's start, or its end, to the next working day or the one before it. */
