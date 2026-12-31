@@ -515,13 +515,13 @@ const moving: Check[] = [
   },
 ];
 
-/** Where go-live's diamond stands in the project's line, and where the days past it begin and end. */
+/** Where the contract's mark stands in the project's line, and where the days past it begin and end. */
 const paceOf = (page: Page) =>
   page.evaluate(() => {
     const box = (part: string) => [...document.querySelectorAll(`[data-part="${part}"] path`)].map((node) => node.getBoundingClientRect());
     const [stone] = box('stones');
     const far = box('far');
-    return { stone: (stone!.left + stone!.right) / 2, from: Math.min(...far.map(({ left }) => left)), to: Math.max(...far.map(({ right }) => right)) };
+    return { mark: (stone!.left + stone!.right) / 2, from: Math.min(...far.map(({ left }) => left)), to: Math.max(...far.map(({ right }) => right)) };
   });
 const line: Check = {
   story: 'moments/pace',
@@ -533,20 +533,21 @@ const line: Check = {
     const before = await paceOf(page);
     await press();
     const first = await paceOf(page);
-    if (Math.abs(first.stone - before.stone) > 0.5) return 'the diamond isn’t where it stood';
+    if (Math.abs(first.mark - before.mark) > 0.5) return 'the contract’s mark isn’t where it stood';
     for (let i = 0; i < 6; i += 1) await step(page);
     const half = await paceOf(page);
     const way = lang === 'ar' ? 1 : -1;
-    if ((half.stone - before.stone) * way < 3) return `the diamond has gone ${(half.stone - before.stone).toFixed(1)} points`;
-    const [near, end] = lang === 'ar' ? [half.to, half.from] : [half.from, half.to];
-    if (Math.abs(end - (lang === 'ar' ? before.from : before.to)) > 1) return 'the line’s end leaves its place';
-    if ((near - half.stone) * way > -5 || (near - half.stone) * way < -16) return 'the late days let go of the diamond';
+    if ((half.mark - before.mark) * way < 3) return `the contract’s mark has gone ${(half.mark - before.mark).toFixed(1)} points`;
+    if (Math.abs(lang === 'ar' ? half.from - before.from : half.to - before.to) > 1) return 'the line’s end leaves its place';
+    // The late days begin a little clear of the mark, and stay so far from it on the way.
+    const clear = (at: typeof half) => (lang === 'ar' ? at.mark - at.to : at.from - at.mark);
+    if (Math.abs(clear(half) - clear(before)) > 1) return `the late days stand ${clear(half).toFixed(1)} points from the contract’s mark, and ${clear(before).toFixed(1)} at rest`;
     await press();
     const back = await paceOf(page);
-    if (Math.abs(back.stone - half.stone) > 0.5) return 'it doesn’t turn round where it is';
+    if (Math.abs(back.mark - half.mark) > 0.5) return 'it doesn’t turn round where it is';
     await settle(page);
     const then = await paceOf(page);
-    return Math.abs(then.stone - before.stone) > 0.1 ? 'it doesn’t come back to where it stood' : null;
+    return Math.abs(then.mark - before.mark) > 0.1 ? 'it doesn’t come back to where it stood' : null;
   },
 };
 
