@@ -346,8 +346,9 @@ export function Timeline(p: TimelineProps) {
     </View>
   );
   const total = rows.length * height;
+  // A link to a bar that is pulled past the paper's end is cut there, or the paper would slide on over nothing.
   const under = (
-    <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: lane, start: 0, width: pane + ground.width, height: total }}>
+    <View aria-hidden pointerEvents="none" style={[{ position: 'absolute', top: lane, start: 0, width: pane + ground.width, height: total }, web({ overflowX: 'clip' })]}>
       {reading === 'today' && ground.contractX !== null ? <View style={{ position: 'absolute', top: -lane, bottom: 0, start: pane + ground.contractX, end: 0, backgroundColor: c.quiet }} /> : null}
       {drawn.map(({ row: { task } }, i) => {
         const [chosen, wash] = [p.chosen.has(task.id), washOver(task, today, reading)];
