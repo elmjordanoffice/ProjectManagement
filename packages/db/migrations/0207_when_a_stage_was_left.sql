@@ -43,3 +43,41 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
 $$;
 revoke execute on function app.stages_left(uuid) from public;
 grant execute on function app.stages_left(uuid) to almodeer_app;
+
+-- The task that each deliverable of the contract is handed over with (docs/spaces-and-registers.md section 6.11): the one a manager tied
+-- it to, or, where nobody tied it, the one whose end its own date is. A deliverable that is due some days after a task has a day of its
+-- own, so that task's delivery says nothing of it. One rule for Scope and quality, for the checks between the registers and for what a
+-- client's representative is asked about. It reads as whoever asks: of itself it gives a manager's rows to a manager alone.
+create function app.deliverable_tasks(p uuid) returns table (fact_key text, label text, task_id uuid)
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select distinct on (t.fact_key) t.fact_key, t.label, t.task_id
+  from (
+    select coalesce(k.from_fact_key, k.to_fact_key) as fact_key, coalesce(k.from_fact_label, k.to_fact_label) as label,
+      case when k.from_type = 'plan_task' then k.from_id else k.to_id end as task_id, true as tied, k.id
+    from public.record_link k
+    where k.project_id = p and k.org_id = app.org_id()
+      and ((k.from_type = 'deliverable' and k.to_type = 'plan_task') or (k.from_type = 'plan_task' and k.to_type = 'deliverable'))
+    union all
+    select r.fact_fact_key, r.fact_fact_label, r.anchor_task_id, false, r.id
+    from public.due_rule r
+    where r.project_id = p and r.org_id = app.org_id() and r.status = 'active' and starts_with(r.fact_fact_key, 'deliverable:')
+      and r.mode = 'once' and r.anchor = 'task_finish' and r.anchor_task_id is not null and r.offset_n = 0) t
+  order by t.fact_key, t.tied desc, t.id desc
+$$;
+revoke execute on function app.deliverable_tasks(uuid) from public;
+grant execute on function app.deliverable_tasks(uuid) to almodeer_app;
+
+-- As in migration 0206, with that rule for what the milestone hands over.
+create or replace function app.my_party_asked(p_project uuid)
+returns table (task_id uuid, things text[], review_days integer, silence_accepts boolean)
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select m.task_id,
+    coalesce((select array_agg(distinct d.label order by d.label) from app.deliverable_tasks(p_project) d where d.task_id = m.task_id), '{}'),
+    case when r.mode = 'on_event' and r.offset_unit = 'working_days' and r.offset_direction = 'after' then r.offset_n end,
+    coalesce(r.on_silence = 'deemed_accepted', false)
+  from app.my_party_acceptances(p_project) m
+  join public.acceptance a on a.id = m.id
+  left join public.due_rule r on r.id = a.review_rule_id
+  where m.status = 'delivered'
+  order by m.task_id
+$$;
