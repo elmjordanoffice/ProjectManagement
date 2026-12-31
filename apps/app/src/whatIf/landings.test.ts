@@ -32,6 +32,8 @@ describe('a change beside it', () => {
   it('reads the end date with the rest, against the day the contract gives it', () => {
     expect(endIn(still)).toEqual({ id: still.key.taskId, name: 'Go-live', due: { on: '2027-08-31', or: null } });
     expect(landsIn(still)[still.key.taskId!]).toEqual({ plan: '2027-09-26', pace: '2027-12-08' });
+    const off = { on: '2027-09-03', by: '2027-08-31', holiday: false };
+    expect(endIn(still, { [still.key.taskId!]: off })?.due).toEqual({ on: '2027-08-31', or: null, off });
     const none = { ...still, milestones: [], key: { ...still.key, taskId: null, contract: null } };
     expect(endIn(none)).toBeNull();
     expect(landsIn(none)).toEqual({ end: { plan: '2027-09-26', pace: '2027-12-08' } });

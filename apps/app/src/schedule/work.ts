@@ -7,7 +7,9 @@ import { calendarDaysBetween } from '@almodeer/domain';
 import type { GanttReading, GanttWork, KeyMark } from '@almodeer/charts';
 import type { SayPart, ScheduleWords } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
+import type { Due } from '../kit/hand';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
+import { dueFrom } from '../plan/due';
 import { calendarOf } from '../plan/engine';
 import { dayNumber } from '../plan/scale';
 import { rowState, todayState } from '../plan/todayState';
@@ -47,6 +49,9 @@ export const owes = (task: Pick<PlanTask, 'status' | 'summary' | 'due' | 'dueSou
   const own = ownDue(task);
   return own ? [own] : [];
 };
+
+/** The same as it is said: the contract's own day goes with it where that is a day off. */
+export const dueOf = (task: Parameters<typeof owes>[0] & Pick<PlanTask, 'off'>): Due | null => dueFrom(owes(task), task.off);
 
 export interface PhaseCount {
   done: number;
@@ -260,8 +265,10 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
   const quiet = (words: string): SayPart => ({ words, tone: 'mute' });
   // A phase says nothing at its bracket's end but how it runs.
   if (task.summary) return detail ? [{ parts: [quiet(detail)], state: true }] : [];
-  const due = owes(task);
-  const andDue = due.length ? `${w.comma}${w.fill(w.due, { date: w.dueDays(due) })}` : '';
+  const due = dueOf(task);
+  const andDue = due ? `${w.comma}${w.fill(w.due, { date: w.dueDays(due, true) })}` : '';
+  /** With the contract's own day alone, where that is a day off and its working day leaves no room for who has it. */
+  const shortly = (parts: SayPart[]): SayPart[] | null => (due?.off ? parts.map((part) => ({ ...part, words: part.words.replace(w.dueDays(due, true), w.dueDays(due)) })) : null);
   const next = reading === 'today' ? row.now : null;
   let state: SayPart[] | null = null;
   let brief: SayPart[] | null = null;
@@ -279,7 +286,7 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
     state = waits ? [...ends, quiet(`${w.comma}${w.because(row.waits)}`)] : !next && asked ? [...ends, DOT, ink(asked)] : ends;
     brief = ends;
     if (waits) counted = [...ends, quiet(`${w.comma}${w.because(row.waits, false, true)}`)];
-  } else if (next && due.length) {
+  } else if (next && due) {
     state = [ink(w.day(next[1]), '600'), ink(andDue)];
     brief = [ink(w.day(next[1]))];
   } else if (task.late && !next) {
@@ -293,17 +300,18 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
   } else if (reading === 'plan' && asked) {
     state = [ink(`${asked}${how === 'startsToday' || how === 'dueToday' ? '' : andDue}`)];
     if (how === 'shouldHaveStarted') brief = [ink(`${w.notStarted}${andDue}`)];
-  } else if (due.length) {
-    const owed = [ink(w.fill(w.dueStart, { date: w.dueDays(due) }))];
+  } else if (due) {
+    const owed = (whole: boolean) => [ink(w.fill(w.dueStart, { date: w.dueDays(due, whole) }))];
     // A milestone that no work leads to is expected on no day, and stands in the plan on the day it was given: only the contract's date is said of it.
     // Where there is room for one of the two, the date has its mark on the line already.
-    state = task.unlinked ? [...owed, DOT, quiet(w.unlinked)] : [ink(`${w.day(task.finish)}${andDue}`)];
-    brief = task.unlinked ? [quiet(w.unlinked)] : owed;
+    state = task.unlinked ? [...owed(true), DOT, quiet(w.unlinked)] : [ink(`${w.day(task.finish)}${andDue}`)];
+    brief = task.unlinked ? [quiet(w.unlinked)] : owed(false);
   }
   const share = task.status !== 'done' && task.percentComplete > 0 && reading === 'plan' && (task.late || how === 'behind') ? [quiet(w.share(task.percentComplete))] : null;
   // One that runs in sprints, before it holds anything, says that much wherever it stands.
   const runs = task.inSprints && !state && detail ? [quiet(detail)] : null;
   state ??= runs;
+  const less = state && shortly(state);
   const more = detail && !runs ? [quiet(detail)] : null;
   const own = (short: boolean) => (names && row.owners.length ? [quiet(w.names(row.owners, short))] : null);
   // One that was delivered asks nothing more of anyone here, so whose it is gives way to whom it waits for.
@@ -312,9 +320,11 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
     { parts: join(state, share, more, own(false)), state: !!state },
     { parts: join(state, share, own(true)), state: !!state },
     { parts: join(state, own(true)), state: !!state },
+    ...(less && own(true) ? [join(less, own(false)), join(less, own(true))].map((parts) => ({ parts, state: true })) : []),
     ...(counted && own(true) ? [join(counted, own(false)), join(counted, own(true)), join(brief, own(true))].map((parts) => ({ parts, state: true })) : []),
     { parts: join(state, share), state: !!state },
     { parts: state ?? [], state: true },
+    { parts: less ?? [], state: true },
     { parts: join(brief, own(true)), state: !!brief },
     { parts: brief ?? [], state: true },
   ];

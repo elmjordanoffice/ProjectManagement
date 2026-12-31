@@ -11,7 +11,7 @@ import type { TaskTimeProps } from './contract';
 import { placed, useAxisWords, useWorkRoom } from './shared';
 
 /** One task in time: what has happened, its date, a red tick a day past it, today, and the day given for it. */
-export function TaskTime({ today, from, started, due, or, to, done, delivered, lands, milestone = false }: TaskTimeProps) {
+export function TaskTime({ today, from, started, due, or, off, to, done, delivered, lands, milestone = false }: TaskTimeProps) {
   const { locale } = useLook();
   const w = useMemo(() => taskPanelWords(locale, today), [locale, today]);
   const roomOf = useWorkRoom();
@@ -32,7 +32,7 @@ export function TaskTime({ today, from, started, due, or, to, done, delivered, l
     ...(lands ? { lands: dayNumber(lands) } : {}),
     milestone,
   };
-  const dueWords = w.schedule.fill(w.schedule.dueStart, { date: w.schedule.dueDays(or ? [due, or] : [due]) });
+  const dueWords = w.schedule.fill(w.schedule.dueStart, { date: w.schedule.dueDays({ on: due, or, off }, true) });
   const fromWords = w.fill(started ? t.started : t.plannedFrom, { date: w.day(from) });
   const after = to > last ? w.count(t.after, calendarDaysBetween(last, to)) : null;
   const toWords = w.fill(milestone ? t.plannedOn : t.plannedTo, { date: w.day(to) });

@@ -52,7 +52,7 @@ function useWaitsOf(projectId: string | undefined): (plan: Plan, task: PlanTask)
       taskId: id,
       name,
       title: w.title,
-      dates: unlinkedDates(locale, { contract: contract ? { ...contract, other: deadlines[1]?.date } : null, unlinked: goLive?.unlinked }, plan.today),
+      dates: unlinkedDates(locale, { contract: contract ? { ...contract, other: deadlines[1]?.date, off: task.off } : null, unlinked: goLive?.unlinked }, plan.today),
       wait: fits && {
         words: (goLive ? waitForText : itWaitsForText)(locale, fits.name),
         onPress: () => link(fits.id, id),

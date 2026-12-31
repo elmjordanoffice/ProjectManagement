@@ -28,6 +28,7 @@ import {
 } from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
+import { daysOff } from '../living/daysOff';
 import { clauseOf, currentFacts, factLinkOf, linkFrom, namedNow, readRules, toDueRule } from '../living/load';
 import { dueUnitOf } from '../living/payments';
 import { citationsFor } from '../reading/shared';
@@ -80,6 +81,8 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
   ).rows) {
     people[r.id] = { owners: r.owners ?? [], owedTo: r.owed_kind && !OUR_SIDE.has(r.owed_kind) ? r.owed_to : null };
   }
+
+  const off = Object.fromEntries(await daysOff(tx, projectId, schedule.tasks.filter((t) => !t.altDeadline), calendar));
 
   // Confirmed dependencies and assumptions still open, each with the first task it is linked to.
   const entries = (
@@ -202,6 +205,7 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
     pace,
     chances,
     people,
+    off,
     dependencies,
     assumptions,
     clientDuties,

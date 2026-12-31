@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { deadlinesOf, type PenaltyReading, type WhatIfBase, type WhatIfPenaltyResult, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
+import { deadlinesOf, type DayOff, type PenaltyReading, type WhatIfBase, type WhatIfPenaltyResult, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
 import { clauseLabel, pluralise, slipDue } from '@almodeer/i18n';
 import { styleOf } from '@almodeer/tokens';
 import { useLook } from '../kit/look';
@@ -37,7 +37,7 @@ export function MoneyPanel({ page, onClose }: { page: WhatIf; onClose: () => voi
   const sum = (minor: string) => amountOf(locale, of, minor);
   const r = m.whatIf.results;
   /** The day of a milestone that the penalty counts from, or both the contract holds for it. */
-  const dayOf = (taskId: string, deadline: string) => dueIn(locale, result.today, plan.schedule.tasks.find((t) => t.id === taskId) ?? { deadline });
+  const dayOf = (taskId: string, deadline: string) => dueIn(locale, result.today, plan.schedule.tasks.find((t) => t.id === taskId) ?? { deadline }, plan.off?.[taskId]);
   return (
     <Panel open onClose={onClose} title={w.money.title}>
       <View style={{ gap: 26 }}>
@@ -101,9 +101,9 @@ export function MoneyPanel({ page, onClose }: { page: WhatIf; onClose: () => voi
 type Results = ReturnType<typeof useLook>['m']['whatIf']['results'];
 
 /** The day the contract sets, or both while it gives two and neither is settled. */
-function dueIn(locale: ReturnType<typeof useLook>['locale'], today: string, { deadline, altDeadline = null }: { deadline: string | null; altDeadline?: string | null }): { words: string; two: boolean } {
+function dueIn(locale: ReturnType<typeof useLook>['locale'], today: string, { deadline, altDeadline = null }: { deadline: string | null; altDeadline?: string | null }, off?: DayOff): { words: string; two: boolean } {
   const [first, second] = deadlinesOf({ deadline, altDeadline: altDeadline ? { date: altDeadline, source: null } : null });
-  return { words: slipDue({ locale, today }, { on: first!.date, or: second?.date }), two: second !== undefined };
+  return { words: slipDue({ locale, today }, { on: first!.date, or: second?.date, off }), two: second !== undefined };
 }
 
 /** What the change does to the penalty, and then what it comes to on each of the two forecasts, the one the page shows first. Full weeks are counted, as the terms say. */
