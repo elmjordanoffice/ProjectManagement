@@ -51,7 +51,7 @@ export function Holding({ w, pieces, contract, links, asks, sayFor, onSay, onOpe
             </Acts>
           ) : null}
         </View>
-        {next.length ? <Behind w={w} title={w.calm.then} rows={next.slice(0, 13).sort((a, b) => a.row - b.row)} today={pieces.today} from={[]} contract={contract} links={links} onOpen={onOpen} /> : null}
+        {next.length ? <Behind w={w} title={w.calm.then} rows={next.slice(0, 13).sort((a, b) => a.row - b.row)} today={pieces.today} contract={contract} links={links} onOpen={onOpen} /> : null}
       </>
     );
   }
@@ -70,13 +70,13 @@ export function Holding({ w, pieces, contract, links, asks, sayFor, onSay, onOpe
           </Act>
         </View>
       ) : null}
-      <Behind w={w} title={w.behindThem(roots.length)} rows={behind} today={pieces.today} from={roots.map((c) => c.id)} contract={contract} links={links} onOpen={onOpen} />
-      {phone ? <Basis w={w} /> : null}
+      <Behind w={w} title={w.behindThem(roots.length)} before={roots} rows={behind} today={pieces.today} contract={contract} links={links} onOpen={onOpen} />
+      <Basis w={w} />
     </>
   );
 }
 
-function Behind({ title, ...bars }: Omit<WaitBarsProps, 'label'> & { title: string }) {
+function Behind({ title, before = [], ...bars }: Omit<WaitBarsProps, 'label'> & { title: string; /** What they wait on, which the drawing begins with. A list has it over itself. */ before?: readonly Piece[] }) {
   const { layout } = useLook();
   const { w, rows, onOpen } = bars;
   if (rows.length === 0) return null;
@@ -93,7 +93,7 @@ function Behind({ title, ...bars }: Omit<WaitBarsProps, 'label'> & { title: stri
       <Words as={phone ? 'name' : 'body'} weight="600" heading={2} style={{ marginTop: phone ? 30 : 28, marginBottom: 4 }}>
         {title}
       </Words>
-      {phone ? list : <WaitBars label={title} {...bars} list={list} />}
+      {phone ? list : <WaitBars label={title} {...bars} rows={[...before, ...rows]} list={list} />}
     </>
   );
 }

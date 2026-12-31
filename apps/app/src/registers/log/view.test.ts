@@ -41,6 +41,8 @@ describe('what the page shows', () => {
     expect(ids('all')).toEqual([['confirm', 'A9'], ['past', 'A1'], ['month', 'R1', 'D1', 'I1'], ['later', 'A3'], ['none', 'R2'], ['closed', 'R7']]);
     expect(ids('relied')).toEqual([['confirm', 'A9'], ['past', 'A1'], ['month', 'D1'], ['later', 'A3']]);
     expect(ids('issues')).toEqual([['month', 'I1']]);
+    // Its work is done, so it waits for an answer and isn’t late.
+    expect(ids('relied', { ...log, entries: [{ ...sponsor, pastItsDate: false, asksIfHeld: true }, data, approval], drafts: [] })).toEqual([['answer', 'A1'], ['month', 'D1'], ['later', 'A3']]);
   });
 
   it('counts what is open and what needs attention, and drafts apart', () => {

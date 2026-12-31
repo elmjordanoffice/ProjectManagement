@@ -12,7 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { managesOrganisation } from '@almodeer/domain';
 import { commitmentPageWords, type CommitmentPageWords, type TeamPageWords } from '@almodeer/i18n';
 import { Say } from '../commitments/page/Say';
-import { piecesOf, standing, type Piece } from '../commitments/page/view';
+import { landsLate, piecesOf, standing, type Piece } from '../commitments/page/view';
 import { useCommitments, type CommitmentsData } from '../commitments/data';
 import { Face } from '../drawings';
 import { Act, Acts, AwaitedPanel, Facts, Lines, Loading, NotLoaded, Panel, Row, Rows, useCopy, useLook, Words } from '../kit';
@@ -209,6 +209,11 @@ function Read({ person, ours, plan, data, w, onClose }: WorkProps & { plan: Plan
       {list(p.waits, waits, p.noWaits, (piece) => (
         <Lines of={[piece.owners.length ? cw.names(piece.owners.map((o) => o.name)) : null, <Say key="stands" of={standing(cw, piece, { brief: true })} />]} />
       ))}
+      {[...owes, ...waits].some((piece) => landsLate(cw, piece)) ? (
+        <Words as="small" tone="mute">
+          {cw.basisOfDays}
+        </Words>
+      ) : null}
       {weeks.data && row ? <Ahead of={weeks.data} row={row} plan={plan} w={w} onTask={open} /> : null}
       {ours && weeks.error && !weeks.data ? (
         <Part title={p.weeks}>

@@ -98,7 +98,7 @@ export function Waits({ w, pieces, who, all, onAll, onWho, onPerson, onOpen, cau
   // What waits for a promise has its line to it, so only what comes before one says what it waits for itself.
   const leading = new Set(shown.flatMap((c) => c.before));
   // What was delivered waits for its party's answer, so its stone stands where that is waited for, and not its owner's face.
-  const webbed = (c: Piece, own: boolean): WebPiece => ({ id: c.id, name: c.name, people: c.owners, answer: !!c.delivered && leading.has(c.id), late: c.state === 'late', open: () => onOpen(c.id), state: <Say of={standing(w, c, own ? { ownLine: true } : { brief: true, tied: !leading.has(c.id) })} /> });
+  const webbed = (c: Piece, own: boolean): WebPiece => ({ id: c.id, name: c.name, people: c.owners, answer: !!c.delivered && leading.has(c.id), late: c.state === 'late', open: () => onOpen(c.id), state: <Say of={standing(w, c, own ? {} : { brief: true, tied: !leading.has(c.id) })} /> });
   const sides = new Map(shown.flatMap((c) => [...c.before, ...c.after]).flatMap((id) => (pieces.byId.has(id) ? [[id, webbed(pieces.byId.get(id)!, false)] as const] : [])));
   const promises = shown.map((c) => ({ ...webbed(c, true), before: order(pieces, c.before), after: order(pieces, c.after) }));
   if (!person) return null;
@@ -166,10 +166,10 @@ export function Waits({ w, pieces, who, all, onAll, onWho, onPerson, onOpen, cau
 const order = (pieces: Pieces, ids: readonly string[]) => [...ids].sort((a, b) => (pieces.byId.get(a)?.due ?? '').localeCompare(pieces.byId.get(b)?.due ?? ''));
 
 /** What "lands" stands on, once under a view that says it. */
-export function Basis({ w }: { w: CommitmentPageWords }) {
+export function Basis({ w, linked = true }: { w: CommitmentPageWords; /** Links are drawn with it. */ linked?: boolean }) {
   return (
-    <Words as="small" tone="mute" style={{ marginTop: 28, paddingBottom: 20 }}>
-      {w.basis}
+    <Words as="small" tone="mute" style={{ marginTop: linked ? 28 : 10, paddingBottom: linked ? 20 : 0 }}>
+      {linked ? w.basis : w.basisOfDays}
     </Words>
   );
 }

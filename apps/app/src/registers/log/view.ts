@@ -98,7 +98,7 @@ export function dateOf(e: Entry, log: Log): EntryDate {
   return { on: e.dueOn, for: 'review', by: null };
 }
 
-export const GROUPS = ['confirm', 'past', 'month', 'later', 'none', 'closed'] as const;
+export const GROUPS = ['confirm', 'answer', 'past', 'month', 'later', 'none', 'closed'] as const;
 export type GroupId = (typeof GROUPS)[number];
 const MONTH = 31;
 
@@ -107,11 +107,13 @@ export interface Dated {
   date: EntryDate;
 }
 
-/** The entries of a view by when each bites, the nearest first; what waits to be confirmed stands before them all. */
+/** The entries of a view by when each bites, the nearest first; what waits to be confirmed or answered stands before them all. */
 export function groupsOf(show: Show, log: Log): { id: GroupId; entries: Dated[] }[] {
   const groupOf = ({ entry: e, date }: Dated): GroupId => {
     if (e.state === 'draft') return 'confirm';
     if (!e.open) return 'closed';
+    // The work that rests on it is done, so its own day no longer counts: somebody has to say whether it held.
+    if (e.asksIfHeld) return 'answer';
     if (!date.on) return 'none';
     if (date.on < log.today) return 'past';
     return calendarDaysBetween(log.today, date.on) <= MONTH ? 'month' : 'later';

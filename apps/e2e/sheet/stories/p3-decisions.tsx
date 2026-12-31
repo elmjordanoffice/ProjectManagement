@@ -74,7 +74,7 @@ export default {
   sponsor: plan({ who: 'omar', list: listOf('demo', 'omar') }),
   member: plan({ who: 'yousef', list: listOf('more', 'yousef') }),
   empty: plan({ list: { ...demo, decisions: [] } }),
-  adding: plan({ press: [/^A question to decide$|^سؤال للبتّ فيه$/] }),
+  adding: plan({ press: [/^Add a question$|^إضافة سؤال$/] }),
   exporting: plan({ press: [/^Export$|^تصدير$/] }),
   finished: plan({ list: more, over: finished }),
   loading: plan({ over: { 'registerPages.reach': undefined } }),

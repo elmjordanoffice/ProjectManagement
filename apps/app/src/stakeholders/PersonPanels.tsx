@@ -199,6 +199,7 @@ export function StandForm({ of, w, acts, onClose, onDone }: Omit<Base, 'read'> &
       fills
       onClose={onClose}
       title={f.stand}
+      about={nameOf(of)}
       sub={<Words record>{nameOf(of)}</Words>}
       foot={
         <View style={{ gap: 10 }}>

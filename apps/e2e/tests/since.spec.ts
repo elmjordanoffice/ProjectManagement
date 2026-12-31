@@ -39,7 +39,7 @@ async function askOmar(browser: Browser) {
   await page.goto('/run/decisions');
   await expectPage(page, 'Decisions');
   const main = page.getByRole('main');
-  await main.getByRole('button', { name: 'A question to decide', exact: true }).click();
+  await main.getByRole('button', { name: 'Add a question', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'A question to decide' });
   await sheet.getByRole('textbox', { name: 'What has to be decided?' }).fill(QUESTION);
   await sheet.getByRole('textbox', { name: 'The first option' }).fill(OPTIONS[0]!);

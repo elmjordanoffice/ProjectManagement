@@ -1,4 +1,4 @@
-import { interpolate, type CommitmentPageWords } from '@almodeer/i18n';
+import type { CommitmentPageWords } from '@almodeer/i18n';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Face } from '../../drawings';
@@ -6,7 +6,7 @@ import { Act, HEARD, Nothing, Rows, Target, useLook, Words } from '../../kit';
 import { web } from '../../ui/web';
 import { PieceRow } from './Holding';
 import { Say } from './Say';
-import { standing, type Between, type Piece, type Pieces } from './view';
+import { landing, landsLate, opened, standing, type Between, type Piece, type Pieces } from './view';
 import { Basis } from './Waits';
 
 interface ByPartyProps {
@@ -33,9 +33,9 @@ export function ByParty({ w, pieces, partyHref, onOpen }: ByPartyProps) {
             </Act>
           </View>
           <Ledger w={w} party={party} today={pieces.today} onOpen={onOpen} phone={layout === 'phone'} />
+          {[...party.they, ...party.we].some((p) => landsLate(w, p)) ? <Basis w={w} linked={false} /> : null}
         </View>
       ))}
-      <Basis w={w} />
     </>
   );
 }
@@ -131,6 +131,8 @@ function Ledger({ w, party, today, onOpen, phone }: { w: CommitmentPageWords; pa
 function Owed({ w, p, onOpen }: { w: CommitmentPageWords; p: Piece; onOpen: (id: string) => void }) {
   const first = p.owners[0];
   const plain = p.state !== 'late' && p.state !== 'done' && !p.delivered;
+  // Its date stands in the middle, so only the day it lands is said here.
+  const ends = plain ? opened(landing(w, p)) : standing(w, p, { brief: true });
   return (
     <Target to={{ onPress: () => onOpen(p.id) }} ring="inside" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8 }}>
       {({ hovered }) => (
@@ -140,9 +142,16 @@ function Owed({ w, p, onOpen }: { w: CommitmentPageWords; p: Piece; onOpen: (id:
             <Words weight="500" record tight style={hovered ? web({ textDecorationLine: 'underline', textUnderlineOffset: '4px' }) : undefined}>
               {p.name}
             </Words>
-            <Words as="note" tone={plain ? 'mute' : 'ink'}>
-              {plain ? [p.owners.length ? w.names(p.owners.map((o) => o.name)) : w.nobody, p.lands ? interpolate(w.lands, { date: w.day(p.lands) }) : ''].filter(Boolean).join(' · ') : <Say of={standing(w, p, { brief: true })} />}
-            </Words>
+            {plain ? (
+              <Words as="note" tone="mute">
+                {p.owners.length ? w.names(p.owners.map((o) => o.name)) : w.nobody}
+              </Words>
+            ) : null}
+            {ends.length ? (
+              <Words as="note">
+                <Say of={ends} />
+              </Words>
+            ) : null}
           </View>
         </>
       )}

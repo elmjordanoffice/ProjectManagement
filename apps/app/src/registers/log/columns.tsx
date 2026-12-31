@@ -48,7 +48,7 @@ export function useEntrySays(page: LogPage, w: RiskPageWords) {
       const at = stoneOf(e);
       if (at === 'done') return { first: statusWord(words, e.kind, e.status), under: date(e.closedOn) || null };
       const lacks = lacksWho(e);
-      if (at === 'late') return { first: w.log.duty.late, under: w.lateBy(calendarDaysBetween(e.dueOn!, page.log.today)) };
+      if (at === 'late') return { first: w.pastBy(e.kind === 'assumption' ? 'check' : 'review', calendarDaysBetween(e.dueOn!, page.log.today)), under: lacks ? w.lacks[lacks] : null };
       return { first: at === 'risk' ? p.needsAttention : statusWord(words, e.kind, e.status), under: e.asksIfHeld ? w.asks : lacks ? w.lacks[lacks] : e.kind === 'risk' ? rating(e) : null };
     };
     const text: Record<ColumnId, (e: Entry) => string> = {
