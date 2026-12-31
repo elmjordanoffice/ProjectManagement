@@ -169,7 +169,7 @@ function Desk({ data, board, offer }: { data: Running; board: BoardPage; offer: 
       }
       row={row}
       foot={said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={() => undefined} /> : undefined}
-      flow={view !== 'board'}
+      flow={view !== 'board' || !items.length}
     >
       {closing && phone ? (
         <View style={{ marginTop: 4, marginBottom: 14 }}>
