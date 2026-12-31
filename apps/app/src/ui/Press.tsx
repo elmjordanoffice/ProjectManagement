@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { corner, motion } from '@almodeer/tokens';
 import { bySpace } from '../kit/bySpace';
+import { useFocusMark } from '../kit/focusMark';
 import { pressed } from '../kit/pressed';
 import { useNow } from '../kit/useNow';
 import { countedAs, whenOf, whereOf } from '../kit/where';
@@ -47,10 +48,11 @@ export const Press = forwardRef<PressRef, PressProps>(function Press(
 ) {
   const t = useTheme();
   const own = useId();
+  const mark = useFocusMark(rest);
   const read = (s: PressableStateCallbackType): PressState => {
     const ws = s as PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
     const focused = ws.focused ?? false;
-    return { pressed: s.pressed, hovered: ws.hovered ?? false, focused, focusVisible: focused && t.keyboard };
+    return { pressed: s.pressed, hovered: ws.hovered ?? false, focused, focusVisible: (focused && t.keyboard) || mark.on };
   };
   const { onKeyDown } = rest as { onKeyDown?: (e: KeyboardEvent & GestureResponderEvent) => void };
   const does = useNow((e: GestureResponderEvent) => {
@@ -66,6 +68,7 @@ export const Press = forwardRef<PressRef, PressProps>(function Press(
       aria-disabled={disabled || undefined}
       {...(href ? ({ href } as object) : {})}
       {...rest}
+      {...mark.heard}
       {...((isWeb && press && !disabled ? { onKeyDown: (e: KeyboardEvent & GestureResponderEvent) => (onKeyDown?.(e), bySpace(press)(e)) } : {}) as object)}
       onPress={press}
       style={(s) => {

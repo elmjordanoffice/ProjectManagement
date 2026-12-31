@@ -10,7 +10,7 @@
     "ios": { "supportsTablet": true, "bundleIdentifier": "app.almodeer" },
     "android": { "package": "app.almodeer", "allowBackup": false, "blockedPermissions": ["android.permission.VIBRATE", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.SYSTEM_ALERT_WINDOW"] },
     "web": { "output": "single", "bundler": "metro", "favicon": "./assets/favicon.png", "name": "Almodeer", "lang": "en" },
-    "plugins": ["expo-router", "expo-font", "expo-localization", "./plugins/androidWords"],
+    "plugins": ["expo-router", "expo-font", "expo-localization", "./plugins/androidWords", "./plugins/androidFocus"],
     "experiments": { "typedRoutes": false, "chunking": { "mode": "granular" } }
   }
 }

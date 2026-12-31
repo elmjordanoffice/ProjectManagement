@@ -4,6 +4,7 @@ import { corner, movement } from '@almodeer/tokens';
 import { isWeb, web } from '../ui/web';
 import { bySpace } from './bySpace';
 import { acted, pressIn } from '../lib/fromPanel';
+import { useFocusMark } from './focusMark';
 import { useFollow } from './follow';
 import type { Press } from './hand';
 import { InPanel } from './inPanel';
@@ -81,9 +82,11 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     if (isWeb && inWords) (node.current as unknown as HTMLElement | null)?.setAttribute('role', 'button');
   }, [inWords]);
   const near = useNear(off ? undefined : to.href);
+  const given = both(near, rest);
+  const mark = useFocusMark(given);
   const read = (s: PressableStateCallbackType): TargetState => {
     const on = s as PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
-    const [over, focused] = [(on.hovered ?? false) && !off, (on.focused ?? false) && keyboard];
+    const [over, focused] = [(on.hovered ?? false) && !off, ((on.focused ?? false) && keyboard) || mark.on];
     return { pressed: s.pressed && !off, hovered: over || (lit && !off), focused, named: (over || focused) && !lit };
   };
   const press = useNow((e: GestureResponderEvent) => {
@@ -105,7 +108,8 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
       aria-disabled={off || undefined}
       tabIndex={byArrows ? -1 : undefined}
       {...(link ? ({ href: to.href } as object) : null)}
-      {...both(near, rest)}
+      {...given}
+      {...mark.heard}
       {...((isWeb ? { onKeyDown: bySpace(press) } : {}) as object)}
       onPress={press}
       style={(s) => {
