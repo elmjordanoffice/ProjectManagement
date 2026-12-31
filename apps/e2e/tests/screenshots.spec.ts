@@ -1713,6 +1713,8 @@ for (const shot of SHOTS.filter((s, at) => inPart(at) && (!ONLY || ONLY.has(s.na
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(400);
           await page.screenshot({ path: path.join(OUT, shot.name, `${size}-${locale}-${appearance}.png`) });
+          // An answer that a shot made its own may still be on its way. It has nowhere to go once the page closes, and that is no fault of the picture's.
+          await page.unrouteAll({ behavior: 'ignoreErrors' });
           await ctx.close();
         });
       }
