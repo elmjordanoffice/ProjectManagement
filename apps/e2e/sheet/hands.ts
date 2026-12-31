@@ -119,6 +119,31 @@ const twice: Check['run'] = async (page) => {
   return page.getByRole('dialog').first().waitFor({ timeout: 3000 }).then(() => null, () => 'a press of its own is lost');
 };
 
+/** By the real clock too: whatever isn't the second press of a pair is taken at once, however soon after the page went on it comes. */
+const elsewhere: Check['run'] = async (page, lang) => {
+  await ready(page);
+  const was = await now(page);
+  const goneOn = async () => {
+    await go(page).click();
+    await page.waitForFunction((says) => document.querySelector('#main [data-testid="tile-lead"] [role="heading"]')?.textContent !== says, was.says);
+  };
+  const isBack = () =>
+    page.waitForFunction((says) => document.querySelector('#main [data-testid="tile-lead"] [role="heading"]')?.textContent === says, was.says, { timeout: 3000 }).then(
+      () => true,
+      () => false,
+    );
+  // Where the way back stands is seen the first time, so that the second time nothing is waited for.
+  await goneOn();
+  const { x, y, width, height } = (await undo(page, lang).boundingBox())!;
+  await page.waitForTimeout(600);
+  await undo(page, lang).click();
+  if (!(await isBack())) return 'it isn’t in hand again';
+  await page.waitForTimeout(600);
+  await goneOn();
+  await page.mouse.click(x + width / 2, y + height / 2);
+  return (await isBack()) ? null : 'a press on something else is lost';
+};
+
 const still: Check['run'] = async (page) => {
   await ready(page);
   const was = await now(page);
@@ -228,6 +253,7 @@ export const hands: Check[] = [
   { ...phone, name: 'morning: what is taken back comes into hand again, on a phone', run: takenBack },
   { ...wide, name: 'morning: a double press answers one thing', run: twice },
   { ...phone, touch: true, name: 'morning: a double press answers one thing, on a phone', run: twice },
+  { ...wide, name: 'morning: a press on something else is taken the moment the page has gone on', run: elsewhere },
   { ...wide, name: 'morning: how a decision turned out waits as a line, and is answered in hand', run: brought },
   { ...phone, name: 'morning: how a decision turned out waits as a line, and is answered in hand, on a phone', run: brought },
   { ...wide, still: true, name: 'morning: with less motion the page is at once what it is', run: still },
