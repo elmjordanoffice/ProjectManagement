@@ -96,7 +96,7 @@ const BETWEEN = 8;
  */
 const TURNS = { small: { size: 11, apart: 4, gives: 6 }, other: { size: 14, apart: 6, gives: 7 } } as const;
 
-function Button({ look: asked, children, wide = false, small = false, on, waiting = false, notYet, whyAt, missing, said, landing, arrow = false, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
+function Button({ look: asked, children, wide = false, small = false, on, opens, waiting = false, notYet, whyAt, missing, said, landing, arrow = false, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
   const { appearance, c, layout, rtl, still } = useLook();
   const spins = useSpins(waiting);
   const faded = useFaded();
@@ -121,11 +121,12 @@ function Button({ look: asked, children, wide = false, small = false, on, waitin
       lacks={missing}
       gives={!waiting}
       aria-label={said}
+      aria-expanded={opens?.open}
       {...(on === undefined ? null : pressedIn(on))}
       aria-busy={waiting || undefined}
       {...(look === 'go' && isWeb ? { dataSet: { go: '' } } : null)}
       accessibilityHint={notYet ?? undefined}
-      {...domProps({ 'aria-describedby': notYet ? why : undefined })}
+      {...domProps({ 'aria-describedby': notYet ? why : undefined, 'aria-haspopup': opens && 'menu' in opens ? 'menu' : undefined, 'aria-controls': opens?.open && 'id' in opens ? opens.id : undefined })}
       style={({ hovered }) => [
         {
           minHeight: small ? (layout === 'desktop' ? 36 : 44) : led ? LED.height : layout === 'phone' && !tile ? 50 : 44,
