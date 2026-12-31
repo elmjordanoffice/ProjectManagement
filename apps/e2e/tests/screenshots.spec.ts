@@ -98,7 +98,7 @@ import { closureShots } from './closureShots';
 import { conversationShots } from './conversationShots';
 import { todayAllShots } from './todayAllShots';
 import { forgetLastLook, lastLookedAgo, linkMadeDaysAgo } from './database-clock';
-import { ANNEX, PENALTY, TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
+import { ANNEX, PENALTY_ROW, TEMPLATE, createReport, organisationUploads, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
 
 /**
@@ -411,8 +411,8 @@ function reportShots(): Shot[] {
     draft('report-flagged', async (p, ar) => {
       const { note } = reportPaperWords(localeOf(ar));
       await draftReady(p, ar);
-      // The register entry is named as the project holds it, in English, in either language's report.
-      await expect(p.getByRole('article').getByText(drawn(PENALTY)).first()).toBeVisible();
+      // The register entry is named as the project holds it, in English, in either language's report. A row's name has no full stop.
+      await expect(p.getByRole('article').getByText(drawn(PENALTY_ROW)).first()).toBeVisible();
       await toTop(p.getByText(note.asideBody.internal).first());
       await expect(p.getByRole('button', { name: note.include, exact: true })).toBeVisible();
     }),
