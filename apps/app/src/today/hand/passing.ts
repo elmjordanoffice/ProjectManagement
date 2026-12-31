@@ -155,8 +155,8 @@ export class Passing extends Stage {
     const tiles = new Map<Item, Goes>(now.filter(({ kind }) => kind === 'tile').map((one) => [one, [before(one)?.kind === 'tile' ? before(one)!.box : one.box, one.box]]));
     const crosses = crossing(tiles, held && hand ? [held.box, hand.box] : null);
     const stays = (one: Item) => !!before(one) && before(one)!.kind === one.kind && !crosses.has(one);
-    // What goes from over the place of another uncovers it: the next thing, or the one that was in hand, or a tile that moves on.
-    const over = [comes ?? held, ...now.filter((one) => one.kind === 'tile' && stays(one)).map(before)].flatMap((one) => one?.box ?? []);
+    // What goes from over the place of another uncovers it: the next thing, the one that was in hand, or a tile that moves on.
+    const over = [comes, held, ...now.filter((one) => one.kind === 'tile' && stays(one)).map(before)].flatMap((one) => one?.box ?? []);
     const drawn = new Set<Was>();
     for (const one of now) {
       const old = before(one);
@@ -255,7 +255,10 @@ export class Passing extends Stage {
    */
   private comesUp(one: Item, over: readonly Box[]): void {
     if (one.kind === 'line' || one.kind === 'plain') return void this.plays(one.outer, [{ opacity: 0 }, { opacity: 1 }], COMES);
-    const under = over.map((box) => common(one.box, box)).find((part) => wide(part) >= wide(one.box) / 2 && high(part) >= high(one.box) / 2);
+    const [under] = over
+      .map((box) => common(one.box, box))
+      .filter((part) => wide(part) >= wide(one.box) / 2 && high(part) >= high(one.box) / 2)
+      .sort((a, b) => wide(b) * high(b) - wide(a) * high(a));
     if (!under)
       return void this.plays(one.outer, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], COMES, 'cubic-bezier(.2,.7,.2,1)');
     if (wide(under) < wide(one.box) - 1 || high(under) < high(one.box) - 1) this.turns(one, under, null, new Map(), [0, 0]);
