@@ -172,7 +172,7 @@ const COLUMN = { en: { phone: 68, other: 84 }, ar: { phone: 84, other: 92 } };
 const COLUMN_OF_TWO = { en: 108, ar: 124 };
 
 /** The date first, then the thing, then whose it is and what is said of it. */
-export function DatedRow({ when, today, two = false, who = [], name, whole = false, note, acts, end, open, caret = false, here = false, landing }: DatedRowProps) {
+export function DatedRow({ when, today, two = false, who = [], name, whole = false, note, acts, end, face, open, caret = false, here = false, landing }: DatedRowProps) {
   const { c, locale, layout, scale } = useLook();
   const stacked = useStacked();
   const over = stacked || (whole && layout === 'phone');
@@ -194,6 +194,7 @@ export function DatedRow({ when, today, two = false, who = [], name, whole = fal
         </View>
       </View>
       {stacked ? null : <End>{end}</End>}
+      {face ? <View style={{ alignSelf: 'center' }}>{face}</View> : null}
       {caret ? (
         <View style={{ alignSelf: 'center' }}>
           <Icon icon={CaretRightIcon} weight="bold" directional size={14} color={c.mute} />

@@ -160,7 +160,7 @@ export function commitmentPageWords(locale: Locale, today: string) {
     delivered: (d: DeliveredHere) => deliveredText(locale, d, { party: d.party, length: near(d.on) ? 'short' : 'medium' }),
     lateBy: late,
     ...asks,
-    askedOn: (on: string) => asks.askedOn(on === today ? null : day(on)),
+    askedOn: ({ on, wrote }: { on: string; wrote: boolean }) => asks.askedOn(on === today ? null : day(on), wrote),
     percentDone: (percent: number) => interpolate(w.done, { percent: formatPercent(locale, percent / 100) }),
     /** "24 open": what `counted` begins with. */
     openOf: (n: number) => (n ? pluralise(locale, w.open, n) : w.counts.nothing),

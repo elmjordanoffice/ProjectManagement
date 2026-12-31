@@ -34,7 +34,7 @@ const FIND_FROM = 8;
  * other. Under them: those that are finished, every project, a new one, and this project's settings.
  */
 export function ProjectMenu({ open, projects, onProject, organisations, onOrganisation, ways, onClose }: ProjectMenuProps) {
-  const { c, locale, window, scale, letters, rtl } = useLook();
+  const { c, locale, window, scale } = useLook();
   const w = frameWords(locale);
   const follow = useFollow();
   const [find, setFind] = useState('');
@@ -58,19 +58,7 @@ export function ProjectMenu({ open, projects, onProject, organisations, onOrgani
   const field =
     running.length >= FIND_FROM ? (
       <>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginBottom: 6, paddingHorizontal: 12, borderRadius: corners.field, ...edge(c.control) }}>
-          <Icon icon={MagnifyingGlassIcon} color={c.mute} />
-          <TextInput
-            value={find}
-            onChangeText={setFind}
-            aria-label={w.menu.find}
-            placeholder={w.menu.find}
-            placeholderTextColor={c.mute}
-            autoCorrect={false}
-            onSubmitEditing={() => (sought && shown[0] ? follow(choose(shown[0].id)) : undefined)}
-            style={[letters('body'), { flex: 1, minWidth: 0, minHeight: 44, padding: 0, color: c.ink, textAlign: rtl ? 'right' : 'left' }, web({ outlineStyle: 'none' })]}
-          />
-        </View>
+        <FindField value={find} onChange={setFind} words={w.menu.find} onEnter={() => (sought && shown[0] ? follow(choose(shown[0].id)) : undefined)} />
         {/* It stands there empty from the start, so that a screen reader hears it when it speaks. */}
         <View role="status" style={sought && !shown.length ? { paddingVertical: 11, paddingHorizontal: 12 } : undefined}>
           {sought && !shown.length ? <Words tone="mute">{w.menu.noneFound}</Words> : null}
@@ -130,6 +118,25 @@ export function ProjectMenu({ open, projects, onProject, organisations, onOrgani
         ) : null,
       )}
     </Menu>
+  );
+}
+
+function FindField({ value, onChange, words, onEnter }: { value: string; onChange: (value: string) => void; words: string; onEnter: () => void }) {
+  const { c, letters, rtl } = useLook();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginBottom: 6, paddingHorizontal: 12, borderRadius: corners.field, ...edge(c.control) }}>
+      <Icon icon={MagnifyingGlassIcon} color={c.mute} />
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        aria-label={words}
+        placeholder={words}
+        placeholderTextColor={c.mute}
+        autoCorrect={false}
+        onSubmitEditing={onEnter}
+        style={[letters('body'), { flex: 1, minWidth: 0, minHeight: 44, padding: 0, color: c.ink, textAlign: rtl ? 'right' : 'left' }, web({ outlineStyle: 'none' })]}
+      />
+    </View>
   );
 }
 
