@@ -30,6 +30,7 @@ import { scopePageEn } from './scopePageEn';
 import { stagesViewEn } from './stagesViewEn';
 import { closureEn } from './closureEn';
 import { dayEn } from './dayEn';
+import { handEn } from './handEn';
 import { allDayEn } from './allDayEn';
 import { callDayEn } from './callDayEn';
 import { mineDayEn } from './mineDayEn';
@@ -246,12 +247,7 @@ export const en = {
     outOfDate: 'Out of date',
     expected: 'Expected {date}',
     youSaid: 'You said {level} on {date}',
-    whenLand: 'When will it land?',
-    whenLandFor: 'When does {name} expect it to land?',
-    whenLandHelp: 'It was due {date}. Give the day you now expect it, and a note if it helps.',
-    expectedDate: 'Expected date',
     expectedNote: 'Note (optional)',
-    saveExpected: 'Save the date',
     expectedSaved: 'Saved: expected {date}. {name} will see it.',
     expectedSavedManager: 'Saved: expected {date}.',
     expectedPast: 'Choose today or a later day.',
@@ -2145,6 +2141,7 @@ export const en = {
   benefits: benefitsEn,
   closure: closureEn,
   day: dayEn,
+  hand: handEn,
   allDay: allDayEn,
   callDay: callDayEn,
   mineDay: mineDayEn,

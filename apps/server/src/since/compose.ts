@@ -32,6 +32,7 @@ import {
   noStatusYet,
   shownStatus,
   type Commitment,
+  type DecisionKind,
   type ProjectClock,
   type ProjectRole,
   type ProjectStatus,
@@ -43,6 +44,7 @@ import {
 import type { SinceAsksWord, SinceChoiceWord, SinceLineForWords } from '@almodeer/i18n';
 import { TRPCError } from '@trpc/server';
 import { loadCommitments } from '../commitments/load';
+import { optionsOf } from '../decisions/load';
 import { todayIn, type PlanTaskView } from '../plan/snapshot';
 import type { StatusRun } from '../status/pipeline';
 import { agileLines } from './agile';
@@ -514,26 +516,31 @@ async function questions(r: Reading): Promise<SinceLine[]> {
   return rows.rows.map((d) => ({ kind: 'question', asks: d.asks, question: d.question, id: lineId(`question:${d.id}`), at: iso(d.at), who: d.who, opens: { decision: d.id } }));
 }
 
-/** The sponsor's answers to the questions asked them, for the managers. */
+/**
+ * The decisions made, the sponsor's answers among them, each with what was chosen and why. The table's own policy
+ * (`decision_select`) says who reads which: the managers every one, a team member and the sponsor those that name them.
+ */
 async function answers(r: Reading): Promise<SinceLine[]> {
-  const rows = await r.tx.execute<{ id: string; question: string; asks: SinceAsksWord; chosen: string; options: { id: string; label: string }[]; at: Date; who: string | null; total: number }>(
-    sql`select d.id, d.question, d.asks, d.chosen_option as chosen, d.options, d.decided_at as at, u.name as who, count(*) over ()::int as total
+  const rows = await r.tx.execute<{ id: string; kind: DecisionKind; question: string; asks: SinceAsksWord | null; chosen: string; options: unknown; reason: string | null; at: Date; who: string | null; total: number }>(
+    sql`select d.id, d.kind, d.question, d.asks, d.chosen_option as chosen, d.options, d.reason, d.decided_at as at, u.name as who, count(*) over ()::int as total
         from decision d
-        join person pe on pe.id = d.addressed_to_person_id
         left join app_user u on u.id = d.decided_by
-        where d.project_id = ${r.projectId} and d.asked_at is not null and d.status = 'decided'
-          and d.decided_at > ${r.floor} and d.decided_by = pe.user_id and d.decided_by <> app.user_id()
+        where d.project_id = ${r.projectId} and d.status = 'decided' and d.decided_at > ${r.floor} and d.decided_by <> app.user_id()
         order by d.decided_at desc, d.id
         limit ${SINCE_MAX_LINES}`,
   );
   beyond(r, rows.rows);
   return rows.rows.map((d) => {
-    const coded = d.asks === 'decide' ? null : (d.chosen as SinceChoiceWord);
+    const choice = d.asks && d.asks !== 'decide' ? (d.chosen as SinceChoiceWord) : null;
+    const option = choice ? undefined : optionsOf(d).find((o) => o.id === d.chosen);
     return {
       kind: 'answer',
-      choice: coded,
-      option: coded ? null : (d.options.find((o) => o.id === d.chosen)?.label ?? null),
+      choice,
+      option: option?.label ?? null,
+      ...(option?.origin === 'code' ? { coded: { id: option.id, words: option.words } } : {}),
+      ...(d.kind === 'slip' ? { slip: true } : {}),
       question: d.question,
+      reason: d.reason,
       id: lineId(`answer:${d.id}`),
       at: iso(d.at),
       who: d.who,

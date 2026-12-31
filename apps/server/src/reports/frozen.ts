@@ -5,11 +5,13 @@
  * template field it fills), and each figure's label, value as shown, the value computed when it was
  * edited by hand, who edited it and its source. The words are written afresh with every change to a
  * draft and once more when the project manager approves it, so the approval fingerprint covers them,
- * and the report's files and live link page are made from its content alone.
+ * and the report's files and live link page are made from its content alone. `paper` is the report as it is set on its sheet
+ * (onPaper.ts), which the page, the link and the files draw; the parts beside it fill an organisation's own templates.
  */
 import { interpolate, isolate, messages, type Locale } from '@almodeer/i18n';
 import type { ReportContentPart, ReportWords } from '@almodeer/domain';
 import { fromCustomReport, isListBlock, languagesOf, type ContentBlock, type FigureWords, type ReportContent, type StoredContent } from './content';
+import { papersOf } from './onPaper';
 import { layoutReport, reportTitle, type LaidBlock, type LaidFigure, type LaidReport, type StatusTextField } from './layout';
 
 /** The status's sentences an organisation template fills besides its figures (section 12.6). */
@@ -199,5 +201,5 @@ export function freezeContent(content: ReportContent, ctx: { title: string }): S
     }),
   );
 
-  return { ...content, title: wordsOf(layouts, (l) => l.title)!, blocks, figures, fields };
+  return { ...content, title: wordsOf(layouts, (l) => l.title)!, blocks, figures, fields, paper: papersOf(content, layouts) };
 }

@@ -12,6 +12,7 @@ import {
   contractSource,
   behindUpdatedLine,
   countsFromLine,
+  datesWhole,
   forecastMethod,
   forecastSentence,
   forecastTitle,
@@ -319,6 +320,11 @@ describe('"How this status is set" (section 9.3)', () => {
     // A zone with no name in the reader's language is named by its city, and with no key date the rule says so.
     expect(ruleWording('en', { key: null, timeZone: 'America/New_York', rule: STATUS_RULE }).closing).toContain('in New York time.');
     expect(ruleWording('en', { key: null, timeZone: 'Asia/Riyadh', rule: STATUS_RULE }).offTrack.lines[0]).toBe(en.reporting.rule.offTrack.noKeyDate);
+    // Whoever isn't told of the milestone isn't told that there is none.
+    expect((['en', 'ar'] as const).map((locale) => ruleWording(locale, { key: 'untold', timeZone: 'Asia/Riyadh', rule: STATUS_RULE }).offTrack.lines[0])).toEqual([
+      'at once, when the contract’s finish date has passed and the milestone due on it is not done;',
+      'فورًا، إذا مضى موعد الانتهاء الذي يحدده العقد ولم يُنجَز المَعلَم المستحق فيه.',
+    ]);
   });
 
   it('writes the rule’s thresholds as version 1 of the rule sets them', () => {
@@ -370,5 +376,13 @@ describe('the confidence trend and the custom reports', () => {
     const line = reasonLines('ar', r.reasons[0]!, 'manager', { money: SAR })[0]!;
     expect(line).toContain(`${ISOLATE_START}Solution design accepted${ISOLATE_END}`);
     expect(r.reasons[0]).toMatchObject({ items: [{ taskId: planId('m2') }] });
+  });
+});
+
+describe('people’s own words on a paper', () => {
+  it('keep a day with its month in both languages, and are otherwise as they were written', () => {
+    expect(datesWhole('en', 'It was due on 7 March and 3 marches took 12 May out.')).toBe('It was due on 7\u00a0March and 3 marches took 12\u00a0May out.');
+    expect(datesWhole('en', 'We signed 2 Marchetti forms.')).toBe('We signed 2 Marchetti forms.');
+    expect(datesWhole('ar', 'كان موعد تصميم الحل 7 مارس، وموعد التكامل 30 أبريل.')).toBe('كان موعد تصميم الحل 7\u00a0مارس، وموعد التكامل 30\u00a0أبريل.');
   });
 });

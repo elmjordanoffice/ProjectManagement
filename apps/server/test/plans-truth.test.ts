@@ -167,4 +167,10 @@ describe('a communication plan’s rhythms', { timeout: 120_000 }, () => {
     await l.api('layla').reading.setFinding.mutate({ findingId: finding.id, version: finding.version, status: 'resolved', note: 'Two reports: one in writing, one in the committee.' });
     expect((await plan('layla', 'communication')).marks).toEqual([]);
   });
+
+  it('are not given as settled when the contract is read again and the question comes back, though its facts have other ids', async () => {
+    await l.api('layla').reading.start.mutate({ projectId: P });
+    await l.built.worker.drain();
+    expect((await plan('layla', 'communication')).marks.map((m) => m.entryId).sort()).toEqual([FIXTURE.message('report'), FIXTURE.message('steering')].sort());
+  });
 });

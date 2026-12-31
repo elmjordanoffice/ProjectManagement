@@ -137,12 +137,24 @@ describe('each line of "Since you last looked", in both languages', () => {
     ]);
     expect(both((l) => sinceLineText(l, { kind: 'question', asks: 'escalate', question: 'Ask Qamar for the interface specification.' }))).toEqual([
       'Escalated to you: Ask Qamar for the interface specification.',
-      'مُصعَّد إليك: Ask Qamar for the interface specification.',
+      'مطلوب منك تولّي الأمر: Ask Qamar for the interface specification.',
     ]);
     expect(both((l) => sinceLineText(l, { kind: 'answer', choice: null, option: 'Wait for the specification', question: 'How do we start the integration?' }))).toEqual([
       'Decided, choosing Wait for the specification: How do we start the integration?',
       'اتُّخذ القرار باختيار «Wait for the specification»: How do we start the integration?',
     ]);
+  });
+
+  it('says of a decision what was chosen and why, in the reader’s own words where code worded the option or the question', () => {
+    expect(both((l) => sinceLineText(l, { kind: 'answer', choice: null, option: 'Build against stubs.', question: 'How do we start the integration?', reason: 'It keeps the team working.' }))).toEqual([
+      'Decided, choosing Build against stubs: How do we start the integration? Why: It keeps the team working.',
+      'اتُّخذ القرار باختيار «Build against stubs»: How do we start the integration? السبب: It keeps the team working.',
+    ]);
+    const [enSlip, arSlip] = both((l) => sinceLineText(l, { kind: 'answer', choice: null, option: 'approve', coded: { id: 'approve' }, slip: true, question: 'Go-live', reason: 'Agreed by phone.' }));
+    expect(enSlip).toBe(`Decided, choosing ${en.money.options.approve.label}: Go-live will miss its date. What now? Why: Agreed by phone.`);
+    expect(arSlip).toBe(`اتُّخذ القرار باختيار «${ar.money.options.approve.label}»: «Go-live» لن يُنجَز في موعده. فما العمل؟ السبب: Agreed by phone.`);
+    // An approval may come with no reason.
+    expect(sinceLineText('en', { kind: 'answer', choice: 'approve', option: null, question: 'Add a second developer.', reason: null })).toBe('Approved: Add a second developer.');
   });
 
   it('gives the budget as totals, with the count in the form Arabic needs', () => {

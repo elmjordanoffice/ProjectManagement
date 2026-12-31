@@ -11,9 +11,10 @@ import { budgetForecastSvg, finishForecastSvg, isoOfDay, milestoneTrackSvg } fro
 import { countPdfImages, readDocxLayout, readPdf, readPptx } from '@almodeer/documents';
 import { formatDate, formatMoneyMinor } from '@almodeer/i18n';
 import { sampleReport, sampleVersion } from '../../test/fixtures/sample-report';
-import { readBackDocx, readBackReport, expectedCharts, expectedTexts } from './readBack';
-import { PdfRenderer, renderHtml } from './render';
-import { assertAudience, exportDocOf, renderReport, type ReportDocument, type ReportFormat } from './report';
+import { readBackDocx, readBackReport, expectedCharts, expectedTexts, timesSaid } from './readBack';
+import { paperVersions, type PaperVersion } from './paper/versions';
+import { PdfRenderer } from './render';
+import { assertAudience, renderReport, type ReportDocument, type ReportFormat } from './report';
 import { CHART_WIDTH, type ReportChart } from './reportCharts';
 
 const pdf = new PdfRenderer();
@@ -123,7 +124,7 @@ describe('the read-back check', { timeout: 120_000 }, () => {
     const other: ReportDocument = sampleReport('en');
     const forecast = other.versions[0].blocks.find((b) => b.type === 'chart' && b.chart.kind === 'forecast')!;
     if (forecast.type === 'chart' && forecast.chart.kind === 'forecast') forecast.chart.likely = '2027-12-09';
-    const problems = readBackDocx(changed, expectedTexts(report), await expectedCharts(other, 'docx', pdf));
+    const problems = readBackDocx(changed, expectedTexts(report, 'docx'), await expectedCharts(other, 'docx', pdf));
     expect(problems).toContainEqual({ kind: 'braces', language: null, text: expect.stringContaining('{{summary}}') });
     expect(problems).toContainEqual({ kind: 'missing', language: 'en', text: 'Scope disputes because Annex A is missing.' });
     expect(problems).toContainEqual({ kind: 'chart', language: 'en', text: forecast.type === 'chart' ? forecast.chart.alt : '' });
@@ -143,27 +144,33 @@ describe('the read-back check', { timeout: 120_000 }, () => {
     const files = unzipSync(file.bytes);
     // Every paragraph's own direction taken out, as a writer that ignored direction would leave it.
     files['word/document.xml'] = strToU8(strFromU8(files['word/document.xml']!).replace(/<w:bidi\/>/g, '').replace(/<w:rtl\/>/g, ''));
-    const problems = readBackDocx(zipSync(files), expectedTexts(report), []);
+    const problems = readBackDocx(zipSync(files), expectedTexts(report, 'docx'), []);
     expect(problems.some((p) => p.kind === 'direction' && p.text === sampleVersion('ar', 'sponsor').title)).toBe(true);
   });
 });
 
-describe('figures, notes and the audience', () => {
-  it('prints a figure edited by hand with the value Almodeer computed beside it, and sources as numbered end notes', () => {
-    const doc = exportDocOf(sampleVersion('en', 'sponsor'), { chartWidth: CHART_WIDTH.page, landscape: false, branding: null });
-    const figures = doc.sections.flatMap((s) => s.blocks).find((b) => b.type === 'figures');
+describe('figures, notes and the audience', { timeout: 60_000 }, () => {
+  it('prints a figure edited by hand with the value Almodeer computed beside it, and says what the figures are from', async () => {
+    const report = sampleReport('en');
+    const [{ paper }] = paperVersions(report) as [PaperVersion];
+    const figures = paper.parts.flatMap((p) => (p.kind === 'pieces' ? p.pieces : [])).find((p) => p.kind === 'figures');
     const sar = (minor: string) => formatMoneyMinor('en', minor, 2, 'SAR');
+    const edited = `Edited by hand by Hana Aziz. Almodeer computed ${sar('37440000')}.`;
     expect(figures).toMatchObject({
       rows: [
-        { label: 'Budget', value: sar('360000000'), note: null, ref: 1 },
-        { label: 'Spent', value: sar('40650000'), note: null, ref: 2 },
-        { label: 'Work done', value: sar('38000000'), note: `Edited by hand by Hana Aziz. Almodeer computed ${sar('37440000')}.`, ref: 3 },
-        { label: 'If costs carry on', value: sar('390865385'), note: null, ref: 4 },
+        { label: 'Budget', value: { text: sar('360000000') }, note: null },
+        { label: 'Spent', value: { text: sar('40650000') }, note: null },
+        { label: 'Work done', value: { text: sar('38000000') }, note: edited },
+        { label: 'If costs carry on', value: { text: sar('390865385') }, note: null },
       ],
     });
-    expect(doc.sections.at(-1)).toEqual({ heading: 'Sources', blocks: [{ type: 'list', items: expect.arrayContaining([{ text: '[3] Budget lines and the Schedule’s progress', sources: null }]) }] });
-    expect(doc.meta[0]).toBe('Period: 1 to 10 March 2027');
-    expect(renderHtml(doc)).toContain(`Edited by hand by Hana Aziz. Almodeer computed ${sar('37440000')}.`);
+    expect(paper.notes).toHaveLength(1);
+    expect(paper.notes[0]).toMatch(/budget lines and the Schedule’s progress/i);
+    expect(paper.period).toBe('1 to 10 March 2027');
+    for (const text of [edited, paper.notes[0]!, paper.period]) {
+      expect(timesSaid(readDocxLayout((await renderReport(report, 'docx', pdf)).bytes).paragraphs, text), text).toBe(1);
+      expect((await renderReport(report, 'pdf', pdf)).html!.replaceAll('&nbsp;', ' '), text).toContain(text);
+    }
   });
 
   it('refuses a team report that carries the budget, and two languages whose blocks differ', () => {
@@ -185,25 +192,24 @@ describe('figures, notes and the audience', () => {
 describe('branding on the PDF', { timeout: 120_000 }, () => {
   const logo = { data: new Uint8Array(0), type: 'png' as const, width: 600, height: 200, alt: 'Sarab Systems' };
 
-  it('runs the header and footer text on every page, sets headings in a dark accent and prints the logo', async () => {
+  it('runs the header and footer text on every page, sets its lines in the accent and prints the logo', async () => {
     const png = await pdf.png('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200"><rect width="600" height="200" fill="#0F6E6E"/></svg>', 300, 100);
     const report = sampleReport('ar', 'sponsor', { ...logo, data: new Uint8Array(png) });
     const file = await renderReport(report, 'pdf', pdf, { logo: report.logo, accent: '0F6E6E', header: 'Sarab Systems: التقرير الشهري', footer: 'Fictional template made by hand for Almodeer’s tests.' });
-    expect(file.html).toContain('h1,h2{color:#0F6E6E}');
+    expect(file.html).toContain('.foot div{border-top:.5mm solid #0F6E6E!important}');
     const read = await readPdf(file.bytes, { runningLines: true });
     if ('refused' in read) throw new Error('refused');
     expect(read.pageCount).toBeGreaterThan(1);
-    const headers = read.paragraphs.filter((p) => p.text.includes('Sarab Systems')).map((p) => p.pageStart);
-    expect(new Set(headers).size).toBe(read.pageCount);
-    expect(read.paragraphs.filter((p) => p.text.includes('Fictional template made by hand')).length).toBe(read.pageCount);
+    expect(timesSaid(read.paragraphs, 'Sarab Systems: التقرير الشهري')).toBe(read.pageCount);
+    expect(timesSaid(read.paragraphs, 'Fictional template made by hand for Almodeer’s tests')).toBe(read.pageCount);
     expect(await countPdfImages(file.bytes)).toBeGreaterThanOrEqual(1);
     expect(await readBackReport({ format: 'pdf', ...file }, report, pdf)).toEqual([]);
   });
 
-  it('keeps a light accent off the headings, on the rules only', async () => {
+  it('keeps a light accent off the words, on the lines only', async () => {
     const report = sampleReport('en');
     const html = (await renderReport(report, 'pdf', pdf, { logo: null, accent: 'F2C94C', header: null, footer: null })).html!;
-    expect(html).not.toContain('h1,h2{color:#F2C94C}');
-    expect(html).toContain('h2{border-bottom-color:#F2C94C}');
+    expect(html).toContain('.foot div{border-top:.5mm solid #F2C94C!important}');
+    expect(html).not.toMatch(/[{;]color:#F2C94C/);
   });
 });

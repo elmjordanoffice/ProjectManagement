@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { interpolate, outgoingPageWords, personName } from '@almodeer/i18n';
+import { interpolate, isolateName, outgoingPageWords, personName } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { Act, Acts, Field, NotSaved, Second, useLanding, useLook, useTell, Words, type PartNote, type TextNode } from '../../kit';
 import { useSheet } from '../../kit/Paper';
@@ -32,7 +32,7 @@ function stateAt(page: ManagerPage, key: string): 'gone' | 'changed' | null {
 }
 
 /** Whether a card offers to compose it again, and says how that went. */
-export const offersAgain = (page: ManagerPage): boolean => page.sources.some((s) => stateAt(page, s.under) === 'changed');
+export const offersAgain = (page: ManagerPage): boolean => !!page.renamed || page.sources.some((s) => stateAt(page, s.under) === 'changed');
 
 export function useDraftNotes({ page, steps, isManager, manager, readOnly }: { page: ManagerPage; steps: Steps; isManager: boolean; manager: string | null; readOnly: boolean }): (key: string) => PartNote | undefined {
   const { locale } = useLook();
@@ -44,6 +44,8 @@ export function useDraftNotes({ page, steps, isManager, manager, readOnly }: { p
     const state = stateAt(page, key);
     if (state === 'gone') return { asks: true, words: <Gone id={key} /> };
     if (state === 'changed') return { asks: true, words: <Changed id={key} steps={steps} /> };
+    // Worth knowing, and no more: the name the client knows it by may be the one that was there.
+    if (key === 'milestone' && page.renamed) return { words: <Renamed to={page.renamed} steps={steps} /> };
     if (key === 'amount' && page.methodChoice) return { asks: true, words: <TwoSums choice={page.methodChoice} steps={steps} isManager={isManager} manager={manager} /> };
     if (key === from)
       return {
@@ -84,19 +86,40 @@ function Card({ id, title, body, children }: { id: string; title: string; body: 
   );
 }
 
-function Changed({ id, steps: { again, why } }: { id: string; steps: Steps }) {
+function Changed({ id, steps }: { id: string; steps: Steps }) {
   const { locale } = useLook();
-  const w = outgoingPageWords(locale);
+  const { changed } = outgoingPageWords(locale).note;
+  return (
+    <Card id={id} title={changed.title} body={changed.body}>
+      <WorkedOutAgain steps={steps} go={changed.go} />
+    </Card>
+  );
+}
+
+/** The plan gives the milestone another name than the draft does, which another milestone may have by now. */
+function Renamed({ to, steps }: { to: string; steps: Steps }) {
+  const { locale } = useLook();
+  const { renamed } = outgoingPageWords(locale).note;
+  return (
+    <Card id="milestone" title={renamed.title} body={interpolate(renamed.body, { name: isolateName(locale, to) })}>
+      <WorkedOutAgain steps={steps} go={renamed.go} />
+    </Card>
+  );
+}
+
+function WorkedOutAgain({ steps: { again, why }, go }: { steps: Steps; go: string }) {
+  const { locale } = useLook();
+  const { told } = outgoingPageWords(locale);
   const tell = useTell();
   return (
-    <Card id={id} title={w.note.changed.title} body={w.note.changed.body}>
+    <>
       <Acts>
-        <Second small waiting={again.isPending} onPress={() => again.mutate(undefined, { onSuccess: () => tell(w.told.again) })}>
-          {w.note.changed.go}
+        <Second small waiting={again.isPending} onPress={() => again.mutate(undefined, { onSuccess: () => tell(told.again) })}>
+          {go}
         </Second>
       </Acts>
       {again.error ? <NotSaved error={again.error} why={why(again.error)} /> : null}
-    </Card>
+    </>
   );
 }
 

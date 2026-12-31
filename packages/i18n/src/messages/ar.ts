@@ -28,6 +28,7 @@ import { scopePageAr } from './scopePageAr';
 import { stagesViewAr } from './stagesViewAr';
 import { closureAr } from './closureAr';
 import { dayAr } from './dayAr';
+import { handAr } from './handAr';
 import { allDayAr } from './allDayAr';
 import { callDayAr } from './callDayAr';
 import { mineDayAr } from './mineDayAr';
@@ -306,12 +307,7 @@ export const ar: Messages = {
     outOfDate: 'تقدير قديم',
     expected: 'متوقع في {date}',
     youSaid: 'ما قلته في {date}: {level}',
-    whenLand: 'متى يُتوقع إنجازه؟',
-    whenLandFor: 'متى يُتوقع إنجازه بحسب {name}؟',
-    whenLandHelp: 'كان مستحقًا في {date}. اختر اليوم المتوقع لإنجازه الآن، وأضف ملاحظة إن كانت تفيد.',
-    expectedDate: 'التاريخ المتوقع',
     expectedNote: 'ملاحظة (اختيارية)',
-    saveExpected: 'حفظ التاريخ',
     expectedSaved: 'حُفظ: متوقع في {date}. سيظهر هذا عند {name}.',
     expectedSavedManager: 'حُفظ: متوقع في {date}.',
     expectedPast: 'اختر اليوم أو يومًا بعده.',
@@ -2511,6 +2507,7 @@ export const ar: Messages = {
   benefits: benefitsAr,
   closure: closureAr,
   day: dayAr,
+  hand: handAr,
   allDay: allDayAr,
   callDay: callDayAr,
   mineDay: mineDayAr,

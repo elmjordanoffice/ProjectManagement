@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Appearance } from './color';
 import { contrastRatio, over, parseColor } from './contrast';
-import { glassBend, glassEdges, glassFilter, glassRim, glassSheen, liquidGlass, litAction, type GlassKind } from './glass';
+import { glassBend, glassEdges, glassFilter, glassRim, glassSheen, liquidGlass, litAction, stoneGround, type GlassKind } from './glass';
 import { roles, rolesFor, type Role } from './roles';
+import { placeColours, placeEdge } from './tiles';
 
 const GLASS_KINDS: GlassKind[] = ['side', 'tabs', 'top', 'panel'];
 
@@ -61,15 +62,6 @@ describe.each<Appearance>(['light', 'dark'])('liquid glass, %s', (appearance) =>
       }
     });
 
-    it('lets them be read on a phone whatever the system’s own glass turns to beneath the tint, and the lines be seen', () => {
-      for (const under of [...beneath(appearance), '#000000']) {
-        const ground = over(recipe.panes[kind].solid, under);
-        for (const role of WORDS) expect(contrastRatio(c[role], ground), `${role} on ${ground}`).toBeGreaterThanOrEqual(4.5);
-        for (const role of LINES) expect(contrastRatio(c[role], ground), `${role} on ${ground}`).toBeGreaterThanOrEqual(3);
-        expect(contrastRatio(c.ink, over(c.here, ground))).toBeGreaterThanOrEqual(4.5);
-      }
-    });
-
     it('lets them be read on the plain ground, and in a field', () => {
       for (const role of WORDS) expect(contrastRatio(c[role], c.glassPlain), role).toBeGreaterThanOrEqual(4.5);
       for (const ground of grounds) for (const role of ['ink', 'mute'] as const) expect(contrastRatio(c[role], over(c.field, ground))).toBeGreaterThanOrEqual(4.5);
@@ -77,6 +69,64 @@ describe.each<Appearance>(['light', 'dark'])('liquid glass, %s', (appearance) =>
 
     it('lets the place you are in be read: its name is in ink', () => {
       for (const ground of grounds) expect(contrastRatio(c.ink, over(c.here, ground))).toBeGreaterThanOrEqual(4.5);
+    });
+  });
+
+  describe('in the phone apps, where nothing evens out what is behind, over black and over white', () => {
+    /** A little over the limits, or a colour that a phone rounds would fall under them. */
+    const [WORD, MARK] = [4.5 * 1.04, 3 * 1.04];
+    /** The pane's ground over whatever may pass beneath, as it is and where the light at its head lies over it. */
+    const grounds = (kind: GlassKind) =>
+      [...beneath(appearance), '#000000', '#FFFFFF'].flatMap((under) => {
+        const ground = over(recipe.panes[kind].ground, under);
+        return [ground, over(glassSheen(appearance).match(/rgba\([^)]*\)/)![0], ground)];
+      });
+
+    it.each<GlassKind>(['side', 'top', 'panel'])('%s lets every word be read and every line be seen', (kind) => {
+      const c = rolesFor(appearance, false, kind);
+      for (const ground of grounds(kind)) {
+        for (const role of WORDS) expect(contrastRatio(c[role], ground), `${role} on ${ground}`).toBeGreaterThanOrEqual(WORD);
+        for (const role of kind === 'panel' ? [...LINES, 'riskEdge' as const] : LINES) expect(contrastRatio(c[role], ground), `${role} on ${ground}`).toBeGreaterThanOrEqual(MARK);
+        // The patches of a pane: what is under a pointer, the place you are in, and a field with its edge and what is wrong in it. A phone's bar has no field.
+        for (const patch of kind === 'top' ? (['hover', 'here'] as const) : (['hover', 'here', 'field'] as const)) for (const role of ['ink', 'mute'] as const) expect(contrastRatio(c[role], over(c[patch], ground)), `${role} on ${patch} on ${ground}`).toBeGreaterThanOrEqual(WORD);
+        if (kind === 'top') continue;
+        expect(contrastRatio(c.lateInk, over(c.field, ground))).toBeGreaterThanOrEqual(WORD);
+        expect(contrastRatio(c.control, over(c.field, ground))).toBeGreaterThanOrEqual(MARK);
+      }
+    });
+
+    it('tabs lets the names and icons of the places be read, the marker of the open one be seen, and Deputy’s dot', () => {
+      const c = rolesFor(appearance, false, 'tabs');
+      const pill = placeColours(appearance, 'tabs');
+      expect(c.mute).toBe(c.ink);
+      expect(contrastRatio(pill.words, pill.ground)).toBeGreaterThanOrEqual(WORD);
+      for (const ground of grounds('tabs')) {
+        expect(contrastRatio(c.ink, ground), ground).toBeGreaterThanOrEqual(WORD);
+        expect(contrastRatio(placeEdge[appearance] ?? pill.ground, ground), ground).toBeGreaterThanOrEqual(MARK);
+      }
+    });
+
+    it('keeps Deputy’s stone as clear as on a page', () => {
+      const [behind, orange] = [stoneGround[appearance]!.match(/rgba\([^)]*\)/)![0], '#FF5F1A'];
+      // Orange on white is 3.04 to 1, and nothing makes it more.
+      for (const ground of grounds('tabs')) expect(contrastRatio(orange, over(behind, ground)), ground).toBeGreaterThanOrEqual(appearance === 'light' ? contrastRatio(orange, '#FFFFFF') * 0.94 : MARK);
+    });
+
+    it('has its own ground under whatever isn’t ink there: the number on Today, a button that is pressed, and one that can’t be yet', () => {
+      for (const kind of GLASS_KINDS) {
+        const c = rolesFor(appearance, false, kind);
+        for (const [words, ground] of [[c.onAccent, c.accent], [c.onAccent, c.accentHover], [c.paper, c.ink], [c.mute, c.fill], [c.onFaceUs, c.faceUs]] as const) {
+          expect(parseColor(ground)[3]).toBe(1);
+          expect(contrastRatio(words, ground), `${words} on ${ground}`).toBeGreaterThanOrEqual(WORD);
+        }
+      }
+    });
+
+    it('lets more of the page through than a white plate would, and a phone’s tab bar the most', () => {
+      const thick = (kind: GlassKind) => parseColor(recipe.panes[kind].ground)[3];
+      expect(thick('tabs')).toBeLessThan(thick('top'));
+      expect(thick('top')).toBeLessThan(thick('panel'));
+      expect(thick('panel')).toBeLessThanOrEqual(0.9);
     });
   });
 

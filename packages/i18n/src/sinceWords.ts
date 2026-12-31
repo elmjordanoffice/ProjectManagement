@@ -9,6 +9,7 @@ import { detailLine, formatDate, interpolate, isolate, pluralise, type Locale } 
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { finishedText } from './finishWords';
+import { codeOptionText, decisionQuestion } from './moneyWords';
 import { moneyText, projectStatusWord, type ProjectStatusWord } from './reportingWords';
 import { agileSinceLineText, type AgileSinceLineForWords } from './agileWords';
 
@@ -46,7 +47,8 @@ export type SinceLineForWords =
   | { kind: 'note'; body: string }
   | { kind: 'risk'; risk: string; change: 'added' | 'closed' | 'changed' }
   | { kind: 'question'; asks: SinceAsksWord; question: string }
-  | { kind: 'answer'; choice: SinceChoiceWord | null; option: string | null; question: string }
+  /** A decision made. `coded` is the option where code worded it, `slip` where the question is worded by code from its task's name, and `reason` why it was chosen. */
+  | { kind: 'answer'; choice: SinceChoiceWord | null; option: string | null; coded?: { id: string; words?: Record<string, string> } | undefined; slip?: boolean; question: string; reason?: string | null }
   | { kind: 'report_prepared'; title: string; scheduled: boolean }
   | { kind: 'shared'; title: string }
   | { kind: 'budget'; part: 'costs' | 'lines'; count: number; amount: { minor: string; currency: string; digits: number } }
@@ -96,6 +98,15 @@ function statusText(locale: Locale, line: Extract<SinceLineForWords, { kind: 'st
   return parts.length > 0 ? parts.join(' ') : status;
 }
 
+/** What was decided, and why where a reason was given. */
+function answerText(locale: Locale, line: Extract<SinceLineForWords, { kind: 'answer' }>): string {
+  const l = words(locale).lines.answer;
+  const question = own(locale, decisionQuestion(locale, { kind: line.slip ? 'slip' : 'general', question: line.question }));
+  const option = ((line.coded && codeOptionText(locale, line.coded.id, line.coded.words)?.label) ?? line.option ?? '').replace(/[.،]$/, '');
+  const said = line.choice ? interpolate(l[line.choice], { question }) : interpolate(l.decide, { option, question });
+  return line.reason ? `${said} ${interpolate(l.why, { reason: own(locale, line.reason) })}` : said;
+}
+
 /** What a line says changed. */
 export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
   const l = words(locale).lines;
@@ -127,9 +138,7 @@ export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
     case 'question':
       return interpolate(l.question[line.asks], { question: own(locale, line.question) });
     case 'answer':
-      return line.choice
-        ? interpolate(l.answer[line.choice], { question: own(locale, line.question) })
-        : interpolate(l.answer.decide, { option: line.option ?? '', question: own(locale, line.question) });
+      return answerText(locale, line);
     case 'report_prepared':
       return interpolate(line.scheduled ? l.reportScheduled : l.reportPrepared, { title: line.title });
     case 'shared':

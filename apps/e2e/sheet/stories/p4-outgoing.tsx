@@ -60,6 +60,8 @@ export default {
   /** What must be settled before it is approved. */
   twoSums: page(inBoth(draft, twoSums)),
   changed: page(inBoth(draft, source('changed', 'basis'))),
+  /** The milestone got another name in the plan since the draft was made. */
+  renamed: page(inBoth(draft, { renamed: 'Design approved by the client' })),
   gone: page(inBoth(draft, { ...source('gone', 'due'), ...twoSums })),
   approved: page(inBoth(approved)),
   approvedByCo: page({ ...as({ myRole: 'co_manager' }), ...inBoth(approved, { actions: actions(approved.en, { markSent: false, reopen: false, cancel: false }) }) }),

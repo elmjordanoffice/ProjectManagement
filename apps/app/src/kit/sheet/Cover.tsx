@@ -95,7 +95,7 @@ export function Cover({ of, picture, photo = false, width, peek = false }: Cover
   return (
     // A page's own corner is at its left, whichever way the reader's language runs.
     <View aria-hidden {...domProps({ dir: 'ltr' })} style={[{ width, height, borderRadius: 4, direction: 'ltr' }, corner, peek ? null : { boxShadow: appearance === 'dark' ? '0px 0px 0px 1px rgba(255,255,255,0.14)' : lift }]}>
-      <View style={[{ position: 'absolute', inset: 0, borderRadius: 4, overflow: 'hidden', backgroundColor: raised }, CUT, appearance === 'dark' ? web({ filter: 'brightness(0.9)' }) : null]}>
+      <View style={[{ position: 'absolute', inset: 0, borderRadius: 4, overflow: 'hidden', backgroundColor: raised }, CUT, appearance === 'dark' ? { filter: 'brightness(0.9)' } : null]}>
         {picture ? (
           <Image
             source={{ uri: picture }}
