@@ -90,7 +90,7 @@ export const moneyAr: typeof moneyEn = {
     removeLine: 'حذف البند',
     lineName: 'البند',
     lineNameHelp: 'مرحلة أو دور أو مورّد خدمة، لا شخص بعينه.',
-    category: 'الفئة (اختياري)',
+    category: 'الفئة (اختيارية)',
     role: 'الدور (اختياري)',
     roleHelp: 'مسمّى دور مثل «مطوّر»، لا اسم شخص.',
     planned: 'الميزانية',

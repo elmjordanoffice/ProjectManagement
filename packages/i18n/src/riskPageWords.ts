@@ -113,7 +113,7 @@ const words = {
     closedNow: { closed: 'Closed on {date}.', happened: 'It happened on {date}.', resolved: 'Resolved on {date}.', confirmed: 'Checked on {date}, and it held.', proved_wrong: 'Proved wrong on {date}.', met: 'We had it on {date}.', dropped: 'Dropped on {date}.' },
     stillMoves: '“Still likely” moves its review to {date}, the next progress report.',
     stillAsks: 'When will you look at it again?',
-    note: { label: 'Say more, if it helps', help: 'It stays on the entry.' },
+    note: { label: 'Say more (optional)', help: 'It stays on the entry.' },
     rating: { title: 'How likely, and how much', none: 'Not rated yet', three: 'Rated on three levels: {likelihood} likelihood, {impact} impact', saved: 'Rating saved' },
     date: { review: 'Review it on', check: 'Check it by', need: 'We need it by', give: 'They need it by', saved: 'Date saved', passed: 'has passed' },
     tied: {
@@ -328,7 +328,7 @@ const words = {
     closedNow: { closed: 'أُغلق في {date}.', happened: 'وقع في {date}.', resolved: 'حُلّت في {date}.', confirmed: 'تم التحقق منه في {date}، وقد صحّ.', proved_wrong: 'ثبت خطؤه في {date}.', met: 'وصلت في {date}.', dropped: 'أُسقطت في {date}.' },
     stillMoves: 'إجابة «ما زال مرجّحًا» تنقل المراجعة إلى {date}، موعد تقرير التقدم التالي.',
     stillAsks: 'متى المراجعة التالية؟',
-    note: { label: 'تفاصيل أخرى إن كانت تفيد', help: 'تبقى على البند.' },
+    note: { label: 'تفاصيل أخرى (اختيارية)', help: 'تبقى على البند.' },
     rating: { title: 'الاحتمال والأثر', none: 'لم يُقدَّر بعد', three: 'مُقدَّر على ثلاثة مستويات: الاحتمال {likelihood}، والأثر {impact}', saved: 'حُفظ التقدير' },
     date: { review: 'موعد المراجعة', check: 'موعد التحقق منه', need: 'الموعد الذي نحتاج إليها فيه', give: 'الموعد الذي يحتاجون إليها فيه', saved: 'حُفظ الموعد', passed: 'مضى' },
     tied: {
