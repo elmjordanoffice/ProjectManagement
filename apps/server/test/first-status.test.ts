@@ -21,7 +21,7 @@ const COUNTS = '2027-03-24';
 const NOTE = 'The vendor has gone quiet and I doubt this will be ready in time';
 const WHO = ['layla', 'omar', 'salma', 'yousef', 'faris'] as const;
 type Who = (typeof WHO)[number];
-const PROJECTS = ['late', 'edited', 'asked', 'stood', 'before'] as const;
+const PROJECTS = ['late', 'edited', 'asked', 'stood', 'before', 'still'] as const;
 type Project = (typeof PROJECTS)[number];
 
 let pools: { app: pg.Pool; auth: pg.Pool };
@@ -34,14 +34,14 @@ const P = {} as Record<Project, { id: string; work: string; yousef: string }>;
 
 /** A project whose client asks for the service in use on 30 September, with one piece of work before it: 40 days of work end in time, 190 end 61 days late. */
 const [SOON, LONG] = [40, 190];
-async function begin(key: Project, duration: number) {
+async function begin(key: Project, duration: number, startsOn = '2027-03-01') {
   const layla = api('layla');
   const { projectId: id } = await layla.newProject.create.mutate({
     name: `Clinics ${key}`,
-    code: `C${'ABCDE'[PROJECTS.indexOf(key)]}`,
+    code: `C${'ABCDEF'[PROJECTS.indexOf(key)]}`,
     client: 'Wadi Ghaim Pharmacies',
     ourParty: null,
-    startsOn: '2027-03-01',
+    startsOn,
     finishesOn: DUE,
     template: 'blank',
     approach: 'step_by_step',
@@ -237,5 +237,28 @@ describe('once the days are over', () => {
     expect(layla).toMatchObject({ shown: 'on_track', since: TODAY, first: [], building: [{ key: 'likely_after_contract', held: { days: 1, of: 10 } }] });
     expect(omar).toMatchObject({ shown: 'on_track', since: TODAY, noStatus: null, reasons: [], building: [], first: [] });
     expect(text({ ...omar, forecast: null })).not.toContain('likely_after_contract');
+  });
+});
+
+describe('a status that last changed two weeks ago', () => {
+  // Its work begins in May, so nothing of it moves while the days go by.
+  beforeAll(async () => {
+    env.ALMODEER_TODAY = TODAY;
+    await begin('still', SOON, '2027-05-03');
+    expect(await read('layla', 'still')).toMatchObject({ shown: 'on_track', updated: { on: TODAY }, today: TODAY });
+    env.ALMODEER_TODAY = COUNTS;
+  });
+
+  it('is read with the day it changed and the project’s own today, by everyone who reads it; the client is given neither', async () => {
+    for (const who of ['layla', 'omar', 'yousef', 'faris'] as const) expect(await read(who, 'still'), who).toMatchObject({ shown: 'on_track', since: TODAY, updated: { on: TODAY }, today: COUNTS });
+    expect(await api('omar').sponsor.home.query({ projectId: P.still.id })).toMatchObject({ today: COUNTS, status: { updated: { on: TODAY }, today: COUNTS } });
+    await expect(read('salma', 'still')).rejects.toThrow();
+  });
+
+  it('has the day it changed in a report too, not the day of the report', async () => {
+    const { id } = await api('layla').reports.create.mutate({ projectId: P.still.id, kind: 'weekly_status', language: 'en' });
+    const page = await api('layla').reports.get.query({ projectId: P.still.id, id, locale: 'en' });
+    const status = page.view === 'manager' ? page.laid[0]!.blocks.find(({ key }) => key === 'status') : null;
+    expect(status?.fields?.['status.updated']).toMatch(/^Last changed 10 March 2027, \d\d:\d\d$/);
   });
 });
