@@ -449,7 +449,7 @@ function registerShots(): Shot[] {
   const scope = (m: Messages) => m.registerPages.pages.scope;
   const risks = (m: Messages) => m.registerPages.pages.risks;
   const stakeholders = (m: Messages) => m.registerPages.pages.stakeholders;
-  const decisions = (m: Messages) => m.registerPages.pages.decisions;
+  const decisions = (m: Messages) => m.money.nav.decisions;
   const riskWords = (ar: boolean) => riskPageWords(localeOf(ar), DAY);
   const entry = (name: string, path: Shot['path'], shows: (page: Page, ar: boolean) => Locator): Shot => ({
     name,
@@ -526,18 +526,17 @@ function registerShots(): Shot[] {
     page('budget-forecast', '/plan/budget?view=forecast', (m) => m.budgetPage.tiles.final, (p) => p.getByTestId('budget-forecast')),
     page('budget-costs', '/plan/budget?view=costs', (m) => m.budgetPage.costs.title, (p) => main(p).getByRole('listitem')),
     page('budget-table', '/plan/budget?view=table', (m) => (m === wordsOf(true).m ? 'سبعة بنود' : 'Seven lines'), (p, ar) => tableOf(p, ar ? 'سبعة بنود' : 'Seven lines')),
-    page('decision-log', '/plan/decisions', decisions, (p) => main(p).getByText('How do we run the client’s design review?')),
-    page('lessons', '/plan/decisions?view=lessons', decisions, (p, ar) => main(p).getByRole('button', { name: lessonPageWords(localeOf(ar), DAY).add, exact: true })),
-    page('run-decisions', '/run/decisions', (m) => m.money.nav.decisions, (p) => main(p).getByRole('listitem')),
+    page('decision-log', '/run/decisions', decisions, (p) => main(p).getByText('How do we run the client’s design review?')),
+    page('lessons', '/run/lessons', decisions, (p, ar) => main(p).getByRole('button', { name: lessonPageWords(localeOf(ar), DAY).add, exact: true })),
     entry(
       'decision',
       inRegisters(async (r) => {
         const log = await trpc<{ decisions: { id: string; question: string }[] }>(r, 'decisions.list', { projectId: DEMO.project }, 'query');
-        return `/plan/decisions/${log.decisions.find((d) => d.question === 'How do we run the client’s design review?')!.id}`;
+        return `/run/decisions/${log.decisions.find((d) => d.question === 'How do we run the client’s design review?')!.id}`;
       }),
       (p) => asked(p, 'How do we run the client’s design review?'),
     ),
-    entry('decision-issue', inRegisters(async (r) => `/plan/decisions/${await decidedIssue(r)}`), (p, ar) => main(p).getByRole('button', { name: decisionWords(ar).settle.act, exact: true })),
+    entry('decision-issue', inRegisters(async (r) => `/run/decisions/${await decidedIssue(r)}`), (p, ar) => main(p).getByRole('button', { name: decisionWords(ar).settle.act, exact: true })),
     entry('decision-slip', inRegisters(async (r) => `/run/decisions/${await openSlip(r)}`), (p, ar) => p.getByRole('heading', { name: decisionWords(ar).slip.title, exact: true })),
     entry(
       'change-request',

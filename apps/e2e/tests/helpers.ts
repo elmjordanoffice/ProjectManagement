@@ -191,8 +191,8 @@ export async function namesOfPages(list: Locator): Promise<string[]> {
 /** Plan's pages by their names. */
 export const plansPageNames = (page: Page): Promise<string[]> => namesOfPages(plansPages(page));
 
-/** Another view of the page that is open, by its name: the underlined words under what the page says. */
-export const viewOf = (page: Page, name: string): Locator => page.getByRole('main').getByRole('group', { name: 'Views', exact: true }).getByRole('button', { name, exact: true });
+/** Another view of the page that is open, by its name: the underlined words under what the page says, with how many wait in it where some do. */
+export const viewOf = (page: Page, name: string, views = 'Views'): Locator => page.getByRole('main').getByRole('group', { name: views, exact: true }).getByRole('button', { name: new RegExp(`^${name}(\\s\\d+)?$`) });
 
 /** The button at the head of the frame, named after what the person is in: a project, all of theirs, or an organisation. Its menu holds their projects. */
 export function projectButton(page: Page, name: string): Locator {

@@ -92,7 +92,7 @@ export function RunView(props: RunViewProps) {
       : lead.kind === 'first'
         ? headlines.run.first(at, { on: lead.piece.due })
         : headlines.run[lead.kind](at);
-  const waits = (page: RunPage) => (page.holds?.is === 'decisions' && page.holds.asks) || (page.holds?.is === 'heard' && page.holds.lines.length > 0);
+  const waits = (page: RunPage) => page.holds?.is === 'heard' || (page.holds?.is === 'decisions' && page.holds.asks);
   const needs = pages.filter(waits);
   // On a phone the space's pages stand first, so one that has nothing more to show isn't there twice.
   const rest = pages.filter((page) => !waits(page) && !(phone && !holdsMore(page)));
@@ -130,7 +130,7 @@ export function RunView(props: RunViewProps) {
 }
 
 /** There is more of it to show than its line. */
-const holdsMore = ({ holds }: RunPage) => holds?.is === 'tasks' || (holds?.is === 'decisions' ? holds.days.length > 0 : !!holds?.lines.length);
+const holdsMore = ({ holds }: RunPage) => !!holds && (holds.is !== 'decisions' || holds.days.length > 0);
 
 type Seen = Pick<RunViewProps, 'w' | 'cw' | 'pieces'>;
 const whose = ({ w, cw, pieces }: Seen, c: Piece) => (c.owners.length === 0 ? null : c.owners.length === 1 && c.owners[0]!.id === pieces.me ? w.you : cw.names(c.owners.map((p) => p.name)));
@@ -148,7 +148,7 @@ function PageTile({ page, w }: RunViewProps & { page: RunPage }) {
         <DayCards none="" cards={holds.days.map((d) => ({ id: d.id, on: d.on, tone: d.late ? 'late' : d.is === 'lookBack' ? 'time' : 'risk', name: d.name, note: w.decisionNote(d.is, d.of), open: { href: `/run/decisions/${d.id}` } }))} />
       </Tile>
     );
-  if (holds?.is === 'heard' && holds.lines.length > 0)
+  if (holds?.is === 'heard')
     return (
       <Tile size="beside" name={name} under={phone ? undefined : w.heardCount(holds.lines.length)} open={open}>
         <Rows label={name}>

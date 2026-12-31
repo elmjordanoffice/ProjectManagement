@@ -567,7 +567,7 @@ export const headlines = {
     /** No budget. */
     none: fixed(['No budget yet'], ['لا ميزانية بعد']),
   },
-  /** Decisions and lessons. */
+  /** Decisions. */
   decisions: {
     /** A decision is past its date. */
     past: form<{ n: number }>(

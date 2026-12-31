@@ -4,7 +4,6 @@
  * something there is missing or waits, so its line is in full ink. A page with nothing to say has no line, and so has one whose
  * reader can't read what it would be about.
  */
-import { decisionCounts, type LoggedDecision } from '@almodeer/domain';
 import type { StoneState } from '@almodeer/charts';
 import { contractAsks, type ContractStage } from '../contract/reading';
 import type { Day } from '../kit/hand';
@@ -16,15 +15,14 @@ import { crewOf, headWaits, type Party } from '../team/view';
 import type { Workload } from '../tasks/weeks';
 
 export type PlanFact =
-  | { is: 'toCheck' | 'toDate' | 'toSettle' | 'requests' | 'criteria' | 'backlog' | 'unreached' | 'shut' | 'tooMuch' | 'open' | 'toConfirm' | 'lookBack' | 'pastDay' | 'files' | 'toRead' | 'readable' | 'unwritten' | 'unapproved' | 'newer'; n: number }
+  | { is: 'toCheck' | 'toDate' | 'toSettle' | 'requests' | 'criteria' | 'backlog' | 'unreached' | 'shut' | 'tooMuch' | 'open' | 'toConfirm' | 'files' | 'toRead' | 'readable' | 'unwritten' | 'unapproved' | 'newer'; n: number }
   | { is: 'missing'; names: readonly string[] }
   | { is: 'noContract' | 'read' | 'noTasks' | 'noBudget' | 'noCosts' | 'notRehearsed' | 'alone' | 'noPlans' | 'plansWait' | 'plansApproved' }
   | { is: 'tasks'; all: number; done: number; late: number }
   | { is: 'over' | 'spent'; minor: string; digits: number; currency: string }
   | { is: 'team'; people: number; parties: number }
   | { is: 'attention'; n: number; of: number }
-  | { is: 'ways'; n: number; open: number }
-  | { is: 'due'; on: readonly Day[] };
+  | { is: 'ways'; n: number; open: number };
 
 export interface PageFact {
   fact: PlanFact;
@@ -55,7 +53,6 @@ export interface PlanReads {
   crew?: { parties: readonly Party[]; invites: boolean; weeks: Workload | null };
   entries?: { entries: readonly Entry[]; drafts: readonly Entry[] };
   rehearsal?: { ways: readonly { answer: unknown }[]; waiting: boolean } | null;
-  decisions?: readonly LoggedDecision[];
 }
 
 const say = (fact: PlanFact, needs = false): PageFact => ({ fact, needs });
@@ -115,12 +112,6 @@ const FACTS: Partial<Record<Section, (r: PlanReads) => PageFact | null>> = {
     const { ways } = rehearsal;
     const open = ways.filter(({ answer }) => !answer).length;
     return ways.length ? say({ is: 'ways', n: ways.length, open }, open > 0) : null;
-  },
-  decisions: ({ decisions, today, manages }) => {
-    if (!decisions) return null;
-    const days = decisions.flatMap((d) => (d.status === 'open' && d.decideBy ? [d.decideBy] : [])).sort();
-    const past = days.filter((day) => day < today).length;
-    return some('pastDay', past) ?? (days.length ? say({ is: 'due', on: days }, true) : manages ? some('lookBack', decisionCounts(decisions, today).toLookBack) : null);
   },
 };
 

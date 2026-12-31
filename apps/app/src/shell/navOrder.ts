@@ -22,7 +22,6 @@ export type Section =
   | 'team'
   | 'stakeholders'
   | 'budget'
-  | 'decisions'
   | 'plans'
   | 'documents'
   | 'sprint'
@@ -30,7 +29,8 @@ export type Section =
   | 'tasks'
   | 'commitments'
   | 'conversation'
-  | 'runDecisions'
+  | 'decisions'
+  | 'lessons'
   | 'notHeard'
   | 'stages'
   | 'reports'
@@ -62,7 +62,6 @@ export const PAGE_HREF: Record<Section, string> = {
   team: '/plan/team',
   stakeholders: '/plan/stakeholders',
   budget: '/plan/budget',
-  decisions: '/plan/decisions',
   plans: '/plan/plans',
   documents: '/plan/documents',
   sprint: '/run/sprint',
@@ -70,7 +69,8 @@ export const PAGE_HREF: Record<Section, string> = {
   tasks: '/run/tasks',
   commitments: '/run/commitments',
   conversation: '/run/conversation',
-  runDecisions: '/run/decisions',
+  decisions: '/run/decisions',
+  lessons: '/run/lessons',
   notHeard: '/run/not-heard',
   stages: '/report/stages',
   reports: '/report/reports',
@@ -87,15 +87,15 @@ export const PAGE_HREF: Record<Section, string> = {
  */
 const IN_SPACE: Record<Space, readonly Section[]> = {
   today: ['today', 'sponsorHome'],
-  plan: ['schedule', 'whatIf', 'backlog', 'contract', 'documents', 'scope', 'plans', 'budget', 'team', 'stakeholders', 'risks', 'rehearsal', 'decisions'],
-  run: ['sprint', 'flow', 'tasks', 'commitments', 'notHeard', 'conversation', 'runDecisions'],
+  plan: ['schedule', 'whatIf', 'backlog', 'contract', 'documents', 'scope', 'plans', 'budget', 'team', 'stakeholders', 'risks', 'rehearsal'],
+  run: ['sprint', 'flow', 'tasks', 'commitments', 'notHeard', 'conversation', 'decisions', 'lessons'],
   report: ['reports', 'sponsorView', 'stages', 'health'],
 };
 
 /**
  * The pages that stand in another one, and so have no line of their own in the menu: a `view` of it, beside its other views, or
  * a page of its own that a button or a link in its head `opens`. Whoever isn't offered the page that holds it has the line
- * itself: Documents for everyone who reads no Contract.
+ * itself: Documents for everyone who reads no Contract, and the lessons for whoever reads them and no decision.
  */
 const HELD: Partial<Record<Section, { in: Section; as: 'view' | 'opens' }>> = {
   whatIf: { in: 'schedule', as: 'opens' },
@@ -103,6 +103,7 @@ const HELD: Partial<Record<Section, { in: Section; as: 'view' | 'opens' }>> = {
   stakeholders: { in: 'team', as: 'view' },
   rehearsal: { in: 'risks', as: 'opens' },
   notHeard: { in: 'commitments', as: 'view' },
+  lessons: { in: 'decisions', as: 'view' },
   sponsorView: { in: 'reports', as: 'opens' },
 };
 
@@ -128,15 +129,15 @@ const ROLE_PAGES: Record<NavRole, readonly Section[]> = {
   // Run → Conversation is the managers' and the team's (docs/conversation.md section 9), and a guest's never (below).
   // Run → Not heard yet is the managers' alone (decision E102; docs/foresight.md section 8.4).
   // Backlog, Sprint and Flow are offered only as the project's approach gives them to the person (below).
-  manager: ['today', 'schedule', 'backlog', 'whatIf', 'contract', 'scope', 'risks', 'rehearsal', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'conversation', 'runDecisions', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
-  co_manager: ['today', 'schedule', 'backlog', 'whatIf', 'contract', 'scope', 'risks', 'rehearsal', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'conversation', 'runDecisions', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
-  // The register pages are offered to a team member and the sponsor only while they hold an entry the person may read, and
-  // Decisions in Run while a decision involves them (below).
+  manager: ['today', 'schedule', 'backlog', 'whatIf', 'contract', 'scope', 'risks', 'rehearsal', 'team', 'stakeholders', 'budget', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'conversation', 'decisions', 'lessons', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
+  co_manager: ['today', 'schedule', 'backlog', 'whatIf', 'contract', 'scope', 'risks', 'rehearsal', 'team', 'stakeholders', 'budget', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'conversation', 'decisions', 'lessons', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
+  // The register pages and the lessons are offered to a team member and the sponsor only while they hold an entry the person may
+  // read, and Decisions while a decision involves them (below).
   // Everyone but the managers is offered Reports once a report has been sent or shared to them (below).
-  team: ['today', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'conversation', 'runDecisions', 'stages', 'reports'],
+  team: ['today', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'conversation', 'decisions', 'lessons', 'stages', 'reports'],
   // The sponsor is assigned no work and cannot edit, so Tasks is not offered, and reads the budget's totals on
   // their own home, which takes the place of their Today (docs/reports-and-sponsor.md section 3).
-  sponsor: ['sponsorHome', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'commitments', 'runDecisions', 'stages', 'reports'],
+  sponsor: ['sponsorHome', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'plans', 'documents', 'sprint', 'flow', 'commitments', 'decisions', 'lessons', 'stages', 'reports'],
   // Clients and vendors see neither the Schedule nor the plan set; Stages shows them the track only, and Reports
   // holds the reports sent to their party, once one has been. The backlog's items shared with their party are theirs to read.
   client_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'stages', 'reports'],
@@ -195,8 +196,10 @@ function offered(section: Section, role: ProjectRole | null, facts: NavFacts): b
   if (section === 'backlog') return !!facts.agile?.backlog;
   if (section === 'sprint') return !!facts.agile?.sprint;
   if (section === 'flow') return !!facts.agile?.flow;
+  if ((section === 'decisions' || section === 'lessons') && role && DOCUMENT_ROLES.includes(role)) return true;
+  if (section === 'decisions') return facts.readsDecisions === true;
+  if (section === 'lessons') return !!facts.registers?.lessons;
   if (isRegisterPage(section)) return pageOffered(section, role, facts.registers ?? null);
-  if (section === 'runDecisions' && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsDecisions === true;
   if (section === 'reports' && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsReports === true;
   if (section !== 'documents' || (role && DOCUMENT_ROLES.includes(role))) return true;
   if (facts.readsDocuments === null) return DOCUMENTS_EXPECTED.includes(role ?? 'none');

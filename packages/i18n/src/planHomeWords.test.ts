@@ -89,11 +89,7 @@ describe('the one thing to know about a page', () => {
     expect(facts({ is: 'missing', names: ['A', 'B', 'C'] })).toEqual(['3 files it names are missing', '3 ملفات يذكرها العقد مفقودة']);
   });
 
-  it('gives the days of the decisions, and money with what it rests on', () => {
-    expect(facts({ is: 'due', on: ['2027-03-15', '2027-03-24'] })).toEqual(['2 decisions due, 15 and 24 March', 'قراران مطلوبان في 15 و24 مارس']);
-    expect(plain(en.fact({ is: 'due', on: ['2027-03-29', '2027-04-02'] }))).toBe('2 decisions due, 29 March and 2 April');
-    expect(plain(en.fact({ is: 'due', on: ['2027-03-15', '2027-03-15'] }))).toBe('2 decisions due, the next on 15 March');
-    expect(facts({ is: 'due', on: ['2027-03-15'] })).toEqual(['1 decision due on 15 March', 'قرار مطلوب في 15 مارس']);
+  it('gives money with what it rests on', () => {
     expect(facts({ is: 'over', minor: '30865385', digits: 2, currency: 'SAR' })).toEqual(['SAR 308,654 over, at the cost so far', 'تجاوز 308,654 ريالًا بمعدل الإنفاق الحالي']);
   });
 

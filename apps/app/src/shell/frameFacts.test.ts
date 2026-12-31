@@ -6,7 +6,7 @@ import { PAGE_HREF, type Section } from './navOrder';
 const spaces = [
   { id: 'today', pages: [] },
   { id: 'plan', pages: [{ id: 'schedule' }, { id: 'contract' }, { id: 'team' }, { id: 'risks' }] },
-  { id: 'run', pages: [{ id: 'tasks' }] },
+  { id: 'run', pages: [{ id: 'tasks' }, { id: 'commitments' }, { id: 'decisions' }] },
   { id: 'report', pages: [{ id: 'reports' }, { id: 'stages' }] },
 ];
 const here = (pathname: string) => hereOf(pathname, spaces);
@@ -48,6 +48,7 @@ describe('where the frame says a person is', () => {
     expect(here('/plan/documents')).toEqual({ space: 'plan', page: 'contract' });
     expect(here('/plan/documents/0f3')).toEqual({ space: 'plan', page: 'contract', inside: true });
     expect(here('/plan/stakeholders')).toEqual({ space: 'plan', page: 'team' });
+    expect(here('/run/lessons')).toEqual({ space: 'run', page: 'decisions' });
     expect(here('/run/not-heard')).toEqual({ space: 'run', page: 'commitments' });
     expect(here('/plan/rehearsal')).toEqual({ space: 'plan', page: 'risks', inside: true });
     expect(here('/plan/rehearsal/0f3')).toEqual({ space: 'plan', page: 'risks', inside: true });
@@ -59,7 +60,7 @@ describe('where the frame says a person is', () => {
 
   it('marks the space of a page that has no row under it, so nobody is nowhere', () => {
     expect(here('/plan/budget')).toEqual({ space: 'plan', inside: true });
-    expect(here('/run/commitments/0f3')).toEqual({ space: 'run', inside: true });
+    expect(here('/run/conversation/0f3')).toEqual({ space: 'run', inside: true });
   });
 
   it('marks Knowledge, and no space in Settings', () => {

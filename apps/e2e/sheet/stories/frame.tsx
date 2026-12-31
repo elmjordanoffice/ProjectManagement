@@ -81,7 +81,6 @@ const planPages = (say: Say) => {
     budget: link('budget', money.nav.budget),
     team: link('team', nav.team),
     risks: link('risks', registerPages.pages.risks),
-    decisions: link('decisions', registerPages.pages.decisions),
   };
 };
 
@@ -92,11 +91,11 @@ interface Offered {
   report: ('reports' | 'stages' | 'health')[];
 }
 const MANAGER: Offered = {
-  plan: ['schedule', 'contract', 'scope', 'plans', 'budget', 'team', 'risks', 'decisions'],
+  plan: ['schedule', 'contract', 'scope', 'plans', 'budget', 'team', 'risks'],
   run: ['tasks', 'commitments', 'conversation', 'decisions'],
   report: ['reports', 'stages', 'health'],
 };
-export const TEAM: Offered = { plan: ['schedule', 'documents', 'plans', 'team', 'decisions'], run: ['tasks', 'commitments', 'conversation', 'decisions'], report: ['stages'] };
+export const TEAM: Offered = { plan: ['schedule', 'documents', 'plans', 'team'], run: ['tasks', 'commitments', 'conversation', 'decisions'], report: ['stages'] };
 export const SPONSOR: Offered = { ...TEAM, run: ['commitments', 'decisions'] };
 export const GUEST: Offered = { plan: ['documents', 'team'], run: ['commitments'], report: ['stages'] };
 

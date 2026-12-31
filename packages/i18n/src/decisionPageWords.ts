@@ -11,8 +11,7 @@ const plural = (p: Plural): Plural => p;
 
 const words = {
   en: {
-    title: 'Decisions and lessons',
-    runTitle: 'Decisions',
+    title: 'Decisions',
     views: { label: 'What to show', log: 'Decisions', lessons: 'Lessons', 'from-others': 'From other projects' },
     show: { label: 'Which decisions', all: 'All', open: 'To decide', lookback: 'To look back on', decided: 'Decided' },
     groups: { open: 'To decide', lookback: 'To look back on', decided: 'Decided', undated: 'With no day to decide by' },
@@ -145,8 +144,7 @@ const words = {
     past: 'Past its date: {date}',
   },
   ar: {
-    title: 'القرارات والدروس',
-    runTitle: 'القرارات',
+    title: 'القرارات',
     views: { label: 'المعروض', log: 'القرارات', lessons: 'الدروس', 'from-others': 'من مشاريع أخرى' },
     show: { label: 'أي القرارات', all: 'الكل', open: 'للبتّ', lookback: 'للمراجعة', decided: 'المتّخذة' },
     groups: { open: 'للبتّ', lookback: 'للمراجعة', decided: 'المتّخذة', undated: 'بلا موعد للبتّ' },

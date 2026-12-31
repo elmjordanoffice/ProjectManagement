@@ -278,7 +278,7 @@ test('who can answer for a lesson is on its way or didn’t load, and never an e
   await signInAs(page, USERS.layla.email, '/today');
   const people = await answerTo(page, 'projects.people');
   people.hold();
-  await page.goto('/plan/decisions?view=lessons');
+  await page.goto('/run/lessons');
   await page.getByRole('button', { name: 'Write a lesson' }).click();
   const panel = page.getByRole('dialog', { name: 'Write a lesson' });
   await panel.getByRole('button', { name: 'What it cost, and more' }).click();

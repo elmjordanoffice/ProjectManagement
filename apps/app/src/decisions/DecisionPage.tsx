@@ -32,11 +32,11 @@ import { Yours } from './Yours';
 type Way = { words: string; href: string };
 type PanelId = 'look' | 'sponsor' | 'change' | 'risk' | 'settle' | 'drop' | 'remove';
 
-export default function DecisionPage({ space }: { space: 'plan' | 'run' }) {
+export default function DecisionPage() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const { read, error, retry } = useDecision(id);
   const w = useDecisionWords(read?.of.today ?? '');
-  const back = space === 'plan' ? { words: w.title, href: '/plan/decisions' } : { words: w.runTitle, href: '/run/decisions' };
+  const back = { words: w.title, href: '/run/decisions' };
   if (read?.of.decision.changeRequestId) return <Redirect href={`/plan/scope/changes/${read.of.decision.changeRequestId}` as Href} />;
   // Another decision is another page, with nothing chosen or written on the last.
   if (read) return <Open key={id} read={read} back={back} w={w} />;

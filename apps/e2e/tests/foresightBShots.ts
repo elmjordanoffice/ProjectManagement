@@ -142,7 +142,7 @@ const QAMAR = 'Qamar Health Cluster';
 
 /** Not heard yet has said how long, and each silence is there with what can be done about it. */
 async function notHeard(page: Page, ar: boolean) {
-  await whole(page, wordsOf(ar).m.notHeard.title);
+  await whole(page, wordsOf(ar).m.nav.commitments);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(silences(page).first()).toBeVisible();
 }

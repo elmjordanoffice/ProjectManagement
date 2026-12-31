@@ -51,10 +51,10 @@ function Run({ manages = true, dated = false, asked = [], unheard = 0, moved = f
     { key: 'tasks', name: m.nav.tasks, line: null, fact: quiet(w.startedLine(w.startedParts(counts).count)), href: '/run/tasks', holds: { is: 'tasks', counts } },
     { key: 'commitments', name: m.nav.commitments, line: m.nav.pageLines.commitments, fact: manages ? { words: w.heardCount(lines.length), needs: true } : quiet(cw.openOf(pieces.all.filter((c) => c.state !== 'done').length)), href: '/run/commitments' },
     { key: 'conversation', name: m.conversation.title, line: m.conversation.pageLine, fact: manages ? { words: todayTalkWords(locale, TODAY).lineOf('waits', 3), needs: true } : quiet(todayTalkWords(locale, TODAY).nothing), href: '/run/conversation' },
-    { key: 'runDecisions', name: m.money.nav.decisions, line: w.decisionsOf({ lookBack: 1, open: 0, decides: manages, withSponsor: 2, sponsor: omar }), fact: { words: headlines.decisions.due({ locale, today: TODAY }, { n: 2, by: '2027-03-24' }).lines.join(' '), needs: true }, href: '/run/decisions', holds: { is: 'decisions', days, asks: manages || dated } },
+    { key: 'decisions', name: m.money.nav.decisions, line: w.decisionsOf({ lookBack: 1, open: 0, decides: manages, withSponsor: 2, sponsor: omar }), fact: { words: headlines.decisions.due({ locale, today: TODAY }, { n: 2, by: '2027-03-24' }).lines.join(' '), needs: true }, href: '/run/decisions', holds: { is: 'decisions', days, asks: manages || dated } },
   ];
   // The sponsor has no tasks and no team channel, and the managers alone hear of who has said nothing: a view of Commitments, with a tile of its own.
-  const offered = pages.filter(({ key }) => !dated || key === 'commitments' || key === 'runDecisions');
+  const offered = pages.filter(({ key }) => !dated || key === 'commitments' || key === 'decisions');
   const silences: RunPage[] = manages ? [{ key: 'notHeard', name: m.notHeard.title, line: m.notHeard.question, fact: null, href: '/run/not-heard', holds: { is: 'heard', lines } }] : [];
   useTilesInFrame({ name: m.nav.spaces.run });
   return (

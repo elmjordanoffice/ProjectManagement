@@ -94,7 +94,7 @@ export function logSentence(w: RegisterWords, kind: LogKind, c: LogCountsForWord
 
 const formatNumberIn = (locale: Locale, n: number) => new Intl.NumberFormat(intlTag(locale)).format(n);
 
-/** Decisions and lessons → Lessons: "{n} lessons recorded; the latest on {date}." */
+/** Decisions → Lessons: "{n} lessons recorded; the latest on {date}." */
 export function lessonsSentence(w: RegisterWords, c: { total: number; latest: string | null }): string {
   const r = w.m.registerPages.lessons;
   if (c.total === 0 || !c.latest) return r.empty;
