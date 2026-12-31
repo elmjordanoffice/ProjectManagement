@@ -32,7 +32,7 @@ import { costOf, goLiveOf } from '../standing';
 import { useToCheckWay } from '../toCheck';
 import { AskFirst, DecideNext, DecideTile, useSponsorWords } from './Decide';
 import { DatesTile, NewsTile, RisksTile, useNews, useRisks } from './Rest';
-import { calmDates, nextOf, otherDates, valueDue } from './sponsor';
+import { calmDates, dueOf, nextOf, otherDates, valueDue } from './sponsor';
 import { EndedTile, StatusTile, useStanding } from './Standing';
 
 /**
@@ -134,7 +134,7 @@ function useAhead({ data }: Home, archived: boolean): { next: SponsorHome['miles
   const next = nextOf(data.milestones, today);
   const dates = calmDates(data.milestones);
   const line = horizonOf(dates, goLive, today);
-  return { next, calm: line && { line, dates, goLive, next: next && { on: next.due!, or: next.other?.date ?? null, name: next.name }, ours: true } };
+  return { next, calm: line && { line, dates, goLive, next: next && { due: dueOf(next), name: next.name }, ours: true } };
 }
 
 function TheDay({ home, preview }: { home: Home; /** What the managers' view of it is called. */ preview?: string }) {
@@ -192,7 +192,7 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
         line={line}
         height={HIGH}
         beside={stands.find((one) => one.key === 'goLive') ?? null}
-        next={next && n ? <ContractNext name={next.name} on={next.due!} or={next.other?.date ?? null} /> : null}
+        next={next && n ? <ContractNext name={next.name} due={dueOf(next)} /> : null}
         // The calm tile says when it goes live.
         stands={{ name: leads ? null : words.tiles.stands, of: quiet && calm?.goLive ? stands.filter((one) => one.key !== 'goLive') : stands }}
       >

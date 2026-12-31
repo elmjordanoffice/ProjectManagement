@@ -10,7 +10,7 @@
  * functions, on Report → What the sponsor sees: the status in the sponsor's words, and the questions
  * the sponsor has been asked. Nobody else reads it.
  */
-import { calendarFor, contractDates, finishOf, milestoneDates, moveInputOf, needsReason, type AgileFinishForecast, type MilestoneDates, type ProjectStatus, type SponsorQuestion } from '@almodeer/domain';
+import { calendarFor, contractDates, finishOf, milestoneDates, moveInputOf, needsReason, type AgileFinishForecast, type DayOff, type MilestoneDates, type ProjectStatus, type SponsorQuestion } from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { mustReadDecision, optionsOf } from '../decisions/load';
 import { evidenceFor } from '../decisions/record';
+import { daysOff } from '../living/daysOff';
 import { todayOf } from '../living/load';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { refreshStatus, type StatusRun } from '../status/pipeline';
@@ -36,15 +37,17 @@ export interface MilestoneView extends MilestoneDates {
   id: string;
   name: string;
   key: boolean;
+  /** The contract's own day, where that is a day off and `due` the last working day before it, and the sponsor may read the clause. */
+  off?: DayOff;
 }
 
 /**
  * Block 2: every milestone of the Schedule, done or open, with its due date and source, both dates while
  * the contract gives two, and when it is expected: if the rest goes to plan (unfinished work moved to after
  * today, section 6.1), and for the key date and a release's milestone at the pace so far too, from the same
- * run as the status.
+ * run as the status. `off`: the contract's own day behind a due date, by its task.
  */
-export function milestonesOf(run: StatusRun): MilestoneView[] {
+export function milestonesOf(run: StatusRun, off: ReadonlyMap<string, DayOff> = new Map()): MilestoneView[] {
   const evidence = run.read.evidence;
   const { forecast } = run.result;
   const calendar = calendarFor(evidence.schedule);
@@ -65,6 +68,7 @@ export function milestonesOf(run: StatusRun): MilestoneView[] {
         id: t.id,
         name: task.name,
         key,
+        ...(off.has(t.id) && !date?.other ? { off: off.get(t.id)! } : {}),
         ...milestoneDates(
           {
             done: date?.met ?? (task.percentComplete >= 100 || (task.owedToParty && accepted.has(t.id))),
@@ -201,11 +205,12 @@ export const sponsorRouter = router({
     return ctx.run(async (tx) => {
       const status = await composeStatus(tx, input.projectId, run, ctx.config.ALMODEER_TODAY, 'sponsor');
       if (!status || !run) throw notAllowed();
+      const { schedule } = run.read.evidence;
       return {
         preview: reader === 'preview',
         today: run.day,
         status,
-        milestones: milestonesOf(run),
+        milestones: milestonesOf(run, await daysOff(tx, input.projectId, schedule.tasks, calendarFor(schedule), 'sponsor')),
         budget: await readBudgetSummary(tx, input.projectId),
         asks: await asksOf(tx, input.projectId, run.day),
         managerName: await managerName(tx, input.projectId),

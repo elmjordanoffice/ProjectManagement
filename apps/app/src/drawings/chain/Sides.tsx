@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { dayNumber, laySides, type SidesForm } from '@almodeer/charts';
-import { partsWords, slipDue } from '@almodeer/i18n';
+import { ownDay, partsWords, slipDue } from '@almodeer/i18n';
 import { useLook } from '../../kit/look';
 import { Act } from '../../kit/parts/Buttons';
 import { Words } from '../../kit/Words';
@@ -19,7 +19,7 @@ export function Sides({ today, from, label, mine, theirs, pieces, onList }: Side
   const byId = new Map(pieces.map((p) => [p.id, p]));
   const dueOf = (p: SidesPiece) => slipDue({ locale, today }, p.due, true);
   const heard = (p: SidesPiece) => [p.name, `${p.mine ? mine : theirs} ${dueOf(p)}`, p.stands?.words].filter(Boolean).join(locale === 'ar' ? '، ' : ', ');
-  const rows = pieces.map((p) => ({ id: p.id, mine: p.mine, due: dayNumber(p.due.on), or: p.due.or ? dayNumber(p.due.or) : null, done: p.done, late: p.stands?.tone === 'late', line: `${dueOf(p)} ${p.name} ${p.stands?.words ?? ''}` }));
+  const rows = pieces.map((p) => ({ id: p.id, mine: p.mine, due: dayNumber(ownDay(p.due)), or: p.due.or ? dayNumber(p.due.or) : null, done: p.done, late: p.stands?.tone === 'late', line: `${dueOf(p)} ${p.name} ${p.stands?.words ?? ''}` }));
 
   return (
     <Drawing

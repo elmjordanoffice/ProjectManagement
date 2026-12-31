@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import type { TileSize } from '@almodeer/tokens';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { deliveryWords, waitsForText } from '@almodeer/i18n';
+import { deliveryWords, ownDay, waitsForText } from '@almodeer/i18n';
 import type { Commitment } from '../../commitments/data';
 import { Face } from '../../drawings';
 import { DatedRow, DayCards, Done, Facts, Row, Rows, Second, Tile, TileActs, useLook, Words, type DayCardsProps } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { useDayPage } from '../day';
+import { dueDay } from '../due';
 import { faceOf, sideOf } from '../faces';
 import { useComing } from '../manager/Rest';
 import { AskPanel, askerOf, useMineWords } from './Ask';
@@ -38,14 +39,14 @@ export function NextForYou({ but, size }: { /** What the page already asks about
     const others = c.owners.flatMap((o) => (o.personId !== work.myPersonId ? (people.get(o.personId) ?? []) : []));
     const waits = c.heldUp || c.overdue ? waitsForText(locale, c.waitsOn.flatMap((id) => names.get(id) ?? [])) : null;
     const notes = [
-      // The second day the contract holds reads on from the first, which stands above.
-      c.otherDue ? words.orOn(c.otherDue) : null,
+      // The second day the contract holds, or the working day before its day off, reads on from the day above.
+      c.otherDue ? words.orOn(c.otherDue) : c.off ? words.soBy(c.off) : null,
       isLate(c) ? say.late(calendarDaysBetween(c.due, today), c.milestone) : slips(c) ? say.ends(c.finish) : delivered,
       owed && !delivered ? say.owedTo(owed.name, owed.kind === 'client') : null,
       others.length ? say.with(others) : null,
       waits,
     ].filter((note) => note !== null);
-    return { id: c.taskId, on: c.due, tone: isLate(c) ? 'late' : delivered ? 'agreed' : slips(c) ? 'risk' : 'time', name: c.name, note: notes.join('. '), open: openTask(c.taskId) };
+    return { id: c.taskId, on: ownDay(dueDay(c)), tone: isLate(c) ? 'late' : delivered ? 'agreed' : slips(c) ? 'risk' : 'time', name: c.name, note: notes.join('. '), open: openTask(c.taskId) };
   };
   const doubtful = rows.filter((c) => isLate(c) || slips(c));
   const told = doubtful.filter((c) => visit.of(`own:${c.taskId}`).did);
@@ -120,7 +121,7 @@ export function WaitsFor({ size }: { size: TileSize }) {
                               {say.late(daysLate, piece.milestone)}
                             </Words>
                           ) : (
-                            say.dueOn(piece.due, piece.otherDue)
+                            say.dueOn(dueDay(piece))
                           ),
                           ...owners.map((name) => (
                             <Words key={name} as="note" tone="mute" record>

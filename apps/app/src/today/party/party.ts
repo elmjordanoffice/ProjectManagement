@@ -1,5 +1,8 @@
 import { addCalendarDays, calendarDaysBetween, type Matter } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { ownDay } from '@almodeer/i18n';
+import type { Due } from '../../kit';
+import { dueDay } from '../due';
 import type { CalmDate } from '../hand/horizon';
 import type { OwnPiece } from '../mine/mine';
 
@@ -35,6 +38,12 @@ export const openOf = <T extends { kept: boolean; due: string; name: string }>(a
 
 /** The next of a piece's dates: its second once the first has passed. */
 export const dayOf = (piece: { due: string; otherDue: string | null }, today: string): string => (piece.due < today && piece.otherDue !== null && piece.otherDue >= today ? piece.otherDue : piece.due);
+/** The days it is said to be due on, one of two alone once the other has passed. */
+export const dueFrom = (piece: Owe | Owed, today: string): Due => (dayOf(piece, today) === piece.due ? dueDay(piece) : { on: piece.otherDue! });
+/** Whether the contract itself is among the documents shared with them. */
+export const hasContract = (papers: readonly { kind: string; access: string }[]): boolean => papers.some((d) => d.kind === 'contract' && d.access === 'content');
+/** Whether the reader can read that a day of theirs is the contract's: they have the contract itself, or the clause that gives this day. */
+export const namedIn = (piece: Pick<Owe, 'agreed' | 'off'>, reads: boolean): boolean => !piece.agreed && (reads || !!piece.off);
 
 /** What can still be done or waited for. A piece that was delivered is open until it is accepted, and has no day left to come. */
 const toCome = <T extends { kept: boolean; due: string; name: string; delivered?: unknown }>(all: readonly T[]): T[] => openOf(all).filter((p) => !p.delivered);
@@ -71,7 +80,7 @@ export const nextDay = ({ youAreOwed }: Pick<Sides, 'youAreOwed'>, own: Owe | nu
 
 /** Every day of both sides as a mark on the project's line, up to go-live. */
 export const marksOf = ({ youOwe, youAreOwed }: Pick<Sides, 'youOwe' | 'youAreOwed'>, goLive: string | null): CalmDate[] =>
-  [...youOwe, ...youAreOwed].filter((p) => goLive === null || p.due <= goLive).map((p) => ({ id: p.taskId, on: p.due, or: p.otherDue, name: p.name, done: p.kept }));
+  [...youOwe, ...youAreOwed].filter((p) => goLive === null || p.due <= goLive).map((p) => ({ id: p.taskId, on: ownDay(dueDay(p)), or: p.otherDue, name: p.name, done: p.kept }));
 
 /** A piece as the question about it takes it. A guest's work is always a task. */
 export const ownPiece = (p: Owe): OwnPiece => ({ ...p, milestone: false });

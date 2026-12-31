@@ -8,6 +8,7 @@ import { itemHref } from '../../knowledge/place';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { InProject } from '../../state/session';
 import { SinceLines } from '../Panels';
+import { dueDay } from '../due';
 import { FootWays } from '../Parts';
 import { useSince } from '../useSince';
 import { silences, silenceSaid, waitedOn, type RowAt } from './across';
@@ -108,7 +109,7 @@ function Waits({ of, toCheck, today, at: { all, locale, m, say }, size }: Part<R
         {of.map(({ project, of: c }) => (
           <DatedRow
             key={`${project.id} ${c.taskId}`}
-            when={{ on: c.due!, or: c.otherDue }}
+            when={dueDay({ ...c, due: c.due! })}
             today={today}
             name={c.name}
             note={

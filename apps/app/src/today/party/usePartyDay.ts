@@ -31,6 +31,8 @@ export interface PartySides {
   manager: Person | null;
   /** Our side by its own name. */
   us: string;
+  /** The contract is among the documents shared with them. */
+  readsContract: boolean;
 }
 
 export const PartyContext = createContext<PartySides | null>(null);

@@ -278,6 +278,17 @@ describe('dated and undated rows', () => {
     expect(comingRow({ ...task, milestone: false } as ComingUp, at('en'))).toMatchObject({ note: 'no check-in yet', who: [{ initials: 'YK' }] });
   });
 
+  it('have the contract’s own day where that is a day off, with the working day before it to be done by', () => {
+    const plain = (text: string) => text.replaceAll('\u00a0', ' ');
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const hosting = { ...task, on: '2027-05-13', off, milestone: false } as ComingUp;
+    expect(comingRow(hosting, at('en')).when).toEqual({ on: '2027-05-13', off });
+    const card = cardOf(comingRow(hosting, at('en')), dayWords('en', TODAY));
+    expect([card.on, plain(card.note as string)]).toEqual(['2027-05-15', 'a Saturday, so by 13 May. Yousef Karim, no check-in yet']);
+    const rule = { kind: 'contract', on: '2027-05-13', off, label: 'Production environment', clause: 'Annex B, B.5', ruleId: null, factId: 'f' } as unknown as ComingUp;
+    expect(comingRow(rule, at('en'))).toMatchObject({ when: { on: '2027-05-13', off }, note: 'Annex B, B.5' });
+  });
+
   it('are a card of their day, in the colour of what is asked', () => {
     const plain = (text: string) => text.replaceAll('\u00a0', ' ');
     const card = (row: ComingUp, locale: Locale = 'en') => cardOf(comingRow(row, at(locale)), dayWords(locale, TODAY));

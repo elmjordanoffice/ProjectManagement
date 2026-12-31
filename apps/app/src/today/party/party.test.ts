@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterOf, marksOf, nextDay, onlyOwes, partyLead, sidesOf, whoToAsk, type Between, type Owe, type Owed, type Sides } from './party';
+import { afterOf, dueFrom, hasContract, marksOf, namedIn, nextDay, onlyOwes, partyLead, sidesOf, whoToAsk, type Between, type Owe, type Owed, type Sides } from './party';
 
 const TODAY = '2027-03-10';
 const owe = (name: string, due: string, more: Partial<Owe> = {}): Owe => ({ taskId: name, name, due, agreed: false, otherDue: null, kept: false, doneOn: null, overdue: false, waitsToStart: false, needs: 0, heldUpBy: [], freed: null, percentComplete: 0, version: 1, owners: [], ...more });
@@ -57,6 +57,23 @@ describe('the line of the project a guest sees', () => {
       { id: 'Release', on: '2027-06-15', or: '2027-06-22', name: 'Release', done: false },
     ]);
     expect(marksOf(sides([], [owed('Handover', '2027-09-26')]), null)).toHaveLength(1);
+  });
+  it('has a day off of the contract’s on its own day, and says both days of it', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    const hosting = owe('Hosting', '2027-05-13', { off });
+    expect(marksOf(sides([hosting]), '2027-08-31')[0]!.on).toBe('2027-05-15');
+    expect(dueFrom(hosting, TODAY)).toEqual({ on: '2027-05-13', off });
+    expect(dueFrom(owe('Hosting', '2027-05-13'), TODAY)).toEqual({ on: '2027-05-13' });
+    // Of two days, the one that hasn't passed is said alone.
+    expect(dueFrom(owed('Design', '2027-03-07', { otherDue: '2027-03-14' }), TODAY)).toEqual({ on: '2027-03-14' });
+  });
+  it('says that a day is the contract’s only to whoever can read it there', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    // The contract is the client's; a vendor may have the annex that gives their day, or neither.
+    expect([hasContract([{ kind: 'contract', access: 'content' }]), hasContract([{ kind: 'contract', access: 'metadata' }, { kind: 'annex', access: 'content' }]), hasContract([])]).toEqual([true, false, false]);
+    expect([namedIn(owe('Hosting', '2027-05-13'), true), namedIn(owe('Hosting', '2027-05-13', { off }), false), namedIn(owe('Hosting', '2027-05-13'), false)]).toEqual([true, true, false]);
+    // A day first agreed is none of the contract's, whoever reads it.
+    expect(namedIn(DATA, true)).toBe(false);
   });
 });
 

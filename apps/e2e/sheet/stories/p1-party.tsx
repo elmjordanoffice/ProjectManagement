@@ -76,11 +76,14 @@ export default {
   untied: day(salma, living(salma, [answer('d1', 'Solution design accepted', { deliveredOn: '2027-03-10', reviewDue: '2027-03-24', things: [] })])),
   late: day(salma, living(salma, [OWN], { youOwe: [LATE, data] })),
   vendor: day(rami, living(rami, [])),
+  /** The annex that gives their day isn't shared with their side: the working day it is due is all they read, and nothing says that the contract gives it. */
+  vendorAlone: day(rami, { ...living(rami, [], { youOwe: rami['commitments.between'].youOwe.map(({ off: _off, ...piece }) => piece) }), 'projects.documents': [] }),
   next: day(salma, living(salma, [], { youOwe: [{ ...review, kept: true, doneOn: '2027-03-02', waitsToStart: false, needs: 0 }, data] })),
   done: day(salma, living(salma, [], { youOwe: both.youOwe.map((p) => ({ ...p, kept: true, doneOn: '2027-03-02', waitsToStart: false, needs: 0 })) })),
   nothing: day(rami, { ...living(rami, [], { youOwe: [] }), 'projects.documents': [] }),
   undated: day(salma, living(salma, [], { youOwe: [{ ...review, due: null, needs: 0 }, data], youAreOwed: both.youAreOwed.map((p, i) => (i === 3 ? { ...p, due: null } : p)) })),
-  many: day(salma, living(salma, [], { youAreOwed: [...both.youAreOwed, ...both.youAreOwed.slice(1).map((p, i) => ({ ...p, taskId: `x${i}`, name: `${p.name}, for the second hospital and its three clinics`, due: `2027-${String(5 + i).padStart(2, '0')}-12`, otherDue: null }))] })),
+  /** One of them is due on a Saturday in the contract. */
+  many: day(salma, living(salma, [], { youAreOwed: [...both.youAreOwed, ...both.youAreOwed.slice(1).map((p, i) => ({ ...p, taskId: `x${i}`, name: `${p.name}, for the second hospital and its three clinics`, otherDue: null, ...(i === 1 ? { due: '2027-06-10', off: { on: '2027-06-12', by: '2027-06-10', holiday: false } } : { due: `2027-${String(5 + i).padStart(2, '0')}-12` }) }))] })),
   failed: day(salma, { 'commitments.between': new Refused('INTERNAL_SERVER_ERROR', 500) }),
   parts: day(salma, { ...living(salma, []), 'projects.documents': new Refused('INTERNAL_SERVER_ERROR', 500), 'projects.people': new Refused('INTERNAL_SERVER_ERROR', 500) }),
   loading: day(salma, { 'commitments.between': undefined }),

@@ -40,7 +40,7 @@ const BUILT = { ...DESIGNED, 'Set up development and test environments': '2027-0
 const coming = (name: string, when: string, or: string | null = null): Matters['comingUp'][number] => {
   const c = named(name);
   const people = new Map(work.people.map((p) => [p.id, p.name]));
-  return { kind: 'commitment', on: when, other: or, taskId: c.taskId, name, milestone: c.milestone, confidence: null, waits: false, owners: c.owners.map((o) => ({ name: people.get(o.personId) ?? '', side: 'internal' as const })) };
+  return { kind: 'commitment', on: when, other: or, ...(c.off && !or ? { off: c.off } : {}), taskId: c.taskId, name, milestone: c.milestone, confidence: null, waits: false, owners: c.owners.map((o) => ({ name: people.get(o.personId) ?? '', side: 'internal' as const })) };
 };
 
 const good = on('2027-02-28', {

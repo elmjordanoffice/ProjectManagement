@@ -46,6 +46,12 @@ describe('the answer', () => {
   it('names both dates while the contract holds two', () => {
     expect(plain(en.holds('2027-06-15', '2027-06-22'))).toBe('Will it be done by 15 or 22 June?');
     expect(plain(ar.holds('2027-06-15', null))).toBe('هل تنتهي بحلول 15 يونيو؟');
+    expect(plain(en.dueOn({ on: '2027-06-15', or: '2027-06-22' }))).toBe('Due 15 or 22 June');
+  });
+
+  it('says the contract’s own day where that is a day off, with the working day before it', () => {
+    const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    expect(plain(en.dueOn({ on: '2027-05-13', off }))).toBe('Due 15 May (a Saturday, so by 13 May)');
   });
 });
 

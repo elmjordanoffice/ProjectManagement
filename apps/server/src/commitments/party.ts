@@ -4,8 +4,12 @@
  * their Today, their spreadsheet, their search and One Today all read them here, so none of them can say which of our
  * work stands before theirs, whose it is, or that something of ours is late.
  */
-import { sql, type Tx } from '@almodeer/db';
-import { betweenSides, deliveredOf, lowNote, type Confidence, type PartyDelivery, type SidesRow, type YouAreOwed, type YouOwe } from '@almodeer/domain';
+import { sql, withContext, type Db, type Tx } from '@almodeer/db';
+import { addCalendarDays, betweenSides, deliveredOf, lowNote, type Confidence, type DayOff, type PartyDelivery, type SidesRow, type YouAreOwed, type YouOwe } from '@almodeer/domain';
+import { createCalendar } from '@almodeer/schedule';
+import { daysOff } from '../living/daysOff';
+import { fault, log } from '../logger';
+import { actingManager } from '../status/pipeline';
 import { myPerson } from './load';
 
 /** What their side owes: theirs to read in full, with who has it, how far it is and what they said of it. */
@@ -99,6 +103,40 @@ export async function partyCommitments(tx: Tx, projectId: string, today: string)
   ];
   const told = new Set(rows.map((r) => r.taskId));
   return { rows, links: links.filter((l) => told.has(l.predecessorId) && told.has(l.successorId)).map(({ predecessorId, successorId }) => ({ predecessorId, successorId })) };
+}
+
+/** Whoever asks, and how they read. */
+interface Reader {
+  db: Db;
+  orgId: string;
+  run: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
+}
+
+/**
+ * The rows with the contract's own day where that is a day off, for whoever can read the clause that gives it: "15 May (a
+ * Saturday, so by 13 May)" (docs/living-plans.md 4.4). Which clause a date was entered with stands on the Schedule, which a
+ * representative doesn't read: it is asked for as whoever manages the project, for the rows of their own page alone, and goes no
+ * further than here. The clause itself is read with their own rights. One that isn't shared with their side, isn't found or
+ * can't be read gives nothing, and the row is then like any other: the working day it holds is told alone.
+ */
+export async function withDaysOff<R extends PartyRow>(reader: Reader, projectId: string, { rows, calendar }: { rows: readonly R[]; calendar: { workingWeekdays: number[]; holidays: string[] } }): Promise<(R & { off?: DayOff })[]> {
+  const cal = createCalendar(calendar);
+  // Only a day with a day off after it can stand for one.
+  const asked = rows.filter((r) => r.due !== null && !r.agreed && r.otherDue === null && !cal.isWorkday(addCalendarDays(r.due, 1)));
+  if (!asked.length) return [...rows];
+  try {
+    const manager = await reader.run((tx) => actingManager(tx, projectId));
+    if (!manager) return [...rows];
+    const clauses = await withContext(reader.db, { userId: manager, orgId: reader.orgId }, async (tx) =>
+      (await tx.execute<{ id: string; clause: string | null }>(sql`select id, deadline_source as clause from plan_task where project_id = ${projectId} and id = any(${sql.param(asked.map((r) => r.taskId))}::uuid[])`)).rows,
+    );
+    const clauseOf = new Map(clauses.map((c) => [c.id, c.clause]));
+    const off = await reader.run((tx) => daysOff(tx, projectId, asked.map((r) => ({ id: r.taskId, deadline: r.due, deadlineSource: clauseOf.get(r.taskId) ?? null })), cal));
+    return rows.map((r) => (off.has(r.taskId) ? { ...r, off: off.get(r.taskId)! } : r));
+  } catch (error) {
+    log('error', 'commitments.day_off_not_read', { project: projectId, ...fault(error) });
+    return [...rows];
+  }
 }
 
 /** Who a representative is, their party and ours by name, the project manager, whom their check-in reaches (the thank-you names them), and the days the project works, among which a landing day is given. */

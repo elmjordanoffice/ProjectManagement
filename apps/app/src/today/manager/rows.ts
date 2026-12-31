@@ -1,11 +1,12 @@
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { clauseLabel, deliveryWords, formatNumber, releaseNotDoneText, releaseNameOf, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
+import { clauseLabel, deliveryWords, formatNumber, ownDay, releaseNotDoneText, releaseNameOf, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
 import { briefTitle } from '../../commitments/briefWords';
 import type { Commitment } from '../../commitments/data';
 import type { Due, Person } from '../../kit';
 import { KNOWLEDGE_HOME } from '../../knowledge/place';
 import { ALL_DRAFTS_HREF, ENTRY_PLACE, registerHref } from '../../registers/registerHref';
 import { PAGE_HREF } from '../../shell/navOrder';
+import { dueDay } from '../due';
 import { faceOf } from '../faces';
 
 type MattersRead = AppRouterOutputs['matters']['list'];
@@ -35,18 +36,19 @@ export function comingRow(row: ComingUp, { locale, m, say, me, today, planned }:
   const base = { when: { on: row.on }, record: null, words: null, who: [], note: null, kind: row.kind };
   switch (row.kind) {
     case 'commitment': {
-      if (planned?.delivered) return { ...base, id: `task:${row.taskId}`, when: { on: row.on, ...(row.other ? { or: row.other } : {}) }, record: row.name, note: deliveryWords(locale, today, planned.delivered).line, opens: { task: row.taskId } };
+      const when = dueDay({ due: row.on, otherDue: row.other, off: row.off });
+      if (planned?.delivered) return { ...base, id: `task:${row.taskId}`, when, record: row.name, note: deliveryWords(locale, today, planned.delivered).line, opens: { task: row.taskId } };
       // A date the contract sets says so, and where the Schedule has it: nobody checks in on it.
       const contract = row.milestone && row.confidence === null && planned?.dueSource === 'deadline';
-      if (contract) return { ...base, id: `task:${row.taskId}`, when: { on: row.on, ...(row.other ? { or: row.other } : {}) }, record: row.name, note: row.other ? w.both : planned.finish < planned.due ? say.fill(w.scheduled, { date: say.date(planned.finish) }) : w.contract, opens: { task: row.taskId } };
-      return { ...base, id: `task:${row.taskId}`, when: { on: row.on, ...(row.other ? { or: row.other } : {}) }, record: row.name, who: row.owners.map((o) => faceOf(o, me)), note: row.confidence ? m.confidence[row.confidence] : w.noCheckIn, opens: { task: row.taskId } };
+      if (contract) return { ...base, id: `task:${row.taskId}`, when, record: row.name, note: row.other ? w.both : planned.finish < planned.due ? say.fill(w.scheduled, { date: say.date(planned.finish) }) : w.contract, opens: { task: row.taskId } };
+      return { ...base, id: `task:${row.taskId}`, when, record: row.name, who: row.owners.map((o) => faceOf(o, me)), note: row.confidence ? m.confidence[row.confidence] : w.noCheckIn, opens: { task: row.taskId } };
     }
     case 'decision':
       return { ...base, id: `decision:${row.decisionId}`, record: row.question, note: row.withSponsor ? w.withSponsor : w.decide, opens: { href: `/run/decisions/${row.decisionId}` } };
     case 'entry':
       return { ...base, id: `entry:${row.entryId}`, record: row.title, note: w.entry[row.entryKind], opens: { href: registerHref(ENTRY_PLACE[row.entryKind], row.entryId) } };
     case 'contract':
-      return { ...base, id: `contract:${row.ruleId ?? row.factId ?? row.label}`, record: row.label, note: row.clause ? clauseLabel(locale, row.clause) : w.contract, opens: { href: `${PAGE_HREF.contract}?view=dates` } };
+      return { ...base, id: `contract:${row.ruleId ?? row.factId ?? row.label}`, when: { on: row.on, ...(row.off ? { off: row.off } : {}) }, record: row.label, note: row.clause ? clauseLabel(locale, row.clause) : w.contract, opens: { href: `${PAGE_HREF.contract}?view=dates` } };
     case 'review':
       return { ...base, id: `review:${row.deliveryId}`, record: row.taskName, note: w.review, opens: { task: row.taskId } };
     case 'meeting':
@@ -68,15 +70,15 @@ export function comingBeside<T extends { id: string }>(rows: readonly T[], shown
   return rest.length || !rows.length ? rest : null;
 }
 
-/** The same as a card of its day. What waits for a decision has its colour; a second day the contract holds is said under the first. */
+/** The same as a card of its day. What waits for a decision has its colour; a second day the contract holds, or the working day before its day off, is said under the first. */
 export function cardOf({ id, when, record, words, who, note, kind }: DatedThing, say: DayWords): { id: string; on: string; tone: 'risk' | 'time'; name: string; note: string } {
   const whose = who.flatMap((p) => (p.name ? [say.person(p.name)] : []));
   return {
     id,
-    on: when.on,
+    on: ownDay(when),
     tone: kind === 'decision' || kind === 'status' ? 'risk' : 'time',
     name: record ?? words ?? '',
-    note: [...(when.or ? [say.orOn(when.or)] : []), [...whose, ...(note ? [note] : [])].join(say.comma)].filter(Boolean).join('. '),
+    note: [...(when.or ? [say.orOn(when.or)] : when.off ? [say.soBy(when.off)] : []), [...whose, ...(note ? [note] : [])].join(say.comma)].filter(Boolean).join('. '),
   };
 }
 

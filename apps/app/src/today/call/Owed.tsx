@@ -6,13 +6,11 @@ import { Act, closing, Col, Cols, DatedRow, Facts, Heading, Panel, Rows, SourceL
 import { ENTRY_PLACE, registerHref } from '../../registers/registerHref';
 import { useDayPage } from '../day';
 import { remember, standing, type Visit } from '../visit';
-import { dayOf, owedNote, shortOf } from './owedLines';
+import { dayOf, owedNote, shortOf, type OwedDay } from './owedLines';
 
 /** One thing owed as the page, the list and the paper all say it. */
-export interface OwedThing {
+export interface OwedThing extends OwedDay {
   o: CallOwed;
-  on: string | null;
-  or: string | null;
   words: string;
   /** What its day stands on: a card where a question of the page holds it, words everywhere else. */
   source: string | null;
@@ -42,21 +40,21 @@ export function useOwed(call: CallBrief): { we: OwedThing[]; they: OwedThing[] }
     return !!o && !!answered(o) && !answered(o)!.still;
   };
   const thing = (o: CallOwed): OwedThing => {
-    const { on, or } = dayOf(o);
+    const day = dayOf(o);
     const { words, source } = owedNote(locale, today, o);
     const said = answered(o);
     if (said) {
       const settled = said.still ? said.did!.words : o.kind === 'task' || !said.kept ? w.recorded : `${said.kept}${say.comma}${w.recorded.toLowerCase()}`;
-      return { o, on, or, words: settled, source: null, card: null };
+      return { o, ...day, words: settled, source: null, card: null };
     }
-    return { o, on, or, words, source, card: source && o.kind === 'entry' && askedIn(visit, o) ? { id: `entry:${o.id}`, label: source } : null };
+    return { o, ...day, words, source, card: source && o.kind === 'entry' && askedIn(visit, o) ? { id: `entry:${o.id}`, label: source } : null };
   };
   const byDay = (list: readonly CallOwed[]) => list.map(thing).sort((a, b) => Number(a.on === null) - Number(b.on === null) || (a.on ?? '').localeCompare(b.on ?? ''));
   return { we: byDay(call.weOwe), they: byDay(standing(seen.of, call.theyOwe, keyOf, settledBy)) };
 }
 
 function OwedRow({ thing, two, today, to }: { thing: OwedThing; two: boolean; today: string; to: Press }) {
-  const { o, on, or, words, source, card, who } = thing;
+  const { o, on, or, off, words, source, card, who } = thing;
   const note = card ? (
     <>
       {words} <SourceLink source={card} />
@@ -64,7 +62,7 @@ function OwedRow({ thing, two, today, to }: { thing: OwedThing; two: boolean; to
   ) : who || words ? (
     <Facts of={[who, words, source]} />
   ) : undefined;
-  return <DatedRow when={on === null ? null : { on, ...(or ? { or } : {}) }} today={today} two={two} name={o.name} note={note} open={to} />;
+  return <DatedRow when={on === null ? null : { on, ...(or ? { or } : {}), ...(off ? { off } : {}) }} today={today} two={two} name={o.name} note={note} open={to} />;
 }
 
 /** One side's list. A long one keeps the contract's next dates and its last, and the rest are a press away. */

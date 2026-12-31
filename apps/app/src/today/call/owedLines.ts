@@ -1,5 +1,5 @@
 import { calendarDaysBetween, type CallOwed } from '@almodeer/domain';
-import { callDayWords, clauseLabel, dayWords, deliveryWords, partsWords, type Locale } from '@almodeer/i18n';
+import { callDayWords, clauseLabel, dayWords, deliveryWords, opening, ownDay, partsWords, type Locale } from '@almodeer/i18n';
 
 /** A list this long stands whole. A longer one keeps this many less one, and the rest are a press away. */
 const WHOLE = 5;
@@ -17,8 +17,14 @@ export function shortOf(owed: readonly CallOwed[]): CallOwed[] {
   return owed.filter((o) => kept.has(o));
 }
 
-/** The day a thing owed stands on, or the two the contract holds, or none: among ourselves, what was delivered stands on the day it was. */
-export const dayOf = (o: CallOwed): { on: string | null; or: string | null } => (o.delivered ? { on: o.delivered.on, or: null } : { on: o.on, or: o.other?.on ?? null });
+/** The day a thing owed stands on, with its own day where that is a day off, or the two the contract holds, or none: among ourselves, what was delivered stands on the day it was. */
+export const dayOf = (o: CallOwed): OwedDay => (o.delivered ? { on: o.delivered.on, or: null } : { on: o.on, or: o.other?.on ?? null, ...(o.off ? { off: o.off } : {}) });
+
+export interface OwedDay {
+  on: string | null;
+  or: string | null;
+  off?: CallOwed['off'];
+}
 
 /**
  * What is said under one thing owed: where its date comes from, and nothing about how late it is, since whoever owes it may
@@ -48,7 +54,7 @@ export function sheetNote(locale: Locale, today: string, o: CallOwed): { words: 
 }
 
 /** One thing owed as a line on paper. */
-export function owedOnPaper(locale: Locale, today: string, { o, on, or, words, source, who }: { o: Pick<CallOwed, 'name'>; on: string | null; or: string | null; words: string; source: string | null; who?: string | null }): { day: string; name: string; note: string } {
+export function owedOnPaper(locale: Locale, today: string, { o, on, or, off, words, source, who }: OwedDay & { o: Pick<CallOwed, 'name'>; words: string; source: string | null; who?: string | null }): { day: string; name: string; note: string } {
   const note = source ? `${words} (${source})` : words;
-  return { day: on === null ? partsWords(locale).noDate : callDayWords(locale, today).dayOf(on, or), name: o.name, note: [who, note].filter(Boolean).join('. ') };
+  return { day: on === null ? partsWords(locale).noDate : callDayWords(locale, today).dayOf(ownDay({ on, off }), or), name: o.name, note: [who, off && opening(dayWords(locale, today).soBy(off)), note].filter(Boolean).join('. ') };
 }
