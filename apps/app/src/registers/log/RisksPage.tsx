@@ -18,6 +18,7 @@ import { EntryPanel, type EntryAsked } from './EntryPanel';
 import { FirstDay } from './FirstDay';
 import { OpenEntry, type Beside } from './OpenEntry';
 import { AsidePanel, CommentsPanel, GapsPanel, GivePanel, gapsIn } from './SmallPanels';
+import { ToRehearsal } from './ToRehearsal';
 import { useEntryChanges, useLog, type LogPage } from './useLog';
 import { groupsOf, isOf, lacksWho, openCounts, openFirst, SHOWS, showFrom, stoneOf, type Dated, type Show } from './view';
 
@@ -215,6 +216,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             <Words tone="mute" style={{ marginTop: 2 }}>
               {[w.inHand(counts.all, counts.attention), ...(counts.drafts ? [w.confirmOf(counts.drafts)] : [])].join(' · ')}
             </Words>
+            {page.manages ? <ToRehearsal today={page.log.today} /> : null}
           </>
         }
         above={

@@ -17,6 +17,7 @@ import { Warning } from '../../kit/parts/Warning';
 import { Alone } from '../../registers/log/RisksPage';
 import { ByDeputy } from '../../registers/log/Part';
 import { useSession } from '../../state/session';
+import { PAGE_HREF } from '../../shell/navOrder';
 import { useManages, type Rehearsal } from '../data';
 import { shownWords } from '../words';
 import { FirstDay } from './FirstDay';
@@ -33,7 +34,8 @@ export function RehearsalPage({ rehearsalId }: { rehearsalId: string | null }) {
   const manages = useManages();
   const { page, failed } = useRoomPage(rehearsalId);
   const w = rehearsalPageWords(locale, page?.today ?? '');
-  const back = rehearsalId ? { words: w.title, href: HERE } : { words: m.nav.spaces.plan, href: '/plan' };
+  // Whoever it isn't shared with may have no Risks either.
+  const back = !manages ? { words: m.nav.spaces.plan, href: '/plan' } : rehearsalId ? { words: w.title, href: HERE } : { words: m.registerPages.pages.risks, href: PAGE_HREF.risks };
   if (!manages || failed || !page)
     return (
       <Alone name={w.title} back={back}>

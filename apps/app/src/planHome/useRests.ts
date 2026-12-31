@@ -12,7 +12,7 @@ import { usePlan } from '../plan/data';
 import { usePlanList } from '../plans/data';
 import { plansStand } from '../plans/stands';
 import { useEntries, useGaps } from '../registers/data';
-import { useRoom } from '../rehearsal/data';
+import { heldOf, useRoom } from '../rehearsal/data';
 import { useDocuments, useReadingState } from '../screens/hooks';
 import type { PageItem } from '../shell/nav';
 import { useSession } from '../state/session';
@@ -60,7 +60,7 @@ export function useRests(pages: readonly PageItem[]): { reads: PlanReads; coming
       budget: budget.data ?? undefined,
       crew: team.read ?? undefined,
       entries: entries.data,
-      rehearsal: room.data && (room.data.rehearsal ? { ways: room.data.rehearsal.ways, waiting: room.data.rehearsal.waysState === 'waiting' } : null),
+      rehearsal: heldOf(room.data),
       decisions: decisions.data?.decisions,
     },
   };

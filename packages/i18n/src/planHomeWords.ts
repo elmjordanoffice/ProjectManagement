@@ -122,7 +122,7 @@ const words = {
       attention: plural({ one: '{n} of 1 needs attention', other: '{n} of {count} need attention' }),
       open: plural({ one: '1 open', other: '{count} open' }),
       toConfirm: plural({ one: '1 draft to confirm', other: '{count} drafts to confirm' }),
-      ways: { all: plural({ one: '1 way to fail', other: '{count} ways to fail' }), none: 'none answered', open: '{n} not answered yet', done: 'all answered', one: 'not answered yet', oneDone: 'answered' },
+      ways: { all: plural({ one: '1 way to fail', other: '{count} ways to fail' }), asked: plural({ one: '1 way', other: '{count} ways' }), none: 'none answered', open: '{n} not answered yet', done: 'all answered', one: 'not answered yet', oneDone: 'answered', two: { none: 'none answered', open: '1 not answered yet', done: 'both answered' } },
       notRehearsed: 'Not rehearsed yet',
       pastDay: plural({ one: '1 decision past its day', other: '{count} decisions past their day' }),
       due: { one: '1 decision due on {date}', two: '2 decisions due, {dates}', many: '{n} decisions due, the next on {date}' },
@@ -250,7 +250,7 @@ const words = {
       attention: plural({ one: '{n} من 1 بحاجة إلى انتباه', other: '{n} من {count} بحاجة إلى انتباه' }),
       open: plural({ one: 'بند واحد مفتوح', two: 'بندان مفتوحان', few: '{count} بنود مفتوحة', many: '{count} بندًا مفتوحًا', other: '{count} بند مفتوح' }),
       toConfirm: plural({ one: 'مسودة للتأكيد', two: 'مسودتان للتأكيد', few: '{count} مسودات للتأكيد', many: '{count} مسودة للتأكيد', other: '{count} مسودة للتأكيد' }),
-      ways: { all: plural({ one: 'طريقة واحدة للتعثّر', two: 'طريقتان للتعثّر', few: '{count} طرق للتعثّر', many: '{count} طريقة للتعثّر', other: '{count} طريقة للتعثّر' }), none: 'لم يُجب عن أي منها', open: 'بقي منها {n} بلا إجابة', done: 'أُجيب عنها كلها', one: 'لم يُجب عنها بعد', oneDone: 'أُجيب عنها' },
+      ways: { all: plural({ one: 'طريقة واحدة للتعثّر', two: 'طريقتان للتعثّر', few: '{count} طرق للتعثّر', many: '{count} طريقة للتعثّر', other: '{count} طريقة للتعثّر' }), asked: plural({ one: 'طريقة واحدة', two: 'طريقتان', few: '{count} طرق', many: '{count} طريقة', other: '{count} طريقة' }), none: 'لم يُجب عن أي منها', open: 'بقي منها {n} بلا إجابة', done: 'أُجيب عنها كلها', one: 'لم يُجب عنها بعد', oneDone: 'أُجيب عنها', two: { none: 'لم يُجب عنهما', open: 'بقيت إحداهما بلا إجابة', done: 'أُجيب عنهما' } },
       notRehearsed: 'لم يُجرَ تمرين بعد',
       pastDay: plural({ one: 'قرار واحد فات موعده', two: 'قراران فات موعدهما', few: '{count} قرارات فات موعدها', many: '{count} قرارًا فات موعدها', other: '{count} قرار فات موعدها' }),
       due: { one: 'قرار مطلوب في {date}', two: 'قراران مطلوبان في {dates}', many: '{n} قرارات مطلوبة، أقربها في {date}' },
@@ -296,7 +296,8 @@ export function planHomeWords(locale: Locale, today: string) {
     return locale === 'ar' ? `${number} و${second}` : `${number} and ${second}`;
   };
 
-  const fact = (f: PlanFactForWords): string => {
+  /** `asked`: it stands beside the question it answers, "How could it fail?", and doesn't say that again. */
+  const fact = (f: PlanFactForWords, asked = false): string => {
     const of = w.facts;
     switch (f.is) {
       case 'missing': {
@@ -319,8 +320,8 @@ export function planHomeWords(locale: Locale, today: string) {
       case 'attention':
         return plenty(of.attention, f.of, { n: count(f.n) });
       case 'ways': {
-        const all = plenty(of.ways.all, f.n);
-        const answered = f.n === 1 ? (f.open ? of.ways.one : of.ways.oneDone) : f.open === f.n ? of.ways.none : f.open ? interpolate(of.ways.open, { n: count(f.open) }) : of.ways.done;
+        const all = plenty(asked ? of.ways.asked : of.ways.all, f.n);
+        const answered = f.n === 1 ? (f.open ? of.ways.one : of.ways.oneDone) : f.n === 2 ? of.ways.two[f.open === 2 ? 'none' : f.open ? 'open' : 'done'] : f.open === f.n ? of.ways.none : f.open ? interpolate(of.ways.open, { n: count(f.open) }) : of.ways.done;
         return locale === 'ar' && f.open === f.n ? `${all} ${answered}` : `${all}${comma}${answered}`;
       }
       case 'due':

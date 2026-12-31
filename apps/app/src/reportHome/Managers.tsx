@@ -74,7 +74,7 @@ export function Managers({ stage }: { stage: Stage }) {
               {w.write}
             </Go>
           )}
-          <Second href={PAGE_HREF.sponsorView}>{m.sponsor.report.pages.sponsorView}</Second>
+          <Second href={PAGE_HREF.sponsorView}>{m.nav.known.sponsorView}</Second>
         </Against>
         {asks.length ? <Asks asks={asks} sponsor={view.sponsorName} today={today} size={first} /> : null}
         {unasked ? (

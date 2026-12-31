@@ -102,5 +102,6 @@ describe('the one thing to know about a page', () => {
     expect(facts({ is: 'ways', n: 4, open: 1 })).toEqual(['4 ways to fail, 1 not answered yet', '4 طرق للتعثّر، بقي منها 1 بلا إجابة']);
     expect(facts({ is: 'ways', n: 4, open: 0 })).toEqual(['4 ways to fail, all answered', '4 طرق للتعثّر، أُجيب عنها كلها']);
     expect(plain(en.fact({ is: 'ways', n: 1, open: 1 }))).toBe('1 way to fail, not answered yet');
+    expect([plain(en.fact({ is: 'ways', n: 4, open: 1 }, true)), plain(ar.fact({ is: 'ways', n: 2, open: 2 }, true))]).toEqual(['4 ways, 1 not answered yet', 'طريقتان لم يُجب عنهما']);
   });
 });

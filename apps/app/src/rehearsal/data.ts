@@ -34,6 +34,9 @@ export function useRoom(rehearsalId: string | null) {
   );
 }
 
+/** What the pages beside the room count of its latest rehearsal: null where there was none, nothing while it isn't known. */
+export const heldOf = (room: Room | undefined) => room && (room.rehearsal ? { ways: room.rehearsal.ways, waiting: room.rehearsal.waysState === 'waiting' } : null);
+
 /** Reads the room, the offer and readiness again after a change. */
 export function useRefreshRoom() {
   const trpc = useTRPC();
