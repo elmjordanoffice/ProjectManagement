@@ -11,7 +11,7 @@ import { faceOf } from '../today/faces';
 import { peopleProblems, PERSON_ROLES, sideOfRole, type PersonRole, type PersonRow } from './form';
 import { PersonPanel, problemWords } from './PersonPanel';
 import { nextKey, useStart } from './start';
-import { Out, Word } from './Word';
+import { APART, Out, Word } from './Word';
 
 type Side = ReturnType<typeof sideOfRole>;
 
@@ -105,7 +105,9 @@ function SideOf({ name, label, onName, onAdd, under, children }: { name: string;
     <View role="region" aria-label={named || label} style={{ marginTop: 36, gap: 4 }}>
       {writing === null ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16 }}>
-          <Heading size="name">{named ? <Words record="whole">{named}</Words> : label}</Heading>
+          <View style={{ flexShrink: 1 }}>
+            <Heading size="name">{named ? <Words record="whole">{named}</Words> : label}</Heading>
+          </View>
           {named ? (
             <Act small said={`${w.people.rename}: ${isolate(named)}`} onPress={() => setWriting(name)}>
               {w.people.rename}
@@ -180,7 +182,7 @@ function PersonLine({ person, problem, onOpen }: { person: PersonRow; problem: s
       name={name}
       open={{ onPress: onOpen }}
       note={
-        <View style={[LEVEL, { gap: 2, maxWidth: '100%' }]}>
+        <View style={[LEVEL, { gap: 2, maxWidth: '100%', paddingTop: APART }]}>
           <View style={[LEVEL, { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 2 }]}>
             <Word said={interpolate(w.people.role, { name })} groups={[PERSON_ROLES.map((to) => ({ words: m.projectRoles[to], note: m.projectRoleHints[to], on: to === person.role, onPress: () => role(to) }))]}>
               {m.projectRoles[person.role]}
