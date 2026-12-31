@@ -62,22 +62,24 @@ export function CountStones({ parts, said, tells = false, none }: CountStonesPro
           {said}
         </Words>
       ) : (
-        <Key parts={parts.flatMap(({ is, words }) => (words ? [{ is, words }] : []))} />
+        <View style={{ marginTop: 11 }}>
+          <CountKey parts={parts.flatMap(({ is, words }) => (words ? [{ is, words }] : []))} />
+        </View>
       )}
     </AtFoot>
   );
 }
 
-/** What each colour is, in a word and its number. */
-function Key({ parts }: { parts: readonly { is: PartState; words: string }[] }) {
-  const { scale } = useLook();
+/** What each colour is, in a word, or in a word and its number. Under one tile's stones, or once for the stones of several. */
+export function CountKey({ parts }: { parts: readonly { is: PartState; words: string }[] }) {
+  const { c, scale } = useLook();
   const states = useStates();
   const dot = 8 * Math.min(scale, 1.5);
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, marginTop: 11 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 }}>
       {parts.map(({ is, words }) => (
         <View key={is} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <View aria-hidden style={[{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: states[is].colour }, states[is].line ? edge(states[is].line, 1) : null]} />
+          <View aria-hidden style={[{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: states[is].colour }, is === 'due' ? edge(c.planned, 1) : states[is].line ? edge(states[is].line, 1) : null]} />
           <Words as="small" weight="400" tone="mute">
             {words}
           </Words>
