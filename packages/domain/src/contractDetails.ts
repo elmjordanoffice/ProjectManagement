@@ -124,68 +124,24 @@ function clientAmong(parties: ReturnType<typeof partiesIn>, texts: readonly stri
 
 // -- What it is called. --------------------------------------------------------------------------------------------
 
-/** Words of a title that say what kind of contract it is, and nothing of this one. */
-const ANY_CONTRACT = /^(?:(?:master|professional|consult(?:ing|ancy)|general|framework|standard|services?|supply|purchase|project|works?|and|&|of|provision|service level|non-?disclosure|mutual|confidentiality|tripartite|joint|licen[cs]e|software|goods|تقديم|تنفيذ|(?:ال)?خدمات|(?:ال)?خدمه|عامه|(?:ال)?استشاريه|(?:ال)?مهنيه|توريد|(?:ال)?اعمال|اطاري|موحد|مقاولات|مقاوله|من|الباطن|مستوي|عدم|افصاح|سريه|المعلومات)(?: |$))+$/u;
+/** "Project: Branch signage renewal", «اسم المشروع: تطوير مركز الاتصال». A title names a kind of contract as often as a project, so it is no name. */
+const NAME_LINE = /^(?:(?:project|contract)(?: (?:name|title))?|(?:name|title) of (?:the )?(?:project|contract)|اسم (?:المشروع|العقد)|عنوان (?:المشروع|العقد)|المشروع)$/u;
+/** A number, a day or a sentence: what holds one of these is more than a name. */
+const NO_NAME = /[.;]\s|(?:^|\s)(?:No\.?|رقم)\s*\p{N}|\p{N}{1,2}[./-]\p{N}{1,2}[./-]\p{N}{2,4}/iu;
 const LONGEST_TITLE = 100;
-/** What a title goes on to say of the contract itself, after what it is for. */
-const OF_THE_CONTRACT = /,?\s+(?:dated|as amended|as extended|(?:made|signed|entered into|effective) (?:on|as of|from|this)|(?:ال)?مؤرخة?|(?:ال)?مبرمة?|(?:ال)?موقعة?|بتاريخ)(?:\s.*)?$/iu;
-/** Parties, a number or a day: what holds one of these is more than a name. */
-const NO_NAME = /[.;]\s|(?:^|\s)(?:between|بين)\s|(?:^|\s)(?:No\.?|رقم)\s*\p{N}|\p{N}{1,2}[./-]\p{N}{1,2}[./-]\p{N}{2,4}/iu;
 
-/** Words that a name in capital letters writes small. */
-const SMALL = new Set(['a', 'an', 'and', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
-
-/**
- * A title in capitals as a name is written: "SUPPLY OF WAREHOUSE RACKING" is "Supply of Warehouse Racking". A word that the contract
- * writes in capitals within a sentence keeps them; a short one that it writes nowhere else may be a word or only letters ("SCADA"), so there is no name.
- */
-function outOfCapitals(name: string, texts: readonly string[]): string | null {
-  if (!/\p{Lu}/u.test(name) || /\p{Ll}/u.test(name)) return name;
-  const body = texts.filter((text) => /\p{Ll}/u.test(text)).join(' ');
-  let known = true;
-  const written = name.replace(/\p{L}+(?:['’]\p{L}+)?/gu, (word, at: number) => {
-    const small = word.toLowerCase();
-    if (SMALL.has(small)) return at ? small : word[0]! + small.slice(1);
-    const inBody = (as: string) => new RegExp(`(?<!\\p{L})${as}(?!\\p{L})`, 'u').test(body);
-    if (inBody(word)) return word;
-    const capital = word[0]! + small.slice(1);
-    if (word.length <= 5 && small !== 'works' && !inBody(small) && !inBody(capital)) known = false;
-    return capital;
-  });
-  return known ? written : null;
-}
-
-/** The name a title gives: "Office Fit-Out Works Contract", «عقد تنظيم المؤتمر السنوي». None where it only says that it is a contract. */
-function namedByTitle(title: string): string | null {
-  const line = title.replace(/\s+/gu, ' ').trim();
-  const said =
-    /^(?:[^:]*\s)?(?:Agreement|Contract)\s+(?:for|relating to|on)\s+(?:the\s+|an?\s+)?(.+)$/iu.exec(line)?.[1] ??
-    /^(.+?)\s+(?:Agreement|Contract)$/iu.exec(line)?.[1] ??
-    /^(?:عقد|اتفاقية)\s+(?:تقديم\s+)?(.+)$/u.exec(line)?.[1];
-  const name = said?.replace(OF_THE_CONTRACT, '').replace(/[\s.:،-]+$/u, '');
-  // One word says what kind of contract it is, and not whose or of what. A name begins with a capital: "for and on behalf of", "for the year 2027".
-  if (!name || !/^(?:\p{Lu}|\p{Lo}|\p{N})/u.test(name) || name.length > LONGEST_TITLE || !/\s/u.test(name) || NO_NAME.test(name) || ANY_CONTRACT.test(foldText(name).text)) return null;
-  return name;
-}
-
-/** The title may stand on two lines: "Agreement", and under it "for Records Digitisation Services". */
-function titleIn(document: DetailDocument): { name: string; line: string } | null {
-  const lines = linesOf(document.text).slice(0, 5);
-  const titles = lines.flatMap((line, i) => {
-    const next = lines[i + 1];
-    return next && /(?:Agreement|Contract)$/iu.test(line) && /^(?:for|relating to)\s/iu.test(next) ? [`${line} ${next}`] : [line];
-  });
-  for (const line of [...document.passages.slice(0, 3).flatMap((p) => p.heading ?? []), ...titles]) {
-    const name = namedByTitle(line);
-    if (name) return { name, line };
+/** The name that stands beside its label, where the contract gives one and no other. */
+function nameOnItsLine(text: string): { name: string; line: string } | null {
+  const names = new Map<string, { name: string; line: string }>();
+  for (const line of linesOf(text)) {
+    const said = /^([^:]{2,40})\s*:\s*(.+)$/u.exec(line);
+    if (!said || !NAME_LINE.test(foldText(said[1]!).text.trim())) continue;
+    const name = said[2]!.replace(/[\s.:،-]+$/u, '');
+    // One word is a code or a kind as often as a name.
+    if (name.length > LONGEST_TITLE || !/^(?:\p{Lu}|\p{Lo}|\p{N})/u.test(name) || !/\p{L}\S*\s+\S*\p{L}/u.test(name) || NO_NAME.test(name)) return null;
+    names.set(foldText(name).text, { name, line });
   }
-  return null;
-}
-
-/** What the opening says it is for: "… for the Qamar patient portal." */
-function namedByOpening(text: string, from: number): string | null {
-  const said = /\bfor the (\p{Lu}[^.,;()]{3,80})\.?\s*$/u.exec(text.slice(from).split(/(?<=\.)\s/u)[0] ?? '')?.[1]?.replace(OF_THE_CONTRACT, '').trim();
-  return said && said.split(/\s+/u).length <= 10 && !NO_NAME.test(said) ? said : null;
+  return names.size === 1 ? [...names.values()][0]! : null;
 }
 
 // -- Its two days. -------------------------------------------------------------------------------------------------
@@ -283,16 +239,11 @@ export function detailsInWords(documents: readonly DetailDocument[], ours: strin
     }),
   ];
   const client = clients[0] && clients.every((c) => same(c.value, clients[0]!.value)) && !(ours && same(clients[0].value, ours)) ? clients[0] : null;
-  const first = contracts[0];
-  const title = first ? titleIn(first) : null;
-  const named = title && outOfCapitals(title.name, texts);
-  const forIt = opening ? namedByOpening(opening.text, opening.parties[1]!.span[1]) : null;
-  const name: DetailInWords | null =
-    forIt && opening
-      ? { value: forIt, clause: opening.clause, quote: forIt, text: opening.text, document: opening.document.title }
-      : named && title && first
-        ? { value: named, clause: null, quote: title.name, text: title.line, document: first.title }
-        : null;
+  const names = contracts.flatMap((document): DetailInWords[] => {
+    const own = nameOnItsLine(document.text);
+    return own ? [{ value: own.name, clause: null, quote: own.name, text: own.line, document: document.title }] : [];
+  });
+  const name = names[0] && names.every((n) => same(n.value, names[0]!.value)) ? names[0] : null;
 
   const days = documents.flatMap((d) => d.passages.flatMap((p) => p.days.map((day) => dayOf(d, p, day))));
   const work = days.filter((d) => !d.afterwards);

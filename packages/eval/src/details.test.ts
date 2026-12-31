@@ -25,18 +25,18 @@ const valuesOf = (documents: DetailDocument[], ours = 'Sarab Systems'): Said => 
 
 /** What the set's contracts say of themselves. A day that is only a rule, of a part of the work, or given twice is none. */
 const SAYS: Record<string, Said> = {
-  'ar-01-maintenance': ['صيانة وتشغيل أنظمة التكييف والتبريد', 'هيئة تطوير الواحة', '2027-03-01', null],
-  'ar-02-training': ['برنامج تدريبي في إدارة المشاريع', 'هيئة الواحة للنقل العام', null, null],
-  'ar-03-events': ['تنظيم مؤتمر الواحة السنوي للاستثمار 2027', 'مجلس الواحة للتنمية الاقتصادية', null, null],
-  'ar-04-digital': ['تطوير تطبيق جوال لخدمات المستفيدين', 'هيئة الواحة للإسكان', '2027-02-01', '2027-08-31'],
-  'ar-05-cleaning': ['خدمات النظافة والإعاشة', 'مستشفى الواحة التخصصي', '2027-03-01', null],
-  demo: ['Qamar patient portal', 'Qamar Health Cluster', '2027-01-10', '2027-08-31'],
-  'en-01-hosting': ['Managed Hosting', 'Nahr Logistics Company', '2027-04-01', null],
-  'en-02-fitout': ['Office Fit-Out Works', 'Sahil Crescent Investments LLC', '2027-02-01', null],
-  'en-03-facilities': ['Integrated Facilities Management', 'Rimal Health Cluster', null, null],
-  'en-04-marketing': ['Campaign Services', 'Thamra Orchards Trading Company W.L.L.', null, null],
-  'en-05-medical-supply': ['Medical Imaging Equipment Supply and Installation', 'Rawdah Medical City, Sohar', null, null],
-  'en-06-research': ['Household Survey', 'Diyar Social Development Foundation', null, null],
+  'ar-01-maintenance': [null, 'هيئة تطوير الواحة', '2027-03-01', null],
+  'ar-02-training': [null, 'هيئة الواحة للنقل العام', null, null],
+  'ar-03-events': [null, 'مجلس الواحة للتنمية الاقتصادية', null, null],
+  'ar-04-digital': [null, 'هيئة الواحة للإسكان', '2027-02-01', '2027-08-31'],
+  'ar-05-cleaning': [null, 'مستشفى الواحة التخصصي', '2027-03-01', null],
+  demo: [null, 'Qamar Health Cluster', '2027-01-10', '2027-08-31'],
+  'en-01-hosting': [null, 'Nahr Logistics Company', '2027-04-01', null],
+  'en-02-fitout': [null, 'Sahil Crescent Investments LLC', '2027-02-01', null],
+  'en-03-facilities': [null, 'Rimal Health Cluster', null, null],
+  'en-04-marketing': [null, 'Thamra Orchards Trading Company W.L.L.', null, null],
+  'en-05-medical-supply': [null, 'Rawdah Medical City, Sohar', null, null],
+  'en-06-research': [null, 'Diyar Social Development Foundation', null, null],
 };
 
 describe.each(await loadContracts())('$id', (contract) => {
@@ -170,37 +170,40 @@ describe('a side on a line of its own', () => {
 });
 
 describe('what it is called', () => {
-  const titled = (...lines: string[]) => saidBy(...lines)[0];
+  const named = (...lines: string[]) => saidBy(...lines)[0];
 
-  it('is what its title says it is for, and nothing where that is only a kind of contract', () => {
-    expect(titled('Agreement for the Nahr warehouse system')).toBe('Nahr warehouse system');
-    expect(titled('Office Fit-Out Works Contract')).toBe('Office Fit-Out Works');
-    expect(titled('عقد تطوير بوابة المستفيدين')).toBe('تطوير بوابة المستفيدين');
-    for (const kind of ['Professional Services Agreement', 'Master Services Agreement', 'Mutual Non-Disclosure Agreement', 'Service Level Agreement', 'Agreement for the Provision of Services', 'Contract', 'عقد تقديم خدمات استشارية', 'عقد مقاولة', 'اتفاقية مستوى الخدمة'])
-      expect([kind, titled(kind)]).toEqual([kind, null]);
+  it('is what stands beside its label', () => {
+    expect(named('Contract title: Rooftop Solar Installation')).toBe('Rooftop Solar Installation');
+    expect(named('SERVICE ORDER No. 0417', 'Project: Branch signage renewal')).toBe('Branch signage renewal');
+    expect(named('اسم المشروع: تطوير مركز الاتصال الموحد')).toBe('تطوير مركز الاتصال الموحد');
   });
 
-  it('is found on the line under the title, where that goes on with it', () => {
-    expect(titled('SERVICES AGREEMENT', 'for the Nahr Warehouse System')).toBe('Nahr Warehouse System');
-    expect(titled('SERVICES AGREEMENT', 'for the year 2027')).toBeNull();
-    expect(titled('SERVICES AGREEMENT', 'for and on behalf of Nahr Logistics')).toBeNull();
-    // What the line under it is, isn't said.
-    expect(titled('SERVICES AGREEMENT', 'Nahr Warehouse System')).toBeNull();
+  it('is nothing where the label has a number, a word, a day or two names beside it, or is another label', () => {
+    for (const line of ['Project: No. 4417', 'Project: HVAC', 'Project: ____________', 'Project: Nahr Fleet, signed 05/06/2027', 'Project manager: Dana Haddad', 'Contract period: Two Years', 'Subject: Night Shuttle Operations'])
+      expect([line, named(line)]).toEqual([line, null]);
+    expect(named('Project: Nahr Warehouse System', 'Contract title: Nahr Fleet Tracking')).toBeNull();
   });
 
-  it('is written as a name where the title is in capitals, and left empty where a word may be only letters', () => {
-    const body = '1.1 The HVAC units and the new terminal are listed in Annex A.';
-    expect(titled('CONTRACT FOR THE MAINTENANCE OF WAREHOUSE WORKS')).toBe('Maintenance of Warehouse Works');
-    expect(titled('CONTRACT FOR HVAC MAINTENANCE', body)).toBe('HVAC Maintenance');
-    expect(titled('CONTRACT FOR THE NEW TERMINAL BUILDING', body)).toBe('New Terminal Building');
-    for (const title of ['OFFICE FIT-OUT WORKS CONTRACT', 'CONTRACT FOR HVAC MAINTENANCE', 'CONTRACT FOR SCADA MODERNISATION']) expect([title, titled(title)]).toEqual([title, null]);
-  });
-
-  it('ends before the contract’s own day, and is nothing with a number or its parties in it', () => {
-    expect(titled('Agreement for Nahr Fleet Tracking dated 6 January 2027')).toBe('Nahr Fleet Tracking');
-    expect(titled('Agreement for Nahr Fleet Tracking, as amended')).toBe('Nahr Fleet Tracking');
-    expect(titled('Agreement for the Shuttle Service between Riyadh and Jeddah')).toBeNull();
-    expect(titled('Contract for Nahr Fleet Tracking No. 12/2027')).toBeNull();
+  it('is never read out of a title or an opening, which name a kind of contract as often as a project', () => {
+    for (const title of [
+      'MEMORANDUM OF AGREEMENT',
+      'Agreement for the Nahr Warehouse System',
+      'Office Fit-Out Works Contract',
+      'Professional Services Agreement',
+      'Mutual Non-Disclosure Agreement',
+      'Service Level Agreement',
+      'Agreement for the provision of services',
+      'Agreement for the Shuttle Service between Riyadh and Jeddah',
+      'Agreement for Nahr Fleet Tracking dated 6 January 2027',
+      'Contract for Nahr Fleet Tracking No. 12/2027',
+      'CONTRACT FOR HVAC MAINTENANCE',
+      'عقد تطوير بوابة المستفيدين',
+      'عقد مقاولة',
+      'اتفاقية مستوى الخدمة',
+      'عقد تنفيذ أعمال من الباطن',
+    ])
+      expect([title, named(title)]).toEqual([title, null]);
+    for (const under of ['for the Nahr Warehouse System', 'for the year 2027', 'for and on behalf of Nahr Logistics', 'Nahr Warehouse System']) expect([under, named('SERVICES AGREEMENT', under)]).toEqual([under, null]);
   });
 });
 
@@ -222,17 +225,17 @@ describe('openings the rules were not written with', () => {
   it.each<[string, Said, string]>([
     [
       'the supplier named first, and a day of effect that isn’t the day of signing',
-      ['Supply and Installation of Warehouse Racking', 'Liwan Foods Trading Est.', '2027-05-03', '2027-10-15'],
+      [null, 'Liwan Foods Trading Est.', '2027-05-03', '2027-10-15'],
       'CONTRACT FOR THE SUPPLY AND INSTALLATION OF WAREHOUSE RACKING\n\nThis Contract is signed on 12 April 2027.\n\nBETWEEN\n(1) Hazm Storage Works LLC (the "Contractor"); and\n(2) Liwan Foods Trading Est. (the "Employer").\n\n1. Term\n1.1 This Contract takes effect on 3 May 2027 (the "Effective Date").\n1.2 The Contractor shall complete the Works not later than 15 October 2027.\n1.3 The defects period runs for twelve months from the date of completion.',
     ],
     [
       'a day until which the offer stands, and none of the work',
-      [null, 'Tilal Community Bank', null, null],
+      ['Branch signage renewal', 'Tilal Community Bank', null, null],
       "SERVICE ORDER No. 0417\nProject: Branch signage renewal\nPurchaser: Tilal Community Bank\nVendor: Naqsh Signs Co.\n\n1. The Vendor's offer remains valid until 30 June 2027.\n2. The Vendor starts within ten days of the Purchaser's written notice to proceed.\n3. The work lasts sixteen weeks from the start.",
     ],
     [
       'days in figures that can be read two ways',
-      ['Records Digitisation Services', 'Marsad Archives Authority', null, null],
+      [null, 'Marsad Archives Authority', null, null],
       'AGREEMENT\nfor Records Digitisation Services\n\nbetween Marsad Archives Authority ("the Authority") and Waraq Data Services ("the Provider")\n\n2.1 The Services commence on 05/06/2027.\n2.2 The Services end on 04/03/2028.',
     ],
     [
@@ -242,7 +245,7 @@ describe('openings the rules were not written with', () => {
     ],
     [
       'the client as the second party, and an end of the insurance alone',
-      ['توريد وتركيب أثاث مكتبي', 'جمعية نسيم الخيرية', null, null],
+      [null, 'جمعية نسيم الخيرية', null, null],
       'عقد توريد وتركيب أثاث مكتبي\n\nأُبرم هذا العقد بين:\nالطرف الأول: مؤسسة ركن الأثاث للتجارة (المورّد)\nالطرف الثاني: جمعية نسيم الخيرية (العميل)\n\nالمادة الثانية: مدة العقد\nيبدأ العمل بهذا العقد في 10 مايو 2027، ومدته أربعة أشهر.\n\nالمادة السابعة: التأمين\nيسري التأمين حتى 31 ديسمبر 2027.',
     ],
     [
@@ -252,13 +255,53 @@ describe('openings the rules were not written with', () => {
     ],
     [
       'an amendment that quotes the old day beside the new one',
-      ['Fleet Tracking Services', 'Rabia Transport Authority', null, null],
+      [null, 'Rabia Transport Authority', null, null],
       'AMENDMENT No. 2\nto the Agreement for Fleet Tracking Services dated 6 January 2027\nbetween Rabia Transport Authority (the "Client") and Masar Telematics LLC (the "Supplier")\n\n1. In clause 3.2, "30 June 2027" is replaced by "30 September 2027" as the date by which the Services are complete.\n2. All other terms stay as they are.',
     ],
     [
       'three parties, one of whom only pays',
-      ['Community Clinics Refurbishment Programme', 'Wahat Al Noor Health Directorate', null, null],
+      [null, 'Wahat Al Noor Health Directorate', null, null],
       "TRIPARTITE AGREEMENT\nfor the Community Clinics Refurbishment Programme\n\nParties\nFunder: Ghaith Endowment Fund\nClient: Wahat Al Noor Health Directorate\nContractor: Asas Interiors LLC\n\nThe Contractor begins on 1 July 2027. Practical completion is due on 31 March 2028. The Funder's last payment falls due on 30 April 2028.",
+    ],
+    [
+      'a table of particulars, whose days join their month with a dash',
+      ['Rooftop Solar Installation', 'Barq Schools Group', null, null],
+      'CONTRACT PARTICULARS\n\nContract title: Rooftop Solar Installation\nOwner: Barq Schools Group\nContractor: Shams Energy Works LLC\nCommencement date: 3-Mar-2027\nCompletion date: 30-Nov-2027\nWarranty expiry: 30-Nov-2029',
+    ],
+    [
+      'a letter that awards one service and names the contract of another',
+      [null, null, null, null],
+      'Dear Rimah Facilities LLC,\n\nLetter of Award: Night Shuttle Operations\n\nFurther to the Day Shuttle Agreement of March 1, 2026, Tuwal University (the Client) awards you the above services. You will begin on August 15, 2027 and the services run until June 30, 2028.',
+    ],
+    [
+      'two parties that are only counted, under the name of a kind of paper',
+      [null, null, null, null],
+      'MEMORANDUM OF AGREEMENT\nShared Data Centre Migration\n\nFirst Party: Qilaa Holding\nSecond Party: Ufuq Networks\n\nThe parties will agree the timetable within thirty days.',
+    ],
+    [
+      'a finish that was extended, both days in one sentence',
+      [null, null, '2027-01-02', null],
+      'AGREEMENT FOR PORT SIGNAL MAINTENANCE\n\nbetween Khaleej Marina Authority (Customer) and Nabd Controls (Service Provider)\n\n4.1 The Services start on 2 January 2027.\n4.2 The end date of 1 October 2027 was extended to 15 December 2027 by agreement of the parties.',
+    ],
+    [
+      'two clients together',
+      [null, null, null, null],
+      'JOINT PROCUREMENT CONTRACT\nLibrary Self-Service Kiosks\n\nThe Clients: Safa Public Libraries and Marwa Public Libraries\nThe Supplier: Raff Kiosks FZE\n\nDelivery starts on 10 June 2027 and the last kiosk is accepted by 20 September 2027.',
+    ],
+    [
+      'labels in Arabic, and a guarantee that ends after the work',
+      ['تطوير مركز الاتصال الموحد', 'هيئة خدمات وادي السدر', null, null],
+      'اسم المشروع: تطوير مركز الاتصال الموحد\nالجهة المالكة: هيئة خدمات وادي السدر\nالمنفّذ: شركة صدى للحلول التقنية\nتاريخ المباشرة: 7 فبراير 2027\nتاريخ الإنجاز: 5 أغسطس 2027\nنهاية الضمان: 5 أغسطس 2028',
+    ],
+    [
+      'the client as the first party, and days of the week before the days',
+      [null, 'مؤسسة بيارق التعليمية', null, null],
+      'عقد خدمات استشارية\nإعداد الخطة الاستراتيجية\n\nالطرف الأول (العميل): مؤسسة بيارق التعليمية\nالطرف الثاني (الاستشاري): مكتب رؤية وأثر\n\nيبدأ العقد يوم الاثنين 1 مارس 2027، ويُعقد الاجتماع الأول يوم الخميس 11 مارس 2027، وتنتهي أعماله يوم الأربعاء 30 يونيو 2027.',
+    ],
+    [
+      'a contract that ended beside the one that follows it',
+      [null, null, null, null],
+      'RENEWAL AGREEMENT\nPayroll Processing Services\n\nThe Client, Dirham Retail Group, and the Supplier, Wafi Payroll, renew their agreement, which ended on 31/03/2027.\n\nThe renewed term begins on 01/04/2027 and ends on 31/03/2029.',
     ],
   ])('%s', (_, said, text) => {
     expect(saidBy(...text.split('\n').filter(Boolean))).toEqual(said);
