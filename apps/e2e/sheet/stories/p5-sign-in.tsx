@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { ServerConfig } from '@/lib/auth';
+import { NotLoaded } from '@/kit';
 import { local } from '@/lib/local';
+import { Centered, Launch } from '@/shell/Launch';
 import SignInRoute from '../../../app/app/sign-in';
 import { playServer } from '../net';
 import { served } from '../served';
@@ -73,6 +75,14 @@ const stories: Stories = {
   folded: page({ ...LIVE, devSignIn: true, devUsers: PEOPLE }, { last: 'google' }),
   loading: page('slow'),
   down: page('down'),
+  /** While the app opens for somebody who is signed in. */
+  opening: served({ at: '/', outside: true, answers: {} }, () => <Launch />),
+  /** It couldn't be opened. */
+  notOpened: served({ at: '/', outside: true, answers: {} }, () => (
+    <Centered>
+      <NotLoaded onRetry={() => undefined} />
+    </Centered>
+  )),
 };
 
 export default stories;
