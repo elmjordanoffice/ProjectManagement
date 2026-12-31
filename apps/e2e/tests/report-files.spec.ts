@@ -208,7 +208,7 @@ test('C4: the report templates and the logo read in both languages and appearanc
         await sheet.getByRole('button', { name: w.add }).click();
         const adding = page.getByRole('dialog', { name: w.add });
         await choose(page, adding.getByRole('button', { name: w.choose }), 'sarab-report.pdf');
-        await expect(adding.getByRole('alert')).toContainText('لا يمكن تعبئة قوالب PDF بصورة موثوقة.');
+        await expect(adding.getByRole('alert')).toContainText('لا يمكن ملء حقول ملف PDF.');
       }
       await expectAccessible(page);
     } finally {
