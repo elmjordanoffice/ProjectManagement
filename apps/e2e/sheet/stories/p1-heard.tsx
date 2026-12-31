@@ -1,6 +1,7 @@
 import type { AppRouterInputs, AppRouterOutputs } from '@almodeer/server/router';
 import Page from '../../../app/app/(app)/run/not-heard';
 import manager from '../answers/p1-today.json';
+import { Pressed, type Name } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 
 type List = AppRouterOutputs['notHeard']['list'];
@@ -9,7 +10,7 @@ type Message = AppRouterOutputs['notHeard']['message'];
 
 const TODAY = '2027-03-10';
 const QAMAR = { id: 'qamar', name: 'Qamar Health Cluster' };
-const line = (key: string, name: string, neededOn: string, over: Partial<Line> = {}): Line => ({ key, kind: 'commitment', recordId: key, taskId: null, name, neededOn, lastWordOn: null, parentKey: null, party: null, due: neededOn, sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null, asked: null, messageId: null, ask: null, ...over });
+const line = (key: string, name: string, neededOn: string, over: Partial<Line> = {}): Line => ({ key, kind: 'commitment', recordId: key, taskId: null, name, neededOn, lastWordOn: null, parentKey: null, party: null, due: neededOn, sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null, heard: null, asked: null, messageId: null, ask: null, ...over });
 
 const qamar = line('party:qamar', QAMAR.name, '2027-02-28', { kind: 'party', recordId: 'qamar', party: QAMAR, lastWordOn: '2027-02-17', ask: 'party' });
 const review = line('review:r1', 'Client review of the design', '2027-02-28', { kind: 'review', taskId: 'design', parentKey: qamar.key, party: QAMAR, lastWordOn: '2027-02-17', silenceAccepts: true, clause: '6.1', ask: 'party' });
@@ -24,15 +25,19 @@ const next: List['next'] = [
   { kind: 'dependency', recordId: 'd3', name: 'Anonymised test data from the client', on: '2027-05-23', party: QAMAR.name },
 ];
 
+const TITLE = 'Qamar patient portal: two things we need from you';
+
 /** The list as it is read again after each press. */
 function living(lines: Line[], over: Answers = {}, given: List['next'] = next): Answers {
   let now = lines;
   let message: Message = {
     id: 'm1',
     projectId: 'qpp',
-    title: `Request for word: ${QAMAR.name}`,
+    title: TITLE,
     language: 'en',
     status: 'draft',
+    project: 'Qamar patient portal',
+    from: 'Layla Haddad',
     party: QAMAR,
     records: lines.filter((l) => l.parentKey === qamar.key).map((l) => ({ kind: l.kind, id: l.recordId, name: l.name, on: l.neededOn, lastWordOn: l.lastWordOn, clause: l.clause })),
     sentOn: null,
@@ -78,6 +83,16 @@ function living(lines: Line[], over: Answers = {}, given: List['next'] = next): 
 
 const at = (answers: Answers, params: Record<string, string> = {}) => served({ at: '/run/not-heard', params, answers }, Page);
 const two = [qamar, review, messaging];
+/** The same with something pressed; each line's own ways are said with its name. */
+const then = (answers: Answers, each: readonly Name[]) =>
+  served({ at: '/run/not-heard', params: {}, answers }, () => (
+    <Pressed each={each}>
+      <Page />
+    </Pressed>
+  ));
+const HEARD: Name = /^(We heard|وصل الخبر).+Qamar/;
+const PHONE: Name = ['By phone', 'هاتفيًا'];
+const UNNEEDED: Name = /^(Not needed|غير مطلوب).+Build secure messaging/;
 
 /** Not heard yet, for the project's managers: silences with their days, one with nothing due, and one that can't be read. */
 export default {
@@ -87,11 +102,19 @@ export default {
   /** The client owes several things, beside other kinds of silence. */
   many: at(living([risk, qamar, review, approval, duty, change, messaging])),
   one: at(living([messaging])),
+  /** Word came by phone three weeks ago, and nothing since: the line is back, with what was said then. */
+  back: at(living([{ ...qamar, lastWordOn: '2027-02-19', heard: { on: '2027-02-19', how: 'phone', note: 'Their reviewers return on the first of March and take it up that week.' } }, review, messaging])),
   asked: at(living([{ ...qamar, asked: { prepared: TODAY }, messageId: 'm1' }, review, { ...messaging, asked: { on: '2027-03-08' } }])),
-  sent: at(living([{ ...qamar, asked: { on: '2027-03-08' }, messageId: 'm1' }, review, messaging], { 'notHeard.message': (): Message => ({ id: 'm1', projectId: 'qpp', title: `Request for word: ${QAMAR.name}`, language: 'en', status: 'sent', party: QAMAR, records: [{ kind: 'review', id: 'r1', name: review.name, on: review.neededOn, lastWordOn: review.lastWordOn, clause: '6.1' }], sentOn: '2027-03-08', version: 3, canApprove: false, canMarkSent: false, canCancel: false }) })),
+  sent: at(living([{ ...qamar, asked: { on: '2027-03-08' }, messageId: 'm1' }, review, messaging], { 'notHeard.message': (): Message => ({ id: 'm1', projectId: 'qpp', title: TITLE, language: 'en', status: 'sent', project: 'Qamar patient portal', from: 'Layla Haddad', party: QAMAR, records: [{ kind: 'review', id: 'r1', name: review.name, on: review.neededOn, lastWordOn: review.lastWordOn, clause: '6.1' }], sentOn: '2027-03-08', version: 3, canApprove: false, canMarkSent: false, canCancel: false }) })),
   party: at(living([messaging, { ...qamar, neededOn: '2027-03-28' }, { ...review, neededOn: '2027-03-28' }]), { party: QAMAR.id }),
   nothing: at(living([], {}, [])),
   notsaved: at(living(two, { 'notHeard.answer': new Refused('INTERNAL_SERVER_ERROR', 500), 'notHeard.askForWord': new Refused('INTERNAL_SERVER_ERROR', 500) })),
+  /** What was heard: the day, which starts at today, a line of what was said, and how it came. */
+  how: then(living(two), [HEARD]),
+  heard: then(living(two), [HEARD, PHONE]),
+  /** The day given was before one of the things the company owes word on had begun: the form stays. */
+  tooearly: then(living(two, { 'notHeard.answer': new Refused('beforeItBegan', 400) }), [HEARD, PHONE]),
+  unneeded: then(living(two), [UNNEEDED]),
   loading: at({ ...manager, 'notHeard.list': undefined }),
   failed: at({ ...manager, 'notHeard.list': new Refused('INTERNAL_SERVER_ERROR', 500) }),
 };

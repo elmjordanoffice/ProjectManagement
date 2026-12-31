@@ -29,8 +29,8 @@ const answered = asked('hosting', HOSTING, {
   answer: outcome({
     kept: 2,
     sentences: [
-      { text: 'Clause 4.1 of the Qamar lab results app agreement gives Qamar ten working days to approve the hosting environment.', quotes: [clause] },
-      { text: 'The lesson recorded on that project says the approval came seven weeks after the request.', quotes: [lesson] },
+      { text: 'The approval came seven weeks after the request.', quotes: [lesson] },
+      { text: 'Clause 4.1 of the agreement allows ten working days for it.', quotes: [clause] },
     ],
   }),
 });
@@ -61,4 +61,7 @@ export default {
   looking: at(nothing, { 'ask.results': undefined }),
   unread: at(nothing, { 'ask.results': new Refused('INTERNAL_SERVER_ERROR', 500) }),
   answer: at(answered),
+  /** Deputy doesn't compare people, and couldn't answer at all: code words both, so neither has the mark of what was written by hand. */
+  refused: at(asked('slowest', 'Who on the team is the slowest?', { state: 'refused', answer: outcome({ outcome: 'refused', refusal: 'person' }) })),
+  failed: at(asked('warranty', 'Which clause covers the warranty?', { state: 'failed' })),
 };

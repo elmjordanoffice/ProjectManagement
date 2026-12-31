@@ -1,6 +1,6 @@
 /**
  * What the Deputy panel lists (UX-16): Deputy's work that waits for this person, or that Deputy is
- * still doing, each with its state, a reason in two short sentences and a link. Second-opinion
+ * still doing, each by its name with what is to be done with it, and a link. Second-opinion
  * points still open, the difficult topic for the next meeting brief, the first client email not
  * yet marked as sent, the person's own progress drafts to confirm, and for the managers the drafts of
  * the other registers, each opening where they are confirmed, and the changes proposed to them
@@ -55,16 +55,15 @@ export function deputyItems(m: Messages, locale: Locale, s: DeputySources): Depu
   const plans = s.plans?.visible && s.plans.canManage ? s.plans.plans : [];
   for (const p of plans) {
     if (p.current?.status !== 'draft' || !p.review) continue;
-    const plan = m.planKindsInSentence[p.kind];
-    const title = interpolate(d.reviewTitle, { plan });
+    const title = m.planKinds[p.kind];
     if (isRunning(p.review.status)) {
-      items.push({ key: `review-${p.kind}`, state: 'working', title, why: interpolate(d.reviewWorkingWhy, { plan }), target: { href: `/plan/plans/${p.kind}` }, scope: { plan: p.kind } });
+      items.push({ key: `review-${p.kind}`, state: 'working', title, why: interpolate(d.reviewWorkingWhy, { plan: m.planKindsInSentence[p.kind] }), target: { href: `/plan/plans/${p.kind}` }, scope: { plan: p.kind } });
     } else if (p.review.open > 0) {
       items.push({
         key: `review-${p.kind}`,
         state: 'ready',
         title,
-        why: pluralise(locale, d.reviewWhy, p.review.open, { plan }),
+        why: pluralise(locale, d.reviewWhy, p.review.open),
         target: { href: `/plan/plans/${p.kind}?focus=second-opinion` },
         scope: { plan: p.kind },
       });
@@ -153,7 +152,7 @@ export function planOnPage(pathname: string): PlanKind | undefined {
 /** How many drafts of entries wait for the managers: the panel lists each of them. */
 export const entryDrafts = (drafts: RegistersWaiting['drafts'] | undefined): number => (drafts ? DRAFT_PLACES.filter((place) => place in ENTRY_PLACE).reduce((n, place) => n + drafts[place], 0) : 0);
 
-/** What waits for the person: the count on the Deputy button, shown only when it is above zero, and beside "Drafted for you". */
+/** What waits for the person: the count on the Deputy button, shown only when it is above zero, and beside "Waiting for you". */
 export const waitingCount = (items: readonly DeputyItem[], entries = 0) => items.filter((i) => i.state === 'ready').length + entries;
 
 /** On a plan's page or with a task open, the items for it (`onPage`), then the rest. */

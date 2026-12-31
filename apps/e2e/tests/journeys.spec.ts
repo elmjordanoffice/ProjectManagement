@@ -45,16 +45,19 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   // The day that Yousef gave stands beside their name.
   await expect(main.getByRole('button', { name: /^Write the solution design document\s*Yousef Karim\W*Expected 21\sMarch\s*24\sdays\slate$/ })).toBeVisible();
   await expect(main.getByRole('button', { name: /^UX design and clickable prototype\s*Dana Yassin\s*28\sdays\slate$/ })).toBeVisible();
-  // So nobody asks Yousef again, and nobody is named as asked whom the app can't ask: Dana has no account, and is asked in person.
+  // So nobody asks Yousef again, and nobody is named as asked whom the app can't ask: Dana has no account, and is written to, or asked in person.
   await expect(main.getByRole('button', { name: /^Ask .* for a date$/ })).toHaveCount(0);
-  await expect(main.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
-  const inPerson = main.getByRole('button', { name: 'I’ve asked in person', exact: true });
-  await inPerson.click();
+  const write = main.getByRole('button', { name: 'Write to Dana', exact: true });
+  await write.click();
+  const letter = page.getByRole('dialog', { name: 'Message' });
+  await expect(letter.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
+  await letter.getByRole('button', { name: 'I’ve asked in person', exact: true }).click();
+  await expect(letter).toHaveCount(0);
   await expect(main.getByText('Asked Dana today', { exact: true })).toBeVisible();
-  await expect(inPerson).toHaveCount(0);
+  await expect(write).toHaveCount(0);
   // It is taken back where it was said, and the question is there again.
   await main.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(inPerson).toBeVisible();
+  await expect(write).toBeVisible();
   await expect(main.getByText('Asked Dana today', { exact: true })).toHaveCount(0);
   // Everything that waits can be read as a list, from the tile itself.
   await main.getByRole('button', { name: 'See what waits', exact: true }).click();
@@ -914,7 +917,7 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   // Today carries what needs the person, in its name as in its number.
   await expect(todayLink(bar)).toHaveAccessibleName(/^Today, \d+ things? needs? you$/);
   // Deputy is a round button of the bar's height beside the spaces, at their end.
-  const deputy = await box(page.getByRole('button', { name: /^Deputy(,|$)/ }));
+  const deputy = await box(page.getByRole('button', { name: /^Deputy’s work(,|$)/ }));
   const report = await box(bar.getByRole('link', { name: 'Report', exact: true }));
   expect(deputy.x).toBeGreaterThan(report.x + report.width);
   expect(deputy.height).toBeGreaterThanOrEqual(44);

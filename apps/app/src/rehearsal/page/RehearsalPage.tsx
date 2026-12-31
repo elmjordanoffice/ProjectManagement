@@ -11,7 +11,7 @@ import { headlines, isolate, rehearsalPageWords, type RehearsalPageWords } from 
 import { ClauseSources } from '../../contract/clauses';
 import { Stones } from '../../drawings';
 import { Bits } from '../../health/Bits';
-import { Act, Acts, Brief, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Row, Rows, useInFrame, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, Brief, Demo, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Row, Rows, useInFrame, useLook, useTell, Words } from '../../kit';
 import { useFold } from '../../kit/parts/Fold';
 import { Warning } from '../../kit/parts/Warning';
 import { Alone } from '../../registers/log/RisksPage';
@@ -121,20 +121,20 @@ function Held({ rehearsal, page, acts, w, onRehearse, onBeside }: { rehearsal: R
       {strip}
     </View>
   ) : null;
-  const byHand = byWays && rehearsal.handWritten ? w.byHand : null;
   const held = w.heldBy(rehearsal.heldOn, rehearsal.heldBy);
-  const line = rehearsal.readOnly ? w.keptAs(rehearsal.heldBy) : !items.length ? `${held} ${w.checks}` : phone ? undefined : [byHand, held].filter(Boolean).join(' ');
+  const byHand = byWays && rehearsal.handWritten ? <Demo /> : null;
+  const under = rehearsal.readOnly ? w.keptAs(rehearsal.heldBy) : !items.length ? `${held} ${w.checks}` : phone ? null : held;
+  const line = under && (
+    <>
+      {under} {byHand}
+    </>
+  );
   // Where Deputy couldn't write the ways, trying once more stands with the words that say so.
   const failed = noWays(rehearsal) && rehearsal.waysState === 'failed';
   const again = (
     <Act small waiting={acts.start.isPending} onPress={onRehearse}>
       {w.ways.again}
     </Act>
-  );
-  const quiet = (words: string) => (
-    <Words as="note" tone="mute" style={{ maxWidth: 640 }}>
-      {words}
-    </Words>
   );
   return (
     <Brief
@@ -153,7 +153,11 @@ function Held({ rehearsal, page, acts, w, onRehearse, onBeside }: { rehearsal: R
         <>
           {/* Once Deputy has written its ways, they are asked about in the signs' place. */}
           <Asked key={byWays ? 'ways' : 'signs'} items={items} page={page} acts={acts} w={w} first={page.live} />
-          {phone && items.length && !rehearsal.readOnly ? <View style={{ marginTop: 20 }}>{quiet([byHand, held].filter(Boolean).join(' '))}</View> : null}
+          {phone && items.length && !rehearsal.readOnly ? (
+            <Words as="note" tone="mute" style={{ maxWidth: 640, marginTop: 20 }}>
+              {held} {byHand}
+            </Words>
+          ) : null}
           <View style={{ marginTop: phone ? 4 : 20 }}>
             <Acts>
               {rehearsal.readOnly ? <Act small href={HERE}>{w.ways.latest}</Act> : null}

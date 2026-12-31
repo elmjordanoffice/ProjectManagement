@@ -9,7 +9,7 @@ import { resetDatabase } from '../global-setup';
  * dependency register confirmed from step 3b's hand-written fixtures, Layla Haddad reads Run → Not
  * heard yet: the dependency on the client's written approval of the hosting company and the contract's
  * duties under clauses 5.1 and 5.2, and nothing about Client review of the design, which waits for two late
- * designs of ours. Layla says that one was heard by phone and another isn't needed, and takes the first back. On
+ * designs of ours. Layla says that one was heard, when and what was said, and that another isn't needed and why, and takes the first back once. On
  * 24 March, Layla asks Yousef Karim for word on Write the solution design document, and Yousef reads the
  * ask on Today. Once both designs are done, Qamar Health Cluster has its silence with the review in it:
  * Layla opens it from the stakeholders ring's "Parties gone quiet", writes to Qamar, opens the message in
@@ -63,14 +63,14 @@ test('F7: the silences on 10 March 2027 name records, the soonest needed first, 
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'en');
   await openNotHeard(page);
-  // Two of them were needed by today: the contract's duties under clauses 5.1 and 5.2.
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Two\sanswers\s*are due to you$/);
+  // Two of them were needed by today, the contract's duties under clauses 5.1 and 5.2; the dependency is needed on 15 March.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Two\sanswers\sare\sdue\s*and one more later$/);
   // The days under a record say when it was needed and that nothing says it was done, in the drawing and to whoever listens to the page.
   const days = (of: Locator, words: string) => expect(of.getByRole('img', { name: words, exact: true })).toBeVisible();
   const first = page.getByRole('main').getByRole('group').filter({ hasText: 'Contract duty, clause 5.1' });
-  await days(first, 'Needed 17 January. No word yet, 52 days after it was needed');
+  await days(first, 'Needed 17 January. 52 days late. No word yet');
   await expect(first).toContainText('Needed 17 January');
-  await expect(first).toContainText('No word yet, 52 days after it was needed');
+  await expect(first).toContainText('52 days late · No word yet');
   // The client's review cannot start before two late designs of ours are done, so nobody is asked about it, and Qamar has no silence of its own.
   await expect(page.getByText(REVIEW)).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2, name: QAMAR })).toHaveCount(0);
@@ -80,9 +80,9 @@ test('F7: the silences on 10 March 2027 name records, the soonest needed first, 
   await days(dependency, 'Needed 15 March. Last word 24 February, 14 days ago');
   await expect(dependency).toContainText('Needed 15 March');
   await expect(dependency).toContainText('Last word 24 February, 14 days ago');
-  // The duty under clause 5.2 stands alone, so it says who owes it. Its silence is counted, and never called late.
+  // The duty under clause 5.2 stands alone, so it says who owes it. What is late is the thing that was needed, counted from its day.
   await expect(duty(page)).toContainText(QAMAR);
-  await days(duty(page), 'Needed 7 February. No word yet, 31 days after it was needed');
+  await days(duty(page), 'Needed 7 February. 31 days late. No word yet');
   await expect(page.getByRole('main')).not.toContainText(/overdue/i);
   // The first ask is the page's one lead, and each way to settle a silence is named with it.
   await expect(dependency.getByRole('button', { name: `We heard, about ${DEPENDENCY}` })).toBeVisible();
@@ -94,24 +94,40 @@ test('F7: the silences on 10 March 2027 name records, the soonest needed first, 
   await expectAccessible(page);
 });
 
-test('F7: "We heard" and "Not needed" each take one press, stay where the silence stood, and can be taken back', async ({ page }) => {
+test('F7: "We heard" keeps the day and what was said, "Not needed" can say why; each stays where the silence stood, and can be taken back', async ({ page }) => {
   await signInAs(page, USERS.layla.email, null);
   await openNotHeard(page);
   const dependency = silence(page, DEPENDENCY);
   await dependency.getByRole('button', { name: /^We heard, about / }).click();
-  await expect(dependency.getByText('How did you hear?')).toBeFocused();
+  await expect(dependency.getByText('We heard', { exact: true })).toBeFocused();
+  // The day starts at today, and nothing has to be written: whoever just hung up presses once.
+  const came = dependency.getByRole('textbox', { name: 'The day it came', exact: true });
+  await expect(came).toHaveValue('10 March 2027');
   await dependency.getByRole('button', { name: 'By phone', exact: true }).click();
   await expect(dependency).toContainText('Heard today, by phone');
   await expect(dependency.getByRole('button', { name: /^We heard/ })).toHaveCount(0);
   await dependency.getByRole('button', { name: /^Undo/ }).click();
   await expect(dependency.getByRole('button', { name: /^We heard, about / })).toBeVisible();
   await dependency.getByRole('button', { name: /^We heard, about / }).click();
+  // Not a day that hasn't come, nor one before it was raised: what was written stays.
+  await came.fill('24 March 2027');
+  await expect(dependency.getByRole('alert')).toHaveText('That day hasn’t come yet. Enter a date no later than today.');
+  await dependency.getByRole('textbox', { name: 'What was said (optional)', exact: true }).fill('Their board meets on Sunday.');
+  await came.fill('1 February 2027');
   await dependency.getByRole('button', { name: 'In a meeting', exact: true }).click();
-  await expect(dependency).toContainText('Heard today, in a meeting');
+  await expect(dependency.getByRole('alert')).toContainText('Not all of this had begun by that day.');
+  await came.fill('8 March 2027');
+  await dependency.getByRole('button', { name: 'In a meeting', exact: true }).click();
+  await expect(dependency).toContainText('Heard 8 March, in a meeting');
+  await expect(dependency).toContainText('“Their board meets on Sunday.”');
 
   await duty(page).getByRole('button', { name: /^Not needed, about / }).click();
   const settled = page.getByRole('main').getByRole('group').filter({ hasText: 'Contract duty, clause 5.2' });
   await expect(settled.getByRole('button', { name: /^Undo/ })).toBeVisible();
+  // It holds without a reason, which can be added in its place.
+  await settled.getByRole('textbox', { name: 'Why it isn’t needed', exact: true }).fill('The hospital gives access by itself.');
+  await settled.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(settled).toContainText('Why it isn’t needed: The hospital gives access by itself.');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^One\sanswer\s*is due to you$/);
   // Read again, neither is there.
   await openNotHeard(page);
@@ -127,7 +143,7 @@ test('F7: on 24 March, Layla asks Yousef for word; Yousef reads it on Today, bes
     await openNotHeard(page);
     const line = silence(page, SDD);
     await expect(line).toContainText('Our own work');
-    await expect(line).toContainText('Last word 2 March, 22 days ago');
+    await expect(line).toContainText('38 days late · Last word 2 March');
     await line.getByRole('button', { name: `Ask for word, about ${SDD}`, exact: true }).click();
     await expect(line).toContainText('Asked today');
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -156,20 +172,21 @@ test('F7: once both designs are done, project health counts Qamar among the part
     await stakeholders.getByRole('link', { name: /Qamar Health Cluster/ }).first().click();
     await expect(page).toHaveURL(/\/run\/not-heard\?party=/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Client silent\s*for 21\sdays$/);
-    // The first of the silences: the page's views, over them, are a group of their own.
-    const party = page.getByRole('main').getByRole('group').filter({ has: page.getByRole('heading', { level: 2 }) }).first();
+    const silences = page.getByRole('main').getByRole('group').filter({ has: page.getByRole('heading', { level: 2 }) });
+    const party = silences.first();
     await expect(party.getByRole('heading', { level: 2, name: QAMAR })).toBeVisible();
     await expect(party).toContainText('The client');
     // All that waits for them stands under their name: the duty that is still open, and the review.
     await expect(party).toContainText('2 things wait for their word.');
     await expect(party).toContainText(REVIEW);
     await expect(party).toContainText('Their work. It was due 28 February');
-    await expect(party).toContainText('Last word 17 February, 21 days ago');
+    await expect(party).toContainText('10 days late · Last word 17 February');
 
     // The message reaches no one until Layla opens it in their own email and says that it went; then the silence says when they asked.
     await party.getByRole('button', { name: `Write to ${QAMAR}, about ${QAMAR}`, exact: true }).click();
     const letter = page.getByRole('dialog', { name: `Message to ${QAMAR}` });
-    await expect(letter).toContainText('We have not yet had word on the following');
+    await expect(letter).toContainText('Qamar patient portal: two things we need from you');
+    await expect(letter).toContainText('We are still waiting for the following from your side');
     await expect(letter).toContainText(REVIEW);
     await expect(letter).toContainText('Almodeer sends nothing.');
     await expect(letter.getByRole('button', { name: 'Mark as sent', exact: true })).toHaveCount(0);

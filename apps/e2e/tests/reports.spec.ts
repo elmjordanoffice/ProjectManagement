@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEMO, USERS, drawn, expectAccessible, presetLook, setLook, signInAs, trpc, trpcRefusal } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, expectDemo, presetLook, setLook, signInAs, trpc, trpcRefusal } from './helpers';
 import { ANNEX_ROW, PENALTY, PENALTY_ROW, approveOnPage, createReport, markSentOnPage, prepareOnPage, reportsSetUp, worded } from './report-delivery';
 
 /**
@@ -17,9 +17,6 @@ import { ANNEX_ROW, PENALTY, PENALTY_ROW, approveOnPage, createReport, markSentO
 test.describe.configure({ mode: 'serial' });
 
 const KINDS = ['weekly_status', 'monthly', 'steering_pack', 'sponsor_summary', 'client_progress', 'milestone_closure'] as const;
-
-/** What stands beside words that Deputy didn't write. */
-const BY_HAND = 'This was written while Deputy was off.';
 
 /** What the client's paper is called: it says whom it is for. The name of its kind is for our own lists. */
 const TO_QAMAR = 'Progress report to Qamar Health Cluster';
@@ -46,7 +43,7 @@ test('C1: Layla prepares each of the six reports, each opening with the fixtureâ
   await expect(page.getByText('One line that no record bears out was left out.')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Integration complete is the next milestone, due on 30 April 2027.')).toBeVisible();
   await expect(page.getByText(/17\sJanuary\s2027/)).toHaveCount(0);
-  await expect(page.getByText(BY_HAND)).toBeVisible();
+  await expectDemo(page);
   // The client's report gives contract dates, never when a milestone now comes. Only the draft's reader, the manager, has that in a note beside the sheet.
   await expect(page.getByText('What stands beside the sheet is for you. Its reader never gets it.')).toBeVisible();
   const sheet = page.getByRole('article', { name: TO_QAMAR });
@@ -74,10 +71,10 @@ test('C1: Layla prepares each of the six reports, each opening with the fixtureâ
       // The sponsor's one-page summary holds the sponsor home's blocks only, and no words of Deputy's.
       await expect(page.getByRole('heading', { name: 'One page for Omar Saleh, sponsor' })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'The finish and the cost' })).toHaveCount(1);
-      await expect(page.getByText(BY_HAND)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Demo, written by hand', exact: true })).toHaveCount(0);
       continue;
     }
-    await expect(page.getByText(BY_HAND)).toBeVisible();
+    await expectDemo(page);
   }
 });
 

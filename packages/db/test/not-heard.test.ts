@@ -170,6 +170,29 @@ describe('who reads it', () => {
     });
   });
 
+  it('"We heard" keeps the day the word came: no later than today, no earlier than the matter began, and today where nobody gave one', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await pinDay(q, '2027-03-24');
+      const key = `commitment:${planId('sdd')}`;
+      const heard = (on: string | null, of = key) => q("select app.answer_not_heard($1, $2, 'heard', null, null, 'phone', $3::date) as id", [P, of, on]);
+      await heard('2027-03-09');
+      await heard(null);
+      // As a server of the version before calls it.
+      await q("select app.answer_not_heard($1, $2, 'heard', null, null, 'phone')", [P, key]);
+      expect(await q("select heard_on::text, answered_on::text, quiet_until::text from not_heard_answer where line_key = $1 order by heard_on", [key])).toEqual([
+        { heard_on: '2027-03-09', answered_on: '2027-03-24', quiet_until: '2027-04-07' },
+        { heard_on: '2027-03-24', answered_on: '2027-03-24', quiet_until: '2027-04-07' },
+        { heard_on: '2027-03-24', answered_on: '2027-03-24', quiet_until: '2027-04-07' },
+      ]);
+      const facts = (await q("select facts from app.not_heard($1) where kind = 'answer'", [P])).map((r) => r.facts as { how: string; heardOn: string });
+      expect(facts.map((f) => [f.how, f.heardOn]).sort()).toEqual([['phone', '2027-03-09'], ['phone', '2027-03-24'], ['phone', '2027-03-24']]);
+      await expect(heard('2027-03-25')).rejects.toThrow(/dateInFuture/);
+      await expect(heard('2020-01-01')).rejects.toThrow(/beforeItBegan/);
+      await expect(q("select app.answer_not_heard($1, $2, 'not_needed', null, '2027-03-21', null, '2027-03-09')", [P, key])).rejects.toThrow(/invalid/);
+    });
+  });
+
   it('is taken back by whoever gave it, on its own day, while it is the last on its line', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);

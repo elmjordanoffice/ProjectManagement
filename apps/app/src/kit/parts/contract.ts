@@ -197,7 +197,7 @@ export interface ReasonProps {
 /** `Choices`: things to choose one from, each on a card of its own. A date is its own large words. */
 export interface ChoicesProps<Id extends string = string> {
   label: string;
-  choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean; /** Over its words, where it is known by how it looks too. */ picture?: ReactNode }[];
+  choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean; /** Over its words, where it is known by how it looks too. */ picture?: ReactNode; /** Over its words, and heard before them: whose it is. */ head?: ReactNode }[];
   chosen: Id | null;
   onChoose: (id: Id) => void;
   /** Side by side, they share the width they stand in. A number is the least that each needs, for cards that say a line. */

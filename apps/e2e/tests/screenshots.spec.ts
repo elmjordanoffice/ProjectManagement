@@ -1469,7 +1469,7 @@ const SHOTS: Shot[] = [
       const { deputy } = frameWords(localeOf(ar));
       await todayReady(p, ar);
       await p.keyboard.press('Control+j');
-      await expect(deputyPanel(p, ar).getByRole('list', { name: deputy.drafted }).getByRole('listitem').first()).toBeVisible();
+      await expect(deputyPanel(p, ar).getByRole('list', { name: deputy.forYou }).getByRole('listitem').first()).toBeVisible();
     },
   },
   {

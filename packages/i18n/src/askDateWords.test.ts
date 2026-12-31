@@ -34,6 +34,11 @@ describe('asking for a date', () => {
     expect([en.askedOn(null, true), en.askedOn('8 March', true), ar.askedOn(null, true), ar.askedOn('8 مارس', true)]).toEqual(['Written to today', 'Written to on 8 March', 'وُجّهت الرسالة اليوم', 'وُجّهت الرسالة في 8 مارس']);
   });
 
+  it('says in one line who was asked and who was written to on the same day', () => {
+    expect([en.askedAndWrote(['Yousef Karim'], ['Dana Yassin']), ar.askedAndWrote(['Yousef Karim'], ['Dana Yassin'])].map(plain)).toEqual(['Asked Yousef and wrote to Dana today', 'وُجّه السؤال اليوم إلى Yousef، ووُجّهت رسالة إلى Dana']);
+    for (const w of [en, ar]) expect([w.askedAndWrote(['Yousef Karim'], []), w.askedAndWrote([], ['Dana Yassin'])]).toEqual([w.asked(['Yousef Karim']), w.wroteTo(['Dana Yassin'])]);
+  });
+
   it('says beside whoever the button leaves out that they are asked in person', () => {
     expect(askDateWords('en').aside).toBe('Ask in person');
     expect(askDateWords('ar').aside).toBe('السؤال مباشرة');

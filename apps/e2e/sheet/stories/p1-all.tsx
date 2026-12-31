@@ -40,7 +40,7 @@ const lists = { ...layla['matters.list'], [QAMAR]: qamar };
 
 const lesson = (projectId: string, title: string, score: number): TodayLessonOffer => ({ lessonId: `${projectId} ${score}`, projectName: 'Qamar lab results app', projectCode: 'QLR', title, whatHappened: null, nextTime: null, tags: [], recordedOn: '2026-09-20', score, why: [], answer: null, riskId: null, touches: [], saved: title.startsWith('Training') });
 const LESSONS = [lesson(QAMAR, 'Training clinic staff in groups of eight worked.', 9), lesson(QAMAR, 'Ask for the anonymised test data before the design is signed: it took the client five weeks.', 7), lesson(QAMAR, 'The hospital’s firewall rules needed their own request and three approvals.', 5)];
-const silence = (over: Partial<NotHeardLine>): NotHeardLine => ({ key: 'k', kind: 'commitment', recordId: 'r', taskId: null, name: '', neededOn: '2027-03-21', lastWordOn: null, parentKey: null, party: null, due: null, sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null, asked: null, messageId: null, ask: null, ...over });
+const silence = (over: Partial<NotHeardLine>): NotHeardLine => ({ key: 'k', kind: 'commitment', recordId: 'r', taskId: null, name: '', neededOn: '2027-03-21', lastWordOn: null, parentKey: null, party: null, due: null, sentOn: null, clause: null, silenceAccepts: false, documentKind: null, sequence: null, heard: null, asked: null, messageId: null, ask: null, ...over });
 const CLIENT = { id: 'p', name: 'Qamar Health Cluster' };
 const SILENT = [
   silence({ key: 'party', kind: 'party', name: CLIENT.name, neededOn: '2027-02-28', lastWordOn: '2027-02-17', party: CLIENT }),

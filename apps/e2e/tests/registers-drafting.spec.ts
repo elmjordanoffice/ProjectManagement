@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, answerPoints, confirmRegisters, drawn, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, needing, preparePlanSet, said, searchField, setLanguage, sheetWords, signInAs, spareOnToday, startRegisters, trpc } from './helpers';
+import { DEMO, USERS, answerPoints, confirmRegisters, drawn, expectAccessible, expectDemo, expectPage, exportFromPanel, heading, listedEntry, needing, preparePlanSet, said, searchField, setLanguage, sheetWords, signInAs, spareOnToday, startRegisters, trpc } from './helpers';
 
 /**
  * Step 3b's drafting, gap checks, memory and the plans drawn from the registers
@@ -187,7 +187,7 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   await draft.click();
   await expect(heading(page, APPROVAL)).toBeVisible();
   await expect(page.getByText('Drafted by Deputy', { exact: true })).toBeVisible();
-  await expect(page.getByText(drawn('Hand-written test answer'), { exact: true })).toBeVisible();
+  await expectDemo(page);
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page.getByText(/^Confirmed as D\d+$/)).toBeVisible();
   await expect(draft).toHaveCount(0);
@@ -217,13 +217,13 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   // Deputy's panel holds each draft of an entry in its own words, and the proposed changes after them.
   await page.getByRole('button', { name: /^Deputy/ }).click();
   const deputy = page.getByRole('complementary', { name: 'Deputy' });
-  const work = deputy.getByRole('list', { name: 'Drafted for you' });
+  const work = deputy.getByRole('list', { name: 'Waiting for you' });
   const draftOf = work.getByRole('listitem').filter({ hasText: BOOKING });
   await expect(draftOf).toContainText('An issue');
   const more = deputy.getByRole('button', { name: /^\d+ more$/ });
   if (await more.isVisible()) await more.click();
   const changes = work.getByRole('listitem').filter({ has: page.getByText('2 proposed changes', { exact: true }) });
-  await expect(changes).toContainText('A proposed change edits a confirmed entry.');
+  await expect(changes).toContainText('To apply or set aside');
   await expectAccessible(page);
   const waiting = async () => (await trpc<{ drafts: { title: string }[] }>(page.request, 'registers.drafts', { projectId: DEMO.project }, 'query')).drafts.map((d) => d.title);
   const before = await waiting();

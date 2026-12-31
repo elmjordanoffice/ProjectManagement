@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDrafts } from '../commitments/data';
 import { useForm } from '../drafts/useDraft';
 import { useLook } from '../kit/look';
-import { Act, Acts, Field, NotSaved } from '../kit/parts';
+import { Act, Acts, Demo, Field, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTRPC } from '../lib/trpc';
 import { DeputyStone } from '../ui';
@@ -63,7 +63,7 @@ export function WhyField({ why, label, help, placeholder }: { why: Why; label: s
 
 /** Deputy's offer: what its words are for, the words themselves, and the ways to take or leave them, beside each other. `field`: once taken they stand in the field over it. */
 export function OfferLine({ why, field = false }: { why: Why; field?: boolean }) {
-  const { c, m } = useLook();
+  const { c } = useLook();
   const { w } = useTaskPage();
   const { offer, used } = why;
   const g = w.give;
@@ -83,7 +83,7 @@ export function OfferLine({ why, field = false }: { why: Why; field?: boolean })
           <DeputyStone size={DEPUTY} />
         </View>
         <Words as="note" tone="mute" style={{ flex: 1, paddingTop: 12 }}>
-          {offer.state === 'working' ? g.writing : used ? g.taken : g.write}
+          {offer.state === 'working' ? g.writing : used ? g.taken : g.write} {offer.state === 'ready' && offer.handWritten ? <Demo /> : null}
         </Words>
         {offer.state === 'ready' && !quoted ? leave : null}
       </View>
@@ -97,11 +97,6 @@ export function OfferLine({ why, field = false }: { why: Why; field?: boolean })
           {share ? (
             <Words as="note" tone="mute">
               {share}
-            </Words>
-          ) : null}
-          {offer.handWritten ? (
-            <Words as="small" tone="mute">
-              {m.plans.handWritten}
             </Words>
           ) : null}
           <Acts>
