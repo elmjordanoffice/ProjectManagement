@@ -3,6 +3,7 @@
  * app as its fixture plays it: what a file, a plan and a sent document open with, and that nobody reads a word
  * of a record they may not open.
  */
+import { paperCover } from '@almodeer/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { code } from './helpers';
 import { playedQamarLab, type PlayedQlr } from './qamar-lab-setup';
@@ -57,6 +58,18 @@ describe('the first words of what is on the shelf', () => {
     expect(plans.some((id) => id in hers)).toBe(false);
     expect(await covers('noura')).toEqual({});
     expect(await p.api('lina').shelf.covers.query({ projectId: p.qlr.project }).then((s) => s.covers, code)).toEqual({});
+  });
+
+  it('draws a report as its own first page: what its paper says first, in the paper’s words', async () => {
+    const [all, held] = [await covers('hana'), await items('hana')];
+    const report = held.find((i) => i.subKind === 'report')!;
+    const { papers } = await p.api('hana').reports.get.query({ projectId: p.qlr.project, id: report.id, locale: 'en' });
+    const paper = papers.find((x) => x.language === all[report.id]!.language)!;
+    const { lines } = all[report.id]!;
+    expect(lines.slice(0, 2)).toEqual([{ as: 'title', text: paper.title }, { as: 'note', text: paper.period }]);
+    // As many of them as a cover holds, a long one cut at its end.
+    expect(lines.length).toBeGreaterThan(5);
+    expect(lines.map((l) => [l.as, l.text.slice(0, 60)])).toEqual(paperCover(paper).slice(0, 11).map((l) => [l.as, l.text.trim().slice(0, 60)]));
   });
 
   it('opens a closure pack written in both languages with its English', async () => {

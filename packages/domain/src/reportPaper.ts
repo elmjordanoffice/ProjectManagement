@@ -123,6 +123,37 @@ export type ReportPaper = z.infer<typeof ReportPaper>;
 export const ReportPapers = z.strictObject({ en: ReportPaper.optional(), ar: ReportPaper.optional(), both: z.strictObject({ en: ReportPaper, ar: ReportPaper }).optional() });
 export type ReportPapers = z.infer<typeof ReportPapers>;
 
+/** How many of a report's parts its first page has room for, and how many lines of each. */
+const COVER_PARTS = 4;
+const COVER_LINES = 2;
+
+/**
+ * A report's first page in a few lines, for wherever a report is drawn small: its title, its period, for whom, what it says first and
+ * the first parts that it holds, all as they stand on the paper.
+ */
+export function paperCover(paper: ReportPaper): { as: 'title' | 'note' | 'lead' | 'heading' | 'text'; text: string }[] {
+  const heading = (text: string) => ({ as: 'heading' as const, text });
+  const line = (text: string) => ({ as: 'text' as const, text });
+  const note = (text: string) => ({ as: 'note' as const, text });
+  return [
+    { as: 'title', text: paper.title },
+    note(paper.period),
+    ...(paper.to ? [note(paper.to)] : []),
+    ...(paper.head ? [{ as: 'lead' as const, text: paper.head }] : []),
+    ...paper.parts.slice(0, COVER_PARTS).flatMap((part) => {
+      switch (part.kind) {
+        case 'dates':
+        case 'rows':
+          return [heading(part.heading), ...part.rows.slice(0, COVER_LINES).map((r) => line([r.day.text, r.name].filter(Boolean).join('\u2002')))];
+        case 'facts':
+          return part.facts.slice(0, COVER_LINES).flatMap((f) => [heading(f.label), line(f.value.text)]);
+        case 'pieces':
+          return [heading(part.heading), ...part.pieces.flatMap((p) => (p.kind === 'line' ? [line(`${p.lead}${p.words.text}`)] : [])).slice(0, COVER_LINES)];
+      }
+    }),
+  ];
+}
+
 const plain = (w: PaperWords | null): PaperWords | null => (w ? { text: w.text } : null);
 const plainRow = ({ from: _from, id: _id, ...row }: PaperRow): PaperRow => ({ ...row, day: plain(row.day)!, state: plain(row.state), end: plain(row.end), note: plain(row.note) });
 

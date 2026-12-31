@@ -291,7 +291,7 @@ export const closurePackRouter = router({
         view: 'manager' as const,
         approver: null,
         /** The first words of each file it holds, as the sheet draws them. */
-        covers: await coversOfPack(tx, pack.project_id, pack.content.items, false),
+        covers: await coversOfPack(tx, pack.project_id, pack.content.items),
         id: pack.id,
         number: pack.number,
         party: pack.party_name,
@@ -882,7 +882,7 @@ async function paidSince(tx: Tx, content: ClosurePackContent): Promise<string[]>
 type Covers = Awaited<ReturnType<typeof coversOfPack>>;
 /** The covers of what a pack hands over, read as whoever approved it. */
 const handedCovers = (db: Db, approver: { userId: string; orgId: string }, projectId: string, items: Parameters<typeof coversOfPack>[2]): Promise<Covers> =>
-  withContext(db, approver, (tx) => coversOfPack(tx, projectId, items, true));
+  withContext(db, approver, (tx) => coversOfPack(tx, projectId, items));
 
 /**
  * Prepares a pack in the caller's transaction: the database numbers it, asks the answer 10 working days
