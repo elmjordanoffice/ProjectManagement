@@ -101,7 +101,7 @@ function Opening({ press }: { press: readonly RegExp[] }) {
   return <Today />;
 }
 
-const PANEL = /^(Deputy|النائب)/;
+const PANEL = /^(Deputy|عمل النائب|النائب)/;
 const at = (answers: Answers, ...then: RegExp[]) => {
   const press = [PANEL, ...then];
   return served({ at: '/today', answers }, () => <Opening press={press} />);
