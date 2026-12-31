@@ -91,6 +91,7 @@ export const reportPaperAr: typeof reportPaperEn = {
     fixed: 'هذا الرقم يتبع السجلات دائمًا.',
     contracts: 'هذا الموعد من العقد. يُصحَّح في العقد، ثم تُحدَّث أرقام التقرير إلى اليوم.',
     openContract: 'فتح العقد',
+    openTask: 'فتح المهمة',
     source: 'فتح مصدره',
     other: 'كتابة قيمة أخرى',
     keep: 'حفظ',
