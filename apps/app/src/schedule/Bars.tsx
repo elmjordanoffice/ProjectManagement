@@ -352,15 +352,17 @@ export function PickBar({ snapshot, chosen, w, outline, onAssign, onShift, onDel
   }
   return (
     <FootBar tight>
-      {count}
-      <Rule />
-      <View role="toolbar" aria-label={b.label} style={{ flex: 1, flexDirection: 'row', flexWrap: small ? 'wrap' : 'nowrap', alignItems: 'center' }}>
-        {change}
-        <View style={end}>
-          {place}
-          {place ? <Rule /> : null}
-          {remove}
-          {letGo}
+      <View role="toolbar" aria-label={b.label} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', columnGap: 6 }}>
+        {count}
+        <Rule />
+        <View style={{ flex: 1, flexDirection: 'row', flexWrap: small ? 'wrap' : 'nowrap', alignItems: 'center' }}>
+          {change}
+          <View style={end}>
+            {place}
+            {place ? <Rule /> : null}
+            {remove}
+            {letGo}
+          </View>
         </View>
       </View>
     </FootBar>
