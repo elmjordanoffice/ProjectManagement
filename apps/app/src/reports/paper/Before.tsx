@@ -234,10 +234,20 @@ function Each({ spot, first, last, children }: { spot: ReturnType<Spots['spot']>
   );
 }
 
+/** What is only good to know, under what waits for an answer. */
+function Also({ children }: { children: string }) {
+  const { c } = useLook();
+  return (
+    <Words weight="600" heading={3} style={{ paddingTop: 14, borderTopWidth: 1, borderColor: c.hair }}>
+      {children}
+    </Words>
+  );
+}
+
 /** Everything that is settled or known before the report is approved. Nothing where there is nothing. */
 export function BeforeCard({ spot, ...props }: DraftNotesProps & { /** The way to what must be settled leads here. */ spot: Spots['spot'] }) {
   const { page, laid, paper, settling, steps, onAdd, onOut } = props;
-  const { c, locale, m } = useLook();
+  const { locale, m } = useLook();
   const words = reportPaperWords(locale);
   const w = words.before;
   const refused = useReportRefusal();
@@ -302,9 +312,7 @@ export function BeforeCard({ spot, ...props }: DraftNotesProps & { /** The way t
           </Each>
         ))}
         {asks.length && known.length ? (
-          <Words weight="600" heading={3} style={{ paddingTop: 14, borderTopWidth: 1, borderColor: c.hair }}>
-            {pluralise(locale, w.also, known.length)}
-          </Words>
+          <Also>{pluralise(locale, w.also, known.length)}</Also>
         ) : null}
         {known.map(({ id, node }, i) => (
           <Each key={id} spot={undefined} first={i === 0} last={i === known.length - 1}>
