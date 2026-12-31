@@ -9,6 +9,7 @@ import { PageArea, type Page } from './Page';
 import { Fade } from './Fade';
 import { slides } from './frame/useAside';
 import { FrameTop, useScroller } from './frame/FrameTop';
+import { BehindGlass, OverThePage } from './frame/Glass';
 import { OwnTop } from './frame/OwnTop';
 import { PageInFrameContext, TAB_BAR, useKeptClear } from './frame/room';
 import { Stuck, STUCK } from './frame/Stuck';
@@ -180,25 +181,29 @@ function Bench({ name, count, news, back, views, end, row, one, foot, flow = fal
   if (phone)
     return (
       <PageArea page={page}>
-        <ScrollView ref={scroller} style={[{ flex: 1 }, kept, own ? web({ scrollPaddingTop: head + 16 }) : null]} contentContainerStyle={{ flexGrow: 1, paddingTop: own ? head : 8 }}>
-          {own ? null : (
-            <>
-              <FrameTop inset={start + sides} />
-              {line}
-            </>
-          )}
-          {under}
-          <ToolTile width={width} pad={pad} style={[top, { flexGrow: 1, paddingTop: alone ? 12 : 16, paddingBottom: foot ? 204 + more : 128 }]}>
-            {alone ? <Stuck>{one}</Stuck> : null}
-            <View {...measured} {...slides}>
-              {children}
-            </View>
+        <OverThePage>
+          <BehindGlass>
+            <ScrollView ref={scroller} style={[{ flex: 1 }, kept, own ? web({ scrollPaddingTop: head + 16 }) : null]} contentContainerStyle={{ flexGrow: 1, paddingTop: own ? head : 8 }}>
+              {own ? null : (
+                <>
+                  <FrameTop inset={start + sides} />
+                  {line}
+                </>
+              )}
+              {under}
+              <ToolTile width={width} pad={pad} style={[top, { flexGrow: 1, paddingTop: alone ? 12 : 16, paddingBottom: foot ? 204 + more : 128 }]}>
+                {alone ? <Stuck>{one}</Stuck> : null}
+                <View {...measured} {...slides}>
+                  {children}
+                </View>
+              </ToolTile>
+            </ScrollView>
+          </BehindGlass>
+          {own ? <OwnTop name={name} state={count} end={end} height={head} onHeight={setHead} /> : null}
+          <ToolTile width={width} pad={0} style={{ position: 'absolute', bottom: 0, start: 0, end: 0, backgroundColor: 'transparent', boxShadow: undefined }}>
+            {bar}
           </ToolTile>
-        </ScrollView>
-        {own ? <OwnTop name={name} state={count} end={end} height={head} onHeight={setHead} /> : null}
-        <ToolTile width={width} pad={0} style={{ position: 'absolute', bottom: 0, start: 0, end: 0, backgroundColor: 'transparent', boxShadow: undefined }}>
-          {bar}
-        </ToolTile>
+        </OverThePage>
       </PageArea>
     );
   // Where the page scrolls as a whole, what waits for a decision floats over its tile, which then goes on to the window's foot.
