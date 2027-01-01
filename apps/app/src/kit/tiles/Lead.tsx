@@ -194,7 +194,7 @@ export function LeadFoot({ children, done, behind }: LeadFootProps) {
         </View>
       ))}
       {rest.length ? (
-        <View {...settles('each')} style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, did.length ? { marginTop: 8 } : null]}>
+        <View {...settles('each')} style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 8 }, did.length ? { marginTop: 8 } : null]}>
           {children}
         </View>
       ) : null}
