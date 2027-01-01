@@ -35,13 +35,16 @@ export interface TwoLists {
   waitedOn: WaitRow[];
 }
 
+/** What a party is owed and nobody has yet: no one's commitment, so only its dates say how it stands. */
+export type OwedByNobody = Pick<Commitment, 'taskId' | 'name' | 'row' | 'due' | 'otherDue' | 'overdue'>;
+
 type Links = readonly Pick<CommitmentLinkInput, 'predecessorId' | 'successorId'>[];
 /** Where the plan has each piece land if the rest goes to plan, empty for a reader who isn't told. */
 type Ends = ReadonlyMap<string, string>;
 
 /** Lands after its date if the rest goes to plan. */
-const misses = (c: Commitment, ends: Ends) => c.inProgressSince === null && (ends.get(c.taskId) ?? '') > (c.otherDue ?? c.due);
-const standsOf = (c: Commitment, ends: Ends, today: string): WaitStands =>
+const misses = (c: Pick<Commitment, 'taskId' | 'inProgressSince' | 'due' | 'otherDue'>, ends: Ends) => c.inProgressSince === null && (ends.get(c.taskId) ?? '') > (c.otherDue ?? c.due);
+const standsOf = (c: Parameters<typeof misses>[0] & Parameters<typeof isAtRisk>[0] & Pick<Commitment, 'delivered'>, ends: Ends, today: string): WaitStands =>
   c.overdue ? 'late' : c.delivered || isAtRisk(c) || misses(c, ends) ? 'miss' : calendarDaysBetween(today, c.due) <= WAITS_SOON_DAYS ? 'soon' : 'later';
 
 /**
@@ -52,10 +55,12 @@ export const dayIsAsked = (c: Commitment, ends: Ends, today: string): boolean =>
 
 /**
  * What lands late by `ends` and isn't at risk by itself is laid to the late work it follows, by any kind of link. A piece
- * whose day was given to this person (`given`) has a row of its own all the same: that is where they read it.
+ * whose day was given to this person (`given`) has a row of its own all the same: that is where they read it. `owed`: what
+ * nobody has and this person answers for, so the party it is owed to waits for them.
  */
-export function twoListsOf(list: readonly Commitment[], links: Links, ends: Ends, personId: string, today: string, given: ReadonlySet<string> = new Set()): TwoLists {
+export function twoListsOf(list: readonly Commitment[], links: Links, ends: Ends, personId: string, today: string, given: ReadonlySet<string> = new Set(), owed: readonly OwedByNobody[] = []): TwoLists {
   const index = new Map(list.map((c) => [c.taskId, c]));
+  const named = new Map<string, OwedByNobody>([...list, ...owed].map((c) => [c.taskId, c]));
   const before = new Map<string, string[]>();
   for (const l of links) before.set(l.successorId, [...(before.get(l.successorId) ?? []), l.predecessorId]);
   const troubled = (c: Commitment) => !c.kept && !c.delivered && (isLateOrAtRisk(c) || misses(c, ends));
@@ -73,12 +78,12 @@ export function twoListsOf(list: readonly Commitment[], links: Links, ends: Ends
     return turn;
   };
 
-  const rowOf = (id: string) => index.get(id)?.row ?? 0;
+  const rowOf = (id: string) => named.get(id)?.row ?? 0;
   const byRow = (a: string, b: string) => rowOf(a) - rowOf(b);
-  const dueOf = (id: string) => index.get(id)?.due ?? '';
+  const dueOf = (id: string) => named.get(id)?.due ?? '';
   const byDay = (a: string, b: string) => dueOf(a).localeCompare(dueOf(b)) || byRow(a, b);
-  const holds = (id: string) => index.get(id)?.downstream ?? 0;
-  const nameOf = (id: string) => index.get(id)?.name ?? '';
+  const holds = (id: string) => index.get(id)?.downstream ?? behind(id).length;
+  const nameOf = (id: string) => named.get(id)?.name ?? '';
   /** What the most waits on, and of two that hold as much the one that is later. */
   const byWeight = (a: string, b: string) => holds(b) - holds(a) || dueOf(a).localeCompare(dueOf(b)) || nameOf(a).localeCompare(nameOf(b));
   const byPath = lateOrder(list);
@@ -115,7 +120,14 @@ export function twoListsOf(list: readonly Commitment[], links: Links, ends: Ends
     tells(own, lead ?? c.taskId, lead ? [c.taskId] : []);
   }
 
-  const rowsOf = (from: ReadonlyMap<string, string[]>, late: typeof byDay) =>
+  const nobodys = owed.map((c): WaitRow => {
+    const next = open.filter((o) => o.waitsFor.some((w) => w.taskId === c.taskId));
+    after.set(c.taskId, [...new Set(next.flatMap((o) => [o.taskId, ...behind(o.taskId)]))].sort(byDay));
+    const waiting = next.flatMap((o) => o.owners.map((p) => p.personId)).filter((id) => id !== personId);
+    return { taskId: c.taskId, stands: standsOf({ ...c, kept: false, reasons: [], inProgressSince: null }, ends, today), told: [], behind: [...behind(c.taskId)], waiting: [...new Set(waiting)] };
+  });
+
+  const rowsOf = (from: ReadonlyMap<string, string[]>, late: typeof byDay, more: readonly WaitRow[] = []) =>
     [...from]
       .flatMap(([taskId, told]): WaitRow[] => {
         const c = index.get(taskId);
@@ -123,6 +135,7 @@ export function twoListsOf(list: readonly Commitment[], links: Links, ends: Ends
         const waiting = [taskId, ...told.sort(byRow)].flatMap((id) => index.get(id)!.waiting).filter((id) => id !== personId);
         return [{ taskId, stands: moved.has(taskId) ? 'moved' : standsOf(c, ends, today), told, behind: [...behind(taskId)], waiting: [...new Set(waiting)] }];
       })
+      .concat(more)
       .sort(byNeed(late));
-  return { waitsFor: rowsOf(turns, byPath), waitedOn: rowsOf(own, byWeight) };
+  return { waitsFor: rowsOf(turns, byPath), waitedOn: rowsOf(own, byWeight, nobodys) };
 }

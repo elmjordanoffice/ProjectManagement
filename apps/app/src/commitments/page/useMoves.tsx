@@ -66,7 +66,8 @@ export function useMoves({ w, t, data, pieces, plan }: MovesOf): { move: (wait: 
   const say = useSayWhen(w, pieces, plan, givenTo);
 
   const move = ({ piece, stands }: Wait): Move | null => {
-    if (piece.delivered || (stands !== 'late' && stands !== 'miss')) return null;
+    // Nobody has it, so there is nobody to ask: the row opens the task, where somebody is given it.
+    if (piece.owners.length === 0 || piece.delivered || (stands !== 'late' && stands !== 'miss')) return null;
     const owner = say.wordOf(piece);
     const onSay = () => say.onSay(piece.id);
     if (piece.expected) return owner ? { words: t.change, onPress: onSay, settled: true } : null;

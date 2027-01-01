@@ -43,6 +43,9 @@ const single = (): Plan => ({
 /** Nobody waits for the reader: the pieces of theirs that others wait for are done. */
 const without = (own: readonly string[]): Plan => ({ tasks: planOf().filter((t) => !own.includes(t.id)), links: LINKS.filter((l) => !own.includes(l.from) && !own.includes(l.to)) });
 
+/** Two of what the client is owed, the design that is late and the integration to come, with nobody on them. */
+const unowned = (): Plan => ({ tasks: planOf().map((t) => (['10', '17'].includes(t.id) ? { ...t, assignees: [] } : t)), links: LINKS });
+
 const at = (of: Of = {}) => commitments(of);
 const party = (rows: typeof SALMA = SALMA) => commitments({ reader: 'salma', over: { 'commitments.party': { ...PARTY, commitments: rows } } });
 
@@ -73,6 +76,8 @@ const stories: Stories = {
   one: at({ reader: 'yousef', plan: single() }),
   sponsor: at({ reader: 'omar' }),
   noneForMe: at({ plan: without(['10', '31', '34']) }),
+  /** The client waits for the project manager where nobody has what it is owed. */
+  unowned: at({ plan: unowned() }),
   /** All of it on time: what comes next, and for whom. */
   nobody: at({ calm: true }),
   finished: at({ finished: true }),

@@ -177,7 +177,7 @@ export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { ma
     };
   });
   const byId = new Map(all.map((c) => [c.id, c]));
-  const free = tasks.filter((t) => outside.has(t.owedToPartyId ?? '') && !t.summary && !byId.has(t.id)).map((t) => unowned(t, data.today, outside.get(t.owedToPartyId!)!, waitsWith(t.id, t.delivered)));
+  const free = tasks.filter((t) => outside.has(t.owedToPartyId ?? '') && !t.summary && t.assignees.length === 0 && !byId.has(t.id)).map((t) => unowned(t, data.today, outside.get(t.owedToPartyId!)!, waitsWith(t.id, t.delivered)));
   const pick = (list: readonly { taskId: string }[]) => list.map((c) => byId.get(c.taskId)!);
   const { roots, behind } = holdingUp(data.commitments);
   const byPath = lateOrder(data.commitments);

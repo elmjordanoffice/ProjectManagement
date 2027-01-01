@@ -31,13 +31,14 @@ function dataOf(tasks: CommitmentTaskInput[], links: readonly WaitLink[]): Commi
   return {
     today: TODAY,
     myPersonId: 'layla',
+    managerPersonId: 'layla',
     commitments: buildCommitments({ today: TODAY, links: all, checkins: [], managerPersonId: 'layla', tasks: tasks.map((t) => ({ ...t, waitingOn: waitingOnOf(all.filter((l) => l.successorId === t.id), (id) => status.get(id)) })) }),
     people: PEOPLE.map(([id, name, partyKind]) => ({ id, name, partyKind, partyId: partyKind === 'internal' ? 'us' : 'qamar', partyName: '', roleTitle: null, hasAccount: true, onProject: true, told: false })),
     parties: [{ id: 'us', name: 'Sarab Systems', kind: 'internal' }, { id: 'qamar', name: 'Qamar Health Cluster', kind: 'client' }],
     told: [],
   } as unknown as CommitmentsData;
 }
-const pieces = (data: CommitmentsData, tasks: CommitmentTaskInput[]) => piecesOf(data, tasks.map((t) => ({ ...t, expected: null, due: t.finish, deadlines: [] })) as unknown as PlanTask[], { manages: true, dated: false });
+const pieces = (data: CommitmentsData, tasks: CommitmentTaskInput[]) => piecesOf(data, tasks.map((t) => ({ ...t, expected: null, due: t.finish, late: t.progress === 'late', deadlines: [] })) as unknown as PlanTask[], { manages: true, dated: false });
 function waits(who: string, tasks = PLAN, links = LINKS) {
   const data = dataOf(tasks, links);
   return waitsOf(data, pieces(data, tasks), links, who);
@@ -68,6 +69,24 @@ describe('the two lists', () => {
   it('wait for the party a milestone was delivered to, and not for whoever delivered it', () => {
     const tasks = PLAN.map((t) => (t.id === 'd' ? { ...t, deadline: '2027-03-07', deliveredOn: '2027-03-09', deliveredTo: 'client' as const } : 'abc'.includes(t.id) ? { ...t, status: 'done' as const, progress: 'done' as const, percentComplete: 100 } : t));
     expect(names(waits('tariq', tasks).waitsFor[0]!)).toEqual(['Qamar Health Cluster']);
+  });
+});
+
+describe('what the client is owed and nobody has', () => {
+  const free = (over: Partial<CommitmentTaskInput> = {}) => PLAN.map((t) => (t.id === 'd' ? { ...t, assignees: [], progress: 'late' as const, ...over } : t));
+
+  it('has the client wait for the project manager, as it does where the manager has it', () => {
+    const [had] = waits('layla').waitedOn;
+    const { waitedOn } = waits('layla', free());
+    expect(waitedOn.map((r) => [r.piece.name, r.stands, names(r)])).toEqual([['Design accepted', 'late', ['Tariq', 'Qamar Health Cluster']]]);
+    expect([names(waitedOn[0]!), waitedOn[0]!.behind]).toEqual([names(had!), had!.behind]);
+    expect(dayOf(waitWords('en', TODAY), waitedOn[0]!)).toEqual(dayOf(waitWords('en', TODAY), had!));
+  });
+
+  it('is in nobody else’s lists, and in nobody’s once it is done or delivered', () => {
+    const named = (who: string, tasks: CommitmentTaskInput[]) => Object.values(waits(who, tasks)).flat().map((r: Wait) => r.id);
+    for (const [who] of PEOPLE.slice(1)) expect([who, named(who, free()).includes('d')]).toEqual([who, false]);
+    for (const over of [{ status: 'done', progress: 'done' }, { deadline: '2027-03-07', deliveredOn: '2027-03-09', deliveredTo: 'client', delivered: { on: '2027-03-09', daysAfter: 2, to: 'client' } }] as Partial<CommitmentTaskInput>[]) expect(named('layla', free(over))).not.toContain('d');
   });
 });
 
