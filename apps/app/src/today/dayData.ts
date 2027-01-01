@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addCalendarDays, type AcceptedMilestone, type Confidence, type DecisionOutcome, type Matter, type OpenQuestion } from '@almodeer/domain';
 import type { AppRouterInputs } from '@almodeer/server/router';
 import { useCommitments } from '../commitments/data';
 import { useAsksBack } from '../commitments/page/useAsks';
 import { vibrate } from '../kit/vibrate';
+import { ownVersions } from '../lib/ownVersions';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useMatters } from '../matters/data';
 import { useRefreshLiving } from '../living/data';
@@ -62,6 +63,7 @@ export function useDayActs(projectId: string, today: string) {
   const asksBack = useAsksBack();
   const rereadDecisions = useRefreshMoney();
   const rereadLiving = useRefreshLiving();
+  const [own] = useState(ownVersions);
   const change = <I, O>(kind: string, run: (input: I) => Promise<O>, reread: () => unknown = () => undefined) => ({
     // A change with a name of its own is heard on its way back, and what needs the person is read again then, once (lib/query.ts).
     mutationKey: [['today', kind]],
@@ -165,11 +167,8 @@ export function useDayActs(projectId: string, today: string) {
       return () => takeBack.mutateAsync({ checkinId });
     },
     /** Marks an accepted milestone met in the Schedule, as often as it is done again, and gives the way back each time. */
-    markMet: ({ taskId, recorded, ...milestone }: AcceptedMilestone) => {
-      let { version } = milestone;
-      const set = async (to: { status: 'done' } | AcceptedMilestone['recorded']) => {
-        ({ version } = await progress.mutateAsync({ taskId, version, ...to }));
-      };
+    markMet: ({ taskId, recorded, version }: AcceptedMilestone) => {
+      const set = async (to: { status: 'done' } | AcceptedMilestone['recorded']) => own.keep(taskId, await progress.mutateAsync({ taskId, version: own.of(taskId, version), ...to }));
       return async () => {
         await set({ status: 'done' });
         vibrate('met');
@@ -182,11 +181,8 @@ export function useDayActs(projectId: string, today: string) {
       return () => offer.mutateAsync(true);
     },
     /** Says that an entry is over, as often as it is done again, and gives the way back each time. */
-    endEntry: ({ id, version: seen, status }: Entry, over: string) => {
-      let version = seen;
-      const set = async (to: string) => {
-        ({ version } = await entryStands.mutateAsync({ entryId: id, version, status: to, reviewed: false, reviewOn: null }));
-      };
+    endEntry: ({ id, version, status }: Entry, over: string) => {
+      const set = async (to: string) => own.keep(id, await entryStands.mutateAsync({ entryId: id, version: own.of(id, version), status: to, reviewed: false, reviewOn: null }));
       return async () => {
         await set(over);
         return () => set(status);
@@ -194,26 +190,21 @@ export function useDayActs(projectId: string, today: string) {
     },
     /** Says that a risk was looked at today, and when it is next. A review is kept with its day, so there is no way back from here. */
     reviewEntry: async ({ id, version }: Entry, next: string) => {
-      await entryStands.mutateAsync({ entryId: id, version, status: null, reviewed: true, reviewOn: next });
+      own.keep(id, await entryStands.mutateAsync({ entryId: id, version: own.of(id, version), status: null, reviewed: true, reviewOn: next }));
       return null;
     },
     /** Gives an issue or a dependency another day, as often as it is done again, and gives the way back each time. */
-    moveEntry: ({ id, version: seen, kind, dueOn }: Entry, day: string) => {
-      let version = seen;
-      const set = async (on: string | null) => {
-        ({ version } = await entryDay.mutateAsync({ entryId: id, version, ...(kind === 'dependency' ? { fields: { neededBy: on } } : { entry: { reviewOn: on } }) }));
-      };
+    moveEntry: ({ id, version, kind, dueOn }: Entry, day: string) => {
+      const set = async (on: string | null) =>
+        own.keep(id, await entryDay.mutateAsync({ entryId: id, version: own.of(id, version), ...(kind === 'dependency' ? { fields: { neededBy: on } } : { entry: { reviewOn: on } }) }));
       return async () => {
         await set(day);
         return () => set(dueOn);
       };
     },
     /** Gives a request another day to be answered by, as often as it is done again, and gives the way back each time. One that had no day keeps the one it was given. */
-    moveRequest: ({ id, version: seen, assessBy: was }: Pick<ChangeItem, 'id' | 'version' | 'assessBy'>, day: string) => {
-      let version = seen;
-      const set = async (on: string) => {
-        ({ version } = await answerBy.mutateAsync({ id, version, assessBy: on }));
-      };
+    moveRequest: ({ id, version, assessBy: was }: Pick<ChangeItem, 'id' | 'version' | 'assessBy'>, day: string) => {
+      const set = async (on: string) => own.keep(id, await answerBy.mutateAsync({ id, version: own.of(id, version), assessBy: on }));
       return async () => {
         await set(day);
         return was ? () => set(was) : null;

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { answerTo, confirmDates, DEMO, DESIGN_ACCEPTED, drawn, expectAccessible, expectPage, heading, mainNav, needing, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate, planTasks, recordDelivery, setUpContract } from './helpers';
+import { answerTo, confirmDates, DEMO, DESIGN_ACCEPTED, drawn, expectAccessible, expectPage, heading, holdReads, mainNav, needing, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate, planTasks, recordDelivery, setUpContract } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
 import { onProject } from './new-projects';
 import { settledHere, worded } from './report-delivery';
@@ -404,6 +404,15 @@ test('T1: an accepted milestone nobody marked met is asked for on Today, is mark
   expect(await inPlan()).toMatchObject({ recorded: { status: 'not_started', percent: 0 } });
   await asked.getByRole('button', { name: 'Mark it met', exact: true }).click();
   await expect(main.getByText(`Marked met: ${DESIGN_ACCEPTED}`, { exact: true })).toBeVisible();
+  await expect(things(needs - 1)).toBeVisible();
+  // Taken back and marked again before the page has read either, it is kept all the same: the last change to it was her own.
+  const arrive = await holdReads(page);
+  await main.getByRole('button', { name: 'Undo', exact: true }).click();
+  await asked.getByRole('button', { name: 'Mark it met', exact: true }).click();
+  await expect(main.getByText(`Marked met: ${DESIGN_ACCEPTED}`, { exact: true })).toBeVisible();
+  arrive();
+  await expect(things(needs - 1)).toBeVisible();
+  expect(await inPlan()).toMatchObject({ status: 'done', recorded: null });
   await page.context().close();
 });
 
