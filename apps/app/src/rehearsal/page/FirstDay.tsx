@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { headlines, type RehearsalPageWords } from '@almodeer/i18n';
 import { Stone } from '../../drawings';
-import { Act, Acts, Band, Brief, Col, Cols, Go, LargeThing, NotSaved, Row, Rows, useLook, Words } from '../../kit';
+import { Act, Acts, Band, Brief, Go, Heading, LargeThing, NotSaved, Row, Rows, useLook } from '../../kit';
 import { useEntries } from '../../registers/data';
 import type { RoomPage } from './usePage';
 
@@ -52,20 +52,12 @@ export function FirstDay({ page, w, starting, error, onStart, onChosen }: { page
       }
     >
       <Band>
-        <Words as="title" heading={2}>
-          {w.reads.title}
-        </Words>
-        <View style={{ marginTop: 8 }}>
-          <Cols>
-            <Col of={7}>
-              <Rows label={w.reads.title}>
-                <Row mark={<Stone state={contract === 'ready' ? 'done' : 'open'} />} name={w.reads.contract} plain end={w.reads[contract]} />
-                <Row mark={<Stone state={schedule ? 'done' : 'open'} />} name={w.reads.schedule} plain end={schedule ? w.reads.ready : w.reads.none} />
-                <Row mark={<Stone state={n ? 'done' : 'open'} />} name={w.reads.registers} plain end={n === undefined ? undefined : w.entries(n)} />
-              </Rows>
-            </Col>
-          </Cols>
-        </View>
+        <Heading>{w.reads.title}</Heading>
+        <Rows label={w.reads.title}>
+          <Row mark={<Stone state={contract === 'ready' ? 'done' : 'open'} />} name={w.reads.contract} plain end={w.reads[contract]} />
+          <Row mark={<Stone state={schedule ? 'done' : 'open'} />} name={w.reads.schedule} plain end={schedule ? w.reads.ready : w.reads.none} />
+          <Row mark={<Stone state={n ? 'done' : 'open'} />} name={w.reads.registers} plain end={n === undefined ? undefined : w.entries(n)} />
+        </Rows>
       </Band>
     </Brief>
   );

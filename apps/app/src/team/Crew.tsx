@@ -3,7 +3,7 @@ import { Linking, View } from 'react-native';
 import { managesOrganisation } from '@almodeer/domain';
 import type { TeamPageWords } from '@almodeer/i18n';
 import { Face } from '../drawings';
-import { Act, AtEnd, Band, Facts, Lines, NotLoaded, Row, Rows, useLook, usePage, Words } from '../kit';
+import { Act, AtEnd, Band, Facts, Heading, Lines, NotLoaded, Row, Rows, useLook, usePage, Words } from '../kit';
 import { ORG_PAGE_HREF } from '../organisation/pages';
 import { rolesOf } from '../people/roleLine';
 import { useSession } from '../state/session';
@@ -121,7 +121,7 @@ export function Crew(props: CrewProps) {
 function PartyName({ party, side, beside }: { party: Party; side: string; beside: boolean }) {
   return (
     <View style={beside ? { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 24 } : { gap: 2 }}>
-      <Words as="title" heading={2} landing record style={beside ? { flexShrink: 1 } : undefined}>
+      <Words as="name" heading={2} landing record style={beside ? { flexShrink: 1 } : undefined}>
         {party.name}
       </Words>
       <Words as="note" tone="mute">
@@ -268,10 +268,8 @@ const WeeksGone = ({ of, w }: { of: NonNullable<TeamMissed['weeks']>; w: TeamPag
 function Unnamed({ of, missing, w, acts }: Pick<CrewProps, 'w' | 'acts'> & { of: readonly Invitation[]; missing: TeamMissed['invitations'] }) {
   const { m } = useLook();
   return (
-    <View style={{ maxWidth: 820 }}>
-      <Words as="title" heading={2} landing>
-        {w.waiting}
-      </Words>
+    <View>
+      <Heading>{w.waiting}</Heading>
       {missing ? <NotLoaded error={missing.error} onRetry={missing.retry} /> : null}
       <View style={{ marginTop: 8 }}>
         <Rows label={w.waiting}>

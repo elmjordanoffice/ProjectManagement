@@ -225,9 +225,8 @@ export interface TileSpace {
   /** A tile's corner, and that of a card in it. */
   radius: number;
   card: number;
-  /** Inside a tile, and inside the lead one. */
+  /** Inside a tile, whichever it is, so that words start at one place down a page and from page to page. */
   pad: number;
-  leadPad: number;
   /** Between tiles. */
   gap: number;
   /** From the bars and the window's edge to the tiles. */
@@ -235,8 +234,8 @@ export interface TileSpace {
 }
 
 export const tileSpace: Record<'wide' | 'phone', TileSpace> = {
-  wide: { radius: 28, card: 22, pad: 24, leadPad: 28, gap: 14, edge: 28 },
-  phone: { radius: 26, card: 22, pad: 20, leadPad: 20, gap: 10, edge: 12 },
+  wide: { radius: 28, card: 22, pad: 24, gap: 14, edge: 28 },
+  phone: { radius: 26, card: 22, pad: 20, gap: 10, edge: 12 },
 };
 
 export const spaceOf = (layout: LayoutClass): TileSpace => tileSpace[layout === 'phone' ? 'phone' : 'wide'];
@@ -276,6 +275,9 @@ export const actionArrow = { ground: 'rgba(27,13,5,0.92)', mark: '#FFFFFF' } as 
 
 /** The widest a page of tiles gets: the whole of a window of 1920. Past it the tiles would stand so far apart that their order is lost. */
 export const TILES_MOST = 1600;
+
+/** The widest a line of words is read with ease, at the letters' own size. In a wider tile a row goes to the tile's edge and its words end here. */
+export const LINE_MOST = 720;
 
 /** What a window with room for it leaves before and after what fills it, besides the room of its bars; and from how much room it has any. */
 const ASIDE = { most: 8, from: 1120 } as const;

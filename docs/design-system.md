@@ -865,7 +865,7 @@ The second line of a tile is #5D5D66 on every tone, 5.0:1 or more.
 
 ### 15.4 The grid
 
-A page is as wide as its window allows, to 1600, which fills a window of 1920. It starts where the pages start that fill their window, so that going from Plan to the Schedule moves nothing. Tiles and drawings take that room and lines of words don't: a sentence is at most about 75 letters long, and a row's hairline leads the eye from its name to its end. A paper, a text and a tool that fills its window keep their own widths. A paper starts at the edge its page's name starts at, and stands in the middle of its row, with its outline and its notes, once 200 or more would be left empty beside them. Its tiles stand by the width they really get, not by the window's: twelve columns from 900, six from 560, a phone's two below. The reader's text size counts as width taken away, so at 200% a desktop's page stands as a tablet's does.
+A page is as wide as its window allows, to 1600, which fills a window of 1920. It starts where the pages start that fill their window, so that going from Plan to the Schedule moves nothing. Tiles and drawings take that room and lines of words don't: a sentence ends at 720. A row goes to its tile's edge, where its figure, its face or its caret stands, and its hairline leads the eye there. A paper, a text and a tool that fills its window keep their own widths. A paper starts at the edge its page's name starts at, and stands in the middle of its row, with its outline and its notes, once 200 or more would be left empty beside them. Its tiles stand by the width they really get, not by the window's: twelve columns from 900, six from 560, a phone's two below. The reader's text size counts as width taken away, so at 200% a desktop's page stands as a tablet's does.
 
 | Size | Of twelve | Of six | On a phone |
 |---|---|---|---|
@@ -875,7 +875,7 @@ A page is as wide as its window allows, to 1600, which fills a window of 1920. I
 | `small` | 3 | 3 | two to a row, one once letters are 1.3 times their size |
 | `full` | 12 | 6 | a row |
 
-They stand in the order they are read, and a row that isn't full is filled by the tiles in it, so there is never a hole. Tiles in a row share a height. A tile is 28 round, 24 inside (the lead one 28) and 14 from the next; on a phone 26, 20 and 10. A card inside one is 22 round.
+They stand in the order they are read, and a row that isn't full is filled by the tiles in it, so there is never a hole. Tiles in a row share a height. A tile is 28 round, 24 inside, whichever it is, and 14 from the next; on a phone 26, 20 and 10. A card inside one is 22 round.
 
 ### 15.5 Letters and numerals
 

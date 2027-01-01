@@ -111,7 +111,7 @@ export function Tile(props: TileProps) {
   return <Raised {...props} />;
 }
 
-/** A tile, or a page's part as a tile (`band`): with the lead tile's room at its edges, and more between the parts of its column. */
+/** A tile, or a page's part as a tile (`band`): with more between the parts of its column. */
 export function Raised({ tone = 'plain', size = 'half', fits = false, ...rest }: TileProps & { band?: boolean }) {
   const { scale } = useLook();
   const { space } = useTiled();
@@ -135,7 +135,7 @@ function Inside({ name, record, under, who, open, tone = 'plain', band = false, 
   const { appearance, layout, plain, rtl, scale } = useLook();
   const { space, line } = useTiled();
   const lead = tone === 'lead';
-  const pad = lead || band ? space.leadPad : space.pad;
+  const { pad } = space;
   const between = band ? bandBetween[layout] : pad;
   const room = useMemo(() => ({ width: Math.floor(width - pad * 2), columns, pad }), [width, pad, columns]);
   // With larger text a narrow tile's name has no room for a long word beside the face and the arrow: they stand over it.

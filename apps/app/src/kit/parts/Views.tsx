@@ -11,7 +11,7 @@ export function Views<Id extends string>({ label, of, shown, onShow, at = 'brief
   const row = of.length > 1 ? <Filter label={label ?? m.nav.views} kinds={of} chosen={shown} onChoose={onShow} /> : null;
   if (at === 'line' || !(row || end)) return row;
   // The words begin inside their own targets, 8 under the line over them.
-  const placed = at === 'tiles' ? { marginTop: 8 - under, paddingHorizontal: sides, paddingBottom: under - 4 } : { marginTop: 8 };
+  const placed = at === 'tiles' ? { marginTop: 8 - under, paddingHorizontal: sides, paddingBottom: under - 4 } : { marginTop: 8, marginBottom: -4 };
   if (!end) return <View style={placed}>{row}</View>;
   return (
     <View style={[placed, { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 24, rowGap: 12 }]}>

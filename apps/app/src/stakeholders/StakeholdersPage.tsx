@@ -295,7 +295,7 @@ function Drafts({ read, w, acts, open, onAside }: { read: StakesRead; w: Stakeho
   };
   const everything = () => all.mutate({ people, messages }, { onSuccess: () => tell(w.allConfirmedOf(n)) });
   return (
-    <View style={{ maxWidth: 820 }}>
+    <View>
       <Heading
         end={
           n > 1 ? (

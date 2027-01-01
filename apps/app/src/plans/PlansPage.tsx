@@ -4,7 +4,7 @@
  * the client. A brief. The team and the sponsor find what was approved.
  */
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import { isRegisterPlan, PLAN_REGISTER } from '@almodeer/domain';
 import { headlines, interpolate, kickoffHeld, kickoffPageWords, kickoffStands, personName, planLacks, planPageWords, planStands, plansPageWords, pluralise } from '@almodeer/i18n';
 import { Act, Acts, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Row, Rows, useInFrame, useLook, usePage, useTell, Words, type Headline } from '../kit';
@@ -349,7 +349,6 @@ const begun = ({ draft, run }: Draft) => !!draft || !!run;
 /** The outline of the slides and the first email: how far each is, and whether the email has gone. After the kick-off, the day it was held and what was written for it. */
 function ForKickoff({ of, today, rows }: { of: Kickoff; today: string; rows: boolean }) {
   const { c, locale } = useLook();
-  const { width } = usePage();
   const w = plansPageWords(locale).kickoff;
   const at = { locale, today };
   const held = kickoffHeld(at, of.started);
@@ -358,7 +357,7 @@ function ForKickoff({ of, today, rows }: { of: Kickoff; today: string; rows: boo
   const off = !of.ai.available;
   const note = held ? `${held}.` : off ? kickoffPageWords(locale).off : of.charterApproved ? null : w.charter;
   const drafts = held ? of.drafts.filter(begun) : of.drafts;
-  const across = rows ? '100%' : Math.min(400, Math.floor((width - 32) / 2));
+  const across: ViewStyle = rows ? { width: '100%' } : { flex: 1, minWidth: 0 };
   return (
     <View role="region" aria-label={title}>
       <Heading>{title}</Heading>
@@ -371,7 +370,7 @@ function ForKickoff({ of, today, rows }: { of: Kickoff; today: string; rows: boo
         {drafts.map((d, i) => {
           const cover = kickoffCover(d);
           return (
-            <View key={d.kind} role="listitem" style={{ width: across, borderTopWidth: rows && !i ? 0 : 1, borderTopColor: c.hair }}>
+            <View key={d.kind} role="listitem" style={{ ...across, borderTopWidth: rows && !i ? 0 : 1, borderTopColor: c.hair }}>
               <FiledRow
                 cover={(on) => (cover ? <Cover of={cover} width={56} /> : <NoCover width={56} strong={on} />)}
                 name={d.kind === 'kickoff_outline' ? w.outline : w.email}
@@ -382,7 +381,7 @@ function ForKickoff({ of, today, rows }: { of: Kickoff; today: string; rows: boo
           );
         })}
         {drafts.length ? null : (
-          <View role="listitem" style={{ width: across, borderTopWidth: rows ? 0 : 1, borderTopColor: c.hair }}>
+          <View role="listitem" style={{ ...across, borderTopWidth: rows ? 0 : 1, borderTopColor: c.hair }}>
             <FiledRow cover={(on) => <NoCover width={56} strong={on} />} name={w.record.both} notes={[w.record.none]} to={{ href: `${PAGE_HREF.plans}/kickoff` }} />
           </View>
         )}
@@ -393,10 +392,10 @@ function ForKickoff({ of, today, rows }: { of: Kickoff; today: string; rows: boo
 
 /** A member of the team reads two of the plans as their registers, where their own entries are. */
 function InRegisters() {
-  const { locale, m, layout } = useLook();
+  const { locale, m } = useLook();
   const w = plansPageWords(locale).registers;
   return (
-    <View role="region" aria-label={w.title} style={{ maxWidth: layout === 'phone' ? undefined : 560 }}>
+    <View role="region" aria-label={w.title}>
       <Heading>{w.title}</Heading>
       <Words as="note" tone="mute" style={{ marginTop: 4, marginBottom: 8 }}>
         {w.note}

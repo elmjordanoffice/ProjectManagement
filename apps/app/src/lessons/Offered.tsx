@@ -37,7 +37,7 @@ export function Offered({ views }: { views: Parameters<typeof Framed>[0]['views'
   const list = (title: string, of: Offer[], headed = true, foot?: ReactNode) =>
     of.length ? (
       <View key={title}>
-        {headed ? <Heading size="title">{title}</Heading> : null}
+        {headed ? <Heading>{title}</Heading> : null}
         <Rows label={title}>
           {of.map((o) => (
             <Row
@@ -66,7 +66,7 @@ export function Offered({ views }: { views: Parameters<typeof Framed>[0]['views'
       bands={
         <Band>
           {all.length ? null : <Nothing words={w.offered.none} />}
-          <View style={{ gap: 40, maxWidth: 820 }}>
+          <View style={{ gap: 40 }}>
             {list(
               w.offered.waits,
               waits,

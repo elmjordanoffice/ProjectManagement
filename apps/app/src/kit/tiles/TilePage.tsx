@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { estimateTextWidth } from '@almodeer/charts/geometry';
-import { corner, FIGURE_GROWS, growthOf, styleOf, TILES_MOST, WIDE } from '@almodeer/tokens';
+import { corner, FIGURE_GROWS, growthOf, LINE_MOST, styleOf, TILES_MOST, WIDE } from '@almodeer/tokens';
 import { formatDate, formatNumber, tileWords } from '@almodeer/i18n';
 import { DeputyStone } from '../../ui/DeputyStone';
 import { domProps } from '../../ui/web';
@@ -69,8 +69,6 @@ export function AsTiles({ above, children }: { above?: ReactNode; children: Reac
 /** In a window this narrow for its text, a title that grew as far as it may has no room for a word like "commitments". */
 const NARROW = 170;
 
-/** The widest a line of words is read with ease. */
-const LINE = 720;
 /** Words somebody wrote that are more than this take more than about four lines of a title, and have the next size. */
 const MOST = { phone: 90, other: 190 };
 
@@ -121,7 +119,7 @@ export function HeadRow({ on, title, record = false, stands, line, awaits = fals
           {title}
         </Words>
         {stands || line ? (
-          <Words tone="mute" balance style={{ marginTop: 3, maxWidth: LINE * scale }}>
+          <Words tone="mute" balance style={{ marginTop: 3, maxWidth: LINE_MOST * scale }}>
             {stands ? (
               <Words tone="ink" weight="500">
                 {stands}

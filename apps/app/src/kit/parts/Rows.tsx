@@ -1,7 +1,7 @@
 import { Children, Fragment, isValidElement, useContext, useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { columnDate, formatNumber, opening, ownDay, partsWords, rowPeople, slipSoBy } from '@almodeer/i18n';
-import { marks } from '@almodeer/tokens';
+import { LINE_MOST, marks } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
 import { CaretDownIcon, CaretRightIcon, CaretUpIcon, LockSimpleIcon } from '../../ui/icons';
@@ -124,8 +124,9 @@ function Name({ name, whole = false, weight, open, label, here, landing }: { nam
   const link = usePlace<TargetNode>(open ? landing : undefined);
   const alone = usePlace<TextNode>(open ? undefined : landing);
   const inPanel = useContext(InPanel);
+  const { scale } = useLook();
   const words = (under: boolean) => (
-    <Words ref={alone} landing={!open && !!landing} record={typeof name === 'string' && (whole ? 'whole' : true)} balance tight={inPanel ? 'panel' : true} weight={weight} style={under ? { textDecorationLine: 'underline' } : undefined}>
+    <Words ref={alone} landing={!open && !!landing} record={typeof name === 'string' && (whole ? 'whole' : true)} balance tight={inPanel ? 'panel' : true} weight={weight} style={{ maxWidth: LINE_MOST * scale, textDecorationLine: under ? 'underline' : undefined }}>
       {name}
     </Words>
   );
@@ -144,14 +145,15 @@ function Name({ name, whole = false, weight, open, label, here, landing }: { nam
 
 /** What is said under a name. `Facts` and `Lines` set their own words. */
 export function Under({ note }: { note: ReactNode }) {
+  const maxWidth = LINE_MOST * useLook().scale;
   if (note === null || note === undefined || note === false || note === '') return null;
   // What somebody wrote is a line in its own language, not a run inside the reader's.
-  if (isValidElement<WordsProps>(note) && note.type === Words && note.props.record) return <Words as="note" tone="mute" balance={false} {...note.props} />;
+  if (isValidElement<WordsProps>(note) && note.type === Words && note.props.record) return <Words as="note" tone="mute" balance={false} {...note.props} style={[{ maxWidth }, note.props.style]} />;
   return typeof note === 'object' && 'type' in note && (note.type === Facts || note.type === FactOf || note.type === Lines) ? (
     note
   ) : (
     // No line of it is left with one short word.
-    <Words as="note" tone="mute" style={web({ textWrap: 'pretty' })}>
+    <Words as="note" tone="mute" style={[{ maxWidth }, web({ textWrap: 'pretty' })]}>
       {note}
     </Words>
   );
