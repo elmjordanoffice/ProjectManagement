@@ -12,7 +12,7 @@ import { sendForm } from '../lib/send';
 export const MAX_ATTACHMENT_MB = 20;
 export const MAX_COMMENT_FILES = 10;
 
-export type AttachResult = { ok: true; id: string; fileName: string; fileSize: number } | { ok: false; error: 'tooLarge' | 'failed' };
+export type AttachResult = { ok: true; id: string; fileName: string; fileSize: number } | { ok: false; error: 'tooLarge' | 'failed'; refused?: unknown };
 
 export async function uploadAttachment(taskId: string, picked: PickedFile): Promise<AttachResult> {
   if (picked.size !== null && picked.size > MAX_ATTACHMENT_MB * 1024 * 1024) return { ok: false, error: 'tooLarge' };
@@ -21,9 +21,9 @@ export async function uploadAttachment(taskId: string, picked: PickedFile): Prom
   // React Native's FormData reads a file part from a URI.
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   try {
-    const { ok, body } = await sendForm<{ id: string; fileName: string; fileSize: number }>(`/api/tasks/${taskId}/attachments`, form);
+    const { ok, body, refused } = await sendForm<{ id: string; fileName: string; fileSize: number }>(`/api/tasks/${taskId}/attachments`, form);
     if (ok && body.id) return { ok: true, id: body.id, fileName: body.fileName ?? picked.name, fileSize: body.fileSize ?? picked.size ?? 0 };
-    return { ok: false, error: body.error === 'too_large' ? 'tooLarge' : 'failed' };
+    return { ok: false, error: body.error === 'too_large' ? 'tooLarge' : 'failed', refused };
   } catch {
     return { ok: false, error: 'failed' };
   }

@@ -193,7 +193,7 @@ function Keep({ onClose, suggested, request, draft, actionId }: { onClose: () =>
               {s.button}
             </Go>
           </Acts>
-          {save.error ? <NotSaved error={save.error} why={s.notSaved} /> : null}
+          {save.error ? <NotSaved error={save.error} /> : null}
         </>
       }
     >

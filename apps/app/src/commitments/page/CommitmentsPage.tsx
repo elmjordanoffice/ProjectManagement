@@ -7,6 +7,7 @@ import { Awaited, Loading, Nothing, NotLoaded, Tile, TilePage, useInFrame, useLo
 import { openFileLink } from '../../lib/files';
 import { useLooked } from '../../lib/looked';
 import { asksForFile } from '../../lib/query';
+import { whyNotTaken } from '../../lib/readErrorText';
 import { useTRPC } from '../../lib/trpc';
 import { usePersonSheet } from '../../people/PersonSheet';
 import { usePlan, useSeesPlan, type PlanSnapshot } from '../../plan/data';
@@ -62,7 +63,8 @@ function useExport() {
   const { project } = useSession();
   const tell = useTell();
   const [slow, setSlow] = useState(false);
-  const link = useMutation(trpc.transfer.commitmentsExportLink.mutationOptions({ meta: asksForFile, onSuccess: ({ url }) => openFileLink(url), onError: () => tell(m.transfer.failed) }));
+  const notMade = (error: unknown) => whyNotTaken(m, m.transfer, 'failed', error);
+  const link = useMutation(trpc.transfer.commitmentsExportLink.mutationOptions({ meta: asksForFile, onSuccess: ({ url }) => openFileLink(url), onError: (error) => tell(notMade(error)) }));
   const { isPending } = link;
   const preparing = m.transfer.preparing;
   useEffect(() => {
@@ -80,7 +82,7 @@ function useExport() {
     exporting: isPending,
     /** It has taken long enough to say so. */
     slow,
-    failed: link.isError ? m.transfer.failed : null,
+    failed: link.isError ? notMade(link.error) : null,
     onExport: () => {
       if (project && !isPending) link.mutate({ projectId: project.id, language: locale });
     },

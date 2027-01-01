@@ -189,7 +189,8 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
   /* ---- what the server is asked for, one thing at a time ---- */
 
   const [busy, setBusy] = useState<'keep' | 'move' | 'undo' | 'request' | 'delete' | null>(null);
-  const asks = async <T,>(what: NonNullable<typeof busy>, of: Option | null, run: () => Promise<T>): Promise<T | null> => {
+  /** `of`: whose bar says why it was refused. Whoever says so themselves hears it in `refused`. */
+  const asks = async <T,>(what: NonNullable<typeof busy>, of: Option | null, run: () => Promise<T>, refused?: (why: unknown) => void): Promise<T | null> => {
     if (busy) return null;
     setBusy(what);
     if (of) setProblem(null);
@@ -197,6 +198,7 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
       return await run();
     } catch (error) {
       if (of) setProblem({ key: of.key, words: whatIfErrorText(m, w, error) });
+      refused?.(error);
       await refresh();
       return null;
     } finally {
@@ -262,13 +264,13 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
       await refresh();
       tell(w.bar.undone);
     });
-  const rename = (of: Option, name: string) => {
+  const rename = (of: Option, name: string, refused: (why: unknown) => void) => {
     if (of.draft) {
       keepTries(projectId, (was) => withDraft(was, { ...of.draft!, name }));
       return Promise.resolve(true);
     }
     // The name alone: what was changed since and isn't kept stays that way.
-    return asks('keep', null, () => write({ ...of, changes: of.kept!.changes }, name)).then((saved) => {
+    return asks('keep', null, () => write({ ...of, changes: of.kept!.changes }, name), refused).then((saved) => {
       if (saved) keepTries(projectId, (was) => withSent(was, of, of.kept!.changes, saved));
       return !!saved;
     });

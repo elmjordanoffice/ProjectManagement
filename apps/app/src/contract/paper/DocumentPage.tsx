@@ -15,7 +15,8 @@ import { Clause, type ClauseNote, FindField, type Hit, OnFoot, Outline, OutlineC
 import { usePlace } from '../../kit/parts/landing';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
-import { useTRPC } from '../../lib/trpc';
+import { whyNotTaken } from '../../lib/readErrorText';
+import { refused, useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
 import { useDocuments } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/nav';
@@ -172,9 +173,9 @@ function useOriginal(document: PaperDocument) {
   const { locale } = useLook();
   const trpc = useTRPC();
   const w = contractPaperWords(locale).menu;
-  const [lost, setLost] = useState(false);
+  const [lost, setLost] = useState<unknown>(null);
   // The link can still be refused, and on the web that is known only once the file is fetched.
-  const ask = useMutation(trpc.projects.fileLink.mutationOptions({ meta: asksForFile, onMutate: () => setLost(false), onSuccess: (link) => openFileLink(link.path).catch(() => setLost(true)), onError: () => setLost(true) }));
+  const ask = useMutation(trpc.projects.fileLink.mutationOptions({ meta: asksForFile, onMutate: () => setLost(null), onSuccess: (link) => openFileLink(link.path).catch(setLost), onError: setLost }));
   const open = () => ask.mutate({ documentId: document.id });
   return { lost, open, ways: document.hasFile ? [{ words: document.word ? w.word : w.pdf, onPress: open }] : [] };
 }
@@ -379,11 +380,13 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
         {original.lost ? (
           <View role="alert" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16 }}>
             <Words as="note" weight="600">
-              {m.documents.downloadFailed}
+              {whyNotTaken(m, { failed: m.documents.downloadFailed }, 'failed', original.lost)}
             </Words>
-            <Act small onPress={original.open}>
-              {m.common.retry}
-            </Act>
+            {refused(original.lost) ? null : (
+              <Act small onPress={original.open}>
+                {m.common.retry}
+              </Act>
+            )}
           </View>
         ) : null}
         {notes.map((n) => (

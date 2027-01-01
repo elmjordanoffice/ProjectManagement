@@ -17,7 +17,7 @@ export const MAX_IMPORT_TASKS = 2000;
 
 export type ReadError = 'unsupported' | 'unreadable' | 'noTasks' | 'noTaskColumn' | 'tooMany' | 'tooLarge' | 'failed';
 
-export type ReadResult = { ok: true; fileName: string; plan: ImportPlan } | { ok: false; error: ReadError };
+export type ReadResult = { ok: true; fileName: string; plan: ImportPlan } | { ok: false; error: ReadError; refused?: unknown };
 
 const KNOWN: ReadError[] = ['unsupported', 'unreadable', 'noTasks', 'noTaskColumn', 'tooMany'];
 
@@ -29,10 +29,10 @@ export async function readPlanFile(projectId: string, picked: PickedFile): Promi
   // React Native's FormData reads a file part from a URI.
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   try {
-    const { ok, body } = await sendForm<{ fileName: string; plan: ImportPlan }>(`/api/projects/${projectId}/plan/import`, form);
+    const { ok, body, refused } = await sendForm<{ fileName: string; plan: ImportPlan }>(`/api/projects/${projectId}/plan/import`, form);
     if (ok && body.plan) return { ok: true, fileName: body.fileName || picked.name, plan: body.plan };
     if (body.error === 'too_large') return { ok: false, error: 'tooLarge' };
-    return { ok: false, error: KNOWN.find((k) => k === body.error) ?? 'failed' };
+    return { ok: false, error: KNOWN.find((k) => k === body.error) ?? 'failed', refused };
   } catch {
     return { ok: false, error: 'failed' };
   }
