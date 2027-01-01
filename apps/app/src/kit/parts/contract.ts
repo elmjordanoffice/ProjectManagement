@@ -502,6 +502,8 @@ export interface RowProps {
   plain?: boolean;
   /** What is said about it under its name: one thing, `Facts` beside each other, or `Lines` one under the other. */
   note?: ReactNode;
+  /** What is at its end is one short thing, a day, so the note runs on under it. */
+  runs?: boolean;
   /** What can be done about it without opening it, under its words: `Act`s. */
   acts?: ReactNode;
   end?: ReactNode;
@@ -514,7 +516,7 @@ export interface RowProps {
 }
 
 /** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. On a phone, a name that is never cut has the whole line under its date. */
-export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'> {
+export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain' | 'runs'> {
   /** Null where it should have a date and has none, which the column says. */
   when: Due | null;
   /** The project's day: a date in another year says its year. */

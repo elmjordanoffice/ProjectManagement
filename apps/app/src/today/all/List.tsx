@@ -202,6 +202,7 @@ function MatterRow(of: MatterOf) {
       landing={did ? undefined : landing}
       name={said.record ? said.name : <Words weight="600">{said.name}</Words>}
       note={<FactOf fact={fact && <Words as="note" tone="mute" record={fact.record ? 1 : undefined} balance={false}>{fact.words}</Words>} name={project.name} />}
+      runs
       acts={
         did || error ? (
           <>
