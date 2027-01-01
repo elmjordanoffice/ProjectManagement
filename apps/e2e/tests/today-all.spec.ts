@@ -100,7 +100,7 @@ test('T1: Layla lands on All my projects on a fresh browser and reads what needs
   await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   await expect(rows.first()).toContainText('Qamar patient portal');
   await expect(rows.first().getByRole('button', { name: 'Write the solution design document Yousef Karim 24 days late', exact: true })).toBeVisible();
-  await expect(rows.first().getByRole('button', { name: 'UX design and clickable prototype Dana Yassin Ask in person 28 days late', exact: true })).toBeVisible();
+  await expect(rows.first().getByRole('button', { name: 'UX design and clickable prototype Dana Yassin 28 days late', exact: true })).toBeVisible();
   await expect(rows.first().getByRole('button', { name: /^Ask Yousef for a date/ })).toBeVisible();
   for (const row of await rows.all()) await expect(row).toContainText(/Qamar patient portal|Wadi Ghaim refill app/);
   await expect(rows.filter({ hasText: 'Wadi Ghaim refill app' })).toHaveCount(each[1]!);
@@ -155,6 +155,27 @@ test('T1: a row is answered over the list or opens its page in its own project, 
   // The people to talk to on a project open over that project's own Today.
   await (await openPrivate(page)).getByRole('listitem').filter({ hasText: 'Wadi Ghaim refill app' }).getByRole('button', { name: 'Prompts about people' }).click();
   await expect(page.getByRole('dialog', { name: 'People to talk to' }).getByRole('listitem').first()).toBeVisible();
+  await page.context().close();
+});
+
+test('T1: late work of somebody the app can’t reach is written about over the list, and that is taken back there', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/today/all');
+  const rows = await allReady(page);
+  const first = rows.first();
+  const write = first.getByRole('button', { name: /^Write to Dana/ });
+  await write.click();
+  const letter = page.getByRole('dialog', { name: 'Message' });
+  await expect(letter.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
+  await expect(letter.getByRole('textbox', { name: 'Subject' })).toHaveValue(/UX design and clickable prototype/);
+  await letter.getByRole('button', { name: 'I’ve asked in person', exact: true }).click();
+  // What was done is said, and Yousef is still to be asked; nobody is left to write to.
+  await expect(letter).toHaveCount(0);
+  await expect(first.getByText('Asked Dana today', { exact: true })).toBeVisible();
+  await expect(write).toHaveCount(0);
+  await expect(first.getByRole('button', { name: /^Ask Yousef for a date/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/today\/all$/);
+  await first.getByRole('button', { name: /^Undo/ }).click();
+  await expect(write).toBeVisible();
   await page.context().close();
 });
 

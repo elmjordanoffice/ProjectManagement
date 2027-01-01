@@ -115,6 +115,9 @@ const quiet = { [QAMAR]: digest(layla, QAMAR), [WADI]: digest(layla, WADI) };
 
 const asked: Record<string, List> = { ...lists, [QAMAR]: { ...qamar, matters: qamar.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: [...m.tasks, { ...m.tasks[0]!, taskId: 'x1', name: 'Agree the wording of the consent form with the client’s legal office', daysLate: 72, owners: [{ name: 'Sami Odeh', side: 'internal' as const }], reached: [] }, { ...m.tasks[0]!, taskId: 'x2', name: 'Name the hospital’s test users', daysLate: 6, owners: [], reached: [] }] } : m)) } };
 
+/** Late work on both projects: the first is in the dark tile and the other has a row. */
+const both: Record<string, List> = { ...lists, [WADI]: { ...lists[WADI]!, matters: [...qamar.matters.filter((m) => m.kind === 'chain'), ...lists[WADI]!.matters] } };
+
 const again = (projectId: string, name: string): Said['projects.list'][number] => ({ ...layla['projects.list'][1]!, id: projectId, name });
 const MORE = ['Buraydah clinics rollout', 'Pharmacy stock control', 'Patient transport booking', 'Laboratory courier tracking'].map((name, i) => again(`more${i}`, name));
 
@@ -146,6 +149,9 @@ const unsaid = there['status.finishes'].map((one) => (one.projectId === WADI ? {
 /** Nothing has been finished yet, so nothing is forecast. */
 const tooSoon = there['status.finishes'].map((one) => ({ ...one, status: 'on_track' as const, finish: { ...one.finish!, restToPlan: null, atPace: null } }));
 
+/** She has late work, and the app can't reach her. */
+const LETTER: readonly Name[] = [['Write to Dana', 'رسالة إلى Dana']];
+
 /** The first one is something that worked, so what may happen here is asked of one of the others. */
 const LESSON_RISK: readonly Name[] = [/^(Two more|درسان آخران)/, ['Make it a risk', 'تحويله إلى خطر']];
 
@@ -153,9 +159,16 @@ export default {
   day: manager(),
   /** The reader's own words for some of it, longer and more of it. */
   longer: manager({}, asked),
+  lateOnBoth: manager({}, both),
   /** A lesson of another project, asked what may happen in this one. */
   lessonRisk: manager({}, lists, () => (
     <Pressed each={LESSON_RISK}>
+      <AllRoute />
+    </Pressed>
+  )),
+  /** The letter to whoever has late work and can't be reached here, read over the list. */
+  letter: manager({}, lists, () => (
+    <Pressed each={LETTER}>
       <AllRoute />
     </Pressed>
   )),

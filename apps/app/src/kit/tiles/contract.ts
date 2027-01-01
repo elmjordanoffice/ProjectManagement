@@ -2,7 +2,7 @@ import type { ComponentRef, ReactNode, Ref } from 'react';
 import type { ScrollView, ViewStyle } from 'react-native';
 import type { TileSize, TileTone } from '@almodeer/tokens';
 import type { Day, Did, Person, Press, Span, Way } from '../hand';
-import type { ActProps, DoneProps } from '../parts/contract';
+import type { DoneProps } from '../parts/contract';
 
 /** The parts of a page of tiles (docs/design-system.md section 15). Every word comes from the page, already in the reader's language. */
 
@@ -129,8 +129,6 @@ export interface LeadFootProps {
   behind?: { people?: readonly Person[]; more?: number; words: string | readonly string[]; /** The line is itself the way to all of them. Its words are heard after the line's own: "See what waits". */ open?: Way };
   /** What was done, each on a line of its own over what else there is to press, so that its words can grow and move nothing. */
   done?: DoneProps | readonly DoneProps[] | null;
-  /** Whoever the action doesn't reach, in a line of its own after what it did, and what can still be done about them. */
-  apart?: { note: string; act?: ActProps & { waiting?: boolean } };
 }
 
 /** The tile's foot as it is drawn otherwise once something was done (`Settles.web.tsx`). */
