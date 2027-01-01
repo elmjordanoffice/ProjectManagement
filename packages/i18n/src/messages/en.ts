@@ -946,7 +946,7 @@ export const en = {
     feeNone: 'None of these is the fee',
     vatNotStated: 'The contract doesn’t say',
     vatBasis: { excluded: 'Excluding VAT', included: 'Including VAT' },
-    noPayment: 'No confirmed payment term gives days to pay.',
+    noPayment: 'No sentence of the contract was read that gives the days to pay. Check it before you write them.',
     paymentNone: 'None of these',
     typedTerm: 'Paid after the client receives the invoice',
   },

@@ -5,7 +5,7 @@
  * contract's file doesn't have, or a project with no file, is typed by the project manager who
  * confirms it, and says that no clause stands behind it.
  */
-import { findAmounts, projectDayOf, readVatBasis, resolveFactLink, toMinor, vatMentions, type FactLink } from '@almodeer/domain';
+import { findAmounts, payPeriodMentions, projectDayOf, readVatBasis, resolveFactLink, toMinor, vatMentions, type FactLink } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -97,7 +97,7 @@ export const contractRouter = router({
   /**
    * Every amount written next to a currency in the latest reading's documents, or in the contract and its
    * annexes while nothing has been read, every place they say whether VAT is in the price, each with the sentence around it; the client parties; and the
-   * confirmed payment terms that give days to pay.
+   * confirmed payment terms that give days to pay, with the sentences that say them and no confirmed term quotes yet.
    */
   propose: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -137,14 +137,21 @@ export const contractRouter = router({
         const own = quotes.get(t.id) ?? [];
         return { fact: t.link, clause: clauseOf(t), daysToPay: days, unit: dueUnitOf(own.map((q) => q.quote), days), quotes: own };
       });
-      return { fees, vat, clientParties: await clientParties(tx, input.projectId), paymentPeriods };
+      const taken = new Set(paymentPeriods.flatMap((p) => p.quotes.map((q) => `${q.passageId} ${p.daysToPay}`)));
+      const paymentWords = passages.flatMap((p) =>
+        payPeriodMentions(p.text)
+          .filter((m) => !taken.has(`${p.id} ${m.days}`))
+          .map((m) => ({ passageId: p.id, clause: p.clause_ref, documentTitle: p.document_title, days: m.days, unit: m.unit, quote: p.text.slice(m.start, m.end) })),
+      );
+      return { fees, vat, clientParties: await clientParties(tx, input.projectId), paymentPeriods, paymentWords };
     }),
   ),
 
   /**
    * Confirms the contract basics. The project manager only. A fee or a VAT basis that names its passage
    * must be in the quote the manager picked; one that names none is what they typed. The payment period
-   * is a confirmed payment term with days to pay, or the days they type, which then are such a term.
+   * is a confirmed payment term with days to pay, a sentence of the contract that gives them, or the days they type; the
+   * last two then are such a term.
    * The fee is kept in whole minor units of its currency.
    */
   confirm: orgProcedure
@@ -163,6 +170,8 @@ export const contractRouter = router({
         vat: z.object({ basis: z.enum(['excluded', 'included', 'not_stated']), ...quoteInput }),
         /** The term that gives the days to pay. */
         payFactId: z.uuid().nullable(),
+        /** The sentence that gives them, where nobody has confirmed a term from it. */
+        payWords: z.object({ passageId: z.uuid(), quote: z.string().min(1).max(2000) }).optional(),
         /** The days themselves, typed where no term gives them. */
         payDays: z.number().int().min(1).max(3650).optional(),
         /** How they are counted, where the term's own words don't say it. */
@@ -215,9 +224,18 @@ export const contractRouter = router({
           vatCitationId = await storeQuote(tx, input.projectId, { type: 'contract_setup', id }, vat.passage, vat.quote);
         }
 
-        const pay = input.payFactId ? await payTerm(tx, input.projectId, input.payFactId) : input.payDays ? await addPayTerm(tx, ctx.orgId, input.projectId, input.payDays) : null;
+        // The days that a sentence gives are read from it here, whatever was sent.
+        const said = input.payWords ? payPeriodMentions(input.payWords.quote) : [];
+        if (input.payWords && said.length !== 1) throw bad('invalid');
+        const pay = input.payFactId
+          ? await payTerm(tx, input.projectId, input.payFactId)
+          : said[0]
+            ? await addPayTerm(tx, ctx.orgId, input.projectId, said[0].days, input.payWords)
+            : input.payDays
+              ? await addPayTerm(tx, ctx.orgId, input.projectId, input.payDays)
+              : null;
         // Days that were typed have no words of their own to say how they are counted.
-        if (!input.payFactId && input.payDays && !input.payUnit) throw bad('invalid');
+        if (!input.payFactId && !said[0] && input.payDays && !input.payUnit) throw bad('invalid');
         const payUnit = pay ? (input.payUnit ?? null) : null;
 
         const values = {

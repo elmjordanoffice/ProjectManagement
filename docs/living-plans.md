@@ -261,7 +261,7 @@ The project manager confirms these once. The co-manager can read them.
 - **The client party.** It is pre-set when the project has one client party.
 - **The fee.** Code looks for an amount next to a currency code in the contract's passages. In the demo it finds clause 8.1: "The total fee is SAR 4,800,000". Every match is listed with its quote, and the manager picks one. Code never picks. The quote is stored as a verified citation. When nothing is found, the screen says so, and the project manager can write the fee and its currency themselves.
 - **VAT.** Excluded, included or not stated, read from the same passage ("excluding VAT"). No rate is asked for, because the contract gives none.
-- **The payment period.** The payment term that gives days to pay: clause 8.3, 45 days. Where no term gives them, the project manager writes the days and which of them count; that makes a payment term like any other. Where a term's own words don't say which days count, they are asked for that alone.
+- **The payment period.** The payment term that gives days to pay: clause 8.3, 45 days. Where no term gives them, the contract's own sentences that do ("pays each instalment within 30 days", `payPeriodMentions` in `packages/domain/src/payments.ts`) are offered with their clauses, one press each, and a term kept from one quotes it. Otherwise the project manager writes the days and which of them count; that makes a payment term like any other. While nothing of this is known the page says "not read from the contract", never that the contract hasn't it. Where a term's own words don't say which days count, they are asked for that alone.
 
 A figure that was written and not found has no clause beside it. Under the four the page says who wrote it and on which day.
 

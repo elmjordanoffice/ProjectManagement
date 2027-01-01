@@ -57,16 +57,23 @@ function useConfirm(onDone?: () => void) {
   return { ...confirm, confirm: (given: Confirming, onError?: (error: unknown) => void, then?: () => void) => void confirm.mutateAsync(given, { onError }).then(then, () => undefined) };
 }
 
+/** What the contract gives of the days to pay: a term that somebody confirmed, or a sentence that says them and is none yet. */
+type Paid = { id: string; days: number; unit: Counted | null; quote: string | null; clause: string | null; documentTitle: string; label: string; at: ClauseAt | null; send: Pick<Confirming, 'payFactId' | 'payWords'> };
+const paidIn = (p: ContractProposal, documentIdOf: (passageId: string) => string | null = () => null): Paid[] => [
+  ...p.paymentPeriods.map(({ fact, daysToPay, unit, clause, quotes: [q] }) => ({ id: fact.id, days: daysToPay, unit, quote: q?.quote ?? null, clause, documentTitle: q?.documentTitle ?? '', label: fact.label, at: q ? citedAt(q) : null, send: { payFactId: fact.id } })),
+  ...p.paymentWords.map((q) => ({ ...q, id: `${q.passageId} ${q.quote}`, label: q.quote, at: foundAt(q, documentIdOf), send: { payFactId: null, payWords: { passageId: q.passageId, quote: q.quote } } })),
+];
+
 /** The four that the contract gives one of each, ready to confirm in one press. */
 function oneOfEach(projectId: string, p: ContractProposal | null): Confirming | null {
-  const [party, fee, vat, pay] = [p?.clientParties, p?.fees, p?.vat, p?.paymentPeriods].map((of) => (of?.length === 1 ? of[0]! : null)) as [ContractProposal['clientParties'][number] | null, ContractProposal['fees'][number] | null, ContractProposal['vat'][number] | null, ContractProposal['paymentPeriods'][number] | null];
+  const [party, fee, vat, pay] = [p?.clientParties, p?.fees, p?.vat, p && paidIn(p)].map((of) => (of?.length === 1 ? of[0]! : null)) as [ContractProposal['clientParties'][number] | null, ContractProposal['fees'][number] | null, ContractProposal['vat'][number] | null, Paid | null];
   if (!party || !fee || !vat || !pay || pay.unit === null) return null;
   return {
     projectId,
     clientPartyId: party.id,
     fee: { passageId: fee.passageId, quote: fee.quote, amount: fee.amount, currency: fee.currency },
     vat: { basis: vat.basis, passageId: vat.passageId, quote: vat.quote },
-    payFactId: pay.fact.id,
+    ...pay.send,
   };
 }
 
@@ -88,10 +95,11 @@ export function BeforePayment({ setup, proposal, noFile, readOnly, documentIdOf,
   const one = oneOfEach(project?.id ?? '', proposal);
   const missing = noFile ? w.unknown : w.notFound;
   const found = (n: number | undefined) => (n ? pluralise(locale, w.toChoose, n) : missing);
-  const none = !proposal?.fees.length && !proposal?.vat.length && !proposal?.paymentPeriods.length;
+  const paid = proposal ? paidIn(proposal, documentIdOf) : [];
+  const none = !proposal?.fees.length && !proposal?.vat.length && !paid.length;
   const fee = s ? null : proposal?.fees.length === 1 ? proposal.fees[0]! : null;
   const vat = s ? null : proposal?.vat.length === 1 ? proposal.vat[0]! : null;
-  const pay = s ? null : proposal?.paymentPeriods.length === 1 ? proposal.paymentPeriods[0]! : null;
+  const pay = s ? null : paid.length === 1 ? paid[0]! : null;
   const quoted = (q: Parameters<typeof citedAt>[0] | null | undefined) => <Clause at={q ? citedAt(q) : null} />;
   const quiet = (words: string) => <Words tone="mute" weight="400">{words}</Words>;
   const check = (
@@ -152,11 +160,11 @@ export function BeforePayment({ setup, proposal, noFile, readOnly, documentIdOf,
           </>
         ) : pay ? (
           <>
-            {daysWords(locale, pay.daysToPay, pay.unit)}
-            {quoted(pay.quotes[0])}
+            {daysWords(locale, pay.days, pay.unit)}
+            <Clause at={pay.at} />
           </>
         ) : (
-          quiet(s ? missing : found(proposal?.paymentPeriods.length))
+          quiet(s ? missing : found(paid.length))
         ),
       under: s?.payment && s.payment.state !== 'current' ? check : undefined,
     },
@@ -246,6 +254,7 @@ function Choosing({ setup, proposal, noFile, onClose }: { setup: ContractSetup; 
   const feeThen = s?.fee?.quote && proposal.fees.find((f) => f.passageId === s.fee!.quote!.passageId && f.quote.includes(s.fee!.quote!.quote));
   const vatThen = s?.vat.quote && proposal.vat.find((v) => v.passageId === s.vat.quote!.passageId && v.basis === s.vat.basis);
   // Only what was confirmed before is chosen, and a client who is the only one.
+  const paid = paidIn(proposal);
   const now: Four = {
     party: presetClientParty(s?.clientPartyId, proposal.clientParties),
     fee: s ? (feeThen ? feeId(feeThen) : !s.fee ? NONE : s.fee.quote ? null : OWN) : null,
@@ -274,7 +283,7 @@ function Choosing({ setup, proposal, noFile, onClose }: { setup: ContractSetup; 
     party: there(form.draft.party, proposal.clientParties.map((p) => p.id)),
     fee: there(form.draft.fee, [OWN, ...proposal.fees.map(feeId)]),
     vat: there(form.draft.vat, [...bases.map(ownBasis), ...proposal.vat.map(vatId)]),
-    pay: there(form.draft.pay, [OWN, ...proposal.paymentPeriods.map((p) => p.fact.id)]),
+    pay: there(form.draft.pay, [OWN, ...paid.map((p) => p.id)]),
   };
   const { party, fee, vat, pay } = chosen;
   const { amount, counted } = form.draft;
@@ -282,7 +291,7 @@ function Choosing({ setup, proposal, noFile, onClose }: { setup: ContractSetup; 
   const known = /^[A-Z]{3}$/.test(currency);
   const minor = known ? typedMinor(amount, currencyDigits(currency)) : null;
   const typedDays = /^\d{1,4}$/.test(westernDigits(form.draft.days.trim())) ? Number(westernDigits(form.draft.days.trim())) : 0;
-  const term = proposal.paymentPeriods.find((p) => p.fact.id === pay);
+  const term = paid.find((p) => p.id === pay);
   // Its own words say which days count, or the person does.
   const asksCount = pay === OWN || (!!term && term.unit === null);
   const waitsFor =
@@ -293,7 +302,7 @@ function Choosing({ setup, proposal, noFile, onClose }: { setup: ContractSetup; 
     : asksCount && !counted ? w.write.needsCounted
     : null;
   // Where more than one file gives them, each says which: two files can have a clause of the same number.
-  const files = new Set([...proposal.fees, ...proposal.vat, ...proposal.paymentPeriods.flatMap((p) => p.quotes.slice(0, 1))].map((f) => f.documentTitle));
+  const files = new Set([...proposal.fees, ...proposal.vat, ...paid.filter((p) => p.quote)].map((f) => f.documentTitle));
   const said = (quote: string, clause: string | null, title: string) => {
     const annex = clausePlace(locale, null, title) !== null;
     const place = [clausePlace(locale, clause, title), files.size > 1 && !annex ? isolate(title) : null].filter(Boolean).join(' · ');
@@ -339,7 +348,7 @@ function Choosing({ setup, proposal, noFile, onClose }: { setup: ContractSetup; 
         : fee === OWN && minor !== null ? { amount: minorToDecimal(minor, currencyDigits(currency)), currency }
         : null,
       vat: v ? { basis: v.basis, passageId: v.passageId, quote: v.quote } : { basis: bases.find((basis) => ownBasis(basis) === vat) ?? 'not_stated' },
-      payFactId: term?.fact.id ?? null,
+      ...(term?.send ?? { payFactId: null }),
       ...(pay === OWN ? { payDays: typedDays } : {}),
       ...(asksCount && counted ? { payUnit: counted } : {}),
     }, form.failed, form.done);
@@ -379,11 +388,11 @@ function Choosing({ setup, proposal, noFile, onClose }: { setup: ContractSetup; 
         {part('vat', w.vat, null, {
           choices: [...once(proposal.vat, vatId).map((v) => ({ id: vatId(v), words: c.vatBasis[v.basis], note: said(v.quote, v.clause, v.documentTitle) })), ...bases.map((basis) => ({ id: ownBasis(basis), words: c.vatBasis[basis] })), { id: NONE, words: noFile ? w.write.vatNone : c.vatNotStated }],
         })}
-        {part('pay', w.paid, proposal.paymentPeriods.length || noFile ? null : c.noPayment, {
+        {part('pay', w.paid, paid.length || noFile ? null : c.noPayment, {
           choices: [
-            ...proposal.paymentPeriods.map((p) => ({ id: p.fact.id, words: daysWords(locale, p.daysToPay, p.unit), note: p.quotes[0] ? said(p.quotes[0].quote, p.clause, p.quotes[0].documentTitle) : p.fact.label })),
+            ...paid.map((p) => ({ id: p.id, words: daysWords(locale, p.days, p.unit), note: p.quote ? said(p.quote, p.clause, p.documentTitle) : p.label })),
             { id: OWN, words: w.write.days },
-            { id: NONE, words: proposal.paymentPeriods.length ? c.paymentNone : w.write.noDays },
+            { id: NONE, words: paid.length ? c.paymentNone : w.write.noDays },
           ],
         }, asksCount ? (
           <View style={{ gap: 14, marginTop: 8 }}>
