@@ -14,7 +14,8 @@
  * paragraph in Word or its text box in PowerPoint, and a slide whose fields are all left out is
  * dropped. A table too long for its text box continues on copies of its slide. No braces are left.
  */
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { strFromU8, strToU8, zipSync } from 'fflate';
+import { openPackage } from './openPackage';
 import { relsPath, resolvePart } from './officeRead';
 import { pictureXml, plainTable, tableXml, type PptxParagraph } from './pptx';
 import { ancestor, applyEdits, childElements, descendants, escapeXml, firstChild, innerOf, openTagOf, parseXml, sourceOf, type XmlEdit, type XmlElement } from './xmlTree';
@@ -96,7 +97,7 @@ function open(bytes: Uint8Array): { format: TemplateFormat; files: Files; main: 
   if (!(head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04)) return { refused: 'unsupported' };
   let files: Files;
   try {
-    files = unzipSync(bytes);
+    files = openPackage(bytes);
   } catch {
     return { refused: 'unreadable' };
   }

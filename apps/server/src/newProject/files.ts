@@ -9,7 +9,8 @@ import { randomUUID } from 'node:crypto';
 import { Hono, type Context as HonoContext } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
-import { detectFormat, MAX_BYTES, parseDocument, type DayOrder } from '@almodeer/documents';
+import { detectFormat, MAX_BYTES, type DayOrder } from '@almodeer/documents';
+import { readApart } from '../apart';
 import type { Env } from '../env';
 import { sha256, type FileStore } from '../files';
 import { log } from '../logger';
@@ -94,7 +95,7 @@ export function newProjectFileRoutes({ env, db, files, session, orgHeader }: Dep
       if (file.size === 0) return refuse(c, 422, 'empty');
       if (file.size > MAX_BYTES) return refuse(c, 413, 'too_large');
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const read = await parseDocument(bytes);
+      const read = await readApart('document', bytes);
       // A file with nothing to read in it is of no use to the project's start, so it isn't kept.
       if (!read.ok) return refuse(c, 422, read.refused);
 

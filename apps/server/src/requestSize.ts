@@ -27,6 +27,8 @@ export const limitFor = (path: string): number => (path.slice('/trpc/'.length).s
  */
 export function requestLimit(most: (c: Context) => number | Promise<number>, refuse: (c: Context) => Response): MiddlewareHandler {
   return async (c, next) => {
+    // Nothing is sent with these, and finding out who asks costs a question of the database.
+    if (c.req.method === 'GET' || c.req.method === 'HEAD') return next();
     const size = c.req.header('transfer-encoding') ? NaN : Number(c.req.header('content-length') ?? NaN);
     const maxSize = size <= REQUEST_LIMITS.anybody ? REQUEST_LIMITS.anybody : await most(c);
     return bodyLimit({ maxSize, onError: refuse })(c, next);
