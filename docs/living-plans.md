@@ -463,8 +463,8 @@ Deputy's reading marks one option "Deputy reads it this way". The project manage
 |---|---|
 | Heading | "Change request 1", the project, from our organisation to the client party |
 | The request | From whom, received on what day, and the request quoted |
-| Why it is a change | The clause quotes with their numbers, and the project manager's reason |
-| The change | Deputy's checked summary, or else the request; the manager can edit it |
+| Why it is a change | The project manager's reason, and the clauses Deputy relied on, with their numbers, where it read the request as a change too. Decided against its reading, the paper has the reason and none of the reading: its clauses speak for the other answer |
+| The change | Deputy's checked summary where it read a change, or else the request; the manager can edit it |
 | Effect on scope, dates and fee | Three fields the project manager types. **All three are required before approval.** A fee figure is formatted, never computed. |
 | How changes are agreed | The procedure quotes (10.1, 10.2), when Deputy cited them; else the scope plan's text, labelled; else nothing |
 | Signatures | One block for our organisation and one for the client |

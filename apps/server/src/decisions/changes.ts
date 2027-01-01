@@ -208,9 +208,9 @@ async function scopePlanChanges(tx: Tx, projectId: string): Promise<string | nul
 
 /**
  * Composes the change request in the same step as the decision that treats the request as a change
- * (section 8.1): the request quoted, why it is a change (the clauses Deputy relied on, and the
- * project manager's reason), the change (Deputy's checked summary, or else the request), empty effects
- * for the project manager to type, and how changes are agreed (Deputy's clauses on it, else the
+ * (section 8.1): the request quoted, why it is a change (the project manager's reason, with the clauses
+ * that Deputy relied on where it read the request as a change too), the change (Deputy's checked summary
+ * of it, or else the request), empty effects for the project manager to type, and how changes are agreed (Deputy's clauses on it, else the
  * approved scope plan's text, labelled, else nothing). Addressed to the client party.
  */
 export async function composeChangeDocument(
@@ -225,11 +225,13 @@ export async function composeChangeDocument(
   if (!client) throw new TRPCError({ code: 'BAD_REQUEST', message: 'noClient' });
   const reading = readingOf(decision);
   const procedure = reading?.procedureCitationIds ?? [];
+  // Where the manager decided against the reading, its clauses speak for the other answer, so the paper has neither them nor its words.
+  const agrees = reading?.reading === 'change' ? reading : null;
   const content = ChangeRequestContent.parse({
     kind: 'change_request',
     request: { number: change.number, from: personRef(people, change.from_person_id)?.name ?? null, receivedOn: change.received_on, text: change.request },
-    why: { citationIds: reading?.reliedCitationIds ?? [], reason: decision.reason },
-    change: (reading?.summary ?? change.request).slice(0, 4000),
+    why: { citationIds: agrees?.reliedCitationIds ?? [], reason: decision.reason },
+    change: (agrees?.summary ?? change.request).slice(0, 4000),
     effects: { scope: '', dates: '', fee: '' },
     procedure: { citationIds: procedure, scopePlanText: procedure.length === 0 ? await scopePlanChanges(tx, change.project_id) : null },
   });

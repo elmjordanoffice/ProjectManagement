@@ -708,4 +708,19 @@ describe('client requests and change requests', () => {
     // Whoever still reads the page of before is told that it moved on, and not that a name they never touched is refused.
     expect((await no(change(PEOPLE.rami, 'Late words', version)))[0]).toBe('CONFLICT');
   });
+
+  it('decided against Deputy’s reading, the paper gives the manager’s reason and the client’s words, and none of the reading', async () => {
+    const request = 'Patients should be able to request prescription renewals for their children.';
+    const asked = await l.api('hana').changes.record.mutate({ projectId: P, request, receivedOn: TODAY, fromPersonId: null, origin: 'client', language: 'en' });
+    await l.built.worker.drain();
+    const page = await l.api('layla').changes.get.query({ projectId: P, id: asked.id });
+    // Read as in scope, by a clause that says so: on a paper that asks for a fee, it would speak for the client.
+    expect(page.reading).toMatchObject({ reading: 'in_scope' });
+    const d = page.decisions[0]!;
+    await l.api('layla').decisions.decide.mutate({ id: d.id, version: d.version, optionId: 'change', reason: 'Renewals for a child need a guardian’s account, which no clause describes.', agreedWith: [], lookBackOn: null, language: 'en' });
+    const doc = (await l.api('layla').changes.get.query({ projectId: P, id: asked.id })).document!;
+    expect(doc.change).toBe(request);
+    const why = doc.doc.sections.find((s) => s.heading === 'Why it is a change')!;
+    expect(why.blocks).toEqual([{ type: 'paragraph', text: 'Renewals for a child need a guardian’s account, which no clause describes.', sources: null }]);
+  });
 });
