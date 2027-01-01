@@ -1,6 +1,6 @@
 # Almodeer: status
 
-Updated 22 December 2026 (Phase 5's project-management parts, the closure pack, benefits after go-live and the portfolio, are finished and their gates passed; One Today across a person's projects is next and being built, then 3g, with meetings, minutes and the Microsoft work last; Phases 1a, 1b and 2 wait on the Anthropic key).
+Updated 1 January 2027 (the new look on every page, the project conversation and one Today over all projects are finished and their gate has passed, but for Deputy on a live model. This is the desktop version the owner tries and agrees on. Then come the phone apps, which are paused until it is agreed, and last meetings, minutes, Teams, Outlook and email).
 
 Added to on 7 December 2026: the owner's six additions to the brief are designed, and the decisions engineering made under the owner's delegation are recorded below, with what they need from the owner and the customer.
 
@@ -34,7 +34,28 @@ Added to on 7 December 2026: the owner's six additions to the brief are designed
 - **Step 5b (benefits after go-live) has passed its gate** (report below). Each benefit is measured as a manager sets it, its values recorded, corrected and imported, what they show said in words without forecasting, its verdict recorded, and the values due asked of their owner where they act, after archiving too.
 - **Step 5c (the portfolio) has passed its gate** (report below), which finishes Phase 5's project-management parts. The organisation's owners, admins and portfolio leads land on Organisation → Projects, which says which projects need attention, each one's finish against its contract date and its health in counts, nothing by person. A finished project now reads "Finished", with the day it was done against its contract date, on every screen. **Next:** One Today across a person's projects, which is being built, then 3g (conversation), and meetings and minutes with the Microsoft work last.
 
+- **The new look, the project conversation (3g) and one Today over all projects have passed their gate** (report below), but for the evaluation of Deputy's recorded answers, which needs a live model. Every page was redesigned and rebuilt, Plan, Run and Report have fewer pages, and the app runs on any host (`deploy.md`).
+
 The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## The new look and one Today: report (1 January 2027)
+
+**What you can do now.**
+
+- **Start from the contract.** "New project" asks for the contract first. Its dates stand beside their clauses in about a second, a date the contract leaves unclear is asked, and three presses open the project. Without a contract it starts from a name and a date.
+- **Open the app and deal with the day.** Today says what needs you, over one project or all of yours, and most of it is answered there: ask for a date, give one, decide, accept, record that you asked in person. The sponsor, the client, a vendor and each team member have their own.
+- **Talk inside the project.** The team's conversation is under Run. What sounds like a promise, a decision or a risk is offered, and one press makes it a record. Clients, vendors and the sponsor never read it.
+- **See who waits for whom.** Commitments is two lists, with one button on each line: ask for a date, or give yours.
+- **Write to the client in one press.** The report is made from the records; you read it, approve it, and give it as a link, a PDF, a Word file or slides.
+- **Find your way.** Plan has 7 pages, Run 4 and Report 3; Documents are a view of the Contract, and Decisions are one page under Run. Old addresses still lead to the right place.
+- **Every page has the new look,** in English and Arabic, light and dark, on a computer and in a phone's browser.
+- **Run it anywhere.** Files on a disk or in object storage, a managed database over TLS, sign-in with Google, Microsoft or your own provider, backups and restoring: `deploy.md` and `settings.md`.
+
+**What proves it works.** 6,624 unit tests, 3,276 database and server tests and 1,111 browser tests pass. One group of the 51 fails: the evaluation of Deputy's recorded answers, which needs a live model. A real, empty copy passed 23 of 23 steps, restoring from a backup among them, on two kinds of machine. The update from the version that is live was rehearsed twice from start to end, from that version and from the first one, and nothing was lost. 513 screens were looked at. The review is in `design-review/new-look/review.md`.
+
+**What isn't in this version.** Meetings, minutes, Teams, Outlook, email and notifications, and a channel shared with a client or a vendor, are planned next. The iPhone and Android apps are paused until this version is agreed. Scanned papers are kept but not read. A cash-flow forecast, a resource plan and an electronic signature aren't built. What is built but not settled is listed in `design-review/new-look/review.md`.
+
+**What was never tested.** Deputy on a live model: its words are written by hand and say so on the page. A real host, real Google or Microsoft sign-in, and many people at once. Safari and Firefox, a real phone, a screen reader used by a person, and real Word and PowerPoint. Nobody who reads Arabic natively, has never seen the app, or brought a real contract has used it yet.
 
 ## Step 5a report: the closure pack (22 December 2026)
 
