@@ -22,6 +22,7 @@ import {
   projectDayOf,
   resolveFactLink,
   type BudgetForecast,
+  type DecisionState,
   type ContractDate,
   type DayOff,
   type FinishForecast,
@@ -37,6 +38,7 @@ import { moveUnfinishedWork } from '@almodeer/schedule';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { runSaved, type RunOutcome } from '../customReports/run';
+import { decisionState } from '../decisions/load';
 import { loadDue, type DueData } from '../living/load';
 import { changedWhen, runStatus, type StatusRun } from '../status/pipeline';
 import { readAgile, type AgileRecords } from '../sprintRecords/load';
@@ -81,7 +83,7 @@ export interface EntrySource {
 export interface DecisionSource {
   id: string;
   question: string;
-  status: 'open' | 'decided';
+  status: DecisionState;
   decidedOn: string | null;
   decideBy: string | null;
   chosen: string | null;
@@ -400,8 +402,8 @@ export async function loadSources(
   }));
 
   const decisions = (
-    await tx.execute<{ id: string; question: string; status: 'open' | 'decided'; decided_on: string | null; decide_by: string | null; chosen_option: string | null; options: { id: string; label: string }[]; asks: DecisionSource['asks']; addressed: boolean; asked_at: string | null; kind: string }>(
-      sql`select d.id, d.question, d.status, d.decided_on::text, d.decide_by::text, d.chosen_option, d.options, d.asks, d.addressed_to_person_id is not null and d.asked_at is not null as addressed, d.asked_at::text, d.kind
+    await tx.execute<{ id: string; question: string; status: DecisionState; decided_on: string | null; decide_by: string | null; chosen_option: string | null; options: { id: string; label: string }[]; asks: DecisionSource['asks']; addressed: boolean; asked_at: string | null; kind: string }>(
+      sql`select d.id, d.question, ${decisionState(projectId)} as status, d.decided_on::text, d.decide_by::text, d.chosen_option, d.options, d.asks, d.addressed_to_person_id is not null and d.asked_at is not null as addressed, d.asked_at::text, d.kind
           from decision d where d.project_id = ${projectId} order by d.raised_on, d.created_at, d.id`,
     )
   ).rows.map((d) => ({

@@ -38,7 +38,12 @@ export const sinceAr: typeof sinceEn = {
       decision: 'ردّ على تعليقك بشأن القرار «{name}».',
       other: 'ردّ على تعليقك بشأن «{name}».',
     },
-    checkin: 'تقدير جديد بشأن «{task}».',
+    checkin: {
+      sure: 'موعد «{task}» مؤكد بحسب المسؤول.',
+      likely: 'موعد «{task}» مرجّح بحسب المسؤول.',
+      at_risk: 'موعد «{task}» معرّض للخطر بحسب المسؤول.',
+      will_miss: 'لن يُلتزم بموعد «{task}» بحسب المسؤول.',
+    },
     taskChanged: 'ما تغيّر في «{task}»: {fields}.',
     taskMoved: {
       starts: 'أصبح موعد بدء «{task}» {date}',

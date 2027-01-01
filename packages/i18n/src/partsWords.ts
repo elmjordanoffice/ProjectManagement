@@ -44,6 +44,9 @@ const words = {
     /** How much a search found, told once typing stops. */
     results: plural({ zero: 'No results', one: '1 result', other: '{count} results' }),
     nothingFound: 'Nothing matches “{query}”.',
+    /** In the place of a page that is not for this person: whom it is for, or that nothing in it is theirs to read yet. */
+    managersOnly: 'This page is for whoever manages the project.',
+    nothingYours: 'Nothing here is yours to read yet.',
     asList: 'Show as a list',
     toList: 'Back to the list',
     private: 'Private to you',
@@ -110,6 +113,8 @@ const words = {
     found: plural({ zero: 'لا أسماء', one: 'اسم واحد', two: 'اسمان', few: '{count} أسماء', many: '{count} اسمًا', other: '{count} اسم' }),
     results: plural({ zero: 'لا نتائج', one: 'نتيجة واحدة', two: 'نتيجتان', few: '{count} نتائج', many: '{count} نتيجة', other: '{count} نتيجة' }),
     nothingFound: 'لا نتائج تطابق «{query}».',
+    managersOnly: 'هذه الصفحة لإدارة المشروع.',
+    nothingYours: 'لا شيء هنا يخصّك بعد.',
     asList: 'عرضها كقائمة',
     toList: 'العودة إلى القائمة',
     private: 'خاص بك',

@@ -168,7 +168,15 @@ async function asToday(who: Person, projectId: string, role: ProjectRole): Promi
     out.needs = [...new Set([...out.needs, ...asked.map((r) => `own:${r.taskId}`)]), ...out.moments];
   }
   out.due = (await api.benefits.due.query({ projectId })).lines.map((l) => l.benefitId);
-  if (role === 'team' || role === 'sponsor' || guest) out.needs.push(...out.due.map((id) => `value:${id}`));
+  if (role === 'team' || role === 'sponsor' || guest) {
+    out.needs.push(...out.due.map((id) => `value:${id}`));
+    // What was sent to them and waits: their own party's answer, or to be read. Nobody here has opened any of it yet.
+    const newest = (of: readonly { id: string; sentOn: string | null }[]) => [...of].sort((a, b) => b.sentOn!.localeCompare(a.sentOn!)).slice(0, 1).map((o) => `given:${o.id}`);
+    const sent = (await api.outgoing.list.query({ projectId, view: 'sent' })).filter((o) => guest && o.outcome === null);
+    const kind = (k: string) => sent.filter((o) => o.kind === k);
+    const reports = (await api.reports.list.query({ projectId, view: 'sent' })).reports.filter((r) => r.recipients.some((x) => x.name === DEMO.users[who].name));
+    out.needs.push(...kind('closure_pack').map((o) => `pack:${o.id}`), ...kind('change_request').map((o) => `sign:${o.id}`), ...newest(kind('payment_request')), ...newest(reports));
+  }
   return out;
 }
 

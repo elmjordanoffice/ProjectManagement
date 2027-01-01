@@ -71,6 +71,13 @@ describe('the decision log', () => {
     expect(decisionCounts([LOG[0]!], TODAY)).toEqual({ toMake: 0, withSponsor: 0, toLookBack: 1, late: 0 });
   });
 
+  it('counts one that closed by itself as nobody’s to make, and finds it among those decided', () => {
+    const closed = [d({ id: 'slip', status: 'closed', decideBy: '2027-03-01' })];
+    expect(decisionCounts(closed, TODAY)).toEqual({ toMake: 0, withSponsor: 0, toLookBack: 0, late: 0 });
+    expect([inDecisionFilter(closed[0]!, 'open', TODAY), inDecisionFilter(closed[0]!, 'decided', TODAY)]).toEqual([false, true]);
+    expect(decisionMarks(closed, TODAY)).toEqual([]);
+  });
+
   it('filters the log', () => {
     expect(LOG.filter((x) => inDecisionFilter(x, 'open', TODAY)).map((x) => x.id)).toEqual(['hosting', 'rhythms']);
     expect(LOG.filter((x) => inDecisionFilter(x, 'lookback', TODAY)).map((x) => x.id)).toEqual(['review']);

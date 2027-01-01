@@ -249,6 +249,7 @@ export const agileEn = {
     releaseLikelyLate: '{release} is now likely done by {likely} at the pace so far, after its milestone’s due date, {due}.',
     clientReordered: plural({ one: '1 shared item was reordered.', other: '{count} shared items were reordered.' }),
     clientAsked: 'A request for something new: {text}',
+    requestAnswered: { in_scope: 'What you asked for is part of the contract: {text}', added: 'What you asked for is in the backlog now: {text}', change: 'What you asked for is treated as a change: {text}' },
     newlyShared: { item: 'Shared with you: {name}.', epic: 'Shared with you: {name} and the stories in it.', release: 'Shared with you: {name} and the items in it.' },
     itemStuck: 'Stuck on the stand-up: {item}.',
     ruleChanged: 'The rule that sets the status changed.',

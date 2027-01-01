@@ -1,8 +1,9 @@
 import type { AcceptedMilestone, Matter } from '@almodeer/domain';
-import { benefitDueLine, dueDays, sprintCardText, sprintCardWarning, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
+import { benefitDueLine, dueDays, isolateName, sprintCardText, sprintCardWarning, waitWords, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
 import { sprintCardAction } from '../rituals/words';
 import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
 import type { Headline } from '../kit';
+import { packPage, paperPage, reportPage } from '../reports/page/hrefs';
 import { dueDay } from './due';
 
 /** What opens from a matter with no drawing of its own. */
@@ -21,10 +22,12 @@ export interface Aside {
   remind?: string;
   /** What can be done with it where it stands, before anything that opens: the milestone to mark met. */
   mark?: AcceptedMilestone;
+  /** The pack whose exceptions become a task in one press. */
+  makes?: string;
 }
 
-export type AsideMatter = Extract<Matter, { kind: 'will_miss' | 'delivery' | 'sponsor' | 'request' | 'decision' | 'entry' | 'sprint' | 'value' | 'accepted' }>;
-const KINDS: readonly Matter['kind'][] = ['will_miss', 'delivery', 'sponsor', 'request', 'decision', 'entry', 'sprint', 'value', 'accepted'];
+export type AsideMatter = Extract<Matter, { kind: 'will_miss' | 'delivery' | 'sponsor' | 'asked_back' | 'exceptions' | 'request' | 'decision' | 'entry' | 'sprint' | 'value' | 'accepted' | 'pack' | 'sign' | 'given' }>;
+const KINDS: readonly Matter['kind'][] = ['will_miss', 'delivery', 'sponsor', 'asked_back', 'exceptions', 'request', 'decision', 'entry', 'sprint', 'value', 'accepted', 'pack', 'sign', 'given'];
 export const isAside = (m: Matter): m is AsideMatter => KINDS.includes(m.kind);
 
 export function asideOf(matter: AsideMatter, { locale, m, say, today }: { locale: Locale; m: Messages; say: DayWords; today: string }): Aside {
@@ -34,10 +37,10 @@ export function asideOf(matter: AsideMatter, { locale, m, say, today }: { locale
   switch (matter.kind) {
     case 'will_miss': {
       const [task] = matter.tasks;
-      const { name, expectedOn, owners } = task!;
-      const said = expectedOn && owners[0] ? [{ words: say.fill(w.says, { name: say.person(owners[0].name), date: say.date(expectedOn) }), late: false }] : [];
+      const { name, expectedOn } = task!;
+      const said = matter.by ? [{ words: say.fill(expectedOn ? w.says : w.saysSo, { name: say.person(matter.by), ...(expectedOn ? { date: say.date(expectedOn) } : null) }), late: false }] : [];
       const until = { words: say.fill(w.due, { date: dueDays(locale, dueDay(task!), say.date) }), late: false };
-      return { says: say.lines(say.lead.willMiss), record: name, words: null, note: [...said, until], acts: [matter.decisionId ? decision(matter.decisionId) : { words: w.openTask, opens: { task: task!.taskId } }] };
+      return { says: say.lines(say.lead.willMiss), record: name, words: null, note: [...said, until, ...(matter.holds ? [{ words: waitWords(locale, today).held(matter.holds), late: false }] : [])], acts: [matter.decisionId ? decision(matter.decisionId) : { words: w.openTask, opens: { task: task!.taskId } }] };
     }
     case 'delivery': {
       const { taskId, taskName, deliveredOn, reviewDue } = matter.delivery;
@@ -46,6 +49,15 @@ export function asideOf(matter: AsideMatter, { locale, m, say, today }: { locale
     case 'sponsor': {
       const { decisionId, question, decideBy } = matter.decision;
       return { says: say.lines(say.lead.sponsor), record: question, words: null, note: day(w.askedFor, decideBy), acts: [decision(decisionId)], remind: decisionId };
+    }
+    case 'asked_back': {
+      const { decision: { decisionId, question, decideBy }, asked } = matter;
+      const about = say.fill(w.askedAbout, { name: say.person(asked.by), date: say.date(asked.on), question });
+      return { says: say.lines(say.lead.askedBack), record: asked.words, words: null, note: [{ words: about, late: false }, ...day(w.decideBy, decideBy)], acts: [{ words: w.answerIt, opens: { href: `/run/decisions/${decisionId}?at=comments` } }] };
+    }
+    case 'exceptions': {
+      const { packId, party, words, acceptedOn } = matter.pack;
+      return { says: say.lines(say.lead.exceptions), record: words, words: null, note: [{ words: say.fill(w.acceptedIt, { party: isolateName(locale, party), date: say.date(acceptedOn) }), late: false }], acts: [{ words: w.openPack, opens: { href: packPage(packId) } }], makes: packId };
     }
     case 'request': {
       const { changeId, title, assessBy } = matter.request;
@@ -69,6 +81,17 @@ export function asideOf(matter: AsideMatter, { locale, m, say, today }: { locale
     case 'value': {
       const { benefitId, title, every, period } = matter.value;
       return { says: say.lines(say.lead.value), record: null, words: benefitDueLine(locale, title, every, period), note: [], acts: [{ words: w.recordValue, opens: { form: 'value', benefitId } }] };
+    }
+    case 'pack': {
+      const { id, title, answerBy } = matter.pack;
+      return { says: say.lines(say.lead.pack), record: title, words: null, note: day(w.answerBy, answerBy), acts: [{ words: w.answerPack, opens: { href: packPage(id) } }] };
+    }
+    case 'sign':
+    case 'given': {
+      const { id, title, sentOn } = matter.paper;
+      const report = matter.kind === 'given' && matter.paper.kind === 'report';
+      const lead = matter.kind === 'sign' ? say.lead.sign : say.lead.given[matter.paper.kind];
+      return { says: say.lines(lead), record: title, words: null, note: [{ words: say.fill(w.came, { date: say.date(sentOn) }), late: false }], acts: [{ words: report ? w.readReport : w.readPaper, opens: { href: report ? reportPage(id) : paperPage({ id, kind: 'paper', changeRequestId: null }) } }] };
     }
     case 'accepted': {
       const { taskId, name, acceptedOn, deemed } = matter.milestone;

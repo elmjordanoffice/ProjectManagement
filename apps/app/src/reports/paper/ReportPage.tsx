@@ -16,7 +16,7 @@ import type { MenuWay } from '../../kit/parts/contract';
 import { useSaidPanel } from '../../conversation/SaidOf';
 import { useShut } from '../../state/goOn';
 import { DotsThreeIcon } from '../../ui/icons';
-import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
+import { useOpenedPaper, useProjectManager } from '../../living/outgoing/useOutgoingPage';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useSession } from '../../state/session';
 import { Talk } from '../../status/Talk';
@@ -85,6 +85,7 @@ function ToRead({ page, name, laid, paper, languages, onLanguage }: { page: Extr
   const { org, project, projectRole } = useSession();
   const tasks = useTaskSheet();
   const [talk, setTalk] = useState(false);
+  useOpenedPaper(page.id);
   const conversation = useSaidPanel({ type: 'outgoing', id: page.id });
   const date = slipDay({ locale, today: page.today }, page.sentOn);
   const figures = figuresOf(laid);

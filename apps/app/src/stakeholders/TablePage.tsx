@@ -2,11 +2,12 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { formatNumber, type StakeholderPageWords } from '@almodeer/i18n';
-import { BackTo, FullTable, Loading, Menu, NotLoaded, Nothing, NotShared, Tool, useInFrame, useLook, Views, Words, Workbench } from '../kit';
+import { BackTo, FullTable, Loading, Menu, NotLoaded, Nothing, Tool, useInFrame, useLook, Views, Words, Workbench } from '../kit';
 import type { Column } from '../kit/parts/contract';
 import { own } from '../knowledge/words';
 import { usePageViews, type Item, type StakeholderRow } from '../registers/data';
 import { ExportOf } from '../registers/log/ExportOf';
+import { NothingYours } from '../shell/NoPage';
 import { useSession } from '../state/session';
 import { DotsThreeIcon } from '../ui/icons';
 import { partOf } from './People';
@@ -23,12 +24,13 @@ export default function TablePage() {
   const { view } = useLocalSearchParams<{ view?: string }>();
   const views = usePageViews('stakeholders');
   const { read, error, retry } = useStakes();
-  if (!views.offered.length && !views.waits && !views.failed) return <Framed><NotShared back={{ words: m.nav.spaces.plan, href: '/plan' }} /></Framed>;
+  const plan = { words: m.nav.spaces.plan, href: '/plan' };
+  if (!views.offered.length && !views.waits && !views.failed) return <NothingYours name={m.nav.team} back={plan} />;
   if (!read) return <Framed>{error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'rows', count: 8 }]} />}</Framed>;
   // Whoever reads only the messages that name them has one table.
   const offered = (['people', 'messages'] as const).filter((id) => read.manages || read[id].length);
   const at = offered.find((id) => id === view) ?? offered[0];
-  if (!at) return <Framed><NotShared back={{ words: m.nav.spaces.plan, href: '/plan' }} /></Framed>;
+  if (!at) return <NothingYours name={m.nav.team} back={plan} />;
   return <Shown read={read} at={at} offered={offered} />;
 }
 

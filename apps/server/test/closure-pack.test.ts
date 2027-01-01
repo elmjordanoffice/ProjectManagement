@@ -404,6 +404,9 @@ describe('approval, export and the package (gate items 5 and 6)', () => {
   });
 });
 
+/** The packs among what needs this person on the project, each with the day it is asked for by. */
+const packsWaiting = async (who: 'salma' | 'omar') => (await p.api(who).matters.list.query({ projectId: p.qlr.project })).matters.flatMap((m) => (m.kind === 'pack' ? [[m.pack.id, m.on]] : []));
+
 describe('sending and reading (gate item 8)', () => {
   it('refuses ticking the team, as the pack holds payments, and marks it sent to Salma Rahman with the sponsor ticked', async () => {
     const options = await p.api('hana').closurePack.sendOptions.query({ id: pack });
@@ -428,6 +431,9 @@ describe('sending and reading (gate item 8)', () => {
     // She answers it, so the list says by which day; the sponsor, who only reads it, is asked for nothing.
     expect(sent.others[0]!.answerBy).toBe((await get('salma')).answerBy);
     expect((await p.api('omar').reports.list.query({ projectId: p.qlr.project, view: 'sent' })).others.map((o) => [o.kind, o.answerBy])).toEqual([['closure_pack', null]]);
+    // It is what needs her on the project, with its day, and nothing that needs him.
+    expect(await packsWaiting('salma')).toEqual([[pack, (await get('salma')).answerBy]]);
+    expect(await packsWaiting('omar')).toEqual([]);
     const v = await get('salma');
     if (v.view !== 'shared') throw new Error('Salma reads the sent pack');
     // Her own name and role stand on the certificate before she answers; which files were new to her stays ours.
@@ -459,6 +465,7 @@ describe('the answer (gate item 9, first run)', () => {
   it('records Salma’s acceptance on 15 March 2027 and meets closing’s handover from it', async () => {
     p.day('2027-03-15');
     await p.api('salma').closurePack.answer.mutate({ projectId: p.qlr.project, id: pack, accept: true, reason: 'The Arabic user guide follows in April.' });
+    expect(await packsWaiting('salma')).toEqual([]);
     const v = await managerView();
     const answer = { outcome: 'signed', on: '2027-03-15', by: 'Salma Rahman', role: 'Director of digital health', via: 'app', reason: 'The Arabic user guide follows in April.' };
     expect([v.state, v.answer]).toEqual(['accepted', answer]);

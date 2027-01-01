@@ -8,7 +8,7 @@ import { useMutation } from '@tanstack/react-query';
 import type { DueRule } from '@almodeer/domain';
 import { contractPageWords, factsPageWords, firstName, formatDate, headlines, interpolate, isolateName, partsWords, penaltyWords, pluralise, questionLetter, questionWords, slipDue } from '@almodeer/i18n';
 import { Terms, type OnDate } from '../drawings';
-import { Act, Acts, Band, Brief, Col, Cols, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, SourceSpot, Target, useInFrame, useLook, usePage, useTell, Words, type Headline } from '../kit';
+import { Act, Acts, Band, Brief, Col, Cols, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, SourceSpot, Target, useInFrame, useLook, usePage, useTell, Words, type Headline } from '../kit';
 import type { Press } from '../kit/hand';
 import { useTRPC } from '../lib/trpc';
 import { usePrepareOnOpen } from '../living/data';
@@ -18,6 +18,7 @@ import { useNotInSchedule } from '../plan/ContractMilestones';
 import { usePlan, usePlanLive } from '../plan/data';
 import { useWaits } from '../plan/waits';
 import { WaitsLine } from '../plan/WaitsList';
+import { ManagersPage } from '../shell/NoPage';
 import { PAGE_HREF } from '../shell/nav';
 import { useTurn } from '../state/goOn';
 import { useSession } from '../state/session';
@@ -64,7 +65,7 @@ export default function ContractPage() {
   const turn = useTurn(through, setThrough);
   const written = useWritten(!!data?.contractId);
   const adding = useAddByHand(data?.deliverables ?? []);
-  if (!manages) return <Brief name={name} waiting top={<NotShared back={{ words: m.nav.spaces.plan, href: '/plan' }} />} />;
+  if (!manages) return <ManagersPage name={name} back={{ words: m.nav.spaces.plan, href: '/plan' }} />;
   const views = <ContractViews shown="terms" />;
   if (failed) return <Brief name={name} views={views} waiting top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
   // They lead the page until facts do, so it waits for them. Where they don't come it does without.

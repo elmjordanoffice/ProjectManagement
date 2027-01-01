@@ -203,23 +203,25 @@ async function comments(r: Reading): Promise<SinceLine[]> {
   });
 }
 
-/** New check-ins: the managers every one, a team member those on the commitments they wait on. Never the sponsor, and never the reader's own. */
+/** What each owner says now of a commitment: the managers of every one, a team member of those they wait on. Never the sponsor, and never the reader's own. What was said before that was taken back by it. */
 async function checkins(r: Reading): Promise<SinceLine[]> {
   const waitedOn = r.reader === 'team' ? [...teamTasks(r).waitedOn] : null;
   if (waitedOn?.length === 0) return [];
-  const rows = await r.tx.execute<{ id: string; task_id: string; task: string; at: Date; who: string; total: number }>(
-    sql`select k.id, k.task_id, t.name as task, k.created_at as at, pe.name as who, count(*) over ()::int as total
+  const rows = await r.tx.execute<{ id: string; task_id: string; task: string; said: Confidence; at: Date; who: string; total: number }>(
+    sql`select k.id, k.task_id, t.name as task, k.confidence as said, k.created_at as at, pe.name as who, count(*) over ()::int as total
         from commitment_checkin k
         join plan_task t on t.id = k.task_id
         join person pe on pe.id = k.person_id
         where k.project_id = ${r.projectId} and k.created_at > ${r.floor}
           and k.created_by <> app.user_id() and pe.user_id is distinct from app.user_id()
+          and not exists (select 1 from commitment_checkin after
+                          where after.task_id = k.task_id and after.person_id = k.person_id and (after.created_at, after.id) > (k.created_at, k.id))
           ${waitedOn ? sql`and k.task_id = any(${sql.param(waitedOn)}::uuid[])` : sql``}
         order by k.created_at desc, k.id
         limit ${SINCE_MAX_LINES}`,
   );
   beyond(r, rows.rows);
-  return rows.rows.map((k) => ({ kind: 'checkin', task: k.task, id: lineId(`checkin:${k.id}`), at: iso(k.at), who: k.who, opens: { task: k.task_id } }));
+  return rows.rows.map((k) => ({ kind: 'checkin', task: k.task, said: k.said, id: lineId(`checkin:${k.id}`), at: iso(k.at), who: k.who, opens: { task: k.task_id } }));
 }
 
 type ChangeRow = { at: Date; subject_type: string; subject_id: string | null; action: string; fields: string[] | null; actor_id: string | null; actor_name: string | null; events: number; total: number };

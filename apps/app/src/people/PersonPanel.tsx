@@ -9,7 +9,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Linking, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { managesOrganisation } from '@almodeer/domain';
+import { canTakeOffProject, managesOrganisation } from '@almodeer/domain';
 import { commitmentPageWords, type CommitmentPageWords, type TeamPageWords } from '@almodeer/i18n';
 import { Say } from '../commitments/page/Say';
 import { landsLate, piecesOf, standing, type Piece } from '../commitments/page/view';
@@ -27,6 +27,7 @@ import { guestSays, invitable, Make, stateOf } from '../team/Crew';
 import { InvitationGone } from '../team/InvitationGone';
 import { InvitationPanel } from '../team/InvitationPanel';
 import { InvitePanel } from '../team/InvitePanel';
+import { OffPanel } from '../team/OffPanel';
 import { EIGHT, faceOf, mailTo, useInvitations, useTeamWords } from '../team/useTeam';
 import { invitationOf, type Member, type Party } from '../team/view';
 import { Weeks, WeeksHead } from '../team/Weeks';
@@ -63,22 +64,24 @@ export function PersonPanel({ personId, onClose }: PersonPanelProps) {
 
 function Shown({ person, party, parties, w, onClose }: { person: Member; party: Party; parties: readonly Party[]; w: TeamPageWords; onClose: () => void }) {
   const { m } = useLook();
-  const { me, orgRole, project: here } = useSession();
+  const { me, orgRole, project: here, projectRole } = useSession();
   const sees = useSeesPlan();
   const project = useProject();
   const invitations = useInvitations();
   const { copy, byHand } = useCopy();
-  const [beside, setBeside] = useState<{ what: 'invite' | 'correct' } | { what: 'invitation'; id: string } | null>(null);
+  const [beside, setBeside] = useState<{ what: 'invite' | 'correct' | 'off' } | { what: 'invitation'; id: string } | null>(null);
   const invites = !!project.data?.can.invite && !here?.archivedOn;
   const edits = !!project.data?.can.manage && !here?.archivedOn;
   const owns = managesOrganisation(orgRole);
+  const leaves = person.email !== me.user.email && canTakeOffProject(projectRole, person.projectRole);
   // Whoever may invite reads who was invited already: until that is there, nobody is said to have no way in, or invited again.
   const asks = invites && !person.hasAccount && !invitations.data;
   const sent = asks ? undefined : invitationOf(person, invitations.data ?? []);
   const { email } = person;
   const p = w.person;
   if (beside?.what === 'invite') return <InvitePanel parties={parties} start={person} adds={edits} w={w} onClose={onClose} onMade={(id) => setBeside({ what: 'invitation', id })} />;
-  if (beside?.what === 'correct') return <CorrectPanel person={person} sent={sent ?? null} w={w} onBack={() => setBeside(null)} onClose={onClose} />;
+  if (beside?.what === 'correct') return <CorrectPanel person={person} sent={sent ?? null} w={w} onBack={() => setBeside(null)} onOff={leaves ? () => setBeside({ what: 'off' }) : null} onClose={onClose} />;
+  if (beside?.what === 'off') return <OffPanel person={person} sent={sent ?? null} w={w} onBack={() => setBeside({ what: 'correct' })} onClose={onClose} />;
   if (beside?.what === 'invitation') return <InvitationPanel id={beside.id} read={{ parties, me: me.user.email }} w={w} onClose={onClose} />;
   // Whether our own people can sign in isn't a guest's to be told; that somebody is gone from the project is.
   const none = person.onProject ? w.noAccount : m.registerPages.notOnProject;

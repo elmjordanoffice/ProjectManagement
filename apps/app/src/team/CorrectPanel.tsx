@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { emailInput } from '@almodeer/domain';
 import type { TeamPageWords } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
-import { Field, Go, NotSaved, Panel, useLook, Words } from '../kit';
+import { Act, Acts, Field, Go, NotSaved, Panel, useLook, Words } from '../kit';
 import { errorCode } from '../lib/trpc';
 import { useSaid } from '../plan/said';
 import { useWrittenOver, type WrittenOver } from '../registers/Stands';
@@ -63,7 +63,7 @@ function Correcting<D extends object>({ title, about, form, w, error, waiting, m
  * Puts right what is written of somebody: their name, what they do and their address. Whoever has an account has the name and
  * the address from there, and they are theirs to change.
  */
-export function CorrectPanel({ person, sent, w, onBack, onClose }: { person: Member; /** Their open invitation, which is for the address that they have. */ sent: Invitation | null; w: TeamPageWords; /** To their facts, where it was opened. */ onBack: () => void; onClose: () => void }) {
+export function CorrectPanel({ person, sent, w, onBack, onOff, onClose }: { person: Member; /** Their open invitation, which is for the address that they have. */ sent: Invitation | null; w: TeamPageWords; /** To their facts, where it was opened. */ onBack: () => void; /** To taking them off the project, for whoever may. */ onOff: (() => void) | null; onClose: () => void }) {
   const { m } = useLook();
   const a = w.adding;
   const k = w.correcting;
@@ -131,6 +131,11 @@ export function CorrectPanel({ person, sent, w, onBack, onClose }: { person: Mem
           {form.under('email', true)}
         </View>
       )}
+      {onOff ? (
+        <Acts>
+          <Act onPress={onOff}>{w.off.act}</Act>
+        </Acts>
+      ) : null}
     </Correcting>
   );
 }

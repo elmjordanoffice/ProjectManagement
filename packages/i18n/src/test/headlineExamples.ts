@@ -45,6 +45,7 @@ export const headlineExamples: Examples = {
   budget: { over: [{ sum: sar(3_908_654), by: sar(308_654) }], inside: [{ sum: sar(3_540_000), by: sar(60_000) }, { sum: sar(840_000), by: sar(9_500) }], unspent: [{ sum: sar(3_600_000) }], even: [{ sum: sar(3_600_000) }], early: [{ sum: sar(118_500) }] },
   decisions: { past: [{ n: 3 }], due: [{ n: 2, by: '2027-03-24' }], back: [{ n: 1 }], waiting: [{ n: 2 }], better: [{ better: true }, { better: false }] },
   decision: {
+    closed: [{ on: '2027-03-10' }],
     waits: [{ n: 5 }],
     past: [{ n: 3 }],
     yours: [{ by: '2027-03-15' }],

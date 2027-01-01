@@ -173,7 +173,7 @@ const WRITES = new Set([
   'renew_job', 'reopen_outgoing', 'restore_tasks', 'set_entry_status', 'set_invoice_received', 'set_outgoing_outcome', 'set_stage',
   'share_acceptance', 'update_project_details', 'update_task_progress', 'uuidv7',
   // Step 3c: recording the status, clearing "Since you last looked", live links and the logo.
-  'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
+  'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'open_given', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
   // The paper that was given: a manager keeps the first file made of an approval, and whoever holds a link the one made for them; a file's key comes back (reports.test.ts).
   'keep_report_file', 'keep_linked_file',
   // The code review of 24 December 2026: a manager takes back a delivery made again; it returns the row's version and refuses anyone else.
@@ -235,7 +235,7 @@ const WRITES = new Set([
   // Step 3g-a: what a message becomes, proposed, marked, recorded, taken back and set aside (each refuses the sponsor; conversation-records.test.ts calls them all as every role).
   'propose_record', 'save_proposals', 'say_right', 'not_a_commitment', 'dismiss_proposal', 'settle_proposal', 'undo_record', 'drop_quotes', 'log_conversation_run',
   // Who is on a running project: its managers add, correct and take back, and whoever may invite gives somebody the address they are invited at (each refuses the sponsor; team.test.ts).
-  'add_company', 'correct_company', 'correct_person', 'address_person', 'take_back_person', 'take_back_company',
+  'add_company', 'correct_company', 'correct_person', 'address_person', 'take_back_person', 'take_back_company', 'take_off_project',
   // The worker's own row of a run that ended without words, for a job that is running and its attempt alone (reading.test.ts, migration 0191).
   'log_unwritten_words',
   // Migration 0195: a manager's own file is written down before it is imported, nothing comes back, and the sponsor is refused; and

@@ -28,9 +28,12 @@ import {
   type OpenQuestion,
   type QuestionFor,
   type ProjectRole,
+  type SponsorAskedBack,
   type TodayProject,
 } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
+import { packExceptions } from '../closure/store';
+import { askedBackOn } from '../decisions/askedBack';
 import { todayIn } from '../plan/snapshot';
 import { refreshStatus } from '../status/pipeline';
 import { asPerson, callerFor, heldProject, mattersOfTheirs, notOnProject, readerOf, type DigestContext } from '../today/digest';
@@ -138,13 +141,16 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
 
   const open = decisions.decisions.filter((d) => d.status === 'open');
   const toMake = (d: (typeof open)[number]) => ({ decisionId: d.id, question: d.question, decideBy: d.decideBy });
+  const withSponsor = open.filter((d) => d.askedOfSponsor);
+  const askedBack = withSponsor.length ? await asPerson(ctx, (tx) => askedBackOn(tx, projectId, ctx.config.ALMODEER_TODAY)) : new Map<string, SponsorAskedBack>();
+  const exceptions = await asPerson(ctx, (tx) => packExceptions(tx, projectId));
   const sources: ManagerSources = {
     pm,
     today,
     factsToCheck: reading.counts?.proposed ?? 0,
     reading: reading.run?.id ?? null,
     commitments: list.commitments,
-    people: new Map(list.people.map((p) => [p.id, { name: p.name, side: sideOf(p.partyKind), account: p.hasAccount }])),
+    people: new Map(list.people.map((p) => [p.id, { name: p.name, side: sideOf(p.partyKind), account: p.hasAccount, here: p.onProject }])),
     asked: new Map(asked.map((a) => [a.taskId, { on: a.askedOn }])),
     slips: open.filter((d) => d.kind === 'slip').map((d) => ({ id: d.id, taskId: d.taskId })),
     questions,
@@ -152,11 +158,12 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     deliveries: deliveries.deliveries
       .filter((d) => d.reviewState === 'ended')
       .map((d) => ({ id: d.id, taskId: d.task.id, taskName: d.task.name, round: d.round, deliveredOn: d.deliveredOn, reviewDue: d.reviewDue })),
-    sponsorAsks: open.filter((d) => d.askedOfSponsor).map(toMake),
+    sponsorAsks: withSponsor.map((d) => { const back = askedBack.get(d.id); return { ...toMake(d), askedBack: back && !back.answered ? back : null }; }),
+    exceptions,
     requests: changes.log.filter((c) => c.status === 'assessing').map((c) => ({ changeId: c.id, title: c.request, assessBy: c.assessBy })),
     decisions: open.filter((d) => d.kind === 'general' && !d.askedOfSponsor).map(toMake),
     entries: raid.flatMap((e) => (e.pastItsDate && e.dueOn && (e.kind === 'risk' || e.kind === 'issue' || e.kind === 'dependency') ? [{ entryId: e.id, kind: e.kind, label: e.label, title: e.title, dueOn: e.dueOn }] : [])),
-    unassigned: withNobody(plan.tasks, today),
+    unassigned: withNobody(plan.tasks, plan.people, today),
     pastContract: pastTheContract(plan.tasks, today),
     unlinked: plan.tasks
       .flatMap(({ unlinked, id, name, deadlines: [due, other], off }) => (unlinked && due ? [{ taskId: id, name, due: due.date, otherDue: other?.date ?? null, ...(off ? { off } : {}), source: due.source, goLive: id === plan.keyDate?.taskId }] : []))

@@ -1,6 +1,7 @@
 /**
  * Who is on a project that is running, over the API (migration 0193): a manager adds somebody, from a company that comes with
- * them or one that is there, invited or not, corrects them, and takes them back while nothing has been given to them. Adding
+ * them or one that is there, invited or not, corrects them, takes them back while nothing has been given to them, and takes
+ * somebody off it (migration 0224). Adding
  * opens no way round who may invite whom, and a guest is refused on our side wherever they would be put there.
  */
 import type pg from 'pg';
@@ -147,5 +148,29 @@ describe('a guest of the organisation', () => {
     const flagged = async (who: keyof typeof DEMO.users) => (await people(await as(DEMO.users[who].email))).filter((p) => p.guestOnOurs).map((p) => p.email);
     expect([await flagged('layla'), await flagged('hana'), await flagged('maha')]).toEqual(Array(3).fill(['auditor@outside.example']));
     expect([await flagged('yousef'), await flagged('omar'), await flagged('rami')]).toEqual([[], [], []]);
+  });
+});
+
+describe('somebody who is taken off the project', () => {
+  it('reads nothing of it from then on, keeps their name on what they did, and is who they were once they are invited again', async () => {
+    const [layla, yousef] = [await as(DEMO.users.layla.email), await as(DEMO.users.yousef.email)];
+    const mine = async () => (await layla.plan.get.query({ projectId })).tasks.filter((t) => t.assignees.some((a) => a.personId === DEMO.people.yousef)).map((t) => t.id);
+    const [had, before] = [await mine(), await yousef.projects.list.query()];
+    expect([had.length > 0, before.some((p) => p.id === projectId)]).toEqual([true, true]);
+    await refuses(yousef.team.takeOff.mutate({ personId: DEMO.people.yousef }), 'FORBIDDEN', 'notAllowed');
+    await layla.team.takeOff.mutate({ personId: DEMO.people.yousef });
+    expect((await yousef.projects.list.query()).map((p) => p.id)).toEqual(before.map((p) => p.id).filter((id) => id !== projectId));
+    await expect(yousef.plan.get.query({ projectId })).rejects.toSatisfy((e) => ['FORBIDDEN', 'NOT_FOUND'].includes(code(e) ?? ''));
+    expect((await people(layla)).find((p) => p.id === DEMO.people.yousef)).toMatchObject({ name: DEMO.users.yousef.name, hasAccount: false, onProject: false, projectRole: null });
+    expect(await mine()).toEqual(had);
+    const { id } = await layla.invitations.create.mutate({ email: DEMO.users.yousef.email, orgRole: 'member', projectId, projectRole: 'team', partyId: DEMO.partyUs, personId: DEMO.people.yousef });
+    await yousef.invitations.accept.mutate({ id });
+    expect((await yousef.plan.get.query({ projectId })).myPersonId).toBe(DEMO.people.yousef);
+  });
+
+  it('is never the one who presses, and never the last project manager', async () => {
+    const [layla, hana] = [await as(DEMO.users.layla.email), await as(DEMO.users.hana.email)];
+    await refuses(layla.team.takeOff.mutate({ personId: DEMO.people.layla }), 'BAD_REQUEST', 'notYourself');
+    await refuses(hana.team.takeOff.mutate({ personId: DEMO.people.layla }), 'FORBIDDEN', 'notAllowed');
   });
 });

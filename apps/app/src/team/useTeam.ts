@@ -167,6 +167,7 @@ export function useCrewActs() {
   return {
     add: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['add']) => client.team.add.mutate(of).then(then) }),
     takeBack: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['takeBack']) => client.team.takeBack.mutate(of).then(then) }),
+    takeOff: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['takeOff']) => client.team.takeOff.mutate(of).then(then) }),
     correct: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['correct']) => client.team.correct.mutate(of).then(then) }),
     rename: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['correctCompany']) => client.team.correctCompany.mutate(of).then(then) }),
   };

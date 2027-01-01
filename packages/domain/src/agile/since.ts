@@ -26,6 +26,7 @@ export function agileSinceKindsFor(who: AgileSinceWho): AgileSinceKind[] {
   if (manager || teamLead) out.add('added_after_start').add('item_stuck');
   if (manager || reader === 'sponsor') out.add('release_delivered').add('release_accepted').add('release_likely_late');
   if (manager) out.add('client_reordered').add('client_asked');
+  if (reader === 'client_rep' && productOwner) out.add('request_answered');
   if (reader === 'client_rep' || reader === 'vendor_rep') out.add('newly_shared');
   if (SINCE_KINDS_FOR[reader].includes('status')) out.add('rule_changed');
   return AGILE_SINCE_KINDS.filter((k) => out.has(k));

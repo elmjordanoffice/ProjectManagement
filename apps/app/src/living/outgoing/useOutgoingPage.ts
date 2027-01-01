@@ -1,5 +1,5 @@
 /** One paper that goes out: what the server says of it for this person, and what may be done with it now. */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Locale } from '@almodeer/i18n';
 import { useRefusal } from '../../contract/RulePanel';
@@ -18,6 +18,17 @@ export function usePaperOut(id: string) {
   const [language, setLanguage] = useState<Locale | null>(null);
   const read = useQuery(trpc.outgoing.get.queryOptions({ projectId: project?.id ?? '', id, language: language ?? undefined }, { enabled: !!project && !!id, placeholderData: (was) => was }));
   return { read, language: language ?? read.data?.language ?? null, setLanguage };
+}
+
+/** Whoever a paper was given to has opened it: from then on it waits for them nowhere. */
+export function useOpenedPaper(id: string): void {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const projectId = project?.id;
+  const { mutate } = useMutation(trpc.matters.opened.mutationOptions({ meta: { saysWhy: true, savesNothing: true } }));
+  useEffect(() => {
+    if (projectId) mutate({ projectId, id });
+  }, [projectId, id, mutate]);
 }
 
 export interface SignedCopy {

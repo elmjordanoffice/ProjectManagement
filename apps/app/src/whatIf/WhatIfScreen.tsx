@@ -6,7 +6,6 @@
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Redirect } from 'expo-router';
 import { WHAT_IF_LIMITS, type WhatIfChange, type WhatIfPlan, type WhatIfUnlinked } from '@almodeer/domain';
 import { planHomeWords, unlinkedDates, unlinkedWords, whatIfPageWords, type Locale } from '@almodeer/i18n';
 import { Offers } from '../drawings/slip';
@@ -20,6 +19,7 @@ import { useManagesProject } from '../money/data';
 import { usePlan, usePlanLive } from '../plan/data';
 import { WaitsAct } from '../plan/WaitsAct';
 import { useGoLiveWaits, type Waits } from '../plan/waits';
+import { ManagersPage } from '../shell/NoPage';
 import { useShut } from '../state/goOn';
 import { ArrowUUpLeftIcon, CopyIcon, DotsThreeIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '../ui/icons';
 import { web } from '../ui/web';
@@ -62,7 +62,7 @@ export default function WhatIfScreen({ view = 'one' }: { view?: Shown }) {
   const w = useMemo(() => whatIfPageWords(locale, dates.data?.today ?? '2027-01-01'), [locale, dates.data?.today]);
   // On a phone what is tried has the window to itself: its action stands in the tab bar's place.
   useInFrame({ name: w.name, back: { words: m.nav.plan, href: '/plan/schedule' }, alone: true });
-  if (!manages) return <Redirect href="/plan" />;
+  if (!manages) return <ManagersPage name={w.name} back={{ words: m.nav.spaces.plan, href: '/plan' }} />;
   if (dates.data && plan.data) return <Desk dates={dates.data} plan={plan.data.plan} view={view} />;
   const failed = dates.isError ? dates : plan.isError ? plan : null;
   return (

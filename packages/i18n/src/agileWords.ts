@@ -426,9 +426,12 @@ export function sprintCardText(locale: Locale, card: SprintCardForWords): string
 export function sprintCardWarning(locale: Locale, card: SprintCardForWords): string | null {
   const w = words(locale).moments.warnings;
   if (card.kind === 'plan_sprint') return card.unestimated ? pluralise(locale, w.planning, card.unestimated) : null;
-  if (card.kind === 'review_and_retrospective') return card.undone ? interpolate(w.review, { left: amountPhrase(locale, card.undone.unit, card.undone.amount) }) : null;
+  if (card.kind === 'review_and_retrospective') return card.undone ? sprintLeftText(locale, card.undone) : null;
   return null;
 }
+
+/** "9 points left" of a sprint, once its last day is near. */
+export const sprintLeftText = (locale: Locale, { amount, unit }: UndoneForWords): string => interpolate(words(locale).moments.warnings.review, { left: amountPhrase(locale, unit, amount) });
 
 /** "36 points not done", beside a release's planned date once it is near. */
 export const releaseNotDoneText = (locale: Locale, { amount, unit }: UndoneForWords): string => interpolate(words(locale).moments.warnings.release, { left: amountPhrase(locale, unit, amount) });
@@ -464,6 +467,7 @@ export type AgileSinceLineForWords =
   | { kind: 'release_likely_late'; release: string; likely: string; due: string }
   | { kind: 'client_reordered'; count: number }
   | { kind: 'client_asked'; text: string }
+  | { kind: 'request_answered'; text: string; state: 'in_scope' | 'added' | 'change' }
   | { kind: 'newly_shared'; what: 'item' | 'epic' | 'release'; name: string }
   | { kind: 'item_stuck'; item: string }
   | { kind: 'rule_changed'; on: string; version: number };
@@ -493,6 +497,8 @@ export function agileSinceLineText(locale: Locale, line: AgileSinceLineForWords)
       return pluralise(locale, s.clientReordered, line.count);
     case 'client_asked':
       return interpolate(s.clientAsked, { text: own(locale, line.text) });
+    case 'request_answered':
+      return interpolate(s.requestAnswered[line.state], { text: own(locale, line.text) });
     case 'newly_shared':
       return interpolate(s.newlyShared[line.what], { name: line.what === 'release' ? releaseLabel(locale, line.name) : own(locale, line.name) });
     case 'item_stuck':

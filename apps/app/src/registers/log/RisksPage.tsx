@@ -9,6 +9,7 @@ import { Round } from '../../kit/parts/Choosing';
 import { land } from '../../kit/parts/landing';
 import { Bits } from '../../health/Bits';
 import { useLooked } from '../../lib/looked';
+import { NothingYours } from '../../shell/NoPage';
 import { PlusIcon } from '../../ui/icons';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useShut } from '../../state/goOn';
@@ -46,12 +47,7 @@ export function RisksPage() {
         <NotLoaded error={failed.error} onRetry={failed.retry} />
       </Alone>
     );
-  if (!offered && !views.waits)
-    return (
-      <Alone name={w.title} back={back}>
-        <NotShared back={back} />
-      </Alone>
-    );
+  if (!offered && !views.waits) return <NothingYours name={w.title} back={back} />;
   if (!page)
     return <Coming name={w.title} back={back} />;
   return <Loaded page={page} w={w} />;

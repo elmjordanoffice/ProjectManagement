@@ -377,6 +377,11 @@ describe('a matter with no drawing of its own', () => {
     { ...base, kind: 'entry', entry: { entryId: '1', kind: 'risk', label: 'R4', title: 'The service is late', dueOn: '2027-03-04' } },
     { ...base, kind: 'will_miss', tasks: [{ ...late('t', 'Sami Odeh', 0, 20), due: '2027-03-21', expectedOn: '2027-03-29' }], decisionId: null },
     { ...base, state: 'open', on: null, kind: 'accepted', milestone },
+    { ...base, state: 'open', on: '2027-03-24', kind: 'pack', pack: { id: '1', title: 'Closure pack 1', sentOn: TODAY, answerBy: '2027-03-24' } },
+    { ...base, state: 'open', on: null, kind: 'sign', paper: { id: '1', title: 'Change request CR-1', sentOn: TODAY } },
+    { ...base, state: 'open', on: null, kind: 'given', paper: { id: '1', kind: 'report', title: 'Client progress report', sentOn: TODAY } },
+    { ...base, state: 'open', on: null, kind: 'given', paper: { id: '2', kind: 'payment_request', title: 'Payment request 2', sentOn: TODAY } },
+    { ...base, state: 'open', on: '2027-03-24', kind: 'asked_back', decision: { decisionId: '1', question: 'Add a second developer?', decideBy: '2027-03-24' }, asked: { commentId: 'c', by: 'Omar Saleh', words: 'Who holds the specification?', on: TODAY, answered: null } },
   ];
 
   it('has its own words, its record and one way on, in both languages', () => {

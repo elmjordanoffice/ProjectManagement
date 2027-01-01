@@ -123,7 +123,7 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
     )
   ).rows.filter((s) => stakeholderQuarter(s.influence, s.interest) === 'manage_closely' && s.now !== null && s.wanted !== null);
 
-  // Resources: people over capacity this week or next, counted, never named; and work with no one on it.
+  // Resources: people over capacity this week or next, counted, never named; and work with no one on it who is still on the project.
   const plan = await readPlan(tx, projectId, userId);
   let over: number | null = null;
   let tasks: RingRecords['tasks'] = { count: 0, unassigned: [] };
@@ -132,7 +132,8 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
     const load = workload(snapshot, planCalendar, { from: today, weeks: LOAD_WEEKS });
     over = load.people.length === 0 ? null : load.people.filter((p) => overCapacity(p.cells)).length;
     const unfinished = snapshot.tasks.filter((t) => !t.summary && t.status !== 'done');
-    tasks = { count: unfinished.length, unassigned: unfinished.filter((t) => t.assignees.length === 0).map((t) => ({ id: t.id, name: t.name })) };
+    const gone = new Set(snapshot.people.filter((p) => !p.onProject).map((p) => p.id));
+    tasks = { count: unfinished.length, unassigned: unfinished.filter((t) => t.assignees.every((a) => gone.has(a.personId))).map((t) => ({ id: t.id, name: t.name })) };
   }
 
   return {

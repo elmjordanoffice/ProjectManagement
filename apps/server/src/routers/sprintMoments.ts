@@ -75,7 +75,7 @@ export const sprintMomentsRouter = router({
             const release = m.releaseId ? records.releases.find((r) => r.id === m.releaseId)! : null;
             return release
               ? { kind: 'release', on: m.on, number: release.number, name: release.name, milestoneId: release.milestoneId, ...(m.warning?.key === 'release_left' ? { undone: { amount: m.warning.left, unit: m.warning.unit } } : {}) }
-              : { kind: 'sprint', on: m.on, moment: m.kind === 'review' ? 'review' : 'start', number: m.number };
+              : { kind: 'sprint', on: m.on, moment: m.kind === 'review' ? 'review' : 'start', number: m.number, ...(m.warning?.key === 'review_left' ? { undone: { amount: m.warning.left, unit: m.warning.unit } } : {}) };
           })
         : [];
       return { cards, comingUp, sprint: active ? { number: active.number } : null };

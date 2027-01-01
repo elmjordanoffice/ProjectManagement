@@ -502,6 +502,22 @@ describe('issues decided with options worded by code, slips and risks raised fro
     const own = (await l.api('layla').decisions.list.query({ projectId: P })).decisions.find((d) => d.kind === 'slip' && d.taskId === planId('handover'))!;
     expect(own.involved).toEqual([]);
     expect((await l.api('omar').decisions.list.query({ projectId: P })).decisions.filter((d) => d.kind === 'slip')).toEqual([]);
+
+    // The late work is done: the question closes by itself with the day it was done, nobody decides it, and it is open again where the work isn't done after all.
+    const layla = l.api('layla');
+    const found = async () => (await layla.decisions.list.query({ projectId: P })).decisions.find((d) => d.id === own.id)!;
+    const tell = async (status: 'done' | 'not_started') => {
+      const task = (await layla.plan.get.query({ projectId: P })).tasks.find((t) => t.id === own.taskId)!;
+      await layla.tasks.updateProgress.mutate({ taskId: task.id, version: task.version, status });
+    };
+    await tell('done');
+    expect(await found()).toMatchObject({ status: 'closed', closedOn: TODAY, decidedOn: null, late: false });
+    const shut = await layla.decisions.get.query({ projectId: P, id: own.id });
+    expect([shut.decision.status, shut.canDecide]).toEqual(['closed', false]);
+    await expect(layla.decisions.decide.mutate({ id: own.id, version: shut.decision.version, optionId: 'accept_slip', reason: 'It lands late.', agreedWith: [], lookBackOn: null, language: 'en' })).rejects.toSatisfy((e) => message(e) === 'workDone');
+    expect((await layla.dates.prepare.mutate({ projectId: P })).slips).toBe(0);
+    await tell('not_started');
+    expect(await found()).toMatchObject({ status: 'open', closedOn: null });
   });
 
   it('"Raise a risk from this consequence" drafts a risk linked to the decision, which a manager confirms', async () => {
@@ -596,7 +612,11 @@ describe('client requests and change requests', () => {
     expect(copied).toContain('Fee: SAR 48,000.00');
     const sent = await l.api('layla').changes.markSent.mutate({ id: doc.id, version: approved.version, sentOn: TODAY, share: [] });
     expect((await l.api('layla').changes.list.query({ projectId: P })).log.find((x) => x.id === training)!.status).toBe('sent');
+    // It needs Salma on her Today until she has signed it, and nobody else.
+    const toSign = async (who: 'salma' | 'omar') => (await l.api(who).matters.list.query({ projectId: P })).matters.flatMap((m) => (m.kind === 'sign' ? [m.paper] : []));
+    expect([await toSign('salma'), await toSign('omar')]).toEqual([[{ id: doc.id, title: expect.any(String), sentOn: TODAY }], []]);
     await l.api('layla').changes.outcome.mutate({ id: doc.id, version: sent.version, outcome: 'signed', on: TODAY });
+    expect(await toSign('salma')).toEqual([]);
     // Salma, of the party it is addressed to, reads it under Sent with each quote as its clause number only.
     const shared = (await l.api('salma').outgoing.list.query({ projectId: P, view: 'sent' })).find((x) => x.id === doc.id)!;
     expect(shared).toMatchObject({ kind: 'change_request', amount: null });
