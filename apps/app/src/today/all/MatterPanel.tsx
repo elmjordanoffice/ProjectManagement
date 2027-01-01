@@ -10,6 +10,8 @@ import { useSponsorHome } from '../../status/data';
 import { DayProvider, useDayPage } from '../day';
 import { useDay } from '../dayData';
 import { Forms } from '../Panels';
+import { isLate } from '../manager/ask';
+import { LateLetters } from '../manager/Late';
 import { Decided, TurnedOut } from '../manager/LookBack';
 import { askerOf, Question } from '../mine/Ask';
 import { AskFirst, DecideHere } from '../sponsor/Decide';
@@ -17,14 +19,14 @@ import type { Visit } from '../visit';
 import type { OverList } from './List';
 
 /** What a row opens over the list, read in its own project and the role held there. The project the bars name doesn't change. */
-export function OverTheList({ over, visitOf, onClose }: { over: OverList | null; visitOf: (projectId: string) => Visit; onClose: () => void }) {
+export function OverTheList({ over, visitOf, onOpen, onClose }: { over: OverList | null; visitOf: (projectId: string) => Visit; onOpen: (over: OverList) => void; onClose: () => void }) {
   // Its words stay while the panel leaves.
   const [last, setLast] = useState(over);
   if (over && over !== last) setLast(over);
   if (!last) return null;
   return (
     <InProject projectId={last.projectId}>
-      {'form' in last ? <Forms over={over && last.form} onClose={onClose} /> : <OneMatter key={`${last.projectId} ${last.matter}`} projectId={last.projectId} matter={last.matter} name={last.name} leaves={last.leaves} open={over !== null} visit={visitOf(last.projectId)} onClose={onClose} />}
+      {'form' in last ? <Forms over={over && last.form} onClose={onClose} /> : 'letter' in last ? <OneLetter key={`${last.projectId} ${last.matter}`} {...last} open={over !== null} visit={visitOf(last.projectId)} onOpen={onOpen} onClose={onClose} /> : <OneMatter key={`${last.projectId} ${last.matter}`} projectId={last.projectId} matter={last.matter} name={last.name} leaves={last.leaves} open={over !== null} visit={visitOf(last.projectId)} onClose={onClose} />}
     </InProject>
   );
 }
@@ -45,6 +47,18 @@ function OneMatter({ projectId, visit, ...one }: OneOf & { projectId: string; vi
   return (
     <DayProvider day={day} asked={null} elsewhere={visit}>
       <Answered {...one} of={matter} />
+    </DayProvider>
+  );
+}
+
+/** The letter to somebody the app can't reach about their late work, with the others of that project behind it. */
+function OneLetter({ projectId, matter, letter, open, visit, onOpen, onClose }: { projectId: string; matter: string; letter: string; open: boolean; visit: Visit; onOpen: (over: OverList) => void; onClose: () => void }) {
+  const of = visit.shown.find((m) => m.key === matter);
+  const day = useDay(projectId);
+  if (!of || !isLate(of) || !day.list) return null;
+  return (
+    <DayProvider day={day} asked={null} elsewhere={visit}>
+      <LateLetters matter={of} reading={open ? letter : null} onReading={(next) => (next ? onOpen({ projectId, matter, letter: next }) : onClose())} />
     </DayProvider>
   );
 }

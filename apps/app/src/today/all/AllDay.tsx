@@ -81,7 +81,7 @@ function TheDay({ of, today }: { of: ReturnType<typeof useAllDay>; today: string
         </Tile>
         <Rest of={of} today={today} at={at} matters={visit.shown} open={setOver} />
       </TilePage>
-      <OverTheList over={over} visitOf={(id) => mine.get(id)!} onClose={shut} />
+      <OverTheList over={over} visitOf={(id) => mine.get(id)!} onOpen={setOver} onClose={shut} />
     </TodaySources>
   );
 }

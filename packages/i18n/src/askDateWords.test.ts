@@ -39,11 +39,6 @@ describe('asking for a date', () => {
     for (const w of [en, ar]) expect([w.askedAndWrote(['Yousef Karim'], []), w.askedAndWrote([], ['Dana Yassin'])]).toEqual([w.asked(['Yousef Karim']), w.wroteTo(['Dana Yassin'])]);
   });
 
-  it('says beside whoever the button leaves out that they are asked in person', () => {
-    expect(askDateWords('en').aside).toBe('Ask in person');
-    expect(askDateWords('ar').aside).toBe('السؤال مباشرة');
-  });
-
   it('is the same on Today, on Run and on Commitments', () => {
     for (const locale of ['en', 'ar'] as const) {
       const pages = [dayWords(locale, '2027-03-10'), runWords(locale, '2027-03-10'), commitmentPageWords(locale, '2027-03-10')];
