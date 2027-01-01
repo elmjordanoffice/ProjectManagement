@@ -8,7 +8,7 @@ import type { ItemStateRow } from './history';
 import { itemAcceptedBy } from './itemCommitments';
 import { estimateTenths, tally } from './model';
 import { againstDue, likelyAfterDue, releaseBars, releaseForecasts, releaseProgress, type ForecastItem, type ReleaseRow } from './releaseForecast';
-import { activeSprint, closeSheet, firstItemsUpTo, nextSprint, planningGuide, sprintsAhead, workingDaysToGo, type SprintRow } from './sprints';
+import { activeSprint, closeSheet, firstItemsUpTo, nextSprint, planningGuide, sprintsAhead, withNewDays, workingDaysToGo, type SprintRow } from './sprints';
 import { recordedTotals, sprintCount, velocity } from './velocity';
 
 const cal = createCalendar({ workingWeekdays: SAUDI_WEEK });
@@ -357,5 +357,29 @@ describe('the review, the retrospective and items as commitments', () => {
     const ours = { personId: 'maya', partyId: 'us', ours: true };
     const theirs = { personId: 'reem', partyId: 'client', ours: false };
     expect([itemAcceptedBy(ours, []), itemAcceptedBy(theirs, ['client']), itemAcceptedBy(theirs, ['vendor']), itemAcceptedBy(theirs, []), itemAcceptedBy(null, ['client'])]).toEqual(['maya', 'reem', null, null, null]);
+  });
+});
+
+describe('new days for a sprint that is still to start', () => {
+  const later = [
+    { id: 'six', startsOn: '2027-03-28', endsOn: '2027-04-08' },
+    { id: 'seven', startsOn: '2027-04-11', endsOn: '2027-04-22' },
+  ];
+
+  it('make those after it start later by the whole weeks that clear it, each as long as before', () => {
+    expect(withNewDays({ startsOn: '2027-03-14', endsOn: '2027-03-28' }, later)).toEqual({
+      weeks: 1,
+      later: [
+        { id: 'six', startsOn: '2027-04-04', endsOn: '2027-04-15' },
+        { id: 'seven', startsOn: '2027-04-18', endsOn: '2027-04-29' },
+      ],
+    });
+    expect(withNewDays({ startsOn: '2027-03-21', endsOn: '2027-04-04' }, later).weeks).toBe(2);
+  });
+
+  it('leave them where they are when it keeps clear of them, and where it ends sooner', () => {
+    expect(withNewDays({ startsOn: '2027-03-14', endsOn: '2027-03-27' }, later)).toEqual({ weeks: 0, later: [] });
+    expect(withNewDays({ startsOn: '2027-03-14', endsOn: '2027-03-18' }, later).later).toEqual([]);
+    expect(withNewDays({ startsOn: '2027-03-14', endsOn: '2027-04-30' }, [])).toEqual({ weeks: 0, later: [] });
   });
 });
