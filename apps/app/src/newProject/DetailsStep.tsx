@@ -12,6 +12,8 @@ import { useStart, type Start } from './start';
 
 /** Narrower than this, the fields stand one under the other. */
 const TOGETHER = 520;
+/** And narrower than this the client has a line of its own: a third of it would cut most companies' names. */
+const THREE = 680;
 const GAP = 24;
 
 /** What a day's field shows: what was typed, or the day the contract gave. */
@@ -37,10 +39,11 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
   const [codeLeft, setCodeLeft] = useState(false);
   const d = w.details;
   const problems = aboutProblems(form, codes);
-  const three = width / scale >= TOGETHER;
+  const room = width / scale;
   const third = (width - GAP * 2) / 3;
-  const cell = (key: string, wide: boolean, children: ReactNode) => (
-    <View key={key} ref={spot(key)} style={{ width: three ? (wide ? third * 2 + GAP : third) : '100%' }}>
+  const day = room >= THREE ? third : (width - GAP) / 2;
+  const cell = (key: string, wide: number | '100%', children: ReactNode) => (
+    <View key={key} ref={spot(key)} style={{ width: room >= TOGETHER ? wide : '100%' }}>
       {children}
     </View>
   );
@@ -53,7 +56,7 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
       <View style={{ marginTop: 28, flexDirection: 'row', flexWrap: 'wrap', columnGap: GAP - 0.1, rowGap: 24 }}>
         {cell(
           'name',
-          true,
+          third * 2 + GAP,
           <>
             <Field label={d.name} beside={from('name')} value={form.name} onChange={change('name')} placeholder={d.nameHint} landing={fieldOf('name')} />
             <NameOffers />
@@ -61,7 +64,7 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
         )}
         {cell(
           'code',
-          false,
+          third,
           <Field
             label={d.code}
             value={form.code}
@@ -77,7 +80,7 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
         )}
         {cell(
           'client',
-          false,
+          room >= THREE ? third : '100%',
           <>
             <Field label={w.client} beside={from('client')} value={form.client} onChange={change('client')} landing={fieldOf('client')} />
             <ClientOffers />
@@ -85,7 +88,7 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
         )}
         {cell(
           'startsOn',
-          false,
+          day,
           <>
             <DayField label={w.start} beside={from('startsOn')} landing={fieldOf('startsOn')} example="short" value={dayShown(locale, form, 'startsOn')} onChange={change('startsOn')} />
             <DayOffers of="startsOn" />
@@ -93,7 +96,7 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
         )}
         {cell(
           'finishesOn',
-          false,
+          day,
           <>
             <DayField label={w.finish} beside={from('finishesOn')} landing={fieldOf('finishesOn')} value={dayShown(locale, form, 'finishesOn')} onChange={change('finishesOn')} example={false} help={form.fromContract.finishesOn ? undefined : d.finishHelp} error={problems.finishesOn === 'finishBeforeStart' ? d.order : null} />
             <DayOffers of="finishesOn" />

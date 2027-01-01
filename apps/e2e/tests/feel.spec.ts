@@ -1382,6 +1382,20 @@ test.describe('a long list on a phone', () => {
     await expect(control(page)).toHaveText(/^List\s· Late \d+$/);
   });
 
+  test('closes its sheet by the way back even right after something was chosen in it, and the choice stays', async ({ page }) => {
+    await openTasks(page);
+    const sheet = page.getByRole('dialog', { name: 'What is shown' });
+    // Back comes while the page still writes what was chosen into its address, which a quick hand or a quick computer does.
+    for (const kind of ['Late', 'All', 'Late', 'All', 'Late']) {
+      await control(page).click();
+      await sheet.getByRole('radio', { name: new RegExp(`^${kind} \\d+$`) }).evaluate((radio) => (radio as HTMLElement).click());
+      await page.goBack();
+      await expect(sheet).toHaveCount(0);
+      await expect(page).toHaveURL(/\/run\/tasks/);
+      await expect(control(page)).toHaveText(new RegExp(`^List\\s· ${kind} \\d+$`));
+    }
+  });
+
   /** A finger put down at `from` and brought `by` along, which is still down when this is over. */
   async function finger(page: Page, from: number, by: number) {
     const cdp = await page.context().newCDPSession(page);
