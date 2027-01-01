@@ -11,6 +11,7 @@ import { inMarks } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { Face, Stone } from '../drawings/marks';
 import { useLook } from '../kit/look';
+import { usePage } from '../kit/Page';
 import { Act, Acts, Answers, Field, Go, Loading, NotLoaded, NotSaved, Panel, Second } from '../kit/parts';
 import { usePlace } from '../kit/parts/landing';
 import { Words, type TextNode } from '../kit/Words';
@@ -232,6 +233,9 @@ function useToday(page: Pick<Work, 'projectId'>, sprintId: string | null) {
 /** The reader's own items, and their line for the day. */
 function Mine({ page, view }: { page: Work; view: StandupCardView }) {
   const { w, say } = page;
+  const room = usePage();
+  const { scale } = useLook();
+  const wide = room.wide && scale < 1.5;
   const sprintId = view.sprint?.id ?? null;
   const me: Who = { id: view.personId, name: page.voices.nameOf(view.personId) ?? '', me: true };
   const today: Today = view.answer ?? NOTHING_SAID;
@@ -258,7 +262,7 @@ function Mine({ page, view }: { page: Work; view: StandupCardView }) {
       {open.length ? (
         <Part title={w.standup.yours}>
           {open.map((item, i) => (
-            <SayRow key={item.id} page={page} who={me} item={item} today={today} sprintId={sprintId} first={i === 0} lead={view.teamLead} />
+            <SayRow key={item.id} page={page} who={me} item={item} today={today} sprintId={sprintId} first={i === 0} lead={view.teamLead} wide={wide} />
           ))}
         </Part>
       ) : (
@@ -294,12 +298,14 @@ interface SayRowProps {
   first: boolean;
   /** Whom the reader's own trouble reaches. */
   lead?: string | null;
+  /** The words stand beside the item's name, where the page has room for both. */
+  wide?: boolean;
   /** In a panel whose one button sends all that is typed in it. */
   together?: boolean;
 }
 
 /** One item with the four words, pressed by whoever holds it, or for somebody without an account by whom they told. */
-function SayRow({ page, who, item, today, sprintId, first, lead = null, together = false }: SayRowProps) {
+function SayRow({ page, who, item, today, sprintId, first, lead = null, wide = false, together = false }: SayRowProps) {
   const { w, items, columns, voices, projectId, say } = page;
   const { c, layout, scale, m } = useLook();
   const client = useTRPCClient();
@@ -392,7 +398,6 @@ function SayRow({ page, who, item, today, sprintId, first, lead = null, together
       });
     level.mutate({ confidence: chosen as Confidence, note: words });
   };
-  const wide = !together && layout === 'desktop' && scale < 1.5;
   /** Whom they told, where that wasn't the reader. */
   const to = kept ? today.asTold : last?.recordedBy;
   const told = who.me ? w.standup.yoursToday : to && to !== me.user.name ? w.person(w.standup.toldTo, to) : w.first(w.standup.told, who.name);
