@@ -23,6 +23,7 @@ import { todayOf } from '../living/load';
 import { approvalDay } from '../living/outgoing';
 import { todayIn } from '../plan/snapshot';
 import { orgProcedure, router } from '../trpc';
+import { answerDays } from '../reports/jobs';
 import { mustReadReport, readTemplates, reportApproved, reportTitles, requireReportApproved, templateServesAudience } from '../delivery/load';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
@@ -217,7 +218,8 @@ export const reportDeliveryRouter = router({
   /**
    * The project manager sent the approved report from their own mail: the day, who it went to,
    * frozen as names and parties, and who reads it in the app. A tick the report's contents forbid is
-   * refused by the database (shareRefused), as the sheet shows it.
+   * refused by the database (shareRefused), as the sheet shows it. One made by hand answers the days
+   * it covers that a rule had set for such a report.
    */
   markSent: orgProcedure
     .input(idInput.extend({ version: z.number().int(), sentOn: isoDate, share: z.array(z.enum(SHARE_ROLES)).max(3), recipients: z.array(recipientInput).min(1).max(50) }))
@@ -254,6 +256,7 @@ export const reportDeliveryRouter = router({
                                               null, null, ${JSON.stringify(frozen)}::jsonb) as v`,
           )
         ).rows[0]!.v;
+        await answerDays(tx, row, ctx.userId, ctx.config.ALMODEER_TODAY);
         return { version };
       }),
     ),

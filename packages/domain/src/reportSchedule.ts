@@ -6,6 +6,7 @@
  * the calendar computes them (dueDates.ts), never from the queue's clock.
  */
 import { ALL_DATES, occurrences, type DueContext, type DueRule } from './dueDates';
+import type { ReportAudience, ReportKind } from './reports';
 
 /**
  * The dates of an active report rule to prepare now: each date whose reminder has started and has
@@ -20,6 +21,18 @@ export function reportDatesDue(rule: DueRule, ctx: DueContext): string[] {
   const passed = dated.filter((o) => o.state === 'passed').map((o) => o.on!);
   const latestPassed = passed.length > 0 ? [passed[passed.length - 1]!] : [];
   return [...latestPassed, ...window];
+}
+
+/** What a report is and whom it is for, as a rule asks for it or as it was made. */
+export interface ReportFor {
+  kind: ReportKind;
+  audience: ReportAudience;
+  partyId: string | null;
+}
+
+/** A report that a manager made by hand answers the day a rule had set for one of its kind, for the same readers, when it covers that day. */
+export function answersDay(made: ReportFor & { period: { from: string; to: string } }, asked: ReportFor, on: string): boolean {
+  return made.kind === asked.kind && made.audience === asked.audience && made.partyId === asked.partyId && made.period.from <= on && on <= made.period.to;
 }
 
 /** A report sent for a rule's date, and the day it was marked sent. */

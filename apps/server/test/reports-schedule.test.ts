@@ -284,3 +284,58 @@ describe('the status after a change to its evidence (section 9.5, item 4)', { ti
     expect(await missed()).toContain(planId('m2'));
   });
 });
+
+describe('a report made by hand (section 12.9)', { timeout: 120_000 }, () => {
+  const DAY = '2027-05-13';
+  const layla = () => l.api('layla');
+  const reports = () => layla().reports.list.query({ projectId: P, view: 'scheduled' });
+  const waiting = async () => (await layla().reports.list.query({ projectId: P, view: 'drafts' })).reports;
+  const send = async (id: string, sentOn = '2027-05-14') => {
+    const page = await layla().reports.get.query({ projectId: P, id, locale: 'en' });
+    if (page.view !== 'manager') throw new Error('Expected the managers’ page');
+    const { version } = await layla().reports.approve.mutate({ id, version: page.version, includeOnPurpose: true });
+    await layla().reportDelivery.markSent.mutate({ id, version, sentOn, share: [], recipients: [{ personId: DEMO.people.salma }] });
+  };
+  let set = '';
+
+  beforeAll(async () => {
+    // The reports that the days set before prepared are put away, and the row has days of its own again.
+    for (const r of await waiting()) await layla().reports.cancel.mutate({ id: r.id, version: (await l.owner.query('select version from outgoing where id = $1', [r.id])).rows[0]!.version as number });
+    l.setToday('2027-05-01');
+    for (const rule of (await reports()).rules) await layla().reports.stopSchedule.mutate({ id: rule.id, version: rule.version });
+    set = (await layla().reports.schedule.mutate({ itemId: FIXTURE.message('report'), version: null, kind: 'client_progress', audiencePartyId: DEMO.partyClient, language: 'en', templateId: null, every: { n: 2, unit: 'weeks' }, firstOn: '2027-04-29', remindDays: 5 })).ruleId;
+  });
+
+  it('stands on the day its rule had set for one, which needs no other, and answers it once it is sent', async () => {
+    l.setToday('2027-05-14');
+    expect((await reports()).rules.find((r) => r.id === set)).toMatchObject({ late: [DAY] });
+    const { id } = await layla().reports.now.mutate({ projectId: P, kind: 'client_progress', language: 'en' });
+    expect((await waiting()).find((r) => r.id === id)).toMatchObject({ ruleId: set, occursOn: DAY, late: true, period: { to: '2027-05-14' } });
+    expect((await reports()).counts).toMatchObject({ late: 1 });
+    // Nothing else is prepared for that day, by the worker or as the project is opened.
+    await l.built.worker.sweepReports();
+    await l.built.worker.drain();
+    expect((await layla().dates.prepare.mutate({ projectId: P })).reports).toBe(0);
+    await send(id);
+    expect(await reports()).toMatchObject({ counts: { late: 0 }, rules: expect.arrayContaining([expect.objectContaining({ id: set, late: [] })]) });
+    expect(await reportsOnTime('2027-05-14')).toMatchObject({ status: 'ready' });
+  });
+
+  it('answers the day though its rule had prepared one, which still waits and isn’t late, and no day before or after those it covers', async () => {
+    const NEXT = '2027-05-27';
+    l.setToday(NEXT);
+    await l.built.worker.sweepReports();
+    await l.built.worker.drain();
+    l.setToday('2027-06-11');
+    const own = (await waiting()).find((r) => r.ruleId === set && r.occursOn === NEXT)!;
+    expect(own).toMatchObject({ late: true });
+    const { id } = await layla().reports.create.mutate({ projectId: P, kind: 'client_progress', language: 'en' });
+    // It is set to run to 9 June: 27 May is in it, and 10 June is not.
+    const { version } = await layla().reports.get.query({ projectId: P, id, locale: 'en' }) as { version: number };
+    await layla().reports.setUp.mutate({ id, version, period: { from: '2027-05-15', to: '2027-06-09' } });
+    await send(id, '2027-06-11');
+    expect((await waiting()).find((r) => r.id === own.id)).toMatchObject({ late: false, status: 'draft' });
+    expect(await layla().reports.get.query({ projectId: P, id: own.id, locale: 'en' })).toMatchObject({ late: false });
+    expect((await reports()).rules.find((r) => r.id === set)).toMatchObject({ late: ['2027-06-10'] });
+  });
+});
