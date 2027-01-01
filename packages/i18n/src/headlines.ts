@@ -1132,6 +1132,11 @@ export const headlines = {
       ({ n }) => [atStart(n, 'project', 'projects'), n === 1 ? 'needs attention' : 'need attention'],
       ({ n }) => [counted(n, PROJECT), 'بحاجة إلى انتباه'],
     ),
+    /** None is At risk or Off track yet, and these land after their contract dates: a forecast counts once it has held for its days, and until then nobody is told that all is well. */
+    late: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'project', 'projects'), 'may finish late'],
+      ({ n }) => [counted(n, PROJECT), pick(n, ['قد يتأخر إنجازه', 'قد يتأخر إنجازهما', 'قد يتأخر إنجازها', 'قد يتأخر إنجازها'])],
+    ),
     /** Every project is On track. */
     all: fixed(['Every project', 'is on track'], ['المشاريع كلها', 'في المسار الصحيح']),
     /** None is At risk or Off track, and these have no status yet: something may count against one of them, so nothing is said to be well. */

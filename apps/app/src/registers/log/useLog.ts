@@ -2,10 +2,11 @@
  * What Risks reads and what a person does there. The server decides which entries a reader has and refuses what
  * isn't theirs to change; the questions, the proposals and the gaps are asked for the managers only.
  */
-import { useMemo, useRef } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { AppRouterInputs } from '@almodeer/server/router';
 import { useChangeOf } from '../../lib/changeOf';
+import { ownVersions } from '../../lib/ownVersions';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { usePlan, useSeesPlan, type PlanSnapshot } from '../../plan/data';
 import { usePeople } from '../../screens/hooks';
@@ -84,10 +85,9 @@ const idOf = ({ of }: { of: Of }) => of.id;
 export function useEntryChanges() {
   const client = useTRPCClient();
   const change = useRecordChange();
-  /** The version each entry was last kept at, for a change that comes before the page has read it again. */
-  const versions = useRef(new Map<string, number>());
-  const versionOf = (e: Of) => Math.max(e.version, versions.current.get(e.id) ?? 0);
-  const kept = (id: string) => ({ version }: { version: number }) => void versions.current.set(id, version);
+  const [own] = useState(ownVersions);
+  const versionOf = (e: Of) => own.of(e.id, e.version);
+  const kept = (id: string) => (now: { version: number }) => own.keep(id, now);
   /** What a person changed of it, and that alone. */
   const correct = change(({ of, ...set }: { of: Of } & Set) => client.registers.change.mutate({ entryId: of.id, version: versionOf(of), ...set }).then(kept(of.id)));
   return {

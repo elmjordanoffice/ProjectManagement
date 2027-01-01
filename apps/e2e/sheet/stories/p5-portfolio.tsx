@@ -62,6 +62,8 @@ const stories: Stories = {
   calm: of(list([WADI, early, LAB])),
   unplanned: of(list([WADI, past])),
   track: of(list([WADI, { ...WADI, id: 'two', name: 'Jazan stock counts', client: 'Jazan Pharmacies' }])),
+  /** On track by their status, while their forecasts have passed the contract's date for less than the ten working days that change it. */
+  slipping: of(list([{ ...QAMAR, status: 'on_track', since: '2027-01-10' }, { ...WADI, id: 'two', name: 'Jazan stock counts', client: 'Jazan Pharmacies', likely: '2027-08-12' }, LAB])),
   done: of(list([LAB])),
   empty: none({ canCreate: true, namesManager: true, contractWaits: false, today: '2027-03-10' }),
   'empty-told': none({ canCreate: false }),
