@@ -52,8 +52,11 @@ export const PaymentRequestContent = z
         silenceCitationIds: z.array(z.uuid()).max(4),
       })
       .nullable(),
-    /** Or the event the project manager entered (signature, Go-live, the end of the warranty). */
-    event: z.strictObject({ on: isoDate, note: z.string().max(500) }).nullable(),
+    /**
+     * Or the day of the event, which the project manager entered (signature, Go-live, the end of the warranty). What they wrote of it
+     * stays with the managers, beside the document; one approved before that was so still holds it, and nothing shows it from here.
+     */
+    event: z.strictObject({ on: isoDate, note: z.string().max(500).optional() }).nullable(),
     basis: z.strictObject({
       method: z.enum(['percentage', 'amount']),
       percentage: z.number().min(0).max(100).nullable(),

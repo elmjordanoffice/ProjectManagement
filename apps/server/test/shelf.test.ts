@@ -22,13 +22,13 @@ describe('the first words of what is on the shelf', () => {
   it('gives a request its number and its sum, a change its words, and a file its opening clauses', async () => {
     const [all, held] = [await covers('hana'), await items('hana')];
     const of = (title: string) => all[held.find((i) => (i.title || i.subKind) === title)!.id]!;
-    expect(of('The agreement was signed.').lines).toEqual([
+    expect(of('30% of the fee: Signing').lines).toEqual([
       { as: 'title', text: 'Payment request 1' },
       { as: 'note', text: '15 March 2026' },
       { as: 'large', text: expect.stringMatching(/360,000/) as string },
-      { as: 'text', text: 'The agreement was signed.' },
+      { as: 'text', text: 'Signing' },
     ]);
-    expect(of('The agreement was signed.').sum).toEqual({ minor: '36000000', digits: 2, currency: 'SAR' });
+    expect(of('30% of the fee: Signing').sum).toEqual({ minor: '36000000', digits: 2, currency: 'SAR' });
     expect(of('Change request 2').lines.slice(0, 3)).toEqual([
       { as: 'title', text: 'CR-2' },
       { as: 'note', text: '22 October 2026' },
