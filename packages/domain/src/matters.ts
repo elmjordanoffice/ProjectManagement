@@ -258,13 +258,19 @@ interface PlanPiece {
 }
 
 /**
- * The work that starts today, or should have by now, or is under way, and that nobody has: what is late first, the longest late before
- * the rest, and then the soonest planned. A milestone is no work to begin, so it is among them only once its contract's date has passed.
- * An item of a sprint is left out: the Sprint page says which of them nobody has, and gives them.
+ * Open work that nobody has and that somebody is to be given. A milestone is no work to begin, so it is that only once its contract's
+ * date has passed. An item of a sprint is left out: the Sprint page says which of them nobody has, and gives them.
+ */
+export const needsSomebody = (t: Omit<PlanPiece, 'id' | 'name' | 'start' | 'due' | 'percentComplete' | 'waiting'>): boolean =>
+  !t.summary && (!t.milestone || (t.late && t.deadlines.length > 0 && !t.unlinked)) && !t.inSprints && !t.sprintDated && t.status !== 'done' && !t.delivered && t.assignees.length === 0;
+
+/**
+ * Of that work (`needsSomebody`), what starts today, or should have by now, or is under way: what is late first, the longest late before
+ * the rest, and then the soonest planned.
  */
 export function withNobody(tasks: readonly PlanPiece[], today: string): WorkWithNobody[] {
   return tasks
-    .filter((t) => !t.summary && (!t.milestone || (t.late && t.deadlines.length > 0 && !t.unlinked)) && !t.inSprints && !t.sprintDated && t.status !== 'done' && !t.delivered && t.assignees.length === 0)
+    .filter(needsSomebody)
     .map((t) => ({
       taskId: t.id,
       name: t.name,

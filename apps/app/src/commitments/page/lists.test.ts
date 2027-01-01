@@ -101,6 +101,31 @@ describe('what the client is owed and nobody has', () => {
   });
 });
 
+describe('work that nobody has and only our own team waits for', () => {
+  /** Dana's prototype, before anybody has it. */
+  const free = (over: Partial<CommitmentTaskInput> = {}) => PLAN.map((t) => (t.id === 'b' ? { ...t, assignees: [], ...over } : t));
+  const ours = [...LINKS.filter((l) => l.successorId !== 'c'), { predecessorId: 'b', successorId: 'e' }];
+
+  it('stands in the project manager’s list under whoever waits for it, and in nobody else’s', () => {
+    expect(waits('layla', free(), ours).waitedOn.map((r) => [r.piece.name, r.stands, names(r)])).toContainEqual(['Prototype', 'late', ['Tariq']]);
+    for (const [who] of PEOPLE.slice(1)) expect([who, waits(who, free(), ours).waitedOn.map((r) => r.id).includes('b')]).toEqual([who, false]);
+  });
+
+  it('is in the table of all of it too, while somebody waits for it', () => {
+    const unowned = (tasks: CommitmentTaskInput[], links = ours) => pieces(dataOf(tasks, links), tasks, links).unowned.map((c) => [c.id, c.owners.length, c.owedToName]);
+    expect(unowned(free())).toEqual([['b', 0, null]]);
+    expect(unowned(free({ status: 'done', progress: 'done', percentComplete: 100 }))).toEqual([]);
+    expect(unowned(free(), ours.filter((l) => l.predecessorId !== 'b'))).toEqual([]);
+    // A milestone is no work to take on.
+    expect(unowned(free({ milestone: true }))).toEqual([]);
+  });
+
+  it('is in neither list where only the manager’s own work comes after it', () => {
+    const alone = [{ predecessorId: 'b', successorId: 'd' }];
+    expect(waits('layla', free(), alone).waitedOn.map((r) => r.id)).not.toContain('b');
+  });
+});
+
 describe('a list that names pieces it doesn’t hold', () => {
   const whole = dataOf(PLAN, LINKS);
   /** Every way to leave some of the plan out of the list, while the rest still names them. */

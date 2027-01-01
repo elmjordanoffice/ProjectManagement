@@ -38,7 +38,7 @@ export interface WaitLink {
 }
 
 export function waitsOf(data: CommitmentsData, pieces: Pieces, links: readonly WaitLink[], who: string): Waits {
-  // What an outside party is owed and nobody has is the project manager's to answer for, so there the party waits for them.
+  // What nobody has is the project manager's to give to somebody, so whoever waits for it waits for them.
   const nobodys = new Map(who === data.managerPersonId ? pieces.unowned.filter((c) => c.state !== 'done' && !c.delivered).map((c) => [c.id, c]) : []);
   const ends = new Map([...pieces.all, ...nobodys.values()].flatMap((c) => (c.lands ? [[c.id, c.lands] as [string, Day]] : [])));
   // A day is given to the reader alone, so nobody else's list shows that it was.
@@ -62,7 +62,8 @@ export function waitsOf(data: CommitmentsData, pieces: Pieces, links: readonly W
       behind: mine && told.length === 0 ? [] : of(behind),
     };
   };
-  return { waitsFor: waitsFor.map((r) => row(r, false)), waitedOn: waitedOn.map((r) => row(r, true)) };
+  // Work that nobody has, and that only the reader's own work comes after, keeps nobody else waiting.
+  return { waitsFor: waitsFor.map((r) => row(r, false)), waitedOn: waitedOn.map((r) => row(r, true)).filter((r) => r.people.length + r.parties.length > 0) };
 }
 
 export type ListName = keyof Waits;

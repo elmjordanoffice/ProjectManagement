@@ -35,7 +35,7 @@ export interface TwoLists {
   waitedOn: WaitRow[];
 }
 
-/** What a party is owed and nobody has yet: no one's commitment, so only its dates say how it stands. What waits for it is read from the plan (`waysOf`). */
+/** What nobody has yet, owed to a party or waited for by the team: no one's commitment, so only its dates say how it stands. What waits for it is read from the plan (`waysOf`). */
 export type OwedByNobody = Pick<Commitment, 'taskId' | 'name' | 'row' | 'due' | 'otherDue' | 'overdue' | 'waitedOnBy'>;
 
 type Links = readonly Pick<CommitmentLinkInput, 'predecessorId' | 'successorId'>[];
@@ -56,7 +56,7 @@ export const dayIsAsked = (c: Commitment, ends: Ends, today: string): boolean =>
 /**
  * What lands late by `ends` and isn't at risk by itself is laid to the late work it follows, by any kind of link. A piece
  * whose day was given to this person (`given`) has a row of its own all the same: that is where they read it. `owed`: what
- * nobody has and this person answers for, so the party it is owed to waits for them.
+ * nobody has and this person answers for, so the party it is owed to, and whoever's work comes after it, waits for them.
  */
 export function twoListsOf(list: readonly Commitment[], links: Links, ends: Ends, personId: string, today: string, given: ReadonlySet<string> = new Set(), owed: readonly OwedByNobody[] = []): TwoLists {
   const index = new Map(list.map((c) => [c.taskId, c]));
