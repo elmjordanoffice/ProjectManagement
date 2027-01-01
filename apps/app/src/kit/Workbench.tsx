@@ -72,7 +72,7 @@ export function BenchLine({ name, back, beside, views, end, whole = false }: Pic
     </Words>
   );
   return (
-    <View style={{ minHeight: phone ? LINE.phone : LINE.other, flexDirection: 'row', flexWrap: loose || !phone ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: phone ? 10 : 16, rowGap: phone ? 10 : 6 }}>
+    <View style={{ minHeight: phone ? LINE.phone : LINE.other, flexDirection: 'row', flexWrap: loose || !phone ? 'wrap' : 'nowrap', alignItems: 'center', alignContent: 'center', columnGap: phone ? 10 : 16, rowGap: phone ? 10 : 6 }}>
       {phone ? (
         // With larger text the name keeps the width its longest word needs, and the tools go under it.
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: loose ? 'auto' : 0, minWidth: 0, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
