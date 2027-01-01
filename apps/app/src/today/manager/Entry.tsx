@@ -1,6 +1,7 @@
 import type { Matter } from '@almodeer/domain';
 import { interpolate, riskPageWords } from '@almodeer/i18n';
 import { useLook, Words, type SecondProps } from '../../kit';
+import { useKeptPress } from '../../lib/useKeptPress';
 import { useEntry, useMessageDates, type Entry } from '../../registers/data';
 import { reviewAfter, told } from '../../registers/log/view';
 import { ENTRY_PLACE, registerHref } from '../../registers/registerHref';
@@ -33,12 +34,6 @@ function useEntryActs({ key, entry: { entryId, kind, title } }: EntryMatter) {
   const next = e && kind === 'risk' ? reviewAfter(e, report, today) : null;
   const theirs = isTheirs(e);
   const words: Record<End, string> = { happened: taps.happened, closed: taps.closed, resolved: taps.resolved, met: theirs ? hand.entry.given : taps.met };
-  const does = (id: string, children: string, onPress: (e: Entry) => void): SecondProps => ({ children, onPress: () => e && onPress(e), waiting: !e || (busy && chosen === id), landing: key });
-  const over = (end: End) =>
-    does(end, words[end], (one) => {
-      const finish = acts.endEntry(one, end);
-      void visit.act(key, async () => ({ words: hand.ended(end === 'met' && theirs ? 'given' : end, title), undo: await finish() }), end);
-    });
   /** It isn't over. A risk is then reviewed, which its page keeps; the day of the others moves, and can be put back. */
   const goesOn = async (on: string) => {
     if (!e) return;
@@ -53,7 +48,14 @@ function useEntryActs({ key, entry: { entryId, kind, title } }: EntryMatter) {
       'on',
     );
   };
-  const on = does('on', kind === 'risk' ? taps.stillLikely : hand.entry.goesOn[kind], () => (next ? void goesOn(next) : open({ newDay: key })));
+  const ends = (one: Entry, end: End) => {
+    const finish = acts.endEntry(one, end);
+    void visit.act(key, async () => ({ words: hand.ended(end === 'met' && theirs ? 'given' : end, title), undo: await finish() }), end);
+  };
+  const { kept, press } = useKeptPress<Entry, End | 'on'>(e, read.isError, (id, one) => (id !== 'on' ? ends(one, id) : next ? void goesOn(next) : open({ newDay: key })));
+  const does = (id: End | 'on', children: string): SecondProps => ({ children, onPress: () => press(id), waiting: kept === id || (busy && chosen === id), landing: key });
+  const on = does('on', kind === 'risk' ? taps.stillLikely : hand.entry.goesOn[kind]);
+  const over = (end: End) => does(end, words[end]);
   const all = kind === 'risk' ? [on, ...ENDS.risk.map(over)] : [...ENDS[kind].map(over), on];
   // Where it can't be read, its own page says why.
   return { e, w, next, theirs, goesOn, acts: read.isError && !e ? [] : all };

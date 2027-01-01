@@ -518,14 +518,20 @@ test('T1: an issue past its day is answered on Today itself: it gets another day
   const [LATER, OVER] = ['The clinic list has two spellings of one clinic.', 'The help page opens in the wrong language.'];
   const [later, over] = [await issue(LATER, '2027-03-04'), await issue(OVER, '2027-03-05')];
   const needs = await needsOn(page);
+  // The page stands before the register has said what it holds of the two.
+  const held = await answerTo(page, 'registers.entry');
+  held.hold();
   await page.goto('/today');
   await expect(thingsNeed(page, needs)).toBeVisible();
   const main = page.getByRole('main');
   const PAST = 'An issue is past its date';
 
-  // It isn't over: the day it is looked at again is asked for over the page, and nothing is kept until one is chosen.
+  // It isn't over: the day it is looked at again is asked for over the page, and nothing is kept until one is chosen. Pressed
+  // before the issue was read, the button asks as soon as it is.
   await (await needing(page, PAST, LATER)).getByRole('button', { name: 'Still open', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'When will you look at it again?' });
+  await expect(panel).toHaveCount(0);
+  held.serve();
   await expect(panel.getByText(LATER, { exact: true })).toBeVisible();
   await expect(panel.getByText('Choose a day first', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Type a date', exact: true }).click();

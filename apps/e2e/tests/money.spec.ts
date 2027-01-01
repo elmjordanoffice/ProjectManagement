@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { asHeading } from '@almodeer/i18n';
 import { anotherDay, asked, chooseDay, more, option } from './decision-pages';
-import { DEMO, USERS, confirmDates, darkTile, drawn, expectPage, heading, needing, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, trpc, trpcRefusal, zipEntry, notShared, expectDemo } from './helpers';
+import { DEMO, USERS, answerTo, confirmDates, darkTile, drawn, expectPage, heading, needing, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, trpc, trpcRefusal, zipEntry, notShared, expectDemo } from './helpers';
 
 /**
  * Step 3b, the budget, the decision log and the change log (docs/spaces-and-registers.md section
@@ -424,6 +424,17 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputyâ
   await expect(lookBack.getByRole('heading', { level: 2, name: 'How did this decision turn out?', exact: true })).toBeVisible();
   await expect(lookBack).toContainText(SEEDED);
   for (const outcome of ['Better', 'As expected', 'Mixed', 'Worse']) await expect(lookBack.getByRole('button', { name: outcome, exact: true })).toBeVisible();
+  // An answer pressed before the decision was read is sent as soon as it is. Here it never reaches the server, and the page says so.
+  const held = await answerTo(page, 'decisions.get');
+  held.hold();
+  const sent = (url: URL) => url.pathname.includes('decisions.recordOutcome');
+  await page.route(sent, (route) => route.abort());
+  await page.reload();
+  await (await needing(page, 'How did this decision turn out?', SEEDED)).getByRole('button', { name: 'Mixed', exact: true }).click();
+  await expect(lookBack.getByRole('alert')).toHaveCount(0);
+  held.serve();
+  await expect(lookBack.getByRole('alert')).toBeVisible();
+  await page.unroute(sent);
   await lookBack.getByRole('link', { name: 'Open the decision', exact: true }).click();
   await expect(asked(page, SEEDED)).toBeVisible();
   const main = page.getByRole('main');
