@@ -230,9 +230,12 @@ export const plansPageNames = (page: Page): Promise<string[]> => namesOfPages(pl
 /** Another view of the page that is open, by its name: the underlined words under what the page says, with how many wait in it where some do. */
 export const viewOf = (page: Page, name: string, views = 'Views'): Locator => page.getByRole('main').getByRole('group', { name: views, exact: true }).getByRole('button', { name: new RegExp(`^${name}(\\s\\d+)?$`) });
 
-/** The button at the head of the frame, named after what the person is in: a project, all of theirs, or an organisation. Its menu holds their projects. */
+/**
+ * The button at the head of the frame, named after what the person is in: a project, all of theirs, or an organisation. Its menu holds
+ * their projects. On the rail, as a tablet has it, two letters of the name come first.
+ */
 export function projectButton(page: Page, name: string): Locator {
-  return page.getByRole('button', { name: new RegExp(`^${name}`) }).and(page.locator('[aria-haspopup="menu"]'));
+  return page.getByRole('button', { name: new RegExp(`^(\\S{1,3}[,،] )?${name}`) }).and(page.locator('[aria-haspopup="menu"]'));
 }
 
 /** The field of the app's search, which Ctrl K opens: it finds records and pages, and asks Deputy. */

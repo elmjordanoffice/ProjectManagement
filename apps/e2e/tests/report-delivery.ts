@@ -99,7 +99,9 @@ export async function prepareOnPage(page: Page, kind: ReportKind, choice: { audi
 
 /** The project manager approves a report on its page, once what stands beside it is settled; what to do with it then takes the place of the notes. */
 export async function approveOnPage(page: Page, id: string): Promise<void> {
+  const read = page.waitForResponse((r) => /\/trpc\/[^?]*\breports\.get\b/.test(r.url()) && r.ok());
   await page.goto(`/report/reports/${id}`);
+  await read;
   await approveHere(page);
 }
 
@@ -118,7 +120,9 @@ export async function settledHere(page: Page): Promise<Locator> {
 
 /** The same on the report that is open already. */
 export async function approveHere(page: Page): Promise<void> {
-  await (await settledHere(page)).click();
+  // A page that was just loaded shows the copy this device kept until the report as it is comes, which may hold more to settle. The
+  // button gives way to that then, and what waits is answered first.
+  await expect(async () => (await settledHere(page)).click({ timeout: 5_000 })).toPass({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: 'Download as PDF', exact: true })).toBeVisible();
 }
 
