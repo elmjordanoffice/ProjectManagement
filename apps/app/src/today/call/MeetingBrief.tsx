@@ -57,7 +57,7 @@ function useBriefFrame(name: string) {
 }
 
 function NoMeeting({ name, read }: { name: string; read: ReturnType<typeof useMeeting> }) {
-  return <Coming title={name} back={useBriefFrame(name)} failed={read.isError ? read.error : null} onRetry={() => void read.refetch()} />;
+  return <Coming title={name} back={useBriefFrame(name)} tiles="plain" failed={read.isError ? read.error : null} onRetry={() => void read.refetch()} />;
 }
 
 /** What the sheet comes to: how many each side owes, or how much of the team's own work ends soon. */

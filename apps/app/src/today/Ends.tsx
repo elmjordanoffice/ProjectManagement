@@ -8,7 +8,7 @@ import { Lines, ListPanel, Loading, useLook, Words } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { useMatters } from '../matters/data';
 import { useSession, type ProjectSummary } from '../state/session';
-import { readsStatus } from '../status/data';
+import { readsStatus } from '../status/reads';
 import { projectEnd } from './endsOf';
 
 interface EndsOf {

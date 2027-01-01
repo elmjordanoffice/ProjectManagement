@@ -39,14 +39,24 @@ export interface PageHeadProps {
   end?: ReactNode;
 }
 
+/** How a page begins: `lead`, with its dark tile and one beside it; `home`, with a dark one across it; `plain`, with one quiet tile. */
+export type Shape = 'lead' | 'home' | 'plain';
+
+/** A tile whose content has still to come. `dark`: it is the page's lead tile, which is dark before anything stands in it. */
+export interface ComingTile {
+  size: TileSize;
+  height: number;
+  dark?: true;
+}
+
 /** `Coming`: the page while what it shows is on its way, or couldn't come. */
 export interface ComingProps {
   title: string;
   back?: ReactNode;
   /** Under the title: the way to the page's other views, which is there whether this one comes or not. */
   views?: ReactNode;
-  /** The tiles it will have, where they aren't one large with one beside it and two under them. */
-  tiles?: readonly { size: TileSize; height: number }[];
+  /** The tiles it will have, where they aren't a dark one with one beside it and two under them. */
+  tiles?: Shape | readonly ComingTile[];
   /** What went wrong. */
   failed: unknown;
   onRetry: () => void;

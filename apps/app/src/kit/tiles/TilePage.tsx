@@ -34,11 +34,23 @@ export function TilePage(props: TilePageProps) {
 }
 
 function Whole({ head, children, scrollRef }: TilePageProps) {
-  const { frame, layout, scale, window } = useLook();
-  const { start, end } = tilePlace[frame];
+  const phone = useLook().layout === 'phone';
   const scroller = useScroller(scrollRef);
   const kept = useKeptClear();
-  const phone = layout === 'phone';
+  return (
+    <ScrollView ref={scroller} style={[{ flex: 1 }, kept]} contentContainerStyle={{ flexGrow: 1, paddingBottom: phone ? 128 : 48 }}>
+      <AsTiles above={phone ? <FrameTop inset={6} /> : null}>
+        {head}
+        <TileGrid>{children}</TileGrid>
+      </AsTiles>
+    </ScrollView>
+  );
+}
+
+/** From where a page of tiles starts, and as wide as its tiles are read across. `above`: what stands over it, from edge to edge. */
+export function AsTiles({ above, children }: { above?: ReactNode; children: ReactNode }) {
+  const { frame, scale, window } = useLook();
+  const { start, end } = tilePlace[frame];
   const most = tilesMost(window.width);
   const room = window.width - start - end;
   const from = tilesFrom(window.width, room);
@@ -46,13 +58,12 @@ function Whole({ head, children, scrollRef }: TilePageProps) {
   const page = useMemo<Page>(() => ({ width, wide: width / scale >= WIDE, pad: 24 }), [width, scale]);
   return (
     <PageArea page={page}>
-      <ScrollView ref={scroller} style={[{ flex: 1 }, kept]} contentContainerStyle={{ flexGrow: 1, paddingStart: start, paddingEnd: end, paddingBottom: phone ? 128 : 48 }}>
-        {phone ? <FrameTop inset={6} /> : null}
+      <View style={{ paddingStart: start, paddingEnd: end }}>
+        {above}
         <View {...measured} {...slides} style={{ width: '100%', maxWidth: most, ...(from === null ? { alignSelf: 'center' } : { marginStart: from }) }}>
-          {head}
-          <TileGrid>{children}</TileGrid>
+          {children}
         </View>
-      </ScrollView>
+      </View>
     </PageArea>
   );
 }

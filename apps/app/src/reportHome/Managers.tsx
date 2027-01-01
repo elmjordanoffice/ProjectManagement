@@ -32,7 +32,7 @@ export function Managers({ stage }: { stage: Stage }) {
   const [drafts, sent, readiness, owed] = [useReportsList('drafts'), useReportsList('sent'), useReadiness(), useOwed()];
   // What needs the managers stands first, so the page is drawn once it is known what does, and no tile changes its place or its width.
   const all = [status, warning, health, home, drafts, sent, readiness, owed.items, owed.questions];
-  if (!status.data || unanswered(all)) return <Coming title={m.nav.spaces.report} failed={status.error} onRetry={() => void Promise.all(all.filter((read) => read.isError).map((read) => read.refetch()))} />;
+  if (!status.data || unanswered(all)) return <Coming title={m.nav.spaces.report} tiles="home" failed={status.error} onRetry={() => void Promise.all(all.filter((read) => read.isError).map((read) => read.refetch()))} />;
 
   const archived = !!project?.archivedOn;
   const { data: view } = status;

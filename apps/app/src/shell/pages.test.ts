@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, type Dirent } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { pageAt, PAGES } from './pages';
+import { pageAt, PAGES, shapeAt } from './pages';
 
 const ROOT = path.resolve(import.meta.dirname, '../../app/(app)');
 const routes = readdirSync(ROOT, { recursive: true, withFileTypes: true })
@@ -33,5 +33,9 @@ describe('what each page needs', () => {
     expect(pageAt('/plan/documents/')).toBeNull();
     expect(pageAt('/overview')).toBeNull();
     expect(pageAt('https://example.test/plan')).toBeNull();
+  });
+
+  it('begins with its dark tile where the page has one, and with a quiet one everywhere else', () => {
+    expect(['/run?view=list', '/today/all', '/run/tasks', '/organisation/projects/3f2b', '/nowhere'].map(shapeAt)).toEqual(['home', 'lead', 'plain', 'lead', 'plain']);
   });
 });

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { mineDayWords } from '@almodeer/i18n';
-import { FootLinks, Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useInFrame, type Way } from '../kit';
+import { Coming, FootLinks, useLook, useInFrame, type Way } from '../kit';
 import { usePrivateReviews } from '../foresight/data';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -16,21 +16,7 @@ interface Read {
 /** A Today whose matters aren't here: on their way, in tiles where its own will stand, or not to be had. */
 export function NoDay({ name, read }: { name: string; read: Read }) {
   useInFrame({ name });
-  return (
-    <TilePage head={<PageHead title={name} />}>
-      {read.isError ? (
-        <Tile size="full">
-          <NotLoaded error={read.error} onRetry={() => void read.refetch()} />
-        </Tile>
-      ) : (
-        (['lead', 'beside', 'half', 'half'] as const).map((size, i) => (
-          <Tile key={i} size={size}>
-            <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: i < 2 ? 220 : 120 }]} />
-          </Tile>
-        ))
-      )}
-    </TilePage>
-  );
+  return <Coming title={name} failed={read.isError ? read.error : null} onRetry={() => void read.refetch()} />;
 }
 
 /** Once their own stand-up is in, the way to change it until the day ends. */

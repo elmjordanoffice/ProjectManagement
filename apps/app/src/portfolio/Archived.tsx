@@ -25,7 +25,7 @@ export function Archived() {
   const w = portfolioPageWords(locale);
   useInFrame({ name: w.title });
   const views = <Which view="archived" acts={{ onView: (view) => router.setParams({ view: view === 'archived' ? view : undefined }), onFilter: () => {}, onAll: () => {} }} />;
-  if (!data) return <Coming title={w.title} views={views} failed={error} onRetry={() => void refetch()} />;
+  if (!data) return <Coming title={w.title} views={views} tiles="plain" failed={error} onRetry={() => void refetch()} />;
   const { projects, tombstones, today, years } = data;
   const at = { locale, today };
   const r = m.archive.retention;

@@ -4,7 +4,7 @@ This is how the app looks and moves now, and why. It was brought in line with th
 
 Section 15 is the look of a page: its ground, its tiles, its letters. The sections before it say what holds everywhere: colour, type, space, glass, motion, the frame, the parts, access and the drawings. Where it and the code differ, one of the two is mended, so that they never say two things.
 
-Tokens live in `packages/tokens` as TypeScript and are the only source of colour, type, space, radius, elevation, material and motion values in the app and the exports. No component hard-codes a value. A page asks `useLook()` (`apps/app/src/kit/look.tsx`) for them. The older sets in `color.ts`, `type.ts`, `shape.ts` (`radius`) and `elevation.ts` serve only the messages, the hover labels, the first skeleton while a page's code loads, and the charts of reports and exports.
+Tokens live in `packages/tokens` as TypeScript and are the only source of colour, type, space, radius, elevation, material and motion values in the app and the exports. No component hard-codes a value. A page asks `useLook()` (`apps/app/src/kit/look.tsx`) for them. The older sets in `color.ts`, `type.ts`, `shape.ts` (`radius`) and `elevation.ts` serve only the messages, the hover labels, and the charts of reports and exports.
 
 ## 1. What we take from Apple's guidelines
 
@@ -553,6 +553,7 @@ The parts are in `apps/app/src/kit/parts`; `contract.ts` there says what each is
 |---|---|
 | A message at the window's foot (`apps/app/src/ui/Toast.tsx`) | A short confirmation, or what went wrong, three at most, with *Undo* where there is one. It stays at least 5 seconds, and as long as a pointer or the keyboard is on it. It is for what has no place of its own on the page: where a button is still there, `Done` stands in its place instead |
 | `Loading` | Blocks the size of what is coming, after 300 ms, so nothing moves when it is there |
+| `Coming`, `PageShape` | A page before it can be drawn. A press stays on the page it was made on until the next one can be drawn, for up to 300 ms; after that the grey has the page's own shape on the page's own ground, with its dark tile where it has one |
 | `NotLoaded`, `NotSaved`, `NoConnection` | What went wrong, in the place of that part only and in ink, since nothing of the person's is late. It says which it is in plain words (`readErrorText`, `docs/architecture.md` section 7), and offers *Try again* only where that could help. Without a connection one line stands over every page for as long as it lasts |
 | `ChangedMeanwhile` | Somebody else changed what was being edited: both values, as two choices, neither offered first |
 | `NotShared` | The same words whether it doesn't exist or isn't theirs, so nothing leaks |

@@ -45,15 +45,22 @@ function useBodyWith(body: string): string {
 
 const BLOCKS = [{ kind: 'title' }, { kind: 'drawing', height: 72 }, { kind: 'button' }, { kind: 'rows', count: 3 }] as const;
 
-/** A part that is on its way: blocks for as long as a wait usually is, and words once it is longer. */
-export function PartComing({ children = <Loading blocks={BLOCKS} /> }: { children?: ReactNode }) {
+/** What is said of a part that has been on its way for longer than a wait usually is, and until then nothing. */
+export function useSlowPart(): ReactNode {
   const { m } = useLook();
   const slow = useWaited(SLOW);
   const body = useBodyWith(m.feel.slowPartBody);
+  return slow ? <Said title={m.feel.slowPart} body={body} act={m.common.retry} onPress={() => loadAgain()} /> : null;
+}
+
+/** A part that is on its way: blocks for as long as a wait usually is, and words once it is longer. */
+export function PartComing() {
   return (
     <>
-      {slow ? <Said title={m.feel.slowPart} body={body} act={m.common.retry} onPress={() => loadAgain()} /> : null}
-      <Waited.Provider value>{children}</Waited.Provider>
+      {useSlowPart()}
+      <Waited.Provider value>
+        <Loading blocks={BLOCKS} />
+      </Waited.Provider>
     </>
   );
 }
