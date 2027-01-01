@@ -79,7 +79,7 @@ export const foresightEn = {
     row: '{from} to {to}: {share}; it gives {date}.',
     rowTooEarly: '{from} to {to}: {share}.',
     /** A stretch's pace in plain words: the work done of the work owed, and how much in every 100. */
-    share: '{done} of the {planned} got done, {per100} in every 100',
+    share: '{done} of the {planned} got done, {per100}\u00a0in\u00a0every\u00a0100',
     dates: '{from} to {to}',
     beyond: 'Beyond {date}',
   },

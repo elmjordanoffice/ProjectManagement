@@ -4,6 +4,7 @@ import type { TileSize } from '@almodeer/tokens';
 import { DECISION_OUTCOMES, type DecisionOutcome, type Matter } from '@almodeer/domain';
 import { AnswerPills, Answers, ChosenChip, Done, LeadFoot, LeadLine, Loading, NotLoaded, NotSaved, Row, Sides, Third, Tile, TileActs, useLook, Words } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
+import { useKeptPress } from '../../lib/useKeptPress';
 import { optionLabel } from '../../money/decisionWords';
 import { Icon } from '../../ui/Icon';
 import { CheckIcon } from '../../ui/icons';
@@ -25,9 +26,8 @@ const useDecision = (matter: LookBackMatter) => {
 /** Keeps how it turned out. A decision that was not as expected leaves a lesson to confirm. */
 function useTurned(matter: LookBackMatter) {
   const { acts, visit, say } = useDayPage();
-  const version = useDecision(matter).data?.decision.version;
-  return (turned: DecisionOutcome) => {
-    if (version === undefined) return;
+  const read = useDecision(matter);
+  return useKeptPress<number, DecisionOutcome>(read.data?.decision.version, read.isError, (turned, version) => {
     void visit.act(
       matter.key,
       async () => {
@@ -36,7 +36,7 @@ function useTurned(matter: LookBackMatter) {
       },
       turned,
     );
-  };
+  }).press;
 }
 
 /** A decision that has reached the day it is looked back on: what was asked, what was chosen, and how it turned out, in one press. */

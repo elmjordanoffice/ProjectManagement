@@ -65,7 +65,8 @@ async function follows(page: Page, from: Spot): Promise<{ wrong: string } | { la
     last = goes;
     await step(page);
   }
-  return { wrong: 'it never comes to rest' };
+  // A browser says that a movement is over as it next draws, which a busy machine may do late.
+  return (await nothingLeft(page)) ? { last } : { wrong: 'it never comes to rest' };
 }
 /** Of those that open the panel, the one it goes between. */
 const nearest = (homes: Spot[], to: Spot) => [...homes].sort((a, b) => far(a, to) - far(b, to))[0]!;

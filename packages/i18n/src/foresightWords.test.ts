@@ -75,7 +75,7 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
     expect(chancesMethod('en', chances({ critical: null }), 'Go-live', 'manager')!.critical).toBe('The critical path has had too little planned work to measure yet.');
     const rows = stretchRows('en', chances());
     expect(rows.show).toBe('Show the 2 stretches');
-    expect(rows.rows[0]!.line).toBe('7 February 2027 to 25 March 2027: 13.5 of the 40 days of work owed got done, 34 in every 100; it gives 3 February 2028.');
+    expect(rows.rows[0]!.line).toBe('7 February 2027 to 25 March 2027: 13.5 of the 40 days of work owed got done, 34\u00a0in\u00a0every\u00a0100; it gives 3 February 2028.');
     expect(rows.rows[0]!.date).toBe('3 February 2028');
   });
 
@@ -107,7 +107,7 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
     expect(chancesMethod('ar', early, 'Go-live', 'manager')!.replayBody).not.toMatch(/من أصل/);
     const rows = stretchRows('en', early).rows;
     expect(rows.every((r) => r.date === null)).toBe(true);
-    expect(rows[0]!.line).toBe('7 February 2027 to 25 March 2027: 13.5 of the 40 days of work owed got done, 34 in every 100.');
+    expect(rows[0]!.line).toBe('7 February 2027 to 25 March 2027: 13.5 of the 40 days of work owed got done, 34\u00a0in\u00a0every\u00a0100.');
   });
 
   it('tells the managers that check-ins are left out, and tells the sponsor, who is given none, nothing of them', () => {
