@@ -52,6 +52,18 @@ describe('commitments counted by their dates', () => {
     expect(datedPlace({ kept: false, reasons: [] })).toBe('onTime');
   });
 
+  it('counts a date of the contract that no work leads to apart from those on time', () => {
+    const fine = { kept: false, reasons: [] };
+    const apart = { ...fine, unlinked: true };
+    // What its own date says of it comes first, and one that is met is done.
+    expect([apart, { ...apart, reasons: ['overdue' as const] }, { ...apart, kept: true }].map(datedPlace)).toEqual(['unlinked', 'overdue', 'done']);
+    const figures = portfolioFigures({ ...base, commitments: [fine, fine, apart, { kept: false, reasons: ['overdue'] }] });
+    expect(datedCommitments(figures)).toEqual({ done: 0, onTime: 2, atRisk: 0, late: 1, lateWaiting: 0, unlinked: 1, open: 4 });
+    // Figures recorded before it was counted don't say none.
+    const { commitmentsUnlinked: _, ...before } = figures;
+    expect(datedCommitments(before)).toMatchObject({ onTime: 3, unlinked: null });
+  });
+
   it('tells what only waits for earlier work from what is late by itself', () => {
     const late = { kept: false, reasons: ['overdue' as const] };
     const waits = { kept: false, reasons: ['overdue' as const, 'held_up' as const] };
@@ -76,7 +88,7 @@ describe('commitments counted by their dates', () => {
     const figures = portfolioFigures({ ...base, commitments: without });
     expect(figures).toMatchObject({ commitmentsOpen: 4, commitmentsDone: 1, commitmentsOverdue: 1, commitmentsLandLate: 1, commitmentsBehind: 1 });
     // Late is past its due date. The one the plan lands after its due date is not late yet: it is at risk, as is the one behind.
-    expect(datedCommitments(figures)).toEqual({ done: 1, onTime: 1, atRisk: 2, late: 1, lateWaiting: 0, open: 4 });
+    expect(datedCommitments(figures)).toEqual({ done: 1, onTime: 1, atRisk: 2, late: 1, lateWaiting: 0, unlinked: 0, open: 4 });
     // The same commitments read with owners saying will miss: their reasons gain the owners' words, and
     // the server never gives them, which is why it builds them with no check-in at all.
     const marked = buildCommitments({

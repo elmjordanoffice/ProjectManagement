@@ -33,6 +33,14 @@ describe('how one date of the contract stands', () => {
   });
 });
 
+describe('a contract date on a day off', () => {
+  it('is what a landing before it is counted to, and no landing on the working day before it is on it', () => {
+    const due = { on: '2027-05-13', off: { on: '2027-05-15', by: '2027-05-13', holiday: false } };
+    const at = (on: string) => ends(en, { due, lands: { plan: on, pace: null }, met: false, metOn: null })[1];
+    expect([at('2027-05-10'), at('2027-05-13'), at('2027-05-16')]).toEqual(['5 days before its contract date', '2 days before its contract date', '3 days late (late)']);
+  });
+});
+
 describe('a date that was delivered and waits', () => {
   const delivered = { on: '2027-03-10', daysAfter: 3, to: 'client' as const };
   it('says its day and what it waits for, and is never late', () => {

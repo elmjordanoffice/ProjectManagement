@@ -117,7 +117,8 @@ function workOf(task: PlanTask, now: readonly [string, string] | null, under: re
     delivered: deliveredOn(task) ? n(deliveredOn(task)!) : null,
     share: task.percentComplete,
     now: now ? [n(now[0]), n(now[1])] : null,
-    dues: task.deadlines.map((d) => n(d.date)),
+    // A date that the contract sets on a day off stands on that day, and not on the working day it has to be ready by.
+    dues: task.off ? [n(task.off.on)] : task.deadlines.map((d) => n(d.date)),
     own: own ? n(own) : null,
     late: task.late,
     critical: task.critical,

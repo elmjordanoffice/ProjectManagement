@@ -11,6 +11,7 @@
 import { sql, withContext, type Db } from '@almodeer/db';
 import { parseDocument } from '@almodeer/documents';
 import type { FileStore } from '../files';
+import { storeTaken } from '../keptFile';
 import type { ClaimedJob, JobOutcome } from '../pipeline';
 import type { ArchiveTools } from '../worker';
 import { log } from '../logger';
@@ -95,9 +96,12 @@ export async function runArchiveExport(db: Db, files: FileStore, tools: ArchiveT
   try {
     const built = await buildArchiveExport(db, files, tools.pdf, tools.fetch, tools.secret, job, pinned, tools.maxExportBytes);
     if (!built) return DONE;
-    const stored = await files.put(job.org_id, built.zip);
-    await withContext(db, asJob(job), (tx) =>
-      tx.execute(sql`select app.finish_archive_export(${job.subject_id}, ${stored.key}, ${stored.sha256}, ${built.zip.byteLength}, ${built.items}, null)`),
+    await storeTaken(db, files, job.org_id, built.zip, ({ key, sha256 }) =>
+      withContext(db, asJob(job), async (tx) => {
+        await tx.execute(sql`select app.finish_archive_export(${job.subject_id}, ${key}, ${sha256}, ${built.zip.byteLength}, ${built.items}, null)`);
+        // None where it was no longer waited for.
+        return (await tx.execute<{ file_key: string | null }>(sql`select file_key from archive_export where id = ${job.subject_id}`)).rows[0]?.file_key ?? null;
+      }),
     );
     return DONE;
   } catch (error) {

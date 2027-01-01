@@ -37,6 +37,20 @@ const managerView = async () => {
   if (v.view !== 'manager') throw new Error('Hana manages QLR');
   return v;
 };
+/** The pack's own file, as a manager or whoever it was sent to takes it along. */
+const taken = async (who: 'hana' | 'salma', format: 'pdf' | 'docx' = 'pdf') => {
+  const address = async () => {
+    if (who === 'hana') {
+      const link = await p.api('hana').closurePack.exportLink.mutate({ id: pack, format, language: 'en' });
+      return link.ok ? link.url : '';
+    }
+    const v = await get('salma');
+    return v.view === 'shared' ? v.files.find((f) => f.language === 'en')!.url : '';
+  };
+  const res = await fetchPath(await address());
+  expect(res.status).toBe(200);
+  return Buffer.from(await res.arrayBuffer());
+};
 const lines = (v: Awaited<ReturnType<typeof managerView>>, key: string, language = 'en') => v.documents.find((d) => d.language === language)!.sections.find((s) => s.key === key)!;
 
 describe('the closure card and what goes in (gate items 1 and 2)', () => {
@@ -369,6 +383,8 @@ describe('approval, export and the package (gate items 5 and 6)', () => {
     const zip = unzipSync(new Uint8Array(await (await fetchPath(ready.download!)).arrayBuffer()));
     const names = Object.keys(zip).sort();
     expect(names).toContain('Handover and acceptance.pdf');
+    // The pack in it is the very file its managers take on its own.
+    expect(Buffer.from(zip['Handover and acceptance.pdf']!).equals(await taken('hana'))).toBe(true);
     expect(names).toContain('Index.xlsx');
     expect(names).toContain('Index.pdf');
     const index = readXlsx(zip['Index.xlsx']!);
@@ -448,6 +464,12 @@ describe('sending and reading (gate item 8)', () => {
     expect(code(await p.api('salma').archive.file.query({ id: p.qlr.files.photo }).catch((e: unknown) => e))).toMatch(/NOT_FOUND|FORBIDDEN/);
   });
 
+  it('is the same file each time it is downloaded, by whoever downloads it', async () => {
+    const first = { pdf: await taken('hana'), docx: await taken('hana', 'docx') };
+    expect((await taken('salma')).equals(first.pdf)).toBe(true);
+    expect((await taken('hana', 'docx')).equals(first.docx)).toBe(true);
+  });
+
   it('lets Omar, the sponsor ticked, read it, and Yousef see nothing of it', async () => {
     expect(await get('omar')).toMatchObject({ view: 'shared', me: null, canAnswer: false });
     expect(code(await get('yousef').catch((e: unknown) => e))).toBe('NOT_FOUND');
@@ -457,6 +479,7 @@ describe('sending and reading (gate item 8)', () => {
 
 describe('the answer (gate item 9, first run)', () => {
   it('records Salma’s acceptance on 15 March 2027 and meets closing’s handover from it', async () => {
+    const [sentPdf, sentWord] = [await taken('hana'), await taken('hana', 'docx')];
     p.day('2027-03-15');
     await p.api('salma').closurePack.answer.mutate({ projectId: p.qlr.project, id: pack, accept: true, reason: 'The Arabic user guide follows in April.' });
     const v = await managerView();
@@ -467,6 +490,12 @@ describe('the answer (gate item 9, first run)', () => {
     const certificate = JSON.stringify(packExportDoc(content, 'en', { answered: v.answer }).sections.at(-1));
     for (const said of ['Exceptions: The Arabic user guide follows in April.', 'Name: Salma Rahman', 'Role: Director of digital health', 'Accepted: 15 March 2027', 'Role: Project manager']) expect(certificate).toContain(said);
     expect(certificate).not.toMatch(/Please answer/);
+    // It is another paper than the one that was sent, and the same one for both sides from now on.
+    const answered = await taken('hana');
+    expect(answered.equals(sentPdf)).toBe(false);
+    expect((await taken('salma')).equals(answered)).toBe(true);
+    const wordsOf = (docx: Buffer) => Buffer.from(unzipSync(new Uint8Array(docx))['word/document.xml']!).toString('utf8').replace(/<[^>]+>/g, '');
+    expect([wordsOf(sentWord).includes('15 March 2027'), wordsOf(await taken('hana', 'docx')).includes('15 March 2027')]).toEqual([false, true]);
     // The photo's page says how far the pack got.
     expect((await p.api('hana').archive.file.query({ id: p.qlr.files.photo })).packs).toEqual([
       { id: pack, number: 1, party: 'Qamar Health Cluster', state: 'accepted', sentOn: v.sentOn, answeredOn: '2027-03-15' },

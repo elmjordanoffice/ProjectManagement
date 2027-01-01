@@ -121,6 +121,12 @@ describe('the commitments by their dates', () => {
     expect(stonesOf(late).reduce((sum, { count }) => sum + count, 0)).toBe(late.open + late.done);
   });
 
+  it('draws a date that no work leads to with those not due yet, and counts it apart from those on time', () => {
+    const late = lateWork([row(), row({ counts: counts({ commitmentsUnlinked: 2 }) })]);
+    expect(late).toMatchObject({ onTime: 30, unlinked: 2, open: 48 });
+    expect(stonesOf(late).find(({ is }) => is === 'due')!.count).toBe(32);
+  });
+
   it('doesn’t say how many only wait while one project hasn’t counted them', () => {
     expect(lateWork([row(), row({ counts: counts({ commitmentsOverdueWaiting: undefined }) })]).waiting).toBeNull();
   });

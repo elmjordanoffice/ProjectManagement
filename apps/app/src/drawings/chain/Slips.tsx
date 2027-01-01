@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { dayNumber, laySlips } from '@almodeer/charts';
-import { landsWords, partsWords } from '@almodeer/i18n';
+import { landsWords, ownDay, partsWords } from '@almodeer/i18n';
 import { useLook } from '../../kit/look';
 import { Act } from '../../kit/parts/Buttons';
 import { Words } from '../../kit/Words';
@@ -20,7 +20,7 @@ export function Slips({ today, label, dates, onList }: SlipsProps) {
   const roomOf = useWorkRoom();
   const byId = new Map(dates.map((d) => [d.id, d]));
   const between = (d: ContractDay) => (d.delivered ? null : d.lands && !d.met ? say.fromTo(d.due, d.lands) : null);
-  const rows = dates.map((d) => ({ id: d.id, due: dayNumber(d.due.on), or: numbered(d.due.or), lands: d.met || d.delivered ? null : numbered(d.lands), delivered: d.met ? null : numbered(d.delivered?.on), met: d.met ? dayNumber(d.metOn ?? d.due.on) : null }));
+  const rows = dates.map((d) => ({ id: d.id, due: dayNumber(ownDay(d.due)), or: numbered(d.due.or), lands: d.met || d.delivered ? null : numbered(d.lands), delivered: d.met ? null : numbered(d.delivered?.on), met: d.met ? dayNumber(d.metOn ?? ownDay(d.due)) : null }));
 
   return (
     <Drawing

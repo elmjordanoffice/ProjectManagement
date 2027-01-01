@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { View } from 'react-native';
 import { budgetPageWords, currencyName, formatDate, interpolate, isolate } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { Act, Acts, DayField, Field, Go, NotSaved, Panel, PickField, Second, useLook, Words } from '../../kit';
-import { parseDay } from '../../lib/dates';
+import { enteredDay } from '../../lib/dates';
 import type { BudgetActs, BudgetCost, BudgetSeen, OnDone } from './contract';
 import { Said, useSums } from './sums';
 import { typedMinor, typedOf } from './typed';
@@ -101,7 +102,7 @@ const draftOf = (cost: BudgetCost | null, line: string | null, digits: number): 
 });
 
 /** A cost to type: its line, its day, what it was for and never who, the amount, and finance's reference. */
-export function CostForm({ seen: { page }, cost, onLine, acts, onClose, onDone }: CostFormProps) {
+export function CostForm({ seen: { page, today }, cost, onLine, acts, onClose, onDone }: CostFormProps) {
   const { locale, m } = useLook();
   const b = m.money.budget;
   const w = budgetPageWords(locale);
@@ -117,9 +118,13 @@ export function CostForm({ seen: { page }, cost, onLine, acts, onClose, onDone }
     reference: { label: b.reference, said: cost?.reference ?? null },
   });
   const { busy, error, save } = useSaving();
-  const day = parseDay(on);
+  const day = enteredDay(on, { today });
+  const notYet = !day.ok && day.problem === 'future' ? m.contractErrors.dateInFuture : null;
   const minor = typedMinor(amount, page.digits);
-  const ready = lineId && day && description.trim() && minor;
+  const unread = !amount.trim() || minor ? null : minor === null ? w.cost.amount : w.cost.notZero;
+  // An amount is named as unread once its field is left: half of one is no number yet.
+  const [left, setLeft] = useState(false);
+  const ready = lineId && day.ok && description.trim() && minor;
   /** Somebody else changed the cost meanwhile: what they changed is told, and nothing of theirs is written over. */
   const refused = (why: unknown): never => {
     if (httpStatus(why) === 409) correction.refused();
@@ -127,7 +132,7 @@ export function CostForm({ seen: { page }, cost, onLine, acts, onClose, onDone }
   };
   const keep = () =>
     save(async () => {
-      const input = { lineId: lineId!, amountMinor: minor!.toString(), incurredOn: day!, description: description.trim(), reference: reference.trim() || null };
+      const input = { lineId: lineId!, amountMinor: minor!.toString(), incurredOn: day.ok ? day.day : '', description: description.trim(), reference: reference.trim() || null };
       if (cost) {
         await acts.saveCost({ id: cost.id, version: correction.version }, input).catch(refused);
         correction.done();
@@ -148,7 +153,7 @@ export function CostForm({ seen: { page }, cost, onLine, acts, onClose, onDone }
       foot={
         <>
           {error ? <NotSaved error={error} why={stands.why ?? whyNot(m, error)} /> : null}
-          <Go onPress={keep} waiting={busy} notYet={ready ? null : w.cost.missing}>
+          <Go onPress={keep} waiting={busy} notYet={ready ? null : (notYet ?? unread ?? w.cost.missing)}>
             {cost ? b.save : b.addCost}
           </Go>
         </>
@@ -165,11 +170,11 @@ export function CostForm({ seen: { page }, cost, onLine, acts, onClose, onDone }
           {stands.under('description', true)}
         </View>
         <View>
-          <DayField label={b.incurredOn} help={stands.help('on')} value={on} onChange={(text) => set({ on: text })} />
+          <DayField label={b.incurredOn} help={stands.help('on')} error={notYet} value={on} onChange={(text) => set({ on: text })} />
           {stands.under('on', true)}
         </View>
         <View>
-          <Field label={b.amount} kind="number" help={stands.help('amount') ?? w.cost.credit} end={currencyName(locale, page.currency)} value={amount} onChange={(text) => set({ amount: text })} />
+          <Field label={b.amount} kind="number" help={stands.help('amount') ?? w.cost.credit} end={currencyName(locale, page.currency)} error={left ? unread : null} value={amount} onChange={(text) => set({ amount: text })} onLeave={() => setLeft(true)} />
           {stands.under('amount', true)}
         </View>
         <View>

@@ -322,6 +322,10 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
       'Acceptance of the release for user acceptance testing': 'Release for user acceptance testing',
       'Go-live': 'Go-live',
     });
+    // The share whose own words name this milestone is chosen already, and how long there is to pay is no share.
+    expect(forTask.presetPayId).toBe((await instalment(l, 'Acceptance of the solution design document')).id);
+    expect(forTask.paymentTerms.map((t) => t.clause)).not.toContain('8.3');
+    expect(forTask.unconfirmed).toEqual([]);
     expect(forTask.delivery).toBeNull();
     // A task owed to no party has no acceptance.
     await expect(l.api('hana').acceptance.deliver.mutate({ taskId: planId('sdd'), deliveredOn: '2027-03-10', reviewRuleId: rules['7.1'], payFactId: null })).rejects.toSatisfy(
@@ -628,6 +632,33 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect(copied).toContain('Approved by Layla Haddad on 10 March 2027');
   });
 
+  const taken = async (format: 'docx' | 'pdf') => {
+    const res = await download((await l.api('layla').outgoing.exportLink.mutate({ id: requestId, format, language: 'en' })).url);
+    return { status: res.status, bytes: Buffer.from(await res.arrayBuffer()) };
+  };
+  const filesKept = async () => (await l.owner.query('select format, file_key from paper_file where outgoing_id = $1 order by format', [requestId])).rows as { format: string; file_key: string }[];
+  const before: { docx?: Buffer; pdf?: Buffer } = {};
+
+  it('a file that is being made as the request is opened again is given to nobody, and leaves storage', async () => {
+    const print = l.built.pdf.render.bind(l.built.pdf);
+    let opened = 0;
+    const printing = vi.spyOn(l.built.pdf, 'render').mockImplementationOnce(async (...args) => {
+      const bytes = await print(...args);
+      opened = (await l.api('layla').outgoing.reopen.mutate({ id: requestId, version: (await managerDoc('layla', requestId)).version })).version;
+      return bytes;
+    });
+    try {
+      expect((await taken('pdf')).status).toBe(409);
+    } finally {
+      printing.mockRestore();
+    }
+    expect((await filesKept()).map((f) => f.format)).not.toContain('pdf');
+    expect((await l.owner.query("select count(*)::int as n from conversation_file_removed where removed_at > now() - interval '1 minute'")).rows[0].n).toBeGreaterThan(0);
+    await l.api('layla').outgoing.approve.mutate({ id: requestId, version: opened });
+    before.docx = (await taken('docx')).bytes;
+    before.pdf = (await taken('pdf')).bytes;
+  });
+
   it('the project manager marks it sent; code computes the due date; readers it is shared with see it without the quotes', async () => {
     let doc = await managerDoc('layla', requestId);
     // The form's bounds: no later than today, and not before the day of the approval in the project's time zone.
@@ -713,6 +744,63 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect(await managerDoc('layla', requestId)).toMatchObject({ outcome: 'paid', outcomeOn: '2027-03-10' });
     await expect(l.api('layla').outgoing.outcome.mutate({ id: requestId, version, outcome: 'paid', on: '2027-03-10' })).rejects.toSatisfy((e) => message(e) === 'noLongerValid');
     expect(Object.values(await view()).flat().find((r) => r.source === 'payment')!.occurrence).toMatchObject({ state: 'marked' });
+    // The share's own panel, and its milestone's, say that it was paid.
+    const asked = (await l.api('layla').dates.view.query({ projectId: P })).instalments.flatMap((i) => i.requests).find((r) => r.id === requestId);
+    expect(asked).toMatchObject({ sequence: 1, status: 'sent', sentOn: '2027-03-10', outcome: 'paid', outcomeOn: '2027-03-10' });
+  });
+
+  it('a day recorded of a payment is corrected, or taken back where nothing had come, and the request stays sent', async () => {
+    const at = async () => {
+      const page = await managerDoc('layla', requestId);
+      return { id: requestId, version: page.version, page };
+    };
+    const correct = async (which: 'invoice' | 'paid', on: string | null, who: 'layla' | 'hana' = 'layla') => {
+      const { id, version } = await at();
+      return l.api(who).outgoing.correctDay.mutate({ id, version, which, on });
+    };
+    await expect(correct('paid', '2027-03-09', 'hana')).rejects.toSatisfy((e) => message(e) === 'notAllowed');
+    await expect(correct('paid', '2027-03-09')).rejects.toSatisfy(because('beforeSent'));
+    await expect(correct('paid', '2027-03-11')).rejects.toSatisfy(because('dateInFuture'));
+    await expect(correct('invoice', '2027-03-11')).rejects.toSatisfy(because('dateInFuture'));
+
+    // Another day for the invoice moves the day it is due, by the contract's own count.
+    expect(await correct('invoice', '2027-03-08')).toMatchObject({ dueOn: '2027-04-22' });
+    expect((await at()).page).toMatchObject({ status: 'sent', invoiceReceivedOn: '2027-03-08', dueOn: '2027-04-22', outcome: 'paid' });
+
+    // Not paid after all: it is owed again, and can be recorded again.
+    await correct('paid', null);
+    expect((await at()).page).toMatchObject({ status: 'sent', sentOn: '2027-03-10', outcome: null, outcomeOn: null, actions: { outcome: true, correct: { invoice: true, paid: false } } });
+    expect(Object.values(await view()).flat().find((r) => r.source === 'payment')!.occurrence).toMatchObject({ on: '2027-04-22', state: 'upcoming' });
+    await expect(correct('paid', '2027-03-10')).rejects.toSatisfy((e) => message(e) === 'noLongerValid');
+    const again = await at();
+    await l.api('layla').outgoing.outcome.mutate({ id: again.id, version: again.version, outcome: 'paid', on: '2027-03-10' });
+    await correct('invoice', '2027-03-10');
+    expect((await at()).page).toMatchObject({ dueOn: '2027-04-24', outcome: 'paid', outcomeOn: '2027-03-10' });
+    const said = (await l.owner.query("select action, actor_user_id, details from audit_event where subject_id = $1 and action like 'outgoing.correct%' order by (details->>'version')::int", [requestId])).rows as { action: string; actor_user_id: string; details: { was: string | null; now: string | null } }[];
+    expect(said.map(({ action, details }) => [action, details.was, details.now])).toEqual([
+      ['outgoing.correct_invoice', '2027-03-10', '2027-03-08'],
+      ['outgoing.correct_paid', '2027-03-10', null],
+      ['outgoing.correct_invoice', '2027-03-08', '2027-03-10'],
+    ]);
+    expect(new Set(said.map((r) => r.actor_user_id)).size).toBe(1);
+  });
+
+  it('downloaded again, it is the very paper that was sent, whatever it, the project and the client are called by then', async () => {
+    const names = (await l.owner.query('select (select name from project where id = $1) as project, (select name from party where id = $2) as client', [P, DEMO.partyClient])).rows[0] as { project: string; client: string };
+    const call = async (project: string, client: string) => {
+      await l.owner.query('update project set name = $2 where id = $1', [P, project]);
+      await l.owner.query('update party set name = $2 where id = $1', [DEMO.partyClient, client]);
+    };
+    await call('Qamar portal, second phase', 'Qamar Health Holding');
+    try {
+      for (const format of ['docx', 'pdf'] as const) expect([format, (await taken(format)).bytes.equals(before[format]!)]).toEqual([format, true]);
+      // In a language it wasn't taken in before, it is made once, of what stands now.
+      const arabic = async () => Buffer.from(await (await download((await l.api('hana').outgoing.exportLink.mutate({ id: requestId, format: 'pdf', language: 'ar' })).url)).arrayBuffer());
+      expect((await arabic()).equals(await arabic())).toBe(true);
+    } finally {
+      await call(names.project, names.client);
+    }
+    expect((await filesKept()).map((f) => f.format)).toEqual(['docx', 'pdf', 'pdf']);
   });
 
   it('records answers received outside the app, a new delivery after defects, and removes a delivery recorded in error', async () => {
@@ -775,12 +863,18 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect((await l.api('layla').acceptance.forTask.query({ taskId: planId('m5') })).delivery).toMatchObject({ status: 'deemed', deemedOn: '2027-03-01' });
   });
 
-  it('claims an instalment once: a request for an event keeps it from any delivery until it is cancelled', async () => {
+  it('a share that was asked for by hand can still be the payment of its delivery, and is asked for once', async () => {
     const warranty = await instalment(l, 'End of the warranty period');
     const event = await l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: warranty.id, on: '2027-03-01', note: 'The warranty period ended.' });
     if (!event.ok) throw new Error(event.problem);
     const handover = { taskId: planId('handover'), deliveredOn: '2027-03-10', reviewRuleId: null, payFactId: warranty.id };
-    await expect(l.api('hana').acceptance.deliver.mutate(handover)).rejects.toSatisfy(because('instalmentClaimed'));
+    const handed = () => l.api('layla').acceptance.forTask.query({ taskId: handover.taskId });
+    expect((await handed()).paymentTerms.find((t) => t.fact.id === warranty.id)).toMatchObject({ releasedWith: null, asked: { status: 'draft', sentOn: null } });
+    const first = await l.api('hana').acceptance.deliver.mutate(handover);
+    expect((await handed()).delivery).toMatchObject({ request: { id: event.id, status: 'draft' }, unrequested: null });
+    // Another milestone's delivery can't have it: it says which one does.
+    expect((await l.api('layla').acceptance.forTask.query({ taskId: planId('m6') })).paymentTerms.find((t) => t.fact.id === warranty.id)!.releasedWith).toBe((await handed()).task.name);
+    await l.api('layla').acceptance.remove.mutate({ id: first.id, version: first.version });
     await l.api('layla').outgoing.cancel.mutate({ id: event.id, version: (await managerDoc('layla', event.id)).version });
     // A new one starts from the day and the words that were given for it, until a delivery claims the instalment.
     const { instead } = await managerDoc('layla', event.id);
@@ -909,6 +1003,7 @@ describe('who sees what, and other organisations', () => {
         'outgoing.markSent': () => api.outgoing.markSent.mutate({ ...sent, sentOn: '2027-03-10', share: [] }),
         'outgoing.invoiceReceived': () => api.outgoing.invoiceReceived.mutate({ ...sent, on: '2027-03-10' }),
         'outgoing.outcome': () => api.outgoing.outcome.mutate({ ...sent, outcome: 'paid', on: '2027-03-10' }),
+        'outgoing.correctDay': () => api.outgoing.correctDay.mutate({ ...sent, which: 'paid', on: null }),
         'outgoing.exportLink': () => api.outgoing.exportLink.mutate({ id: requestId, format: 'pdf', language: 'en' }),
         'outgoing.text': () => api.outgoing.text.mutate({ id: requestId, language: 'en' }),
         'payments.fromAcceptance': () => api.payments.fromAcceptance.mutate({ acceptanceId: delivery.id }),
@@ -1127,6 +1222,31 @@ describe('what Deputy did', () => {
     // Stopped after the facts were read: the documents were sent, so their fingerprint is logged with the model.
     const later = await stopAt('find_issues');
     expect(later).toEqual([{ status: 'failed', logged: 'failed', error: 'internal', model: FIXTURE_MODEL, input_key: expect.stringMatching(/^[0-9a-f]{64}$/) }]);
+  });
+});
+
+describe('a share asked for by hand before its delivery', () => {
+  it('is the payment of that delivery once it is accepted: its request stands, and no other is drafted', async () => {
+    const taskId = planId('handover');
+    const handed = () => l.api('layla').acceptance.forTask.query({ taskId });
+    const before = (await handed()).delivery!;
+    await l.api('layla').acceptance.remove.mutate({ id: before.id, version: before.version });
+    const warranty = await instalment(l, 'End of the warranty period');
+    const event = await l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: warranty.id, on: '2027-03-01', note: 'The warranty period ended.' });
+    if (!event.ok) throw new Error(event.problem);
+    const given = await l.api('hana').acceptance.deliver.mutate({ taskId, deliveredOn: '2027-03-10', reviewRuleId: null, payFactId: warranty.id });
+    // It goes on as it was: the database lets it be approved and sent beside the delivery.
+    await l.api('layla').outgoing.approve.mutate({ id: event.id, version: (await managerDoc('layla', event.id)).version });
+    const accepted = await l.api('hana').acceptance.record.mutate({ id: given.id, version: given.version, answer: { kind: 'accepted', on: '2027-03-10', evidence: 'email', note: null } });
+    expect(accepted.payment).toEqual({ ok: true, id: null });
+    expect((await l.api('layla').dates.prepare.mutate({ projectId: P })).waiting.map((x) => x.acceptanceId)).not.toContain(given.id);
+    expect((await handed()).delivery).toMatchObject({ status: 'accepted', request: { id: event.id, status: 'approved' }, unrequested: null });
+    expect((await l.api('layla').acceptance.forProject.query({ projectId: P })).deliveries.find((d) => d.id === given.id)).toMatchObject({ request: { id: event.id, status: 'approved' } });
+    // Cancelled after the delivery, it is the project manager's own word: none is made in its place until they ask.
+    await l.api('layla').outgoing.cancel.mutate({ id: event.id, version: (await managerDoc('layla', event.id)).version });
+    await l.api('layla').dates.prepare.mutate({ projectId: P });
+    const { sequence } = await managerDoc('layla', event.id);
+    expect((await handed()).delivery).toMatchObject({ request: null, unrequested: { acceptanceId: given.id, cancelled: sequence, problem: null } });
   });
 });
 

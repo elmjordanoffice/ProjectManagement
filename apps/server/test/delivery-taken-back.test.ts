@@ -15,6 +15,8 @@ let p: PlayedToday;
 let P: string;
 let taskId: string;
 let reviewRuleId: string;
+/** What recording its delivery offers before any rule of the contract was confirmed. */
+let beforeRules: Awaited<ReturnType<ReturnType<PlayedToday['api']>['acceptance']['forTask']['query']>>;
 const delivery = async (who: Person = 'layla') => (await p.api(who).acceptance.forTask.query({ taskId })).delivery;
 /** Its row, but for its version and the moment it was last written. */
 const row = async () => (await p.owner.query("select to_jsonb(a) - 'version' - 'updated_at' as row from acceptance a where a.task_id = $1", [taskId])).rows[0]?.row as Record<string, unknown> | undefined;
@@ -44,6 +46,7 @@ beforeAll(async () => {
   p = await playedToday();
   P = p.ids.qpp;
   taskId = (await p.api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.name === NAME)!.id;
+  beforeRules = await p.api('layla').acceptance.forTask.query({ taskId });
   // Clause 7.1's review: the client answers within 10 working days.
   reviewRuleId = (
     await p.api('layla').dates.save.mutate({
@@ -59,6 +62,17 @@ beforeAll(async () => {
   await p.api('salma').since.list.query({ projectId: P, space: 'today' });
 }, 900_000);
 afterAll(async () => p?.close());
+
+describe('recording a delivery before the contract’s review was confirmed', () => {
+  it('offers the rule that clause 7.1 gives, and the share of the fee that the contract ties to the milestone', async () => {
+    const { rules, presetRuleId, unconfirmed, paymentTerms, presetPayId } = beforeRules;
+    expect([rules, presetRuleId]).toEqual([[], null]);
+    expect(unconfirmed.map(({ clause, offset }) => [clause, offset])).toEqual([['7.1', { n: 10, unit: 'working_days', direction: 'after' }]]);
+    expect(paymentTerms.find((t) => t.fact.id === presetPayId)?.fact.label).toBe('Acceptance of the solution design document');
+    // One that was confirmed by hand is there to choose, so nothing waits.
+    expect(await p.api('layla').acceptance.forTask.query({ taskId })).toMatchObject({ presetRuleId: reviewRuleId, unconfirmed: [] });
+  });
+});
 
 describe('a delivery made again by mistake', () => {
   let first: Record<string, unknown>;

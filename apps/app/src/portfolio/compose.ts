@@ -90,6 +90,8 @@ export interface Late {
   waiting: number | null;
   risk: number;
   onTime: number;
+  /** Not due yet, and no work leads to them, so nothing says that they will be on time. */
+  unlinked: number;
   done: number;
   open: number;
 }
@@ -103,17 +105,18 @@ export function lateWork(rows: readonly Pick<Row, 'counts'>[]): Late {
     waiting: all.some((one) => one.late > 0 && one.lateWaiting === null) ? null : sum((one) => one.lateWaiting ?? 0),
     risk: sum((one) => one.atRisk),
     onTime: sum((one) => one.onTime),
+    unlinked: sum((one) => one.unlinked ?? 0),
     done: sum((one) => one.done),
     open: sum((one) => one.open),
   };
 }
 
 /** A stone for each commitment, the worst first. */
-export const stonesOf = ({ late, risk, done, onTime }: Late): { is: 'late' | 'risk' | 'done' | 'due'; count: number }[] => [
+export const stonesOf = ({ late, risk, done, onTime, unlinked }: Late): { is: 'late' | 'risk' | 'done' | 'due'; count: number }[] => [
   { is: 'late', count: late },
   { is: 'risk', count: risk },
   { is: 'done', count: done },
-  { is: 'due', count: onTime },
+  { is: 'due', count: onTime + unlinked },
 ];
 
 /** The decisions and risks that are open over the projects shown, and in which of them. */

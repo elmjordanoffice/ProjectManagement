@@ -13,7 +13,8 @@ import { sql, type Tx } from '@almodeer/db';
 import { ClosurePackContent, occurrences, packItemType, packLateBy, packOffer, type PackItem, type PackLetter, type PackOffer, type PackOpenLine, type PackState, packState } from '@almodeer/domain';
 import { codeLetter, packItemName, packLetterLines, type Locale } from '@almodeer/i18n';
 import { createHash } from 'node:crypto';
-import { loadDue } from '../living/load';
+import { daysOff } from '../living/daysOff';
+import { loadDue, projectCalendar } from '../living/load';
 import { doneDays } from '../status/doneDays';
 import type { PackAnswered } from './layout';
 
@@ -363,6 +364,7 @@ async function milestonesOf(tx: Tx, projectId: string, partyId: string): Promise
           order by t.position, t.id`,
     )
   ).rows;
+  const off = await daysOff(tx, projectId, rows.filter((r) => !r.alt_deadline).map((r) => ({ id: r.id, deadline: r.deadline, deadlineSource: r.deadline_source })), await projectCalendar(tx, projectId));
   return rows.map((r) => {
     let acceptance: ClosurePackContent['milestones'][number]['acceptance'];
     if (r.status === 'accepted' && r.evidence === 'in_app') acceptance = { how: 'app', on: r.accepted_on, by: r.answered_by, clause: null };
@@ -371,7 +373,7 @@ async function milestonesOf(tx: Tx, projectId: string, partyId: string): Promise
     else if (r.status === 'delivered' || r.status === 'defects') acceptance = { how: 'delivered', on: r.delivered_on, by: null, clause: null };
     else acceptance = { how: 'none', on: null, by: null, clause: null };
     const or = r.alt_deadline ? { dueOr: { on: r.alt_deadline, clause: r.alt_deadline_source } } : {};
-    return { id: r.id, name: r.name, dueOn: r.deadline, clause: r.deadline_source, ...or, done: days.has(r.id), doneOn: days.get(r.id) ?? null, acceptance };
+    return { id: r.id, name: r.name, dueOn: r.deadline, clause: r.deadline_source, ...or, ...(off.has(r.id) ? { dueOff: off.get(r.id)! } : {}), done: days.has(r.id), doneOn: days.get(r.id) ?? null, acceptance };
   });
 }
 

@@ -19,7 +19,8 @@ import { MAX_TEMPLATE_BYTES } from '@almodeer/documents';
 import { dayOnCalendar, FrozenReportContent, templateFits, templateLanguage, type ReportKind, type ReportLanguage } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import type { Env } from '../env';
-import { FileGone, type FileStore } from '../files';
+import type { FileStore } from '../files';
+import { asNoOne, keptFile } from '../keptFile';
 import { log } from '../logger';
 import { verifyReportLink } from '../exports/links';
 import type { PdfRenderer } from '../exports/render';
@@ -66,13 +67,6 @@ type LinkedReport = {
   file_key: string | null;
 };
 
-/** In a transaction acting for no one: what a live link's token opens is the only key. */
-const asNoOne = <T>(db: Db, fn: (tx: Tx) => Promise<T>): Promise<T> =>
-  db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.user_id', '', true), set_config('app.org_id', '', true)`);
-    return fn(tx);
-  });
-
 /** The report behind a live link that still opens, in a language it was approved in. Reading it is no opening. */
 export async function linkedReport(db: Db, token: string, language: Locale): Promise<LinkedReport | null> {
   if (!LINK_TOKEN.test(token)) return null;
@@ -106,27 +100,6 @@ const isOwnerOrAdmin = async (tx: Tx) => {
   const role = (await tx.execute<{ role: string | null }>(sql`select app.org_role()::text as role`)).rows[0]?.role;
   return role === 'owner' || role === 'admin';
 };
-
-/**
- * The file that is kept of an approval: the first one made is given again from then on, whatever the organisation, the project or
- * whoever approved it is called by then (decision E184). `keep` writes down the one just made and says which is kept: another, where
- * two were asked for at once. A kept file that storage has lost is made again, and that is an error of ours.
- */
-async function keptFile(files: FileStore, orgId: string, kept: string | null, make: () => Promise<Uint8Array>, keep: (made: { key: string; sha256: string }) => Promise<string | null>): Promise<Uint8Array> {
-  if (kept) {
-    try {
-      return await files.get(kept);
-    } catch (error) {
-      if (!(error instanceof FileGone)) throw error;
-      log('error', 'report.kept_file_gone', { org: orgId });
-      return make();
-    }
-  }
-  const bytes = await make();
-  const stored = await files.put(orgId, bytes);
-  const first = await keep(stored);
-  return first && first !== stored.key ? files.get(first) : bytes;
-}
 
 /** A file's name without folders or extension, for a template's name. */
 function nameOf(file: string): string {
@@ -178,7 +151,7 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
     };
     let bytes: Uint8Array;
     try {
-      bytes = await keptFile(files, row.org_id, found.kept, make, ({ key, sha256 }) =>
+      ({ bytes } = await keptFile(db, files, row.org_id, found.kept, make, ({ key, sha256 }) =>
         withContext(db, { userId: grant.userId, orgId: grant.orgId }, async (tx) =>
           (
             await tx.execute<{ kept: string | null }>(
@@ -186,7 +159,7 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
             )
           ).rows[0]!.kept,
         ),
-      );
+      ));
     } catch (error) {
       // Opened again, or approved again, while its file was being made: what was made is not what stands.
       if (error instanceof Error && ((error.cause as Error | undefined)?.message ?? error.message) === 'approvalStale') return refuse(c, 409, 'approval_stale');
@@ -227,7 +200,8 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
       corrected: row.replaces_on ? { on: day(row.approved_on), earlier: day(row.replaces_on) } : null,
       names: { organisation: row.org_name, project: row.project_name, code: row.project_code, client: row.party_name, manager: null, sponsor: null },
     };
-    const bytes = await keptFile(
+    const { bytes } = await keptFile(
+      db,
       files,
       row.org_id,
       row.file_key,

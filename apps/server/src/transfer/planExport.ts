@@ -10,7 +10,7 @@ import { writeXlsx, type WriteCell } from '@almodeer/documents';
 import type { Finish } from '@almodeer/domain';
 import { createCalendar } from '@almodeer/schedule';
 import { crimson } from '@almodeer/tokens';
-import { expectedText, finishLine, formatDate, formatNumber, interpolate, messages, pluralise, shortMonths, shortName, textDirection, type Locale } from '@almodeer/i18n';
+import { dayOffText, expectedText, finishLine, formatDate, formatNumber, interpolate, messages, pluralise, shortMonths, shortName, textDirection, type Locale } from '@almodeer/i18n';
 import type { PlanSnapshot, PlanTaskView } from '../plan/snapshot';
 import { fonts } from '../exports/render';
 
@@ -433,11 +433,12 @@ export function renderPlanPdfHtml(source: PlanExportSource, options: PlanPdfOpti
   const dir = (text: string) => textDirection(text, base);
 
   const { phase, expected } = snapshot.planEnd;
+  const off = source.finish?.contract?.off;
   const ends = expectedText(language, { restToPlan: expected, atPace: null }, 'medium');
   const meta = [
     `${m.exports.project}: ${project.name} (${project.code})${project.client ? ` · ${m.exports.client}: ${project.client}` : ''}`,
     // The dates in the rows are the plan's; when it will finish is said as on the Schedule, each date with what it rests on.
-    [snapshot.contractFinish ? interpolate(words.contractFinish, { date: d(snapshot.contractFinish) }) : null, source.finish ? finishLine(language, source.finish, 'medium') : null].filter(Boolean).join(' · '),
+    [snapshot.contractFinish ? interpolate(words.contractFinish, { date: off ? dayOffText(language, off, { day: d }) : d(snapshot.contractFinish) }) : null, source.finish ? finishLine(language, source.finish, 'medium') : null].filter(Boolean).join(' · '),
     ...(ends ? [phase ? interpolate(m.plan.planEndsIn, { date: ends, phase }) : interpolate(m.plan.planEnds, { date: ends })] : []),
     `${interpolate(words.datesShown, { from: d(from), to: d(to) })} · ${interpolate(m.exports.exportedOn, { date: d(snapshot.today) })}`,
     ...(options.baseline && snapshot.baseline

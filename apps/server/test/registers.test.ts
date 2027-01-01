@@ -17,7 +17,7 @@ import { roleUrl } from '../../../packages/db/scripts/env';
 import { planId } from '../../../packages/db/seed/plan';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
-import { baseEnv, client as clientFor, code, signIn } from './helpers';
+import { baseEnv, client as clientFor, code, message, signIn } from './helpers';
 
 const TODAY = '2027-03-10';
 const P = DEMO.project;
@@ -510,6 +510,10 @@ describe('budget lines and costs', () => {
       cost: { lineId: design.id, amountMinor: '-200000', incurredOn: '2027-03-07', description: 'Credit for a returned licence', reference: null },
     });
     expect((await api('layla').budget.lines.query({ projectId: P })).lines.find((l) => l.id === design.id)!.spentMinor).toBe('28600000');
+    // What hasn't been spent yet is no cost: today is 10 March 2027.
+    const ahead = { lineId: design.id, amountMinor: '100', incurredOn: '2027-03-11', description: 'Not spent yet', reference: null };
+    await expect(api('hana').budget.addCost.mutate({ projectId: P, cost: ahead })).rejects.toSatisfy((e) => message(e) === 'dateInFuture');
+    await expect(api('hana').budget.updateCost.mutate({ id: cost.id, version: cost.version + 1, cost: ahead })).rejects.toSatisfy((e) => message(e) === 'dateInFuture');
     await api('hana').budget.removeCost.mutate({ id: cost.id, version: cost.version + 1 });
     expect((await api('layla').budget.lines.query({ projectId: P })).lines.find((l) => l.id === design.id)!.spentMinor).toBe('28800000');
     await expect(

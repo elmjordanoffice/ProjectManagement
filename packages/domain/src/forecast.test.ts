@@ -1,6 +1,7 @@
 import { createCalendar, plannedPercentAt, SAUDI_WEEK } from '@almodeer/schedule';
 import { describe, expect, it } from 'vitest';
-import { finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
+import { finishOf } from './finish';
+import { finishForecast, withOwnDay, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { calendarDaysBetween } from './workCalendar';
 import { planId, seedProject } from './test/seedProject';
 
@@ -269,5 +270,35 @@ describe('the seeded patient portal on 10 March 2027 (section 6.4)', () => {
     const needed = Math.ceil(142 / pace);
     expect(needed).toBe(335);
     expect(saudi.addWorkdays(plan.today, needed)).toBe('2028-06-21');
+  });
+});
+
+describe('a contract date on a day off', () => {
+  const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+  const live = (on: string | null) => {
+    const plan = project(progress(100), { finishesOn: off.by });
+    return { ...plan, tasks: plan.tasks.map((t) => (t.id === 'live' ? { ...t, deadline: off.by, deadlineSource: 'Annex B, B.5', ...(on ? { ...progress(100), finishedOn: on } : {}) } : t)) };
+  };
+  const said = (on: string) => withOwnDay(finishForecast(live(on), '2027-06-01'), off);
+
+  it('is what a finished project is counted to, in every sentence that names it', () => {
+    // The Saturday the contract gives is on its date, and not two days after it.
+    expect(said('2027-05-15')).toMatchObject({ case: 'finished', contract: { date: off.by, off }, done: { on: '2027-05-15', days: 0 }, against: { side: 'on', days: 0 } });
+    expect(said('2027-05-20')).toMatchObject({ done: { days: 5 }, against: { side: 'after', days: 5 } });
+    expect(said('2027-05-13')).toMatchObject({ done: { days: -2 }, against: { side: 'before', days: 2 } });
+    expect(finishOf(said('2027-05-20')).finished).toEqual({ on: '2027-05-20', days: 5 });
+  });
+
+  it('is what the sentences of a forecast count to, while how late it lands counts from the working day before', () => {
+    const f = finishForecast(live(null), '2027-05-16');
+    expect(f).toMatchObject({ earliest: '2027-05-16', against: { side: 'after', days: 3 } });
+    expect(withOwnDay(f, off).against).toMatchObject({ side: 'after', days: 1 });
+    expect(finishOf(withOwnDay(f, off)).restToPlan).toEqual({ on: '2027-05-16', days: 3 });
+  });
+
+  it('changes nothing for whoever isn’t told it, or where there is no date', () => {
+    const f = finishForecast(live('2027-05-20'), '2027-06-01');
+    expect(withOwnDay(f, undefined)).toBe(f);
+    expect(withOwnDay({ ...f, contract: null }, off).contract).toBeNull();
   });
 });

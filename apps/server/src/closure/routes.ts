@@ -13,14 +13,16 @@
  * A reader is told why an item is not given, each apart: changed since approval (409 `item_changed`), gone (410
  * `item_gone`), its frozen copy could not be printed (422 `item_unprintable`), or where files are kept doesn't
  * answer now (503 `try_again`).
- * Nothing is cached, and nothing logs a token, a name or a pack's words.
+ * The pack's own file is the first one made of its approval, kept from then on, so a pack downloaded again is the very paper that
+ * was given (../keptFile). Nothing is cached, and nothing logs a token, a name or a pack's words.
  */
 import { Hono, type Context as HonoContext } from 'hono';
-import { sql, withContext, type Db } from '@almodeer/db';
+import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { ClosurePackContent, type PackItem } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import type { Env } from '../env';
 import { FileGone, type FileStore } from '../files';
+import { asNoOne, keptPaper, paperFile, type Paper } from '../keptFile';
 import { fault, log } from '../logger';
 import { renderDocx, renderDocxPair, type PdfRenderer } from '../exports/render';
 import { frozenLogo } from '../delivery/load';
@@ -84,6 +86,20 @@ export async function renderPack(pdf: PdfRenderer, content: ClosurePackContent, 
   return new Uint8Array(language === 'both' ? await renderDocxPair(doc('en'), doc('ar')) : await renderDocx(doc(language)));
 }
 
+/** The pack as a manager reads it, while its approval stands and every item holds, or as whoever it was sent to does, and how it was answered. */
+async function packOf(tx: Tx, id: string, projectId: string) {
+  const own = await readPack(tx, id);
+  if (own) {
+    if (!packApprovalMatches(own)) return { error: 'approval_stale' as const };
+    const changed = (await tx.execute<{ changed: string | null }>(sql`select app.pack_items_hold(${id}) as changed`)).rows[0]?.changed ?? null;
+    if (changed) return { error: 'item_changed' as const, item: changed };
+    return { content: own.content, language: own.language, code: own.content.project.code, answered: ownAnswer(own) };
+  }
+  const shared = (await readSharedPacks(tx, projectId, id))[0];
+  if (!shared) return null;
+  return { content: shared.content, language: shared.language, code: shared.content.project.code, answered: await sharedAnswer(tx, shared) };
+}
+
 const attachment = (name: string) => `attachment; filename="file"; filename*=UTF-8''${encodeURIComponent(name)}`;
 
 export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db; files: FileStore; pdf: PdfRenderer; fetch: ExportFetch }) {
@@ -122,25 +138,26 @@ export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db
     if (!link) return refuse(c, 403, 'link_expired');
     const { p, f, l } = link.params as { p: string; f: PackFormat; l: PackLanguage };
     if (!UUID.test(p) || !FORMATS.includes(f) || !LANGUAGES.includes(l)) return refuse(c, 404, 'not_found');
-    const found = await withContext(db, link.grant, async (tx) => {
+    const as = <T>(fn: (tx: Tx) => Promise<T>) => withContext(db, link.grant, fn);
+    const sent: Paper = { id, format: f, language: l };
+    const { stands, found } = await as(async (tx) => {
       if (env.ALMODEER_TODAY) await tx.execute(sql`select set_config('app.today', ${env.ALMODEER_TODAY}, true)`);
-      const own = await readPack(tx, id);
-      if (own) {
-        if (!packApprovalMatches(own)) return { error: 'approval_stale' as const };
-        const changed = (await tx.execute<{ changed: string | null }>(sql`select app.pack_items_hold(${id}) as changed`)).rows[0]?.changed ?? null;
-        if (changed) return { error: 'item_changed' as const, item: changed };
-        return { content: own.content, language: own.language, code: own.content.project.code, answered: ownAnswer(own) };
-      }
-      const shared = (await readSharedPacks(tx, p, id))[0];
-      if (!shared) return null;
-      return { content: shared.content, language: shared.language, code: shared.content.project.code, answered: await sharedAnswer(tx, shared) };
+      return { stands: await keptPaper(tx, sent), found: await packOf(tx, id, p) };
     });
     if (!found) return refuse(c, 404, 'not_found');
     if ('error' in found) return refuse(c, 409, found.error ?? 'approval_stale', 'item' in found ? { item: found.item } : {});
+    if (!stands) return refuse(c, 409, 'approval_stale');
     if (!languagesFor(found.language).includes(l)) return refuse(c, 404, 'not_found');
     let bytes: Uint8Array;
     try {
-      bytes = await renderPack(pdf, found.content, f, l, { answered: found.answered, logo: await logoOf(found.content) });
+      // Once it was answered its certificate says so: that is another paper, kept beside the one that was sent.
+      const paper: Paper = { ...sent, answer: found.answered };
+      const key = found.answered ? ((await as((tx) => keptPaper(tx, paper)))?.key ?? null) : stands.key;
+      const made = await paperFile(db, files, link.grant.orgId, as, paper, { approval: stands.approval, key }, async () =>
+        renderPack(pdf, found.content, f, l, { answered: found.answered, logo: await logoOf(found.content) }),
+      );
+      if (!made.stands) return refuse(c, 409, 'approval_stale');
+      bytes = made.bytes;
     } catch (error) {
       log('error', 'closure.export_failed', { format: f, error: error instanceof Error ? error.name : 'unknown' });
       return refuse(c, 500, 'export_failed');
@@ -209,13 +226,15 @@ export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db
     if (!link) return refuse(c, 403, 'link_expired');
     const l = link.params.l as PackLanguage;
     if (!LANGUAGES.includes(l)) return refuse(c, 404, 'not_found');
-    const found = await db.transaction(async (tx) => {
-      await tx.execute(sql`select set_config('app.user_id', '', true), set_config('app.org_id', '', true)`);
-      return (await tx.execute<{ org_id: string; content: unknown; language: PackLanguage; project_code: string }>(sql`select org_id, content, language::text as language, project_code from app.pack_document_by_link(${token})`)).rows[0];
-    });
-    if (!found || !languagesFor(found.language).includes(l)) return refuse(c, 404, 'not_found');
+    const paper: Paper = { id: null, token, format: 'pdf', language: l };
+    const { kept, found } = await asNoOne(db, async (tx) => ({
+      kept: await keptPaper(tx, paper),
+      found: (await tx.execute<{ org_id: string; content: unknown; language: PackLanguage; project_code: string }>(sql`select org_id, content, language::text as language, project_code from app.pack_document_by_link(${token})`)).rows[0],
+    }));
+    if (!kept || !found || !languagesFor(found.language).includes(l)) return refuse(c, 404, 'not_found');
     const content = ClosurePackContent.parse(found.content);
-    const bytes = await renderPack(pdf, content, 'pdf', l, { logo: await logoOf(content) });
+    // Whoever asked gets what the link gave them, also where it was stopped meanwhile: then it isn't kept.
+    const { bytes } = await paperFile(db, files, found.org_id, (fn) => asNoOne(db, fn), paper, kept, async () => renderPack(pdf, content, 'pdf', l, { logo: await logoOf(content) }));
     log('info', 'closure.link_file', { language: l });
     return send(c, bytes, 'application/pdf', `${found.project_code} ${packFileName(l).replace(/\.pdf$/, '')} ${content.number}.pdf`);
   });

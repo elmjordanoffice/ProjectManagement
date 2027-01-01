@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { ganttLink, ganttTie, opensMonth, type GanttReading, type Shape } from '@almodeer/charts';
-import type { ScheduleWords } from '@almodeer/i18n';
+import { ownDay, type ScheduleWords } from '@almodeer/i18n';
 import { MarksKey } from '../drawings/Key';
 import type { Due } from '../kit/hand';
 import { Heard } from '../kit/Heard';
@@ -136,7 +136,7 @@ export function Timeline(p: TimelineProps) {
     },
     [zoom, w],
   );
-  const contract = p.contract ? dayNumber(p.contract.on) : null;
+  const contract = p.contract ? dayNumber(ownDay(p.contract)) : null;
   const span = useMemo(() => {
     const days = every.flatMap(({ work }) => [work.from, work.to, ...(work.now ?? []), ...work.dues, ...(work.began ? [work.began] : []), ...(work.ended ? [work.ended] : []), ...(work.delivered ? [work.delivered] : []), ...(work.baseline ?? [])]);
     for (const sprint of p.lane?.sprints ?? []) days.push(dayNumber(sprint.startsOn), dayNumber(sprint.endsOn));

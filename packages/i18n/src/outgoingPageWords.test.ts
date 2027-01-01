@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { paperNamed, paperState, whoReads } from './outgoingPageWords';
+import { paperNamed, paperState, paperStateWithin, whoReads } from './outgoingPageWords';
 
 const plain = (s: string) => s.replaceAll('\u00a0', ' ');
 const en = { locale: 'en', today: '2027-03-10' } as const;
@@ -20,6 +20,15 @@ describe('how far a paper that goes out has come', () => {
     expect(plain(paperState(en, { ...sent, outcome: 'paid', outcomeOn: '2027-03-01' }))).toBe('Paid 1 March');
     expect(plain(paperState(en, { ...sent, outcome: 'signed', outcomeOn: '2026-10-22' }))).toBe('Signed 22 October 2026');
     expect(plain(paperState(ar, { ...sent, outcome: 'declined', outcomeOn: '2027-03-01' }))).toBe('مرفوض في 1 مارس');
+  });
+});
+
+describe('the same after its number', () => {
+  it('says the day it was paid, and never that it is only sent', () => {
+    const paid = { status: 'sent', sentOn: '2027-02-01', outcome: 'paid', outcomeOn: '2027-03-09' } as const;
+    expect(plain(paperStateWithin(en, paid))).toBe('paid 9 March');
+    expect(plain(paperStateWithin(ar, paid))).toBe('مسدَّد في 9 مارس');
+    expect(paperStateWithin(en, { status: 'cancelled', sentOn: null })).toBe('cancelled');
   });
 });
 

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { dayNumber, feeBar, isoOfDay, terms, TERMS_WIDE, type TermFacts, type TermsDrawn } from '@almodeer/charts';
-import { contractPageWords, formatDate, interpolate, ofHundred, slipDay, slipDue, slipLateness, slipSoBy, slipWords, type Locale } from '@almodeer/i18n';
+import { contractPageWords, formatDate, interpolate, ofHundred, ownDay, slipDay, slipDue, slipLateness, slipSoBy, slipWords, type Locale } from '@almodeer/i18n';
 import type { Day, Due } from '../../kit/hand';
 import { useLook } from '../../kit/look';
 import { useSourceLine } from '../../kit/parts/Source';
@@ -63,7 +63,7 @@ const lateOf = (d: TermsDate, today: Day) => (d.met || d.delivered ? 0 : daysLat
 
 const factsOf = ({ today, dates, shares }: TermsProps): TermFacts => ({
   today: dayNumber(today),
-  dates: dates.map((d) => ({ on: dayNumber(d.due.on), or: d.due.or ? dayNumber(d.due.or) : null, met: d.met, delivered: d.delivered ?? false })),
+  dates: dates.map((d) => ({ on: dayNumber(ownDay(d.due)), or: d.due.or ? dayNumber(d.due.or) : null, met: d.met, delivered: d.delivered ?? false })),
   shares: shares.map((s) => {
     const at = dates.findIndex((d) => d.id === s.date);
     return { part: s.percent, date: at < 0 ? null : at, ...(s.met === undefined ? {} : { met: s.met }) };

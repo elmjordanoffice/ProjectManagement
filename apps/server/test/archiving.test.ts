@@ -8,12 +8,13 @@ import { createHash } from 'node:crypto';
 import { readdir, utimes } from 'node:fs/promises';
 import path from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readXlsx } from '@almodeer/documents';
-import { DEMO } from '@almodeer/db';
+import { createDb, createPool, DEMO } from '@almodeer/db';
+import { runArchiveExport } from '../src/archive/jobs';
 import { LocalEncryptedStore } from '../src/files';
 import { PreviewDrawer } from '../src/archive/preview';
-import { code, message } from './helpers';
+import { baseEnv, code, message } from './helpers';
 import { namedUnknown } from './namedFiles';
 import { playedQamarLab, type PlayedQlr } from './qamar-lab-setup';
 
@@ -197,6 +198,29 @@ describe('the export', () => {
     } finally {
       p.built.worker.useArchive({ ...tools, fetch: real });
     }
+  });
+
+  it('leaves no file where the same export was made twice at once, but the one it gives', async () => {
+    const { id } = await p.api('hana').archive.requestExport.mutate({ projectId: P(), language: 'en' });
+    const job = (await p.owner.query('select id, org_id, kind, subject_id, requested_by, attempts from job where subject_id = $1', [id])).rows[0];
+    const db = createDb(createPool(baseEnv.DATABASE_URL));
+    const files = new LocalEncryptedStore(p.env.FILE_STORAGE_DIR, p.env.FILE_ENCRYPTION_KEY);
+    const tools = { pdf: p.built.pdf, preview: new PreviewDrawer(), fetch: async (path: string) => p.built.app.fetch(new Request(`http://localhost${path}`)), secret: p.env.FILE_SIGNING_SECRET };
+    const real = files.put.bind(files);
+    const keys: string[] = [];
+    // The second begins as the first is storing its file, and ends before it.
+    vi.spyOn(files, 'put').mockImplementation(async (orgId, bytes) => {
+      const made = await real(orgId, bytes);
+      keys.push(made.key);
+      if (keys.length === 1) await runArchiveExport(db, files, tools, job, '2027-03-10');
+      return made;
+    });
+    await runArchiveExport(db, files, tools, job, '2027-03-10');
+    expect(new Set(keys).size).toBe(2);
+    expect((await p.owner.query('select state::text as state, file_key from archive_export where id = $1', [id])).rows).toEqual([{ state: 'ready', file_key: keys[1] }]);
+    expect((await p.owner.query('select file_key from conversation_file_removed where file_key = any($1)', [keys])).rows).toEqual([{ file_key: keys[0] }]);
+    await p.owner.query('delete from archive_export where id = $1', [id]);
+    await p.built.worker.drain();
   });
 
   it('removes each export’s file after its seven days and marks it expired', async () => {

@@ -29,7 +29,7 @@ import {
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { daysOff } from '../living/daysOff';
-import { clauseOf, currentFacts, factLinkOf, linkFrom, namedNow, readRules, toDueRule } from '../living/load';
+import { clauseOf, currentFacts, factLinkOf, keptKey, linkFrom, namedNow, readRules, toDueRule } from '../living/load';
 import { dueUnitOf } from '../living/payments';
 import { citationsFor } from '../reading/shared';
 import { readStatusEvidence } from '../status/evidence';
@@ -155,11 +155,11 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
   // Asked once, and still answered after a new reading that found the same penalty: the last answer counts.
   const anchors = new Map<string, string>();
   for (const a of (
-    await tx.execute<{ penalty_id: string; task_id: string; fields: unknown; extracted_fields: unknown }>(
-      sql`select a.penalty_id, a.task_id, ci.fields, ci.extracted_fields from penalty_anchor a join contract_item ci on ci.id = a.penalty_id where a.project_id = ${projectId} order by a.set_at, a.id`,
+    await tx.execute<{ penalty_id: string; task_id: string; fields: unknown; extracted_fields: unknown; known_as: string | null }>(
+      sql`select a.penalty_id, a.task_id, ci.fields, ci.extracted_fields, ci.known_as from penalty_anchor a join contract_item ci on ci.id = a.penalty_id where a.project_id = ${projectId} order by a.set_at, a.id`,
     )
   ).rows) {
-    const { fact } = resolveFactLink(factLinkOf(a.penalty_id, parseItem('penalty', a.fields), a.extracted_fields ? parseItem('penalty', a.extracted_fields) : undefined), facts);
+    const { fact } = resolveFactLink(factLinkOf(a.penalty_id, parseItem('penalty', a.fields), keptKey('penalty', a)), facts);
     if (fact) anchors.set(fact.id, a.task_id);
   }
   const owedToClient = schedule.tasks.filter((t) => t.duration === 0 && t.deadline && t.owedToParty).map((t) => t.id);

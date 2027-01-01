@@ -477,6 +477,8 @@ export const headlines = {
     ),
     /** No deliverables. */
     none: fixed(['No deliverables yet'], ['لا مُخرَجات بعد']),
+    /** None is listed, though something was delivered. */
+    unlisted: fixed(['No deliverables', 'are listed'], ['لم تُدرَج', 'أي مُخرَجات']),
     /** What someone who doesn't manage the project reads: its checks alone. */
     checks: form<{ n: number; passed: number }>(
       ({ n, passed }) => {

@@ -30,7 +30,7 @@ import {
   type ScheduleResult,
   type TaskStatus,
 } from '@almodeer/schedule';
-import type { DayOff } from './dayOff';
+import { fromOwnDay, type DayOff } from './dayOff';
 import { countedDeadline, deadlinesOf } from './deadlines';
 import { deliveredOf, isDelivered, type Delivered, type DeliveredTo } from './trouble';
 import { calendarDaysBetween } from './workCalendar';
@@ -156,7 +156,7 @@ export interface FinishForecast {
    */
   finish: string | null;
   /**
-   * Where the finish falls against the contract date: how far it is in calendar days (`days`), and the working
+   * Where the finish falls against the contract date (its own day, once `off` is told): how far it is in calendar days (`days`), and the working
    * days between the two, which are an amount of work and never said as how late it is. `after` with neither
    * when the pace is below 0.2.
    */
@@ -428,6 +428,24 @@ export function finishedOf<F extends FinishForecast>(evidence: Pick<ScheduleEvid
     against: on && contract ? againstContract(on, contract.date, calendar) : null,
     oneDate: true,
     done: { on, days: on && contract ? calendarDaysBetween(contract.date, on) : null, ...accepted },
+  };
+}
+
+/**
+ * The forecast for whoever may read the clause of its contract date, where that date is a day off: the contract's own day goes with
+ * it, and what names the contract's date is counted from that day. The status rule reads the forecast before this, from the working
+ * day the work is due by.
+ */
+export function withOwnDay<F extends Pick<FinishForecast, 'contract' | 'against' | 'done'>>(forecast: F, off?: DayOff): F {
+  const { contract, against, done } = forecast;
+  if (!contract || !off) return forecast;
+  const count = (days: number) => fromOwnDay(days, contract.date, off);
+  const days = against?.days == null ? null : count(against.side === 'before' ? -against.days : against.days);
+  return {
+    ...forecast,
+    contract: { ...contract, off },
+    against: against && days !== null ? { ...against, side: days > 0 ? 'after' : days < 0 ? 'before' : 'on', days: Math.abs(days) } : against,
+    done: done && done.days !== null ? { ...done, days: count(done.days) } : done,
   };
 }
 

@@ -185,6 +185,12 @@ describe('the pack’s lines, numbered for the letter', () => {
     expect(line({ late: 28 }, 'ar')).toContain('سُلِّم في 28 أكتوبر 2026، بعد');
   });
 
+  it('gives the contract’s own day where that is a day off, with the working day before it', () => {
+    const line = (locale: 'en' | 'ar') => packMilestoneLine(locale, { ...pack.milestones[0]!, dueOn: '2027-05-13', dueOff: { on: '2027-05-15', by: '2027-05-13', holiday: false }, doneOn: '2027-05-20', late: 5 }, true).replace(/[\u2066-\u2069]/g, '');
+    expect(line('en')).toMatch(/^Go-live: due 15 May 2027 \(a Saturday, so by 13 May; Clause 4\.3\); delivered on 20 May 2027, 5 days after its contract date; /);
+    expect(line('ar')).toContain('15 مايو 2027 (يوم السبت، أي بحلول 13 مايو؛ البند 4.3)');
+  });
+
   it('counts the days from its day in both languages, and says whose day it was', () => {
     expect([28, 1, 0, -2].map((n) => packGapText('en', n, true))).toEqual(['28 days after its contract date', '1 day after its contract date', 'on its contract date', '2 days before its contract date']);
     expect(packGapText('en', 3, false)).toBe('3 days after its date');
