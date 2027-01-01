@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Alone } from '../../src/invited/Alone';
@@ -13,6 +14,9 @@ export default function InvitePage() {
   const trpc = useTRPC();
   const { who: me, fresh, confirmed } = useWho();
   const invitation = me.data?.pending.find((p) => p.id === id);
+  // Theirs to accept when the page opened. By now it may have ended, or been withdrawn.
+  const [theirs, setTheirs] = useState<string | null>(null);
+  if (invitation && theirs !== id) setTheirs(id);
   const withdrawn = useQuery(trpc.invitations.withdrawn.queryOptions({ id }, { enabled: fresh && !me.isFetching && !!me.data && !invitation }));
   if (me.isPending || (!confirmed && !me.error)) return <Launch />;
   if ((me.error && httpStatus(me.error) === 401) || (!me.error && !me.data)) return <Redirect href={{ pathname: '/sign-in', params: { next: `/invite/${id}` } }} />;
@@ -25,5 +29,5 @@ export default function InvitePage() {
     );
   // Until the invitation is found the page claims none.
   if (!invitation && (me.isFetching || withdrawn.isLoading)) return <Launch />;
-  return invitation ? <Received me={me.data} invitation={invitation} /> : <Shut me={me.data} back={`/invite/${id}`} withdrawn={withdrawn.data?.withdrawn} />;
+  return invitation ? <Received me={me.data} invitation={invitation} /> : <Shut me={me.data} back={`/invite/${id}`} over={withdrawn.data?.withdrawn ? 'withdrawn' : theirs === id ? 'meanwhile' : null} />;
 }
