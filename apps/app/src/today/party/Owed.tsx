@@ -1,12 +1,14 @@
+import { useQuery } from '@tanstack/react-query';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { Sides, type SidesPiece } from '../../drawings';
 import { ListPanel, Row, Rows, Second, Tile, TileActs, useLook, Words } from '../../kit';
+import { useTRPC } from '../../lib/trpc';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { deliveredToYouText, deliveryWords, opening, ownDay, slipDue, slipSoBy } from '@almodeer/i18n';
 import { useDayPage } from '../day';
 import { dueDay } from '../due';
-import { openOf } from './party';
+import { openOf, wentLiveOn } from './party';
 import { usePartySides, usePartyWords } from './usePartyDay';
 
 const byDue = (a: SidesPiece, b: SidesPiece) => ownDay(a.due).localeCompare(ownDay(b.due));
@@ -17,8 +19,9 @@ const byDue = (a: SidesPiece, b: SidesPiece) => ownDay(a.due).localeCompare(ownD
  */
 export function OwedTile() {
   const { layout, locale } = useLook();
-  const { go, open, over, shut, today } = useDayPage();
+  const { go, open, over, projectId, shut, today } = useDayPage();
   const { reads, sides, us } = usePartySides();
+  const finish = useQuery(useTRPC().status.finishes.queryOptions()).data?.find((p) => p.projectId === projectId);
   const say = usePartyWords();
   const { youOwe, youAreOwed, undated } = sides;
   if (!youOwe.length && !youAreOwed.length && !undated.length) return null;
@@ -34,7 +37,8 @@ export function OwedTile() {
   const handed = (p: (typeof youAreOwed)[number]) => (p.delivered?.on ? deliveryWords(locale, today, { on: p.delivered.on, daysAfter: null }).on : null);
   const theirs = youAreOwed.map((p): SidesPiece => {
     const said = p.kept ? say.owed.is : handed(p);
-    return { id: p.taskId, mine: false, name: p.name, due: dueDay(p), done: p.kept, stands: said ? { words: said, tone: 'mute' } : null };
+    const live = wentLiveOn(p, finish);
+    return { id: p.taskId, mine: false, name: p.name, due: live ? { on: live } : dueDay(p), done: p.kept, stands: said ? { words: said, tone: 'mute' } : null };
   }).sort(byDue);
   /** The whole of it for the list: by when to answer, too. */
   const whole = new Map(youAreOwed.flatMap((p) => (p.delivered && !p.kept ? [[p.taskId, deliveredToYouText(locale, p.delivered, today, 'medium')] as const] : [])));
@@ -60,7 +64,7 @@ export function OwedTile() {
       })),
     ...undated.filter((p) => p.mine === ofMine && !p.kept).map((p) => ({ id: p.taskId, name: p.name, state: 'open' as const })),
   ];
-  // What is done is owed by nobody, so it stands apart. Its day stays the agreed one, as drawn: the day we finished ours would say how late we were.
+  // What is done is owed by nobody, so it stands apart. Its day stays the agreed one, as drawn: the day we finished ours would say how late we were. Only go-live has the day it came.
   const finished = [
     ...[...mine, ...theirs].filter((p) => p.done).sort(byDue).map((p) => ({ id: p.id, name: p.name, state: 'done' as const, end: day(p.due) })),
     ...undated.filter((p) => p.kept).map((p) => ({ id: p.taskId, name: p.name, state: 'done' as const, end: undefined })),
