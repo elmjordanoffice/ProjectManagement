@@ -706,17 +706,26 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       moveUnfinished: async (expected) => {
         // Undo puts back what each task held before; redo sets again what the move gave it.
         const now = standing(expected.map(({ taskId }) => taskId));
+        // So does what moving them would do: with the Undo it is there to be done again, and not as a move of nothing.
+        const preview = trpc.plan.moveUnfinishedPreview.queryKey({ projectId });
+        let shown = qc.getQueryData(preview);
+        const show = (versions: ReadonlyMap<string, number>) => {
+          const instead = qc.getQueryData(preview);
+          if (shown) qc.setQueryData(preview, { ...shown, updates: shown.updates.map((u) => ({ ...u, version: versions.get(u.taskId) ?? u.version })) }, { updatedAt: qc.getQueryState(preview)?.dataUpdatedAt });
+          shown = instead;
+          return versions;
+        };
         const done = await sent(
           () => client.plan.moveUnfinished.mutate({ projectId, expected }),
           (result) =>
             manyStep(
               result.restore,
               async (restore) => {
-                const v = versionsOf(now((await client.plan.restoreMovedWork.mutate({ projectId, tasks: restore })).versions));
+                const v = show(versionsOf(now((await client.plan.restoreMovedWork.mutate({ projectId, tasks: restore })).versions)));
                 return result.applied.map((a) => ({ ...a, version: v.get(a.taskId)! }));
               },
               async (again) => {
-                const v = versionsOf(now((await client.plan.restoreMovedWork.mutate({ projectId, tasks: again })).versions));
+                const v = show(versionsOf(now((await client.plan.restoreMovedWork.mutate({ projectId, tasks: again })).versions)));
                 return result.restore.map((r) => ({ ...r, version: v.get(r.taskId)! }));
               },
             ),

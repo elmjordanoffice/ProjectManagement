@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { en, interpolate, isolate, scheduleWords } from '@almodeer/i18n';
-import { DEMO, USERS, drawn, expectAccessible, heading, holdReads, openFromSidebar, plansPages, projectButton, setLanguage, signInAs, startRegisters, trpc, viewOf } from './helpers';
+import { DEMO, USERS, answerTo, drawn, expectAccessible, heading, holdReads, openFromSidebar, plansPages, projectButton, setLanguage, signInAs, startRegisters, trpc, viewOf } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
 
@@ -2116,6 +2116,33 @@ test.describe('what was just taken back is done again before the page has read e
     expect((await kept()).lookBackOn).toBe('2027-03-17');
     await undo(page).click();
     await expect.poll(async () => (await kept()).lookBackOn).toBe(first);
+  });
+
+  test('of the work planned before today, which is offered again as it was and never as a move of nothing', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/today');
+    const moving = page.getByRole('main').getByRole('button', { name: /^Move \d+ tasks?$/ });
+    const offered = (await moving.textContent())!;
+    await page.evaluate(() => {
+      const nothing = () => [...document.querySelectorAll('button, [role=button]')].some((b) => b.textContent === 'Move 0 tasks') && document.body.setAttribute('data-moved-nothing', '');
+      new MutationObserver(nothing).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await moving.click();
+    await expect(undo(page)).toBeVisible();
+    await expect(moving).toHaveCount(0);
+
+    // What needs her is read again, and what the move would do is still to come.
+    const preview = await answerTo(page, 'plan.moveUnfinishedPreview');
+    preview.hold();
+    await undo(page).click();
+    await expect(page.getByText('Undone.', { exact: true }).first()).toBeVisible();
+    await expect(moving).toHaveText(offered);
+    await moving.click();
+    preview.serve();
+    await expect(moving).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+    await undo(page).click();
+    await expect(moving).toHaveText(offered);
+    await expect(page.locator('body[data-moved-nothing]')).toHaveCount(0);
   });
 
   test('on who may learn from a lesson', async ({ page }) => {
