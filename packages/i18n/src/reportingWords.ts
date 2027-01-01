@@ -8,7 +8,7 @@
  */
 import { eitherOf } from './bothDays';
 import { clauseLabel } from './clauseLabel';
-import { dayOffInFull, dueDays, dueInside, type OffDay } from './dayOff';
+import { dayOffInFull, dueInside, type OffDay } from './dayOff';
 import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -176,7 +176,7 @@ export function reasonLines(locale: Locale, reason: ReasonForWords, reader: Stat
       return reason.items.map((i) =>
         interpolate(r.duty_missed, {
           duty: own(locale, i.label),
-          due: i.clause ? interpolate(words(locale).due.clause, { date: longDate(locale, i.due), clause: own(locale, i.clause) }) : dueText(locale, i.due, null),
+          due: dueText(locale, i.due, i.clause),
         }),
       );
     case 'payment_overdue':

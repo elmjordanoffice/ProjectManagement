@@ -2,7 +2,7 @@
  * How a decision's question and its options read, from what the server returns. Options worded by code are shown in the
  * reader's language by their id; every other option keeps the words it was written in.
  */
-import { codeOptionText, decisionQuestion, interpolate, type Locale, type Messages } from '@almodeer/i18n';
+import { clauseNumber, codeOptionText, decisionQuestion, interpolate, type Locale, type Messages } from '@almodeer/i18n';
 import type { DecisionOptionView } from './data';
 
 type Worded = Pick<DecisionOptionView, 'id' | 'coded'> & { words?: Readonly<Record<string, string>> };
@@ -22,5 +22,5 @@ export function questionOf(locale: Locale, d: { kind: string; question: string }
 
 /** What an option cites, each a clause by its number or anything else by its label, in the reader's language. */
 export function citeList(m: Messages, locale: Locale, cites: readonly { kind: string; label: string }[]): string {
-  return cites.map((c) => (c.kind === 'clause' ? interpolate(m.money.decisions.clauseCite, { clause: c.label }) : c.label)).join(locale === 'ar' ? '، ' : '; ');
+  return cites.map((c) => (c.kind === 'clause' ? interpolate(m.money.decisions.clauseCite, { clause: clauseNumber(c.label) }) : c.label)).join(locale === 'ar' ? '، ' : '; ');
 }

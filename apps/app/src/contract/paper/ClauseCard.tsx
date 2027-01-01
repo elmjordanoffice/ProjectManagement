@@ -10,6 +10,7 @@ import { useRouter } from 'expo-router';
 import {
   byHandWords,
   clauseLine,
+  clauseNumber,
   contractPageWords,
   contractPaperWords,
   factLine,
@@ -112,7 +113,7 @@ function Head({ of, children, title }: { of: CardOf; children: ReactNode; title:
       {of.as === 'card' && of.passage.clauseRef ? (
         <View style={{ width: NUMBER * scale }}>
           <Words as="note" weight="500" tone="mute" piece figures>
-            {of.passage.clauseRef}
+            {clauseNumber(of.passage.clauseRef)}
           </Words>
         </View>
       ) : null}
@@ -589,7 +590,7 @@ export function BesideLine({ of, open, onOpen }: { of: Pick<CardOf, 'passage' | 
       {of.passage.clauseRef ? (
         <View style={{ width: NUMBER * scale }}>
           <Words as="note" weight="500" tone="mute" piece figures>
-            {of.passage.clauseRef}
+            {clauseNumber(of.passage.clauseRef)}
           </Words>
         </View>
       ) : null}

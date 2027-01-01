@@ -25,7 +25,7 @@ export const reportingAr: typeof reportingEn = {
       other: 'يُحتسب من {date} إذا استمر، ومضى منه {count} يوم عمل من أصل {of}.',
     }),
   },
-  due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (البند {clause})', comma: '{date}، {source}' },
+  due: { withSource: '{date} ({source})', plain: '{date}', comma: '{date}، {source}' },
   reasons: {
     key_date_missed: 'كان موعد {key} في {due}، ولم يُنجَز بعد.',
     spent_over_budget: 'تجاوزت التكاليف المسجّلة، وقدرها {spent}، الميزانيةَ كلها، وقدرها {budget}.',

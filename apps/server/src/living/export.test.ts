@@ -108,6 +108,12 @@ describe('a payment request whose passages have no clause number', () => {
     expect(texts(layoutOutgoing(source(numbered), 'en'))).toContain('Clause 8.2: “\u206810% on signature\u2069”');
   });
 
+  it('names a clause in the app’s digits where an Arabic contract writes its own', () => {
+    const arabic = { ...unnumbered, [ID.fee]: { quote: 'قيمة العقد 4,800,000 ريال.', clause: '٨-١' }, [ID.instalment]: { quote: null, clause: '٨-٢' } };
+    for (const language of ['ar', 'en'] as const) expect(texts(layoutOutgoing(source(arabic), language)).join('\n')).not.toMatch(/[٠-٩]/);
+    expect(texts(layoutOutgoing(source(arabic), 'ar'))).toContain('البند 8-2');
+  });
+
   it('opens with what is asked: how much, and by when', () => {
     const lead = (change: Partial<OutgoingSource>, language: 'en' | 'ar' = 'en', vat: 'excluded' | 'included' = 'excluded') => layoutOutgoing(source(unnumbered, change, vat), language).lead?.replaceAll('\u00a0', ' ');
     expect(lead({})).toBe('Please pay SAR 1,440,000, excluding VAT, within 45 days of receiving the valid invoice.');
