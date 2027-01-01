@@ -160,14 +160,13 @@ function Spot({ at, on }: { at: { s: number; y: number; w: number; h: number }; 
   return on({ position: 'absolute', start: at.s - 4, top: at.y - 2, width: at.w + 8, height: at.h + 4 });
 }
 
+/** No word of the line crosses a mark, so none has a patch of ground, which would show where its tile has a light. */
 function labelsOf({ of, scale, names, months, today }: Laid, come: SharedValue<number>, pressed: boolean): Label[] {
-  // With no days yet nothing is drawn behind these words, and they need no ground of their own.
-  const empty = !of.days.length;
   const words = (piece: Piece) => <LineWords piece={piece} of={of} pressed={pressed} />;
   return [
     ...names.map(
       ({ i, s, y, w, end, lines }): Label => ({
-        key: `name:${of.days[i]!.on}`, s, y, w: w + 8, a: end ? 'end' : 'start', silent: true,
+        key: `name:${of.days[i]!.on}`, s, y, w: w + 8, a: end ? 'end' : 'start', bare: true, silent: true,
         words: (
           <Lit come={come} end={end}>
             {words({ is: 'day', i })}
@@ -180,8 +179,8 @@ function labelsOf({ of, scale, names, months, today }: Laid, come: SharedValue<n
         ),
       }),
     ),
-    ...months.map(({ on, s, y, year }): Label => ({ key: `month:${on}`, s, y, w: 90 * scale, bare: empty, silent: true, words: words({ is: year ? 'year' : 'month', on }) })),
-    { key: 'today', ...today, w: 120 * scale, bare: empty, silent: true, words: <Today /> },
+    ...months.map(({ on, s, y, year }): Label => ({ key: `month:${on}`, s, y, w: 90 * scale, bare: true, silent: true, words: words({ is: year ? 'year' : 'month', on }) })),
+    { key: 'today', ...today, w: 120 * scale, bare: true, silent: true, words: <Today /> },
   ];
 }
 

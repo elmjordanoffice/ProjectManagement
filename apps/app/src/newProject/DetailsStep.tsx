@@ -6,7 +6,7 @@ import { WayPicture } from '../approach/WayPicture';
 import { Act, Choices, DayField, Field, Heading, Lands, LargeThing, useLook, usePage, useRest, Words } from '../kit';
 import type { Spots } from '../task/spots';
 import { ClauseLink } from './clause';
-import { aboutProblems, typed, type DetailKey, type NewProjectForm } from './form';
+import { aboutProblems, typed, type DayKey, type DetailKey, type NewProjectForm } from './form';
 import { ClientOffers, DayOffers, fieldOf, NameOffers } from './offers';
 import { useStart, type Start } from './start';
 
@@ -17,7 +17,7 @@ const THREE = 680;
 const GAP = 24;
 
 /** What a day's field shows: what was typed, or the day the contract gave. */
-const dayShown = (locale: Locale, form: NewProjectForm, key: 'startsOn' | 'finishesOn') => form.typedDays[key] ?? (form[key] ? formatDate(locale, form[key], 'long') : '');
+const dayShown = (locale: Locale, form: NewProjectForm, key: DayKey) => form.typedDays[key] ?? (form[key] ? formatDate(locale, form[key], 'long') : '');
 
 type Problems = ReturnType<typeof aboutProblems>;
 
@@ -35,7 +35,7 @@ export function detailsLack({ w, form, codes }: Start, locale: Locale): { why: s
 export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
   const { locale, scale } = useLook();
   const { width } = usePage();
-  const { w, setup, form, hasContract, codes, set } = useStart();
+  const { w, setup, form, kept, hasContract, codes, set } = useStart();
   const [codeLeft, setCodeLeft] = useState(false);
   const d = w.details;
   const problems = aboutProblems(form, codes);
@@ -49,6 +49,8 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
   );
   const from = (key: DetailKey) => (form.fromContract[key] ? <ClauseLink of={form.fromContract[key]} short={d.within} /> : null);
   const change = (key: DetailKey) => (text: string) => set(typed(form, key, text));
+  // A day the contract's own words don't give stays empty, and says why.
+  const open = (key: DayKey) => (hasContract && kept && !kept.details[key] && !form[key] && !form.typedDays[key]?.trim() ? d.offer.open : undefined);
   const codeError = problems.code === 'codeTaken' ? interpolate(d.codeTaken, { code: form.code }) : problems.code === 'codeShort' && codeLeft ? d.code2to5 : null;
   return (
     <>
@@ -90,7 +92,7 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
           'startsOn',
           day,
           <>
-            <DayField label={w.start} beside={from('startsOn')} landing={fieldOf('startsOn')} example="short" value={dayShown(locale, form, 'startsOn')} onChange={change('startsOn')} />
+            <DayField label={w.start} beside={from('startsOn')} landing={fieldOf('startsOn')} example="short" value={dayShown(locale, form, 'startsOn')} onChange={change('startsOn')} help={open('startsOn')} />
             <DayOffers of="startsOn" />
           </>,
         )}
@@ -98,7 +100,7 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
           'finishesOn',
           day,
           <>
-            <DayField label={w.finish} beside={from('finishesOn')} landing={fieldOf('finishesOn')} value={dayShown(locale, form, 'finishesOn')} onChange={change('finishesOn')} example={false} help={form.fromContract.finishesOn ? undefined : d.finishHelp} error={problems.finishesOn === 'finishBeforeStart' ? d.order : null} />
+            <DayField label={w.finish} beside={from('finishesOn')} landing={fieldOf('finishesOn')} value={dayShown(locale, form, 'finishesOn')} onChange={change('finishesOn')} example={false} help={form.fromContract.finishesOn ? undefined : (open('finishesOn') ?? d.finishHelp)} error={problems.finishesOn === 'finishBeforeStart' ? d.order : null} />
             <DayOffers of="finishesOn" />
           </>,
         )}

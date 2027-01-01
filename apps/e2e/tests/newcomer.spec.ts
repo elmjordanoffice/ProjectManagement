@@ -16,8 +16,8 @@ import { drawn, expectAccessible, presetLook, signInAs, trpc, USERS } from './he
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 const LOOKS: { locale: Locale; appearance: 'light' | 'dark'; file: string; title: string; client: string; names: RegExp; open: string }[] = [
-  { locale: 'en', appearance: 'light', file: 'rimal-clinic-fit-out.docx', title: 'Fit-out agreement: Rimal clinic, second floor', client: 'Rimal Clinics', names: /^The contract names 7\sdates$/, open: 'end of September 2027' },
-  { locale: 'ar', appearance: 'dark', file: 'rimal-clinic-fit-out-ar.docx', title: 'اتفاقية تجهيز الطابق الثاني في عيادة الرمال', client: 'عيادات الرمال', names: /^يذكر العقد\s7\sمواعيد$/, open: 'نهاية سبتمبر ٢٠٢٧' },
+  { locale: 'en', appearance: 'light', file: 'rimal-clinic-fit-out.docx', title: 'Rimal clinic, second floor', client: 'Rimal Clinics', names: /^The contract names 7\sdates$/, open: 'end of September 2027' },
+  { locale: 'ar', appearance: 'dark', file: 'rimal-clinic-fit-out-ar.docx', title: 'تجهيز الطابق الثاني في عيادة الرمال', client: 'عيادات الرمال', names: /^يذكر العقد\s7\sمواعيد$/, open: 'نهاية سبتمبر ٢٠٢٧' },
 ];
 
 const chosen = (file: string) => path.resolve(here, '../fixtures/contracts', file);
@@ -87,10 +87,8 @@ for (const look of LOOKS) {
     // What the contract says plainly is filled in; the rest is offered in its own words.
     const field = (name: string) => page.getByRole('textbox', { name, exact: true });
     await expect(field(w.client)).toHaveValue(client);
-    await expect(field(w.details.name)).toHaveValue('');
-    await page.getByRole('main').getByRole('button', { name: new RegExp(`^${w.details.offer.use}`) }).click();
     await expect(field(w.details.name)).toHaveValue(title);
-    await expect(field(w.details.name)).toBeFocused();
+    await expect(page.getByText(w.details.offer.open)).toHaveCount(2);
     for (const [name, on] of [[w.start, '2027-04-05'], [w.finish, '2027-08-30']] as const) {
       await expect(field(name)).toHaveValue('');
       await button(page, w.details.offer.from).first().click();

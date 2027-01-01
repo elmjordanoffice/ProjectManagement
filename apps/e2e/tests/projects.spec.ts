@@ -99,9 +99,10 @@ test('F1: Layla starts Wadi Ghaim refill app from its contract, whose dates come
   await expect(step(page, 'Check the name and the dates')).toBeVisible();
 
   // Step 2: the details, the short code made from the name, and the way of working left for later.
-  // No label says its name, so the contract's own title is offered and can be cut short.
+  // Its name is what the contract's title says it is for. Emptied, the whole title is offered in its place.
   const name = page.getByRole('textbox', { name: 'Name' });
-  await expect(name).toHaveValue('');
+  await expect(name).toHaveValue('Wadi Ghaim refill app');
+  await name.fill('');
   await page.getByRole('button', { name: 'Use it: Services agreement: Wadi Ghaim refill app' }).click();
   await expect(name).toHaveValue('Services agreement: Wadi Ghaim refill app');
   await expect(name).toBeFocused();
