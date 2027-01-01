@@ -14,6 +14,19 @@ Why this order: minutes need meetings to hang on, and their speech service waits
 
 The decisions this note follows are E3, E4 (as changed on 7 December 2026), E5, E6, E13, E14, E16 (as changed on 7 December 2026), E17, E20, E21, E33 to E36, E38 and E40 in `docs/prd.md` section 2. Minutes from the project manager's notes were designed in `docs/living-plans.md` sections 9.4 and 9.5. They are reused here and widened to transcripts. Where the two notes differ on minutes, this note applies.
 
+## 0. What changed on 1 January 2027
+
+This note was written on 6 December 2026, before the app's new look and before it was made ready for any host. The owner asked for the whole of it on 1 January 2027: the app is to hold the integrations, and whoever runs it connects any account they want. Where a later section says otherwise, this one holds.
+
+1. **The pages follow the new look** (`docs/ui/house-style.md`, and the pages built since). Section 3.1's sentences, drawings and sizes are history: what each page must answer stays, how it looks is drawn anew. Each page leads with one large true thing, and everything else is quieter.
+2. **Whoever hosts Almodeer registers it once with Microsoft and once with Google**, and puts the two ids and secrets into its settings. After that **each person connects their own account** under "Connected accounts", and disconnects it there. Any work account can be connected, from any organisation that allows it (decision E188). The steps are in `docs/connect-microsoft.md` and `docs/connect-google.md`.
+3. **Google Calendar and Google Meet are in this step**, behind the same interface (E188). Section 8.5's calls are the adapter.
+4. **Almodeer sends email when a person presses Send, and at no other time** (E189): the invitation to join, the times for somebody without an account, approved minutes, and an approved report or closure pack. It goes out through any mail server that speaks SMTP, named in the settings, in the person's name with their address to reply to. Without a mail server every one of them is a link or a text to copy, as today. Nothing is sent by a schedule, and nobody gets notices by email.
+5. **No Teams app of our own** (E190). Teams itself tells everyone when its transcription starts. Almodeer reads only what Teams or Meet kept, only for a meeting whose organiser left "Minutes from the transcript" on, and the invitation says so in one line. Open item 2, and every rule about the agent's presence in the chat, fall away.
+6. **Recording in Almodeer is off until an administrator switches it on** (E191), and whoever starts one says first that everybody present was told. There is one speech service to begin with, Azure AI Speech, behind the interface of section 11.1, set up in the settings. The evaluation of `docs/speech-evaluation.md` waits for the customer's audio, and nothing here says that one service is the best.
+7. **Why a time was offered is one short line**, "Everyone whose calendar was read is free", and the rest of section 5.6's lines fold under it.
+8. **Order.** Meetings, connected accounts and email; then minutes from notes and from a transcript; then a transcript read from Teams or Meet; recording last.
+
 **Open items.** These stay open, and this note decides none of them. Each is listed here once, with who answers it and when; the sections that depend on one point back to this list. Until each is answered, everything runs end to end against fakes and fixtures, in tests and in the demo, and the server refuses those fakes in production (section 2).
 
 | # | Open item | Who answers, and when | Until then |
