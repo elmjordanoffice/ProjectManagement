@@ -248,6 +248,30 @@ describe('the package keeps its approval (review finding 1)', () => {
     const listed = (await p.api('hana').closurePack.packages.query({ id: pack })).find((x) => x.id === asked.id)!;
     expect([listed.state, listed.problem, listed.download]).toEqual(['stale', 'approvalStale', null]);
   });
+
+  it('leaves no file where its approval ends while it is built', async () => {
+    await approve();
+    const asked = await p.api('hana').closurePack.requestPackage.mutate({ id: pack, language: 'en' });
+    if (!asked.ok) throw new Error('every item holds');
+    const job = (await p.owner.query("select id, org_id, kind, subject_id, requested_by, attempts from job where kind = 'export_closure_pack' and subject_id = $1", [asked.id])).rows[0];
+    const files = new LocalEncryptedStore(p.env.FILE_STORAGE_DIR, p.env.FILE_ENCRYPTION_KEY);
+    const real = files.put.bind(files);
+    let zip = '';
+    vi.spyOn(files, 'put').mockImplementation(async (orgId, bytes) => {
+      const made = await real(orgId, bytes);
+      if (bytes[0] === 0x50) {
+        zip = made.key;
+        await reopen();
+      }
+      return made;
+    });
+    const tools = { pdf: p.built.pdf, fetch: async (path: string) => p.built.app.fetch(new Request(`http://localhost${path}`)), secret: p.env.FILE_SIGNING_SECRET };
+    await runPackExport(createDb(createPool(baseEnv.DATABASE_URL)), files, tools as never, job);
+    expect(await exportRow(asked.id)).toEqual({ state: 'failed', error: 'approvalStale', stale: true });
+    expect(zip).not.toBe('');
+    expect((await p.owner.query('select 1 from conversation_file_removed where file_key = $1', [zip])).rows).toHaveLength(1);
+    await p.built.worker.drain();
+  });
 });
 
 describe('a sent request for word in the pack (review finding 2)', () => {

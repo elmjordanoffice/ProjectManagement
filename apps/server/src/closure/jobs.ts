@@ -380,8 +380,13 @@ export async function runPackExport(db: Db, files: FileStore, tools: ArchiveTool
   try {
     const built = await buildPackPackage(db, files, tools.pdf, tools.fetch, tools.secret, job, tools.maxExportBytes);
     if (!built) return DONE;
-    const stored = await files.put(job.org_id, built.zip);
-    await withContext(db, asJob(job), (tx) => tx.execute(sql`select app.finish_pack_export(${job.subject_id}, ${stored.key}, ${stored.sha256}, ${built.zip.byteLength}, ${built.items}, null)`));
+    await storeTaken(db, files, job.org_id, built.zip, ({ key, sha256 }) =>
+      withContext(db, asJob(job), async (tx) => {
+        await tx.execute(sql`select app.finish_pack_export(${job.subject_id}, ${key}, ${sha256}, ${built.zip.byteLength}, ${built.items}, null)`);
+        // None where its approval ended, or it was no longer waited for, while it was built.
+        return (await tx.execute<{ file_key: string | null }>(sql`select file_key from closure_pack_export where id = ${job.subject_id}`)).rows[0]?.file_key ?? null;
+      }),
+    );
     return DONE;
   } catch (error) {
     if (error instanceof ExportTooLarge) {
