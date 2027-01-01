@@ -295,8 +295,10 @@ export class Passing extends Stage {
   private turns(one: Item, from: Box, old: Was | null, pairs: Map<Leaf, At>, joins: Span = JOINS): void {
     const { box: to, ground, outer } = one;
     const look = lookOf(ground);
-    this.shade(outer, ground, from, to, look, { of: ground });
+    const now = this.shade(outer, ground, from, to, look, { of: ground });
     const turned = !!old && (old.look.backgroundColor !== look.backgroundColor || old.look.backgroundImage !== look.backgroundImage);
+    // While the old ground is whole the new one isn't there yet, or its edge would be seen round the old one's corners.
+    if (turned) this.plays(now, [{ opacity: 0 }, { opacity: 1 }], [0, 1]);
     if (turned) this.plays(this.shade(outer, ground, from, to, { ...old.look, boxShadow: 'none', borderColor: 'transparent' }), [{ opacity: 1 }, { opacity: 0 }], TURNS);
     this.bare(ground);
     this.clips(ground, to, from, to);
