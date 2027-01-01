@@ -1225,6 +1225,7 @@ test.describe('on a wide screen', () => {
     await page.goto(`/plan/documents/${DEMO.contract}`);
     const sheet = page.getByRole('article', { name: /^Services agreement/ });
     await expect(sheet).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Clauses' })).toBeVisible();
     // The paper with the list of its clauses beside it: the nearest box around both.
     const block = () =>
       sheet.evaluate((el) => {
