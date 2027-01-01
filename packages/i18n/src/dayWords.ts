@@ -75,6 +75,10 @@ export function dayWords(locale: Locale, today: string) {
     openTasks: (n: number) => plural(w.ask.open, n),
     /** The way to give work that nobody has to somebody: the first of it, where there is more. */
     giveOne: (n: number) => plural(w.nobody.give, n),
+    /** The day the plan has for a milestone, past the contract's own: "Planned for 3 August, 49 days late". */
+    plannedPast: (on: string, days: number) => interpolate(w.past.planned, { date: date(on), late: late(days, true) }),
+    /** The way to such a milestone in the Schedule: the first of them, where there is more. */
+    showPast: (n: number) => plural(w.past.show, n),
     /** What was last recorded from another company. It follows the answers given on the page. */
     heard: ({ on, party: who, client, short }: { on: string | null; party: string; client: boolean; short?: boolean }) =>
       on === today ? w.questions.today : on === null ? interpolate(short ? w.questions.neverShort : w.questions.never, { party: party(who, client) }) : interpolate(short ? w.questions.sinceShort : w.questions.since, { party: party(who, client), date: date(on) }),

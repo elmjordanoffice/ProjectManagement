@@ -351,5 +351,21 @@ describe('work that is to be done by now and that nobody has', () => {
     const [yousef] = (await p.owner.query<{ id: string }>("select id from person where project_id = $1 and name = 'Yousef Karim'", [P])).rows;
     for (const taskId of [late, more, today]) await layla.plan.assign.mutate({ taskId, assignees: [{ personId: yousef!.id, allocation: 100 }], expected: [] });
     expect(await theirs('layla')).toEqual([]);
+
+    // A milestone whose date in the contract has passed is late, though the plan has it after work that is still to come.
+    const rewrite = await add('Rewrite the guide', '2027-03-21');
+    const stone = await add('Guide accepted', '2027-03-21', { milestone: true, deadline: '2027-03-07' });
+    await layla.plan.addLink.mutate({ predecessorId: rewrite, successorId: stone });
+    expect(await theirs('layla')).toMatchObject([{ state: 'late', on: '2027-03-07', work: [{ taskId: stone, waits: true, daysLate: 3 }] }]);
+
+    // While that date has still to come, the managers are told that the plan goes past it, and nobody else is.
+    const printed = await add('Guide printed', '2027-03-21', { milestone: true, deadline: '2027-03-15' });
+    await layla.plan.addLink.mutate({ predecessorId: rewrite, successorId: printed });
+    const { finish } = (await layla.plan.get.query({ projectId: P })).tasks.find((t) => t.id === printed)!;
+    const past = async (who: Person) => (await list(who)).matters.filter((m) => m.kind === 'past_contract');
+    const beyond = { kind: 'past_contract', key: 'past_contract', state: 'open', on: null, parts: [`past_contract:${printed}`], milestones: [{ taskId: printed, name: 'Guide printed', due: '2027-03-15', otherDue: null, planned: finish, daysAfter: Number(finish.slice(8)) - 15 }] };
+    for (const who of ['layla', 'hana'] as const) expect([who, await past(who)]).toEqual([who, [beyond]]);
+    for (const who of NOT_THE_MANAGERS) expect([who, await past(who)]).toEqual([who, []]);
+    expect(await theirs('layla')).toMatchObject([{ work: [{ taskId: stone }] }]);
   });
 });

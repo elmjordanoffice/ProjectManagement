@@ -106,8 +106,8 @@ function useEnds() {
 /** A date of the plan or of the contract, on the ruler. */
 function Day({ label, value, onChange, first }: { label: string; value: string | null; onChange: (on: string) => void; first?: string }) {
   const { locale } = useLook();
-  const { today, calendar, snapshot } = useTaskPage();
-  return <DayRuler today={today} value={value} onChange={onChange} label={label} first={first ?? snapshot.projectStart} last={isoOf(dayNumber(today) + FAR)} says={(on) => formatDate(locale, on, 'full')} calendar={calendar} notes={[]} />;
+  const { today, calendar, snapshot, w } = useTaskPage();
+  return <DayRuler today={today} value={value} onChange={onChange} label={label} first={first ?? snapshot.projectStart} before={first ? undefined : w.fill(w.dates.before, { date: w.long(snapshot.projectStart) })} last={isoOf(dayNumber(today) + FAR)} says={(on) => formatDate(locale, on, 'full')} calendar={calendar} notes={[]} />;
 }
 
 function StartEdit({ onDone, at }: { onDone: () => void; at: string }) {

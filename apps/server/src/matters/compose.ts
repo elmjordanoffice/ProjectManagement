@@ -18,6 +18,7 @@ import {
   todayCounts,
   weekOf,
   weekStartOf,
+  pastTheContract,
   withNobody,
   type ComingUp,
   type LaterRow,
@@ -156,6 +157,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     decisions: open.filter((d) => d.kind === 'general' && !d.askedOfSponsor).map(toMake),
     entries: raid.flatMap((e) => (e.pastItsDate && e.dueOn && (e.kind === 'risk' || e.kind === 'issue' || e.kind === 'dependency') ? [{ entryId: e.id, kind: e.kind, label: e.label, title: e.title, dueOn: e.dueOn }] : [])),
     unassigned: withNobody(plan.tasks, today),
+    pastContract: pastTheContract(plan.tasks, today),
     unlinked: plan.tasks
       .flatMap(({ unlinked, id, name, deadlines: [due, other], off }) => (unlinked && due ? [{ taskId: id, name, due: due.date, otherDue: other?.date ?? null, ...(off ? { off } : {}), source: due.source, goLive: id === plan.keyDate?.taskId }] : []))
       .sort((a, b) => a.due.localeCompare(b.due)),

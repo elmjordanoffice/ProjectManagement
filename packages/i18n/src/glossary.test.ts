@@ -270,22 +270,23 @@ describe('the Arabic glossary', () => {
 });
 
 /** The words of `RULES` that a page's own words outside the shared messages could bring back, so they are looked for in every string of the app and the server. */
-const EVERYWHERE: Pick<Rule, 'idea' | 'use' | 'rejects'>[] = [
+const EVERYWHERE: Pick<Rule, 'idea' | 'use' | 'rejects' | 'allowed'>[] = [
   // «مواد» is what a kickoff or a training is held with; one «مادة» with its number is a clause under another name.
   { idea: 'clause', use: 'البند', rejects: /(?<![\u0621-\u064A])[وفبك]?(?:ال|لل)?مادة(?![\u0621-\u064A])/ },
   { idea: 'Documents', use: 'المستندات', rejects: /وثائق|وثيقة/ },
   { idea: 'dependency', use: 'اعتمادية', rejects: /(?<![\u0621-\u064A])[وفبك]?(?:ال|لل)?تبعي(?:ة|ات)/ },
   // One word for at risk, of a project, a commitment or a task (decision of 27 December 2026): «معرّض», «معرّضة», «معرّضان للخطر».
   { idea: 'at risk', use: 'معرّض للخطر', rejects: /(?<![\u0621-\u064A])[وف]?في خطر(?![\u0621-\u064A]| ?[«{])/ },
-  { idea: 'go-live', use: 'التشغيل', rejects: /(?<![\u0621-\u064A])[وفبكل]?(?:ال)?إطلاق|بدء (?:ال)?تشغيل/ },
+  // A contract's own «يُطلق التطبيق على المتاجر» is named «إطلاق التطبيق على المتاجر»: its words, and not ours for go-live.
+  { idea: 'go-live', use: 'التشغيل', rejects: /(?<![\u0621-\u064A])[وفبكل]?(?:ال)?إطلاق|بدء (?:ال)?تشغيل/, allowed: (at) => at.startsWith('apps/app/src/contract/written.ts:') },
 ];
 
 describe('one word for each idea, in every string of the app, the server and the messages', () => {
-  it.each(EVERYWHERE)('calls a $idea "$use"', { timeout: 30_000 }, ({ rejects }) => {
+  it.each(EVERYWHERE)('calls a $idea "$use"', { timeout: 30_000 }, ({ rejects, allowed }) => {
     const wrong = allFiles()
       .filter(({ text }) => rejects.test(text))
       .flatMap(({ file, text }) => strings(file, text))
-      .filter(({ said }) => rejects.test(said));
+      .filter(({ at, said }) => rejects.test(said) && !allowed?.(at, said));
     expect(wrong.map(({ at, said }) => `${at} ${said}`)).toEqual([]);
   });
 

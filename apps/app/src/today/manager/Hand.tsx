@@ -17,6 +17,7 @@ import { EntryTile } from './Entry';
 import { LateTile } from './Late';
 import { FactsLead, FactsTile } from './Lead';
 import { LookBackLead, LookBackTile } from './LookBack';
+import { PastContractLead, PastContractTile } from './PastContract';
 import { QuestionsLead, QuestionsTile, useWaiting } from './Questions';
 import { ReplanLead, ReplanTile } from './Replan';
 import { RequestTile } from './Request';
@@ -38,6 +39,8 @@ function inHand(matter: Matter): ReactNode {
       return <QuestionsLead matter={matter} />;
     case 'unassigned':
       return <UnassignedLead matter={matter} />;
+    case 'past_contract':
+      return <PastContractLead matter={matter} />;
     case 'unlinked':
       return <UnlinkedLead matter={matter} />;
     case 'replan':
@@ -71,6 +74,8 @@ function behind(matter: Matter, size: TileSize): ReactNode {
       return <QuestionsTile matter={matter} size={size} />;
     case 'unassigned':
       return <UnassignedTile matter={matter} size={size} />;
+    case 'past_contract':
+      return <PastContractTile matter={matter} size={size} />;
     case 'unlinked':
       return <UnlinkedTile matter={matter} size={size} />;
     case 'replan':

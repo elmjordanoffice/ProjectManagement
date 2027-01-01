@@ -220,6 +220,11 @@ export const headlines = {
       ({ n }) => [atStart(n, 'task needs', 'tasks need'), n === 1 ? 'someone on it now' : 'someone on them now'],
       ({ n }) => [`${counted(n, ['مهمة واحدة', 'مهمتان', 'مهام', 'مهمة'])} بحاجة`, `إلى من يعمل ${n === 2 ? 'عليهما' : 'عليها'} الآن`],
     ),
+    /** Milestones that the plan itself puts after the contract's date for them. */
+    past: form<{ n: number }>(
+      ({ n }) => ['The plan goes past', inLine(n, 'contract date', 'contract dates')],
+      ({ n }) => ['الخطة تتجاوز', `${counted(n, ['موعدًا واحدًا', 'موعدين', 'مواعيد', 'موعدًا', 'موعد'])} في العقد`],
+    ),
     /** A decision has reached the day it is looked back on. */
     look: fixed(['Look back', 'on a decision'], ['مراجعة', 'قرار سابق']),
   },

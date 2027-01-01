@@ -29,23 +29,42 @@ describe('the dates a contract writes', () => {
     expect(nameIn(at('M6 Go-live: 31 August 2027.', '31 August 2027'))).toBe('M6 Go-live');
     expect(nameIn(at('The release for user acceptance testing is due on 15 June 2027.', '15 June 2027'))).toBe('The release for user acceptance testing');
     expect(nameIn(at('Go-live shall take place no later than 31 August 2027.', '31 August 2027'))).toBe('Go-live');
-    expect(nameIn(at('يقدّم الطرف الثاني الخطة التدريبية التفصيلية في موعد أقصاه ٣١ يناير ٢٠٢٧، متضمنةً محاور البرنامج.', '٣١ يناير ٢٠٢٧'))).toBe('يقدّم الطرف الثاني الخطة التدريبية التفصيلية');
+    expect(nameIn(at('يقدّم الطرف الثاني الخطة التدريبية التفصيلية في موعد أقصاه ٣١ يناير ٢٠٢٧، متضمنةً محاور البرنامج.', '٣١ يناير ٢٠٢٧'))).toBe('تقديم الخطة التدريبية التفصيلية');
     expect(nameIn(at('31 May 2027: end of the pilot.', '31 May 2027'))).toBe('end of the pilot');
   });
 
   it('are named by what is to be done, not by the clause’s whole sentence', () => {
-    expect(nameIn(at('The Supplier shall deliver the lab results app to the Client’s patients by 30 September 2027.', '30 September 2027'))).toBe('Deliver the lab results app to the Client’s patients');
-    expect(nameIn(at('The Supplier shall complete the whole of the works, including the training, no later than 30 September 2027.', '30 September 2027'))).toBe('Complete the whole of the works');
-    expect(nameIn(at('Subject to clause 9, the Client must provide the test environment in accordance with Annex C by 3 May 2027.', '3 May 2027'))).toBe('Provide the test environment');
+    expect(nameIn(at('The Supplier shall deliver the lab results app to the Client’s patients by 30 September 2027.', '30 September 2027'))).toBe('Delivery of the lab results app to the Client’s patients');
+    expect(nameIn(at('The Supplier shall complete the whole of the works, including the training, no later than 30 September 2027.', '30 September 2027'))).toBe('Completion of the whole of the works');
+    expect(nameIn(at('Subject to clause 9, the Client must provide the test environment in accordance with Annex C by 3 May 2027.', '3 May 2027'))).toBe('Provision of the test environment');
     expect(nameIn(at('The training plan shall be delivered by 3 May 2027.', '3 May 2027'))).toBe('The training plan');
+    expect(nameIn(at('The application shall be launched on the application stores no later than 31 August 2027.', '31 August 2027'))).toBe('The application launched on the application stores');
+    expect(nameIn(at('The beta version shall be accepted by 3 May 2027.', '3 May 2027'))).toBe('The beta version accepted');
+    expect(nameIn(at('The report shall be ready by 3 May 2027.', '3 May 2027'))).toBe('The report');
     expect(nameIn(at('يلتزم المورّد بتسليم التطبيق بحلول 30 سبتمبر 2027.', '30 سبتمبر 2027'))).toBe('تسليم التطبيق');
     expect(nameIn(at('يجب على الطرف الثاني تسليم التقرير النهائي وفق الملحق ب قبل 30 سبتمبر 2027.', '30 سبتمبر 2027'))).toBe('تسليم التقرير النهائي');
+  });
+
+  it('are named as a thing, since a name is read inside sentences, and stay as the contract writes them where that can’t be done well', () => {
+    const on = '30 September 2027';
+    const named = (sentence: string) => nameIn(at(`${sentence} ${on}.`, on));
+    expect(named('The Supplier shall hand over the site by')).toBe('Handover of the site');
+    expect(named('The Supplier shall deliver to the Client the app by')).toBe('Deliver to the Client the app');
+    expect(named('The Supplier shall deliver and install the servers by')).toBe('Deliver and install the servers');
+    expect(named('The Supplier shall migrate the records by')).toBe('Migrate the records');
+    expect(named('يسلّم مقدّم الخدمة النسخة التجريبية من التطبيق قبل')).toBe('تسليم النسخة التجريبية من التطبيق');
+    expect(named('يُطلق التطبيق على متاجر التطبيقات في')).toBe('إطلاق التطبيق على متاجر التطبيقات');
+    expect(named('على العميل أن يوفّر بيئة الاختبار قبل')).toBe('توفير بيئة الاختبار');
+    expect(named('يجب أن يُسلَّم التقرير النهائي قبل')).toBe('تسليم التقرير النهائي');
+    expect(named('تبدأ الأعمال في')).toBe('بدء الأعمال');
+    expect(named('يقدّم المتعهد إلى الجهة تأكيدًا كتابيًا قبل')).toBe('تقديم المتعهد إلى الجهة تأكيدًا كتابيًا');
+    expect(named('تقدّم العمل في الموقع حتى')).toBe('تقدّم العمل في الموقع');
   });
 
   it('keep who it is about where nothing else would be left to say, and what must not be done', () => {
     expect(nameIn(at('This Agreement will start on 3 May 2027.', '3 May 2027'))).toBe('This Agreement will start');
     expect(nameIn(at('The Client shall not withhold a payment after 3 May 2027.', '3 May 2027'))).toBe('The Client shall not withhold a payment after');
-    expect(nameIn(at('على العميل أن يوفّر بيئة الاختبار قبل 30 سبتمبر 2027.', '30 سبتمبر 2027'))).toBe('على العميل أن يوفّر بيئة الاختبار');
+    expect(nameIn(at('على العميل أن يتأكد من بيئة الاختبار قبل 30 سبتمبر 2027.', '30 سبتمبر 2027'))).toBe('على العميل أن يتأكد من بيئة الاختبار');
   });
 
   it('are left for a person to name where the sentence is too long to be a name', () => {

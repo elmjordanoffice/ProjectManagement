@@ -32,7 +32,7 @@ const LINE = { marginTop: 8, minHeight: 48 } as const;
  * Gives a date: by pulling the days under one mark, by pressing a day, with the arrow keys, with the two buttons at its
  * ends, or by typing it. No day before the first, which is tomorrow unless the page says another. A screen reader finds one slider that says the date.
  */
-export function DayRuler({ today, value, was, onChange, onClear, label, first, last, says, calendar, notes, centred = false }: DayRulerProps) {
+export function DayRuler({ today, value, was, onChange, onClear, label, first, before, last, says, calendar, notes, centred = false }: DayRulerProps) {
   const { c, locale, rtl, scale, keyboard, focusRing, still } = useLook();
   const say = useChainWords(today);
   const [width, setWidth] = useState(0);
@@ -136,6 +136,7 @@ export function DayRuler({ today, value, was, onChange, onClear, label, first, l
       label={label}
       today={today}
       first={isoOfDay(bounds.first)}
+      before={before}
       last={last}
       onGive={(day) => {
         give(dayNumber(day));
@@ -247,7 +248,7 @@ export function DayRuler({ today, value, was, onChange, onClear, label, first, l
  * The same date, typed. What was typed stays where it can't be read, with what would be. Whoever types it and goes straight to
  * the form's own button has given it too: the field stays as it is then, so that nothing moves under the finger.
  */
-function Typed({ label, today, first, last, onGive, onLeft }: { label: string; today: string; first: string; last: string; onGive: (day: string) => void; onLeft: (day: string) => void }) {
+function Typed({ label, today, first, before, last, onGive, onLeft }: { label: string; today: string; first: string; before?: string; last: string; onGive: (day: string) => void; onLeft: (day: string) => void }) {
   const { scale } = useLook();
   const say = useChainWords(today);
   const [text, setText] = useState('');
@@ -255,7 +256,7 @@ function Typed({ label, today, first, last, onGive, onLeft }: { label: string; t
   const read = (then: (day: string) => void) => () => {
     const day = typedDay(text, today);
     if (day === null) setWrong(say.ruler.unread(isoOfDay(dayNumber(today) + 35)));
-    else if (day < first || day > last) setWrong(say.ruler.outside(first, last));
+    else if (day < first || day > last) setWrong((day < first && before) || say.ruler.outside(first, last));
     else then(day);
   };
   const save = read(onGive);

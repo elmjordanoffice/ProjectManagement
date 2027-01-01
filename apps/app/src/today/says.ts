@@ -30,6 +30,8 @@ export function matterSays(matter: Matter, { locale, m, say, today }: SaidAt, op
       return headlines.today.facts(at, { n: matter.count });
     case 'unassigned':
       return headlines.matters.nobody(at, { n: matter.work.length });
+    case 'past_contract':
+      return headlines.matters.past(at, { n: matter.milestones.length });
     case 'unlinked':
       return { lines: [unlinkedOfThem(locale, matter.milestones).title] };
     case 'replan':

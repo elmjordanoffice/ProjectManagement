@@ -62,7 +62,10 @@ export function twoListsOf(list: readonly Commitment[], links: Links, ends: Ends
   const index = new Map(list.map((c) => [c.taskId, c]));
   const named = new Map<string, Omit<OwedByNobody, 'waitedOnBy'>>([...list, ...owed].map((c) => [c.taskId, c]));
   const before = new Map<string, string[]>();
-  for (const l of links) before.set(l.successorId, [...(before.get(l.successorId) ?? []), l.predecessorId]);
+  const follows = (id: string, earlier: string) => void before.set(id, [...(before.get(id) ?? []), earlier]);
+  for (const l of links) follows(l.successorId, l.predecessorId);
+  // Work that nobody has is in no list, and whoever comes after it still waits for what came before it.
+  for (const c of list) for (const id of c.waitedOnBy) follows(id, c.taskId);
   const troubled = (c: Commitment) => !c.kept && !c.delivered && (isLateOrAtRisk(c) || misses(c, ends));
 
   const known = new Map<string, readonly string[]>();

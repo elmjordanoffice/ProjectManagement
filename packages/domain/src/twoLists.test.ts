@@ -94,6 +94,19 @@ describe('whom somebody waits for', () => {
     expect(said(lists('layla', PLAN, LINKS, {}, ['d']).waitsFor)).toEqual(['b late', 'a late']);
   });
 
+  it('names whoever is late, and not whoever comes later, where work that nobody has stands between them', () => {
+    // The document (a) is late; the screens (n) are nobody's; the build (e) and then the client's milestone (m), which nobody has, come after them.
+    const plan = [
+      task('a', { assignees: ['yousef'], finish: '2027-02-28', ...late }),
+      task('n', { start: '2027-03-01', finish: '2027-04-04' }),
+      task('e', { assignees: ['tariq'], start: '2027-04-05', finish: '2027-07-06' }),
+    ];
+    const owed: OwedByNobody = { taskId: 'm', name: 'm', row: 9, due: '2027-08-31', otherDue: null, overdue: false, waitedOnBy: [] };
+    const { waitsFor } = lists('layla', plan, [['a', 'n'], ['n', 'e']], { e: '2027-08-03' }, [], [], [owed]);
+    expect(said(waitsFor)).toEqual(['a late']);
+    expect(waitsFor[0]).toMatchObject({ behind: ['e'] });
+  });
+
   it('names nobody for whoever has nothing before their work', () => {
     expect(lists('lina', [...PLAN, task('f', { assignees: ['lina'], finish: '2027-05-20' })], LINKS).waitsFor).toEqual([]);
   });

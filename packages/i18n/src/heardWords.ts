@@ -2,6 +2,7 @@
  * What Not heard yet says (docs/ui/pages/roles.md section 8), filled by code from messages/heardEn.ts and heardAr.ts. It names
  * records and companies, never a person, and what is late is the thing that was needed.
  */
+import { clauseNumber } from './clauseLabel';
 import { secondCount } from './counts';
 import { dayWords } from './dayWords';
 import { interpolate, isolate, pluralise, type Locale, type Plural } from './format';
@@ -29,7 +30,10 @@ export interface Unheard {
 export type HeardHow = keyof typeof heardEn.hows;
 
 /** A clause named as the contract names it: "clause 5.2", or as the record holds it when it already says so. */
-const clauseOf = (locale: Locale, clause: string) => (/^[0-9A-Z]{1,3}(\.[0-9]+)*$/.test(clause) ? interpolate((locale === 'ar' ? ar : en).notHeard.clause, { clause }) : isolateName(locale, clause));
+const clauseOf = (locale: Locale, ref: string) => {
+  const clause = clauseNumber(ref);
+  return /^[0-9A-Z]{1,3}([.-][0-9]+)*$/.test(clause) ? interpolate((locale === 'ar' ? ar : en).notHeard.clause, { clause }) : isolateName(locale, clause);
+};
 
 export function heardWords(locale: Locale, today: string) {
   const w: typeof heardEn = locale === 'ar' ? heardAr : heardEn;

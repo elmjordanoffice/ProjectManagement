@@ -40,6 +40,7 @@ export const dayAr = {
     open: plural({ one: 'فتح المهمة', two: 'فتح المهمتين', other: 'فتح المهام' }),
   },
   nobody: { give: plural({ one: 'إسنادها إلى شخص', other: 'إسناد الأولى إلى شخص' }) },
+  past: { planned: 'مخطط له في {date}، {late}', show: plural({ one: 'عرضه في الجدول الزمني', other: 'عرض الأول في الجدول الزمني' }) },
   questions: {
     since: 'لا شيء مسجّل من {party} منذ {date}.',
     sinceShort: 'لا شيء مسجّل منذ {date}.',

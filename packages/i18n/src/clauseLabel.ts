@@ -34,6 +34,9 @@ function annexRef(locale: Locale, ref: string): string | null {
   return locale === 'ar' ? ARABIC_LETTERS[index]! : LETTERS[index]!;
 }
 
+/** A clause's number in the digits the app writes every number in, whichever the contract writes: «٢-١» is «2-1». For a sentence of its own; a label is `clauseLabel`'s. */
+export const clauseNumber = (ref: string): string => ref.trim().replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
+
 /** Text set apart where it runs against the reader's language, as a code "M2" in an Arabic label. */
 function own(locale: Locale, text: string): string {
   return textDirection(text, locale === 'ar' ? 'rtl' : 'ltr') === (locale === 'ar' ? 'rtl' : 'ltr') ? text : isolate(text);
@@ -45,7 +48,7 @@ function own(locale: Locale, text: string): string {
  * English. Anything else is returned as written, set apart when it runs against the reader's language.
  */
 export function clauseLabel(locale: Locale, ref: string): string {
-  const text = ref.trim().replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
+  const text = clauseNumber(ref);
   const w = WORDS[locale];
   if (NUMBER.test(text)) return interpolate(w.clause, { ref: text });
   for (const pattern of CLAUSE) {

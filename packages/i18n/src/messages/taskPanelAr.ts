@@ -188,6 +188,7 @@ export const taskPanelAr: typeof taskPanelEn = {
     planned: 'المخطط',
     actual: 'الفعلي',
     span: 'من {from} إلى {to}',
+    before: 'يبدأ المشروع في {date}، ولا يمكن أن يسبقه شيء في الجدول الزمني.',
     plan: 'إذا سار باقي العمل وفق الخطة',
     pace: 'بالوتيرة الحالية',
     ifPlan: '{date} إذا سار باقي العمل وفق الخطة',
