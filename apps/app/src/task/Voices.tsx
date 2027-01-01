@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { mentionRuns, type Confidence } from '@almodeer/domain';
-import { interpolate, isolate, personName } from '@almodeer/i18n';
+import { howFarText, interpolate, isolate, personName } from '@almodeer/i18n';
 import type { StoneState } from '@almodeer/charts';
 import { Stone } from '../drawings/marks';
 import { Act, Acts, Filter, Go, Lands, Loading, Menu, NotLoaded, NotSaved, useRest, useTell } from '../kit/parts';
@@ -228,7 +228,7 @@ function Answer({ item }: { item: Extract<ActivityItem, { kind: 'checkin' }> }) 
   const [before, after] = line.split('{level}');
   const drafted = item.noteSource === 'draft' ? m.commitments.fromDraft : null;
   const came = item.recordedOn && w.fill(s.came, { date: w.day(item.recordedOn) });
-  const share = item.percent === null ? null : interpolate(m.commitments.percentDone, { percent: w.percent(item.percent) });
+  const share = item.percent === null ? null : howFarText(locale, m.commitments.percentDone, item.percent);
   return (
     <View style={{ flexDirection: 'row', gap: 12 }}>
       <View style={{ width: 32, alignItems: 'center', paddingTop: 5 }}>

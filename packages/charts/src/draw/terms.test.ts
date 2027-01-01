@@ -17,7 +17,9 @@ const FACTS: TermFacts = {
   ],
   shares: [{ part: 10, date: null, met: true }, { part: 20, date: 1 }, { part: 30, date: 4 }, { part: 30, date: 6 }, { part: 10, date: null }],
 };
-const room = (width: number, scale = 1): TermRoom => ({ width, scale, name: (i) => (NAMES[i]!.length + 14) * 7 * scale, foot: () => 40 * scale, month: 26 * scale });
+/** The letters in the longest word of what releases each share. */
+const LONGEST = [9, 10, 10, 7, 8];
+const room = (width: number, scale = 1): TermRoom => ({ width, scale, name: (i) => (NAMES[i]!.length + 14) * 7 * scale, foot: () => 40 * scale, word: (i) => LONGEST[i]! * 7 * scale, month: 26 * scale });
 
 describe('the terms of a contract', () => {
   for (const [width, scale] of [[1088, 1], [TERMS_WIDE, 1], [1088, 1.3]] as const) {
@@ -33,9 +35,17 @@ describe('the terms of a contract', () => {
       for (const f of drawn.feet) {
         expect(f.s - f.w / 2).toBeGreaterThanOrEqual(-0.01);
         expect(f.s + f.w / 2).toBeLessThanOrEqual(width + 0.01);
+        expect(f.w).toBeGreaterThanOrEqual(LONGEST[f.i]! * 7 * scale - 0.01);
       }
+      drawn.feet.slice(1).forEach((f, i) => expect(f.s - f.w / 2).toBeGreaterThanOrEqual(drawn.feet[i]!.s + drawn.feet[i]!.w / 2));
     });
   }
+
+  it('takes the room a small share needs for its name from the shares beside it', () => {
+    const small = { ...FACTS, shares: [{ part: 5, date: null }, { part: 45, date: 1 }, { part: 45, date: 6 }, { part: 5, date: null }] };
+    const feet = terms(small, { ...room(TERMS_WIDE), word: () => 90 }).feet.map((f) => [Math.round(f.s - f.w / 2), Math.round(f.s + f.w / 2)]);
+    expect(feet).toEqual([[0, 90], [98, 346], [354, 602], [610, 700]]);
+  });
 
   it('joins each share to its date, and one that nothing dates to nothing', () => {
     const joins = terms(FACTS, room(1088)).under.filter((s) => 'd' in s && /^M[\d. ]+V[\d.]+H[\d.]+V/.test(s.d));

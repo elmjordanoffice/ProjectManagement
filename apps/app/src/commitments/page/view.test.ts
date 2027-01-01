@@ -153,8 +153,9 @@ describe('how a piece stands, in words', () => {
 
   it('says in the table what else is known of late work: the day its owner gave, how far it is, and their words', () => {
     const said = { owners: [owner('tariq', { confidence: 'will_miss' as const, checkedOn: '2027-03-09', expectedOn: '2027-04-30', note: 'We need the hardware.' })], percentComplete: 60 };
-    expect(listState(en, one({ ...held, ...said })).under.map(read)).toEqual(['Waits for Write the design', 'Expected on 30 Apr', '60% done', '“We need the hardware.”']);
-    expect(listLines(en, one({ ...held, ...said })).map(read)).toEqual(['17 days late', 'Waits for Write the design', 'Expected on 30 Apr', '60% done', '“We need the hardware.”']);
+    const plain = (bits: Parameters<typeof read>[0]) => read(bits).replace(/[\u2068\u2069]/g, '');
+    expect(listState(en, one({ ...held, ...said })).under.map(plain)).toEqual(['Waits for Write the design', 'Expected on 30 Apr', '60% done', '“We need the hardware.”']);
+    expect(listLines(en, one({ ...held, ...said })).map(plain)).toEqual(['17 days late', 'Waits for Write the design', 'Expected on 30 Apr', '60% done', '“We need the hardware.”']);
   });
 
   it('gives the contract’s own day where that is a day off, of what somebody has and of what nobody has yet', () => {

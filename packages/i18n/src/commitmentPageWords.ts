@@ -6,9 +6,10 @@
 import { askDateWords } from './askDateWords';
 import { chainWords } from './chainWords';
 import { dueDays, workingBy, type DueDay, type OffDay } from './dayOff';
-import { formatDate, formatNumber, formatPercent, interpolate, pluralise, textDirection, type Locale, type Plural } from './format';
+import { formatDate, formatNumber, interpolate, pluralise, textDirection, type Locale, type Plural } from './format';
 import { deliveredText, type DeliveredForWords } from './finishWords';
 import { firstName, isolateName, joinList, names, personName } from './names';
+import { howFarText } from './progressWords';
 import { daysLate } from './slipWords';
 
 const plural = (p: Plural): Plural => p;
@@ -164,7 +165,7 @@ export function commitmentPageWords(locale: Locale, today: string) {
     lateBy: late,
     ...asks,
     askedOn: ({ on, wrote }: { on: string; wrote: boolean }) => asks.askedOn(on === today ? null : day(on), wrote),
-    percentDone: (percent: number) => interpolate(w.done, { percent: formatPercent(locale, percent / 100) }),
+    percentDone: (percent: number, after = false) => howFarText(locale, w.done, percent, after),
     /** "24 open": what `counted` begins with. */
     openOf: (n: number) => (n ? pluralise(locale, w.open, n) : w.counts.nothing),
     /** "24 open: 5 late, 3 at risk". */

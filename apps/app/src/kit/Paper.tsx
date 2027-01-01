@@ -6,6 +6,7 @@ import { BAR_GROWS, bandPad, corners, WIDE, type StyleName } from '@almodeer/tok
 import { Icon } from '../ui/Icon';
 import { CaretLeftIcon } from '../ui/icons';
 import { domProps, web } from '../ui/web';
+import { BESIDE_TOOLS } from './besideTools';
 import { PageArea, type Page } from './Page';
 import { slides } from './frame/useAside';
 import { useScroller } from './frame/FrameTop';
@@ -53,7 +54,7 @@ export interface PaperProps {
   name: string;
   /** How far it has come, in a word or two. On a phone it stands under the name. */
   state?: string;
-  /** The same as steps, where a desktop has the room for them. They take the place of `state`. */
+  /** The same as steps, where a desktop's window has the room for them beside the name and what can be done. They take the place of `state`. */
   steps?: ReactNode;
   /** Which version of it this is, and the way to the others: beside its name, in the place of `state`. A phone says `state`. */
   version?: ReactNode;
@@ -93,6 +94,9 @@ export interface PaperProps {
   /** The parts of the sheet (`Part`), or its clauses. */
   children: ReactNode;
 }
+
+/** From this wide a window on, the head has room for the steps of a paper between its name and what can be done. */
+const STEPPED = 1280;
 
 /** The stretch of the column that an open card stands over, from the sheet's top. */
 interface Covered {
@@ -148,6 +152,10 @@ function OnGround({ name, state, steps, version, back, end, outline, language, l
   const { c, columns, lift } = own;
   // With larger letters the page's one line takes two, and nothing in it is cut.
   const large = scale > 1.4;
+  /** A desktop's narrow window has the state under the name, and never the steps. */
+  const narrow = layout === 'desktop' && !large && window.width < STEPPED * scale;
+  const stepped = !!steps && layout === 'desktop' && !narrow;
+  const between = layout === 'desktop' ? 20 : 12;
   const phone = layout === 'phone';
   const { sides } = useHeadRoom();
   // With more contrast asked for the sheet has a line round it, as a tile has: outside it, since what lies across it would cover one.
@@ -212,19 +220,20 @@ function OnGround({ name, state, steps, version, back, end, outline, language, l
     <View style={web({ position: 'sticky', top: -HEAD.under, zIndex: 12 })}>
       {passes ? <GroundBehind above={HEAD.under} /> : null}
       <View {...slides} style={{ paddingStart: start + sides, paddingEnd: far + sides, direction: dir }}>
-        <View style={{ width: '100%', minHeight: HEAD.height, paddingTop: 17, flexDirection: 'row', alignItems: 'center', columnGap: layout === 'desktop' ? 20 : 12, ...(large ? { flexWrap: 'wrap', rowGap: 4, paddingBottom: 8 } : null) }}>
+        <View style={{ width: '100%', minHeight: HEAD.height, paddingTop: 17, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: between, rowGap: 4, ...(large ? { paddingBottom: 8 } : null) }}>
           {back ? <BackTo {...back} /> : null}
-          <Words as={name.length > LONG[layout === 'desktop' ? 'desktop' : 'other'] ? 'title' : 'lead'} heading={1} landing record="longer" style={{ flexShrink: 1 }}>
-            {name}
-          </Words>
-          {version}
-          {layout === 'desktop' && steps ? (
-            steps
-          ) : state && !version ? (
-            <Words as="note" tone="mute">
-              {state}
+          <View style={[narrow ? { flexShrink: 1 } : { flexShrink: 1, flexDirection: 'row', flexWrap: large ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: between }, large ? null : BESIDE_TOOLS]}>
+            <Words as={name.length > LONG[layout === 'desktop' ? 'desktop' : 'other'] ? 'title' : 'lead'} heading={1} landing record="longer" style={{ flexShrink: 1 }}>
+              {name}
             </Words>
-          ) : null}
+            {state && !version && !stepped ? (
+              <Words as="note" tone="mute">
+                {state}
+              </Words>
+            ) : null}
+          </View>
+          {version}
+          {stepped ? steps : null}
           {end ? <View style={{ marginStart: 'auto', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', columnGap: 20, ...(large ? { flexWrap: 'wrap', rowGap: 8 } : null) }}>{end}</View> : null}
         </View>
       </View>

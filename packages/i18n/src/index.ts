@@ -1,6 +1,7 @@
 export * from './format';
 export { listFormat } from './intl';
 export * from './moneyFormat';
+export * from './progressWords';
 export * from './lines';
 export * from './headlines';
 export * from './partsWords';

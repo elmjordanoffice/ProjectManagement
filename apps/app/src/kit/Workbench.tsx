@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { bandPad, movement, WIDE } from '@almodeer/tokens';
 import { Measured } from '../ui/Measured';
 import { web } from '../ui/web';
+import { BESIDE_TOOLS } from './besideTools';
 import { PageArea, type Page } from './Page';
 import { Fade } from './Fade';
 import { slides } from './frame/useAside';
@@ -47,6 +48,8 @@ export interface WorkbenchProps {
 
 /** What the line at the head takes, its name in the middle of it at the height every page's title has. */
 const LINE = { phone: 48, other: 56 };
+/** A name of up to this many letters stays on one line, and its tools go under it instead. */
+const SHORT = 20;
 /** Between the tool's tile and the window's foot. */
 const FOOT = 12;
 
@@ -64,12 +67,12 @@ export function BenchLine({ name, back, beside, views, end, whole = false }: Pic
   // With larger text the line's parts take lines of their own rather than push one another out of the window.
   const loose = scale >= 1.25;
   const title = (
-    <Words as="lead" heading={1} landing style={loose ? { flexShrink: 1 } : whole ? { flexShrink: 0 } : undefined}>
+    <Words as="lead" heading={1} landing piece={!phone && !loose && name.length <= SHORT} style={loose ? { flexShrink: 1 } : whole ? { flexShrink: 0 } : undefined}>
       {name}
     </Words>
   );
   return (
-    <View style={{ minHeight: phone ? LINE.phone : LINE.other, flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', gap: phone ? 10 : 16 }}>
+    <View style={{ minHeight: phone ? LINE.phone : LINE.other, flexDirection: 'row', flexWrap: loose || !phone ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: phone ? 10 : 16, rowGap: phone ? 10 : 6 }}>
       {phone ? (
         // With larger text the name keeps the width its longest word needs, and the tools go under it.
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: loose ? 'auto' : 0, minWidth: 0, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -83,7 +86,7 @@ export function BenchLine({ name, back, beside, views, end, whole = false }: Pic
       ) : (
         <>
           {back}
-          <View style={{ flexShrink: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 14 }}>
+          <View style={[{ flexShrink: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 14 }, loose ? null : BESIDE_TOOLS]}>
             {title}
             {beside}
           </View>

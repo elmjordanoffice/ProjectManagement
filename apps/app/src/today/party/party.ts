@@ -36,6 +36,11 @@ const SOON = 14;
 const byDay = (a: { due: string; name: string }, b: { due: string; name: string }) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name);
 export const openOf = <T extends { kept: boolean; due: string; name: string }>(all: readonly T[]): T[] => all.filter((p) => !p.kept).sort(byDay);
 
+type Finish = Pick<AppRouterOutputs['status']['finishes'][number], 'contract' | 'live'>;
+/** The day the project went live, for the piece of ours that it is, which whoever reads it knows from the project's own line: its contract's date beside "done" would say that it came then. */
+export const wentLiveOn = ({ due, otherDue, kept, doneOn }: Pick<Owed, 'due' | 'otherDue' | 'kept' | 'doneOn'>, finish: Finish | undefined): string | null =>
+  kept && finish?.live?.done && finish.live.on === doneOn && finish.contract !== null && (due === finish.contract || otherDue === finish.contract) ? doneOn : null;
+
 /** The next of a piece's dates: its second once the first has passed. */
 export const dayOf = (piece: { due: string; otherDue: string | null }, today: string): string => (piece.due < today && piece.otherDue !== null && piece.otherDue >= today ? piece.otherDue : piece.due);
 /** The days it is said to be due on, one of two alone once the other has passed. */

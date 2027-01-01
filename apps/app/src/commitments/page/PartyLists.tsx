@@ -136,7 +136,8 @@ function Row({ w, t, c, led, top, rule, me, links, today, said, ask, onSay }: Ro
   const delivered = c.delivered ? deliveredToYouText(locale, c.delivered, today) : null;
   const last = said ?? (mine?.expectedOn ? interpolate(w.expects, { date: w.longDay(mine.expectedOn) }) : mine?.confidence && mine.checkedOn ? interpolate(words.youSaid, { level: m.confidence[mine.confidence], date: w.day(mine.checkedOn) }) : null);
   const date = c.due ? partyDate(m, locale, { ...c, due: c.due }) : '';
-  const facts = [own && !(mine && own.owners.length === 1) ? w.names(own.owners.map((o) => o.name)) : '', !own?.percentComplete || c.kept || delivered ? '' : w.percentDone(own.percentComplete)].filter(Boolean);
+  const whose = own && !(mine && own.owners.length === 1) ? w.names(own.owners.map((o) => o.name)) : '';
+  const facts = [whose, !own?.percentComplete || c.kept || delivered ? '' : w.percentDone(own.percentComplete, whose !== '')].filter(Boolean);
   // Their own part that comes first stands on a line of its own. Where all of it waits for the project team itself, that is said once and not after each name.
   const before = c.kept || c.delivered ? [] : (links?.after ?? []);
   const aheadOfOurs = before.every((r) => r.waitsForTeam && !r.overdue && !r.deliveredOn);

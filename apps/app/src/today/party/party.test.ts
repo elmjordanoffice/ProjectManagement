@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterOf, dueFrom, hasContract, marksOf, namedIn, nextDay, onlyOwes, partyLead, sidesOf, whoToAsk, type Between, type Owe, type Owed, type Sides } from './party';
+import { afterOf, dueFrom, hasContract, marksOf, namedIn, nextDay, onlyOwes, partyLead, sidesOf, wentLiveOn, whoToAsk, type Between, type Owe, type Owed, type Sides } from './party';
 
 const TODAY = '2027-03-10';
 const owe = (name: string, due: string, more: Partial<Owe> = {}): Owe => ({ taskId: name, name, due, agreed: false, otherDue: null, kept: false, doneOn: null, overdue: false, waitsToStart: false, needs: 0, heldUpBy: [], freed: null, percentComplete: 0, version: 1, owners: [], ...more });
@@ -37,6 +37,22 @@ describe('what a guest’s page is about once nothing waits for them', () => {
     expect(lead({ ...sides([owe('Done', '2027-02-01', { kept: true })]), undated: [{ taskId: 'x', name: 'x', mine: true, kept: false }] }).kind).toBe('clear');
     // It waits for somebody who isn't on our side, and its day has gone by: that is no date to lead with.
     expect(lead(sides([owe('Waits for a third party', '2027-03-01', { waitsToStart: true })])).kind).toBe('clear');
+  });
+});
+
+describe('the day beside what is finished', () => {
+  const live = (on: string | null, done = true) => ({ contract: '2026-09-30', live: { done, on } });
+  const goLive = owed('Go-live', '2026-09-30', { kept: true, doneOn: '2026-10-28' });
+  it('is the day it came for go-live, which the project’s own line says as well', () => {
+    expect(wentLiveOn(goLive, live('2026-10-28'))).toBe('2026-10-28');
+    expect(wentLiveOn({ ...goLive, due: '2026-09-15', otherDue: '2026-09-30' }, live('2026-10-28'))).toBe('2026-10-28');
+  });
+
+  it('stays the agreed one for anything else of ours, so that nobody is told how late it was', () => {
+    expect(wentLiveOn(owed('Training', '2026-08-30', { kept: true, doneOn: '2026-10-28' }), live('2026-10-28'))).toBeNull();
+    expect(wentLiveOn({ ...goLive, doneOn: '2026-10-20' }, live('2026-10-28'))).toBeNull();
+    expect(wentLiveOn({ ...goLive, kept: false, doneOn: null }, live(null, false))).toBeNull();
+    expect(wentLiveOn(goLive, undefined)).toBeNull();
   });
 });
 

@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Face, Stone } from '../../drawings';
 import { Act, FullTable, useLook, Words, type Column } from '../../kit';
+import { usePage } from '../../kit/Page';
 import type { TableGroup } from '../../kit/parts/contract';
 import { dueDay } from '../../today/due';
 import { Say } from './Say';
@@ -35,7 +36,8 @@ const heldBy = (t: WaitWords, c: Piece) => (c.downstream > 0 && (c.state === 'la
 /** Every commitment, by why it stands where it does: late with nothing before it, held up by earlier work, at risk, not due yet, kept. */
 export function Listing({ w, t, kept, show, onOpen, fromToday, onClear }: ListingProps) {
   const { layout, scale } = useLook();
-  const tablet = layout === 'tablet';
+  // Where the page is narrow, what is wrong with each stands right after its name, and whose it is gives way.
+  const narrow = layout !== 'phone' && !usePage().wide;
   const phone = layout === 'phone';
   const [folded, setFolded] = useState<Partial<Record<CauseGroup, boolean>>>({});
   const rows = useMemo(() => kept.filter((c) => isShown(c, show)), [kept, show]);
@@ -77,8 +79,8 @@ export function Listing({ w, t, kept, show, onOpen, fromToday, onClear }: Listin
   const columns = useMemo(() => {
     const state = (c: Piece) => {
       const { first, under } = listState(w, c);
-      // A tablet has no room for whom it is owed to beside its owner.
-      const more = [heldBy(t, c), tablet ? t.owedTo(c.owedToName) : null].filter((line) => line !== null);
+      // There is no room there for whom it is owed to beside its owner.
+      const more = [heldBy(t, c), narrow ? t.owedTo(c.owedToName) : null].filter((line) => line !== null);
       return (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ width: 14, height: LINE * scale, alignItems: 'center', justifyContent: 'center' }}>
@@ -138,11 +140,11 @@ export function Listing({ w, t, kept, show, onOpen, fromToday, onClear }: Listin
       owner: {
         id: 'owner',
         title: w.list.owner,
-        width: tablet ? 100 : 196,
+        width: narrow ? 100 : 196,
         sort: (c) => c.owners[0]?.name ?? null,
         cell: (c) => {
-          const called = c.owners.length === 0 ? w.nobody : tablet ? null : c.owners.length > 1 ? c.owners.map((p) => w.first(p.name)).join(comma(w)) : w.name(c.owners[0]!.name);
-          const owed = tablet ? null : t.owedTo(c.owedToName);
+          const called = c.owners.length === 0 ? w.nobody : narrow ? null : c.owners.length > 1 ? c.owners.map((p) => w.first(p.name)).join(comma(w)) : w.name(c.owners[0]!.name);
+          const owed = narrow ? null : t.owedTo(c.owedToName);
           return (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               {c.owners.length > 0 ? (
@@ -170,7 +172,7 @@ export function Listing({ w, t, kept, show, onOpen, fromToday, onClear }: Listin
       },
       due: { id: 'due', title: w.list.due, width: 116, end: true, sort: (c) => c.due, cell: due },
       lands: { id: 'lands', title: w.list.lands, width: 116, end: true, sort: (c) => c.lands, cell: lands },
-      state: { id: 'state', title: w.list.state, width: tablet ? 244 : 264, sort: (c) => ({ late: 0, risk: 1, open: 2, forecast: 2, none: 2, done: 3 })[c.state] * 10_000 - c.lateBy, cell: state },
+      state: { id: 'state', title: w.list.state, width: narrow ? 244 : 264, sort: (c) => ({ late: 0, risk: 1, open: 2, forecast: 2, none: 2, done: 3 })[c.state] * 10_000 - c.lateBy, cell: state },
       word: {
         id: 'word',
         title: w.list.word,
@@ -186,9 +188,9 @@ export function Listing({ w, t, kept, show, onOpen, fromToday, onClear }: Listin
           ),
       },
     };
-    const order = tablet ? ['name', 'state', 'due', 'lands', 'owner', 'word'] : ['name', 'owner', 'due', 'lands', 'state', 'word'];
+    const order = narrow ? ['name', 'state', 'due', 'lands', 'owner', 'word'] : ['name', 'owner', 'due', 'lands', 'state', 'word'];
     return order.filter((id) => id !== 'word' || words).map((id) => all[id]!);
-  }, [w, t, tablet, words, scale]);
+  }, [w, t, narrow, words, scale]);
   if (rows.length === 0)
     return (
       <View style={{ paddingTop: 24 }}>

@@ -26,11 +26,12 @@ const entry = (): Entry => (window.history.state as Entry | null) ?? {};
 const address = () => window.location.pathname + window.location.search + window.location.hash;
 
 /**
- * Where the browser is. The router writes its own over what the browser remembers of an entry whenever the page's address
- * changes, as when a filter is chosen in a sheet, so an entry that says nothing is the one its page was last seen on.
+ * Where the browser is, by its own entry or by what it says of the one it went to. The router writes its own over what the
+ * browser remembers of an entry whenever the page's address changes, as when a filter is chosen in a sheet, so an entry that
+ * says nothing is the one its page was last seen on.
  */
-function look(): { id: string | undefined; over: number; address: string } {
-  const { id, over = seen.get(id) ?? 0 } = entry();
+function look(of: Entry = entry()): { id: string | undefined; over: number; address: string } {
+  const { id, over = seen.get(id) ?? 0 } = of;
   seen.set(id, over);
   at = { id, over, address: address() };
   return at;
@@ -46,9 +47,10 @@ function raise(): void {
   look();
 }
 
-function wentBack(): void {
+function wentBack({ state }: PopStateEvent): void {
   const from = at;
-  const now = look();
+  // By the time this hears of it the entry may have been written over.
+  const now = look((state as Entry | null) ?? {});
   // Another page, the way forward, or back from another page to where this one was left.
   if (!from || now.id !== from.id || now.over >= from.over) return;
   if (now.address !== from.address) {
@@ -66,6 +68,10 @@ function wentBack(): void {
   setTimeout(raise, 100);
 }
 
+// From the start, and not once something opens: the window tells whoever asked first, whatever they asked for, and the router
+// writes over the entry it goes to. Heard after it, the way back would be one to nowhere, and what is open would stay.
+if (typeof window !== 'undefined') window.addEventListener('popstate', wentBack, true);
+
 /** Whether the browser's way back leads to an address. Whoever keeps the places of a visit says so (`shell/usePlaces.ts`); the apps have a way back of their own. */
 export const cameFrom: { there: (href: string) => boolean } = { there: () => false };
 
@@ -76,14 +82,12 @@ export function useWayBack(on: boolean, close: () => void): void {
     now.current = close;
     if (!isWeb || !on) return;
     // The router has written the page's address a moment after the page drew it.
-    const later = requestAnimationFrame(look);
+    const later = requestAnimationFrame(() => look());
     return () => cancelAnimationFrame(later);
   });
   useEffect(() => {
     if (!isWeb || !on) return;
     const own = () => now.current();
-    // Before the router, which hears of it as well.
-    window.addEventListener('popstate', wentBack, true);
     open.push(own);
     raise();
     return () => {

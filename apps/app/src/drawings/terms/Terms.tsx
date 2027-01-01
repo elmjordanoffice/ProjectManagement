@@ -49,7 +49,7 @@ export interface TermsProps {
 /** What is pressed over a date: it takes the place it is given, and says the date itself. */
 export type OnDate = (date: TermsDate, place: ViewStyle) => ReactNode;
 
-type Piece = { is: 'name' | 'foot'; i: number } | { is: 'month'; on: number };
+type Piece = { is: 'name' | 'foot' | 'word'; i: number } | { is: 'month'; on: number };
 
 /** A name longer than a line can hold beside the others ends at a word. The list and the words read out have the whole of it. */
 const FLAG = 48;
@@ -107,6 +107,7 @@ export function Terms({ onDate, ...props }: TermsProps & { onDate?: OnDate }) {
           scale: room.scale,
           name: (i) => pen.width({ is: 'name', i }),
           foot: (i, w) => pen.height({ is: 'foot', i }, w),
+          word: (i) => pen.width({ is: 'word', i }),
           month: pen.width({ is: 'month', on: dayNumber(facts.today) }),
         }),
       };
@@ -183,6 +184,14 @@ function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
     return (
       <Words as="note" tone="mute" align="center" balance>
         {of.shares[piece.i]!.trigger}
+      </Words>
+    );
+  }
+  if (piece.is === 'word') {
+    // Each of its words on a line of its own, for the width of the longest.
+    return (
+      <Words as="note" tone="mute">
+        {of.shares[piece.i]!.trigger.split(/\s+/).join('\n')}
       </Words>
     );
   }

@@ -342,6 +342,8 @@ export interface FootBarProps {
   tight?: boolean;
   /** Of two bars in one place, the second takes over from the first. One that stands with another has a place of its own. */
   place?: string;
+  /** Its words are whole sentences, which a narrow window has no room for beside what can be done. */
+  wordy?: boolean;
 }
 
 /** `Field`: its label over it, help or what is wrong under it. An error keeps what was typed. */

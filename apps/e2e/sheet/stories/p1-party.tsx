@@ -6,7 +6,7 @@ import { Refused, served, type Answers } from '../served';
 
 type Matters = AppRouterOutputs['matters']['list'];
 type Between = AppRouterOutputs['commitments']['between'];
-type Said = Answers & { 'matters.list': Matters; 'commitments.between': Between };
+type Said = Answers & { 'matters.list': Matters; 'commitments.between': Between; 'status.finishes': AppRouterOutputs['status']['finishes'] };
 
 /** What the demo project's server said to the client's and the vendor's representatives on 10 March 2027. */
 const { salma, rami } = captured as unknown as { salma: Said; rami: Said };
@@ -80,6 +80,11 @@ export default {
   vendorAlone: day(rami, { ...living(rami, [], { youOwe: rami['commitments.between'].youOwe.map(({ off: _off, ...piece }) => piece) }), 'projects.documents': [] }),
   next: day(salma, living(salma, [], { youOwe: [{ ...review, kept: true, doneOn: '2027-03-02', waitsToStart: false, needs: 0 }, data] })),
   done: day(salma, living(salma, [], { youOwe: both.youOwe.map((p) => ({ ...p, kept: true, doneOn: '2027-03-02', waitsToStart: false, needs: 0 })) })),
+  // Finished: what came when, where go-live came after its date.
+  live: day(salma, {
+    ...living(salma, [], { youOwe: [], youAreOwed: [both.youAreOwed[0]!, { ...both.youAreOwed[1]!, name: 'Go-live', due: '2027-02-20', kept: true, doneOn: '2027-03-04', needsYou: false }] }),
+    'status.finishes': salma['status.finishes'].map((finish, i) => (i ? finish : { ...finish, contract: '2027-02-20', live: { on: '2027-03-04', done: true } })),
+  }),
   nothing: day(rami, { ...living(rami, [], { youOwe: [] }), 'projects.documents': [] }),
   undated: day(salma, living(salma, [], { youOwe: [{ ...review, due: null, needs: 0 }, data], youAreOwed: both.youAreOwed.map((p, i) => (i === 3 ? { ...p, due: null } : p)) })),
   /** One of them is due on a Saturday in the contract. */

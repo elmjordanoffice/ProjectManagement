@@ -53,7 +53,7 @@ function Everyone({ people }: { people: Those }) {
   return (
     <>
       {members.length + guests.length > FINDS ? (
-        <View style={{ maxWidth: 420, marginTop: 12 }}>
+        <View style={{ maxWidth: 420, marginTop: 12, marginBottom: 24 }}>
           <Field label={w.find} placeholder={w.find} unlabelled kind="search" value={find} onChange={setFind} />
         </View>
       ) : null}

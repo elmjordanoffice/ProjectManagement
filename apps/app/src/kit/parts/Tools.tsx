@@ -109,12 +109,14 @@ export function Either<Id extends string>({ label, ways, chosen, onChoose }: Eit
 
 /** The least width that a bar's words keep beside its actions once the text is larger. */
 const WORDS_WIDE = 360;
+/** In a window narrower than this for its text a bar's long words have no room beside three actions. */
+const NARROW = 1280;
 
-/** One bar in one place, over the end of the tool it is about. It comes up into its place and leaves it as a message does. With larger text its actions go under its words where they have no room beside them. */
-export function FootBar({ children, acts, tight = false, place = 'foot' }: FootBarProps) {
-  const { c, float, layout, scale } = useLook();
+/** One bar in one place, over the end of the tool it is about. It comes up into its place and leaves it as a message does. With larger text, or long words in a narrow window, its actions go under its words where they have no room beside them. */
+export function FootBar({ children, acts, tight = false, wordy = false, place = 'foot' }: FootBarProps) {
+  const { c, float, layout, scale, window } = useLook();
   const phone = layout === 'phone';
-  const loose = !phone && scale >= 1.25;
+  const loose = !phone && (scale >= 1.25 || (wordy && window.width < NARROW * scale));
   const columnGap = tight ? 6 : 20;
   return (
     <Grown

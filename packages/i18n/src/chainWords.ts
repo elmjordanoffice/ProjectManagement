@@ -9,6 +9,7 @@ import { secondCount } from './counts';
 import { dayOffText, type OffDay } from './dayOff';
 import { formatDate, formatPercent, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { isolateName } from './names';
+import { howFarText } from './progressWords';
 import { slipLateness } from './slipWords';
 
 /** A count with its own words, so that the count can stand out: "15 more" and "start after it". */
@@ -304,7 +305,8 @@ export function chainWords(locale: Locale, today: string) {
     moved: (n: number) => (n === 0 ? w.notMoved : inDays(n > 0 ? w.later : w.sooner, Math.abs(n))),
     was: (on: string) => interpolate(w.was, { date: date(on, true) }),
     now: (on: string) => interpolate(w.now, { date: date(on, true) }),
-    done: (part: number) => interpolate(w.percent, { percent: share(part) }),
+    /** After the name of who owes it. */
+    done: (part: number) => howFarText(locale, w.percent, Math.round(part * 100), true),
     finished: (on: string) => interpolate(w.finished, { date: date(on) }),
     yours: w.yours,
     /** Where nobody has a step yet. */
