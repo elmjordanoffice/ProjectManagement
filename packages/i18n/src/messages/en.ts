@@ -225,7 +225,7 @@ export const en = {
   riskReasons: troubleEn.reasons,
   today: {
     comingUpTitle: 'Coming up',
-    comingUpNone: 'No contract date is coming up.',
+    comingUpNone: 'No confirmed date in the contract is coming up.',
     comingUpSeeAll: 'See all contract dates',
     prepareMeeting: 'Prepare for a meeting',
   },

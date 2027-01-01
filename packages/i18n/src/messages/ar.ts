@@ -280,7 +280,7 @@ export const ar: Messages = {
   riskReasons: troubleAr.reasons,
   today: {
     comingUpTitle: 'المواعيد القادمة',
-    comingUpNone: 'لا موعد قادمًا في العقد.',
+    comingUpNone: 'لا موعد مؤكدًا قادمًا في العقد.',
     comingUpSeeAll: 'عرض كل مواعيد العقد',
     prepareMeeting: 'التحضير لاجتماع',
   },

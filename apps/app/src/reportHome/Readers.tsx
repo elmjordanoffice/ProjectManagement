@@ -45,7 +45,7 @@ export function Readers({ stage }: { stage: Stage }) {
         />
       }
     >
-      <Against status={view} lanes={lanesOf({ start, today, forecast: view.forecast, budget })} budget={budget} talk={projectRole !== 'observer'}>
+      <Against status={view} lanes={lanesOf({ start, today, forecast: view.forecast, budget })} budget={budget} written={view.forecast && project?.finishesOn} talk={projectRole !== 'observer'}>
         {latest ? (
           <Go arrow href={reportPage(latest.id)}>
             {w.latest}

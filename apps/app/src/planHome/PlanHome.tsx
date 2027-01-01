@@ -122,6 +122,7 @@ interface LoadedProps extends OfPlan {
 function Loaded({ w, plan, status, reads, pages, lines, tries, failed, over, moved }: LoadedProps) {
   const { layout, locale, m } = useLook();
   const manages = useManages();
+  const { project } = useSession();
   const router = useRouter();
   const sheet = useTaskSheet();
   const goLiveWaits = useGoLiveWaits(plan);
@@ -163,9 +164,10 @@ function Loaded({ w, plan, status, reads, pages, lines, tries, failed, over, mov
     w,
     plan,
     contract,
-    stands: standsOf(finish),
+    stands: standsOf(finish, project?.finishesOn ?? null),
     finish,
-    owed: ownedPlanSentence(m, locale, { client, tasks: plan.tasks }),
+    // Before anything is planned nobody knows yet what is owed.
+    owed: plan.counts.tasks ? ownedPlanSentence(m, locale, { client, tasks: plan.tasks }) : null,
     act: act === 'order' ? (finish?.key ? { is: act, onPress: () => sheet.open(finish.key!.taskId, undefined, 'order') } : null) : act && { is: act },
     wait: act === 'order' ? (goLiveWaits?.wait ?? null) : null,
     phaseBefore: act === 'order' && phaseBefore(plan, finish?.key?.taskId),

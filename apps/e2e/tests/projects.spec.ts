@@ -140,6 +140,9 @@ test('F1: Layla starts Wadi Ghaim refill app from its contract, whose dates come
   await expect(page.getByText(/has started$/)).toHaveCount(0);
   const space = (name: string) => page.getByRole('navigation').getByRole('link', { name, exact: true });
   await space('Plan').click();
+  // Plan has the same day, and says what makes it one to plan from.
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(/^29\sJuly is in the contract$/);
+  await expect(page.getByRole('main').getByText('No confirmed date in the contract is coming up.')).toHaveCount(0);
   await space('Today').click();
   await expectPage(page, 'Today');
   await expect(runs).toHaveCount(0);
