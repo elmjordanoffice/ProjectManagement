@@ -82,14 +82,20 @@ export interface LiveFact extends DueFact {
   language: 'en' | 'ar';
 }
 
-/** The link that is kept to a fact. Its key is that of the fields as they were read (`first`), so a correction keeps it and a new reading finds it again. */
-export const factLinkOf = (id: string, item: AnyItem, first = item): FactLink => ({ id, key: itemKey(first), hash: factHash(item), label: itemTitle(item).trim().slice(0, 200) || item.kind });
+/**
+ * The key a fact goes by: that of its fields as they were read, so a correction keeps it and a new reading finds it again. Where the
+ * contract now puts it otherwise, it is the key of the fact it took the place of (`known_as`, pipeline.ts). `app.confirmed_facts` says the same.
+ */
+export const keptKey = (kind: ContractItemKind, r: { fields: unknown; extracted_fields: unknown; known_as: string | null }): string => r.known_as ?? itemKey(parseItem(kind, r.extracted_fields ?? r.fields));
+
+/** The link that is kept to a fact. */
+export const factLinkOf = (id: string, item: AnyItem, key = itemKey(item)): FactLink => ({ id, key, hash: factHash(item), label: itemTitle(item).trim().slice(0, 200) || item.kind });
 
 /** The confirmed facts as the contract stands (`confirmedNow`): what everything that counts from the contract is computed from. */
 export async function currentFacts(tx: Tx, projectId: string): Promise<LiveFact[]> {
   const rows = (
-    await tx.execute<{ id: string; kind: ContractItemKind; fields: unknown; extracted_fields: unknown }>(
-      sql`select id, kind, fields, extracted_fields from contract_item
+    await tx.execute<{ id: string; kind: ContractItemKind; fields: unknown; extracted_fields: unknown; known_as: string | null }>(
+      sql`select id, kind, fields, extracted_fields, known_as from contract_item
           where project_id = ${projectId} and ${confirmedNow(projectId)}
           order by array_position(${sql.param(CONTRACT_ITEM_KINDS)}::text[], kind::text), ordinal, id`,
     )
@@ -106,7 +112,7 @@ export async function currentFacts(tx: Tx, projectId: string): Promise<LiveFact[
   ).rows;
   return rows.map((r) => {
     const item = parseItem(r.kind, r.fields);
-    const link = factLinkOf(r.id, item, r.extracted_fields ? parseItem(r.kind, r.extracted_fields) : undefined);
+    const link = factLinkOf(r.id, item, keptKey(r.kind, r));
     const own = quotes.filter((q) => q.subject_id === r.id);
     const date = item.kind === 'deliverable' ? item.fields.dueDate : item.kind === 'milestone' ? item.fields.date : null;
     return {

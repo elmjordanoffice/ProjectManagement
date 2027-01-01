@@ -12,14 +12,14 @@ import { fieldsAreValid, ITEM_FIELDS, parseItem, type AnyItem, type ContractItem
 import { TRPCError } from '@trpc/server';
 import { expectUpdated } from '../access';
 import { addCheck } from '../living/checks';
-import { factLinkOf } from '../living/load';
+import { factLinkOf, keptKey } from '../living/load';
 import { exactQuote, passageOf } from '../living/quotes';
 import { carrying, shownRun } from './shared';
 import { compare, twinOf } from './twins';
 
 /** The longest a person may type in one field, and the longest key a link can keep of a fact (contract_setup.pay_fact_key and the like). */
 export const LONGEST_FIELD = 600;
-const LONGEST_KEY = 1000;
+export const LONGEST_KEY = 1000;
 
 export interface Clause {
   passageId: string;
@@ -64,13 +64,13 @@ async function typedFacts(tx: Tx, projectId: string): Promise<Typed[]> {
 async function thereAlready(tx: Tx, projectId: string, item: AnyItem): Promise<FactLink | null> {
   const run = await shownRun(tx, projectId);
   const rows = (
-    await tx.execute<{ id: string; fields: unknown; extracted_fields: unknown }>(
-      sql`select id, fields, extracted_fields from contract_item where project_id = ${projectId} and kind = ${item.kind} and review_status in ('confirmed', 'corrected')
+    await tx.execute<{ id: string; fields: unknown; extracted_fields: unknown; known_as: string | null }>(
+      sql`select id, fields, extracted_fields, known_as from contract_item where project_id = ${projectId} and kind = ${item.kind} and review_status in ('confirmed', 'corrected')
             and (origin = 'manual' or run_id = ${run}::uuid) order by ordinal, id`,
     )
   ).rows;
   const it = rows.find((r) => compare(item, parseItem(item.kind, r.fields)) !== 'other');
-  return it ? factLinkOf(it.id, parseItem(item.kind, it.fields), it.extracted_fields ? parseItem(item.kind, it.extracted_fields) : undefined) : null;
+  return it ? factLinkOf(it.id, parseItem(item.kind, it.fields), keptKey(item.kind, it)) : null;
 }
 
 async function cite(tx: Tx, orgId: string, projectId: string, factId: string, clause: Clause): Promise<string> {
@@ -144,7 +144,7 @@ export async function addPayTerm(tx: Tx, orgId: string, projectId: string, days:
     )
   ).rows[0];
   const first = row?.first ?? (await tx.execute<{ first: unknown }>(sql`select coalesce(extracted_fields, fields) as first from contract_item where id = ${there.id}`)).rows[0]!.first;
-  return factLinkOf(there.id, item, parseItem('payment_term', first));
+  return factLinkOf(there.id, item, itemKey(parseItem('payment_term', first)));
 }
 
 /** Takes back what was just added, all of it in one step. Each stays among what was left out, from where it can be put back. */

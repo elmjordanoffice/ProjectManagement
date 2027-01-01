@@ -165,8 +165,8 @@ export function composeScope({ readOnly, deliverables: read, checks, gaps, items
     return open.length ? [{ id: item.id, words, at: placeOf(item), for: open.map(({ factId, label }) => ({ id: factId, name: label })) }] : [];
   });
 
-  const linkOf = (label: string, taskId: string) =>
-    links.find(({ from, to }) => (from.type === 'deliverable' && from.label === label && to.id === taskId) || (to.type === 'deliverable' && to.label === label && from.id === taskId))?.id ?? null;
+  const linkOf = (key: string, taskId: string) =>
+    links.find(({ from, to }) => (from.type === 'deliverable' && from.key === key && to.id === taskId) || (to.type === 'deliverable' && to.key === key && from.id === taskId))?.id ?? null;
 
   const deliverables = steps.map((step): ScopeDeliverable => {
     const { factId, key, label, deliverable } = step;
@@ -193,7 +193,7 @@ export function composeScope({ readOnly, deliverables: read, checks, gaps, items
       openWhenAccepted: open?.params.count ?? 0,
       openFine: excuse('accepted_with_open_checks', key),
       returned: delivery === 'defects',
-      work: workId && (task || deliverable.suggested) ? { id: workId, name: task?.name ?? deliverable.suggested!.name, linked: deliverable.taskId !== null, linkId: linkOf(label, workId), on, or, ...withOff(task ?? {}), late: task?.late && last && last < today ? daysPast(last, today) : 0, delivered: task?.delivered ?? null } : null,
+      work: workId && (task || deliverable.suggested) ? { id: workId, name: task?.name ?? deliverable.suggested!.name, linked: deliverable.taskId !== null, linkId: linkOf(key, workId), on, or, ...withOff(task ?? {}), late: task?.late && last && last < today ? daysPast(last, today) : 0, delivered: task?.delivered ?? null } : null,
       fee: feeShareWith({ title: label, workId }, terms, milestones),
     };
   });
