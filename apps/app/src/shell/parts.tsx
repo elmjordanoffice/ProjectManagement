@@ -6,6 +6,7 @@ import { Panel } from '../kit/parts/Panel';
 import { useSeesPlan } from '../plan/data';
 import { managesRegisters } from '../registers/views';
 import { useSession } from '../state/session';
+import { useKnownAs } from '../task/known';
 import { isWeb } from '../ui/web';
 import { later } from './later';
 import { useAgileNav } from './nav';
@@ -29,6 +30,18 @@ const panel = (title: (m: Messages, locale: Locale, failed: boolean) => string) 
     );
   };
 
+/** The frame of a task, under its own name where whatever led to it has named it. */
+function TaskShape({ of, onClose, failed, children }: Shape & { of: { taskId: string } }) {
+  const { locale } = useLook();
+  const known = useKnownAs(of.taskId);
+  const w = taskPanelWords(locale, '');
+  return (
+    <Panel open onClose={onClose} title={failed ? w.failed : (known ?? w.loading)} named={!failed && known !== null}>
+      {children}
+    </Panel>
+  );
+}
+
 /** Opens the page that is open with a task over it. A phone has every part of the app from the start, and no address to load one at. */
 const withTask = (taskId: string) => {
   if (!isWeb) return undefined;
@@ -40,7 +53,7 @@ const withTask = (taskId: string) => {
 export const TaskPanel = later(
   'task',
   () => import('../task/TaskPanel').then((it) => it.TaskPanel),
-  panel((_, locale, failed) => taskPanelWords(locale, '')[failed ? 'failed' : 'loading']),
+  TaskShape,
   ({ taskId }) => withTask(taskId),
 );
 
