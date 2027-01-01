@@ -51,7 +51,7 @@ export function Library({ lessons, items, above, named, today, address, onOpen, 
   const kinds = useKindWords();
   const phone = layout === 'phone';
   const land = useLanding();
-  const { at, looking, put, type } = address;
+  const { at, looking, put, settle, type } = address;
   const find = useRef<ComponentRef<typeof TextInput>>(null);
   const [filtering, setFiltering] = useState(false);
   const all = thingsOf(lessons, items);
@@ -145,7 +145,7 @@ export function Library({ lessons, items, above, named, today, address, onOpen, 
       {all.length ? (
         <>
           <View style={{ flexDirection: 'row', flexWrap: scale >= 1.5 ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: 20, rowGap: 12 }}>
-            <FindBox ref={find} words={{ label: w.find, hint: w.hint, short: w.short, clear: w.clear }} value={at.words} onChange={type} />
+            <FindBox ref={find} words={{ label: w.find, hint: w.hint, short: w.short, clear: w.clear }} value={at.words} onChange={type} onLeave={settle} />
             {canNarrow && !looking && !phone ? (
               <Act small landing="filter" on={!isWhole} onPress={() => setFiltering(true)}>
                 {isWhole ? words.filter.open : words.filter.on}
