@@ -384,7 +384,7 @@ export const healthPageAr: typeof healthPageEn = {
     open: 'فتح الإصدارات',
     done: 'أُنجز {done} من {scope}',
     empty: 'لا شيء فيه بعد',
-    likely: 'المتوقَّع {date}',
+    likely: '{date} بالوتيرة الحالية',
     before: plural({ one: 'قبل استحقاقه بيوم واحد', two: 'قبل استحقاقه بيومين', few: 'قبل استحقاقه بـ{count} أيام', many: 'قبل استحقاقه بـ{count} يومًا', other: 'قبل استحقاقه بـ{count} يوم' }),
     onDue: 'يوم استحقاقه',
     planned: 'المخطط {date}',

@@ -72,7 +72,7 @@ export const ritualsAr: typeof ritualsEn = {
     sprintDoneOnly: '{sprint}: المنجز {done}',
     releaseDone: '{release}: أُنجز {done} من {scope}',
     plannedOn: 'المخطَّط {date}',
-    likelyOn: 'المتوقَّع {date}',
+    likelyOn: '{date} بالوتيرة الحالية',
     likelyAtPace: 'المتوقَّع {date} بالوتيرة الحالية',
     due: '{date} · {source}',
     dueOnly: '{date}',
