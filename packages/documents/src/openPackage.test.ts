@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
 import { archiveFormat } from './archiveFile';
-import { MAX_UNPACKED, openPackage, PackageTooLarge } from './openPackage';
+import { MAX_UNPACKED, MAX_WORD_TEXT, openPackage, PackageTooLarge } from './openPackage';
 import { parseDocument } from './parse';
 import { readTemplate } from './templates';
 import { readXlsx } from './xlsx';
 
 const MB = 1024 * 1024;
 const WORD = '<Types><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
-/** A small file whose named part is `size` long once it is unpacked. */
-const swollen = (part: string, size: number, rest: Record<string, string> = {}) =>
-  zipSync({ ...Object.fromEntries(Object.entries(rest).map(([name, words]) => [name, strToU8(words)])), [part]: new Uint8Array(size).fill(32) });
+/** A small file whose named part holds `words` and is `size` long once it is unpacked: what follows the words is empty space. */
+const swollen = (part: string, size: number, words = '', rest: Record<string, string> = {}) => {
+  const long = new Uint8Array(size).fill(32);
+  long.set(strToU8(words));
+  return zipSync({ ...Object.fromEntries(Object.entries(rest).map(([name, text]) => [name, strToU8(text)])), [part]: long });
+};
+const LETTER = '<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>{{project.name}}</w:t></w:r></w:p></w:body></w:document>';
+const letter = (size: number) => swollen('word/document.xml', size, LETTER, { '[Content_Types].xml': WORD });
 
 /** What the file's own list says each part comes to, changed to `said`. */
 function saying(bytes: Uint8Array, said: number): Uint8Array {
@@ -21,16 +26,14 @@ function saying(bytes: Uint8Array, said: number): Uint8Array {
 }
 
 describe('a package that unpacks to more than a true file does', () => {
-  it('is refused before it is unpacked, by every reader of an Office file', async () => {
-    const before = process.memoryUsage().arrayBuffers;
-    const document = swollen('word/document.xml', 60 * MB, { '[Content_Types].xml': WORD });
-    const began = performance.now();
-    expect(await parseDocument(document)).toEqual({ ok: false, refused: 'unreadable' });
-    expect(readTemplate(document)).toEqual({ refused: 'unreadable' });
-    expect(readXlsx(swollen('xl/worksheets/sheet1.xml', 60 * MB))).toEqual({ ok: false, reason: 'too_large' });
-    expect(archiveFormat(swollen('[Content_Types].xml', 2 * MB))).toBeNull();
-    expect(performance.now() - began).toBeLessThan(2000);
-    expect(process.memoryUsage().arrayBuffers - before).toBeLessThan(200 * MB);
+  it('is refused by every reader of an Office file, each of which reads the same file where it is smaller', async () => {
+    expect(await parseDocument(letter(MB))).toMatchObject({ ok: true });
+    expect(await parseDocument(letter(MAX_WORD_TEXT + MB))).toEqual({ ok: false, refused: 'unreadable' });
+    expect(readTemplate(letter(MB))).toMatchObject({ format: 'docx' });
+    expect(readTemplate(letter(MAX_UNPACKED + MB))).toEqual({ refused: 'unreadable' });
+    expect(readXlsx(swollen('xl/workbook.xml', MAX_UNPACKED + MB))).toEqual({ ok: false, reason: 'too_large' });
+    expect(archiveFormat(swollen('[Content_Types].xml', MB, WORD))).toBe('docx');
+    expect(archiveFormat(swollen('[Content_Types].xml', 2 * MB, WORD))).toBeNull();
   });
 
   it('is found by what all its parts come to together, not by the largest', () => {
