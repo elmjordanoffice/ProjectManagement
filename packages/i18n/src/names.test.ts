@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dayWords } from './dayWords';
-import { firstName, nameWords, shortName } from './names';
+import { firstName, nameWords, personName, shortName } from './names';
 import { dependencyLetter } from './riskPageWords';
 
 describe('what a person is called', () => {
@@ -78,6 +78,13 @@ describe('what a person is called', () => {
     expect(dayWords('ar', '2027-03-10').greet(9, 'عبد الله الحربي')).toBe('صباح الخير، عبد الله');
     const to = (name: string) => dependencyLetter('ar', '2027-03-10', name, { title: 'البيئة جاهزة', neededBy: null, task: null }).body.split('\n')[0]!.replaceAll('\u00A0', ' ');
     expect(['أبو بكر السعيد', 'د. سارة النعيمي'].map(to)).toEqual(['مرحبًا أبو بكر،', 'مرحبًا سارة،']);
+  });
+
+  it('stays on one line in an Arabic sentence, unless it is too long for a card of the board', () => {
+    const bare = (name: string) => personName('ar', name).replace(/[\u2068\u2069]/g, '');
+    expect(bare('Rami Aoun')).toBe('Rami\u00a0Aoun');
+    expect(bare('Mohammed Abdulrahman Al-Ghamdi')).toBe('Mohammed Abdulrahman Al-Ghamdi');
+    expect(personName('en', 'Rami Aoun')).toBe('Rami Aoun');
   });
 
   it('leaves the title out of a name’s words', () => {
