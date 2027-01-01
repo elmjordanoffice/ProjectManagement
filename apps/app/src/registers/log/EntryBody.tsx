@@ -97,7 +97,7 @@ const WORD_OF: Record<AnswerSaid, 'stillLikely' | 'happened' | 'closed' | 'resol
 export type SaidNow = AnswerSaid | 'open';
 
 /** Where it stands today, in one press by its owner or a manager. `asked` where the page's own headline asks it: the answers then stand under that and need no heading. */
-export function Stands({ page, e, w, changes, said, onSaid, asked = false }: Changing & { said: SaidNow | null; onSaid: (said: SaidNow | null) => void; asked?: boolean }) {
+export function Stands({ page, e, w, changes, said, onSaid, became = null, asked = false }: Changing & { said: SaidNow | null; onSaid: (said: SaidNow | null) => void; /** The draft that came of its answer, which still waits for the managers. */ became?: { onOpen: () => void } | null; asked?: boolean }) {
   const { m, locale, layout } = useLook();
   const tell = useTell();
   const kind = e.kind as RaidKind;
@@ -146,6 +146,11 @@ export function Stands({ page, e, w, changes, said, onSaid, asked = false }: Cha
         ) : (
           <View style={{ alignItems: 'flex-start', gap: 4 }}>
             <Words>{e.closedOn ? w.closedAs(e.status, e.closedOn) : word}</Words>
+            {became ? (
+              <Act small onPress={became.onOpen}>
+                {w.becameIssue}
+              </Act>
+            ) : null}
             {e.canSetStatus ? (
               <Act small onPress={() => say('open')} landing={`stands:${e.id}`}>
                 {does.reopen}
