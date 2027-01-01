@@ -36,6 +36,9 @@ function Both() {
 }
 const hana = { id: said['projects.people'].parties.flatMap((p) => p.people).find((p) => p.name === 'Hana Aziz')!.id, name: 'Hana Aziz', onProject: true };
 
+/** The issue that a risk became once somebody said that it had happened. */
+const became = { ...draft, id: '01a2309f-0000-7000-8000-0000000000b5', kind: 'issue' as const, origin: 'entry' as const, title: entries.entries.find((e) => e.label === 'R5')!.title };
+
 export default {
   /** What bites first is open: the approval, five days away, with what a late one does to the work. */
   hosting: at('R3'),
@@ -51,6 +54,11 @@ export default {
   unrated: at('R4', { 'registers.entries': with_((e) => (e.label === 'R4' ? { fields: { ...e.fields, likelihood: null, impact: null } as typeof e.fields, needsAttention: false } : {})) }),
   draft: page({ entry: draft.id }),
   closed: at('R5', { 'registers.entries': with_((e) => (e.label === 'R5' ? { status: 'closed', open: false, closedOn: '2027-03-02', needsAttention: false, note: 'The client agreed to take the penalty clause out.' } : {})) }),
+  /** It happened, and the issue drafted for it waits for the manager. */
+  happened: at('R5', {
+    'registers.entries': { ...with_((e) => (e.label === 'R5' ? { status: 'happened', open: false, closedOn: '2027-03-10', needsAttention: false } : {})), drafts: [...(entries.drafts ?? []), became] },
+    'registers.entry': { entry: entries.entries.find((e) => e.label === 'R5')!, links: [{ id: 'became', relation: 'became', direction: 'to', type: 'register_entry', recordId: became.id, label: null }], quotes: [], checkin: null, comment: null, proposals: [] },
+  }),
   adding: page({ entry: idOf('R3'), add: 'risk' }),
   /** Someone else changes it while it is corrected in its panel: what we do about it, and who watches it; or only who watches it and who may see it. */
   meanwhile: at('R3', meanwhile((e) => ({ fields: { ...e.fields, response: 'Ask the client’s sponsor for the approval in writing, and hold the order for the environment until it comes.' } as typeof e.fields, owner: hana }))),
