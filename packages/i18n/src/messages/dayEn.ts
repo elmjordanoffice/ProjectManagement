@@ -41,7 +41,7 @@ export const dayEn = {
     open: plural({ one: 'Open the task', other: 'Open the tasks' }),
   },
   /** Work that nobody has. */
-  nobody: { give: plural({ one: 'Give it to someone', other: 'Give the first one to someone' }) },
+  nobody: { give: plural({ one: 'Give it to someone', other: 'Give the first one to someone' }), had: 'Was with {names}, who left the project' },
   /** Milestones that the plan itself puts after the contract's date. */
   past: { planned: 'Planned for {date}, {late}', show: plural({ one: 'Show it in the Schedule', other: 'Show the first one in the Schedule' }) },
   questions: {

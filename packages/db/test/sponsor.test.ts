@@ -235,7 +235,7 @@ const WRITES = new Set([
   // Step 3g-a: what a message becomes, proposed, marked, recorded, taken back and set aside (each refuses the sponsor; conversation-records.test.ts calls them all as every role).
   'propose_record', 'save_proposals', 'say_right', 'not_a_commitment', 'dismiss_proposal', 'settle_proposal', 'undo_record', 'drop_quotes', 'log_conversation_run',
   // Who is on a running project: its managers add, correct and take back, and whoever may invite gives somebody the address they are invited at (each refuses the sponsor; team.test.ts).
-  'add_company', 'correct_company', 'correct_person', 'address_person', 'take_back_person', 'take_back_company',
+  'add_company', 'correct_company', 'correct_person', 'address_person', 'take_back_person', 'take_back_company', 'take_off_project',
   // The worker's own row of a run that ended without words, for a job that is running and its attempt alone (reading.test.ts, migration 0191).
   'log_unwritten_words',
   // Migration 0195: a manager's own file is written down before it is imported, nothing comes back, and the sponsor is refused; and

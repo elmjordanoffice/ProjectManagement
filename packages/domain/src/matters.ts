@@ -136,7 +136,7 @@ export type Matter =
   /** Late work that can move and that nothing waits on. */
   | (MatterBase<'late'> & { tasks: MatterTask[] })
   /** An owner says it will miss its day, which has not come yet. */
-  | (MatterBase<'will_miss'> & { tasks: MatterTask[]; decisionId: string | null })
+  | (MatterBase<'will_miss'> & { tasks: MatterTask[]; decisionId: string | null; /** Whose word it is, and how many commitments wait for it. */ by: string | null; holds: number })
   /** Work that is to be done by now and that nobody has, all of it together. */
   | (MatterBase<'unassigned'> & { work: WorkWithNobody[] })
   | (MatterBase<'questions'> & { for: QuestionFor | null; questions: OpenQuestion[] })
@@ -187,6 +187,8 @@ export interface WorkWithNobody {
   /** Something before it still keeps it from starting. */
   waits: boolean;
   daysLate: number;
+  /** Who had it and is no longer on the project, by name: it is theirs by name until somebody else has it. Left out where nobody had it. */
+  had?: string[];
 }
 export interface AcceptedMilestone {
   taskId: string;
@@ -210,7 +212,8 @@ export interface ManagerSources {
   factsToCheck: number;
   reading: string | null;
   commitments: readonly Commitment[];
-  people: ReadonlyMap<string, { name: string; side: MatterPerson['side']; account: boolean }>;
+  /** `here`: still on the project. Whoever has left it is asked for nothing. */
+  people: ReadonlyMap<string, { name: string; side: MatterPerson['side']; account: boolean; here: boolean }>;
   /** The late commitments asked about, while the ask stands. */
   asked: ReadonlyMap<string, { on: string }>;
   slips: readonly { id: string; taskId: string | null }[];
@@ -250,7 +253,7 @@ interface PlanPiece {
   due: string | null;
   late: boolean;
   waiting: boolean;
-  assignees: readonly unknown[];
+  assignees: readonly { personId: string }[];
   /** The contract's own dates for it. */
   deadlines: readonly unknown[];
   /** A milestone of the contract that no work leads to: a matter of its own. */
@@ -261,10 +264,15 @@ interface PlanPiece {
  * The work that starts today, or should have by now, or is under way, and that nobody has: what is late first, the longest late before
  * the rest, and then the soonest planned. A milestone is no work to begin, so it is among them only once its contract's date has passed.
  * An item of a sprint is left out: the Sprint page says which of them nobody has, and gives them.
+ *
+ * Work whose people have all left the project needs somebody as well, whatever it is: no one else would say that it waits.
  */
-export function withNobody(tasks: readonly PlanPiece[], today: string): WorkWithNobody[] {
+export function withNobody(tasks: readonly PlanPiece[], people: readonly { id: string; name: string; onProject: boolean }[], today: string): WorkWithNobody[] {
+  const gone = new Map(people.filter((p) => !p.onProject).map((p) => [p.id, p.name]));
+  const hadBy = (t: PlanPiece) => t.assignees.flatMap((a) => gone.get(a.personId) ?? []);
   return tasks
-    .filter((t) => !t.summary && (!t.milestone || (t.late && t.deadlines.length > 0 && !t.unlinked)) && !t.inSprints && !t.sprintDated && t.status !== 'done' && !t.delivered && t.assignees.length === 0)
+    .filter((t) => !t.summary && t.status !== 'done' && !t.delivered && t.assignees.every((a) => gone.has(a.personId)))
+    .filter((t) => (!t.milestone || (t.late && (t.deadlines.length > 0 || t.assignees.length > 0) && !t.unlinked)) && (t.assignees.length > 0 || (!t.inSprints && !t.sprintDated)))
     .map((t) => ({
       taskId: t.id,
       name: t.name,
@@ -272,6 +280,7 @@ export function withNobody(tasks: readonly PlanPiece[], today: string): WorkWith
       begun: t.status === 'in_progress' || t.percentComplete > 0,
       waits: t.waiting,
       daysLate: t.late && t.due ? calendarDaysBetween(t.due, today) : 0,
+      ...(t.assignees.length > 0 ? { had: hadBy(t) } : null),
     }))
     // What is past its contract's date is late, however far ahead the plan has put it.
     .filter((w) => w.start <= today || w.begun || w.daysLate > 0)
@@ -346,6 +355,8 @@ export function managerMatters(s: ManagerSources): Matter[] {
     };
   };
   const out: Matter[] = [];
+  // What belongs to people who have left is asked of nobody: it is counted among the work that needs somebody.
+  const has = (c: Commitment) => c.owners.some((o) => s.people.get(o.personId)?.here ?? true);
 
   const inOrder = lateOrder(s.commitments);
   const byPath = (a: MatterTask, b: MatterTask) => inOrder(a.taskId, b.taskId);
@@ -353,7 +364,7 @@ export function managerMatters(s: ManagerSources): Matter[] {
   // Late work that others wait on: one matter a path, while a late piece of it has no day and nobody has been asked for one.
   const inChain = new Set<string>();
   for (const chain of mergeChains(blockedChains(s.commitments), s.commitments)) {
-    const late = chain.roots.map((r) => byId.get(r.taskId)!).filter((c) => c.overdue);
+    const late = chain.roots.map((r) => byId.get(r.taskId)!).filter((c) => c.overdue && has(c));
     if (late.length === 0) continue;
     for (const c of late) inChain.add(c.taskId);
     // On one path the latest first, since how late each is stands beside it.
@@ -365,11 +376,11 @@ export function managerMatters(s: ManagerSources): Matter[] {
       tasks, holds: chain.downstream, next: chain.steps.map((id) => ({ taskId: id, name: byId.get(id)!.name })),
     });
   }
-  const late = s.commitments.filter((c) => c.overdue && !inChain.has(c.taskId)).map(taskOf).filter((t) => t.needsDay);
+  const late = s.commitments.filter((c) => c.overdue && has(c) && !inChain.has(c.taskId)).map(taskOf).filter((t) => t.needsDay);
   if (late.length > 0) out.push({ kind: 'late', key: 'late', state: 'late', on: earliest(late.map((t) => t.due)), parts: late.map((t) => part(`late:${t.taskId}`)), tasks: late.sort(byPath) });
   for (const c of s.commitments) {
-    if (c.kept || c.overdue || c.confidence !== 'will_miss') continue;
-    out.push({ kind: 'will_miss', ...oneOf(`will_miss:${c.taskId}`, 'open'), on: c.due, tasks: [taskOf(c)], decisionId: s.slips.find((d) => d.taskId === c.taskId)?.id ?? null });
+    if (c.kept || c.overdue || c.confidence !== 'will_miss' || !has(c)) continue;
+    out.push({ kind: 'will_miss', ...oneOf(`will_miss:${c.taskId}`, 'open'), on: c.due, tasks: [taskOf(c)], decisionId: s.slips.find((d) => d.taskId === c.taskId)?.id ?? null, by: s.people.get(c.owners.find((o) => o.confidence === 'will_miss')?.personId ?? '')?.name ?? null, holds: c.downstream });
   }
   // Late work is asked about above, which takes somebody to ask. Where nobody has it, it is counted here.
   if (s.unassigned.length > 0) {
@@ -403,7 +414,8 @@ export function managerMatters(s: ManagerSources): Matter[] {
     out.push({ kind: 'past_contract', key: 'past_contract', state: 'open', on: null, parts: s.pastContract.map((m) => part(`past_contract:${m.taskId}`)), milestones: [...s.pastContract] });
   }
   // One that is late and somebody's is asked about above, and is counted once. Where nobody has it, it stays here.
-  const milestones = s.unlinked.filter((m) => m.due >= s.today || !byId.has(m.taskId));
+  const owned = (id: string) => { const c = byId.get(id); return !!c && has(c); };
+  const milestones = s.unlinked.filter((m) => m.due >= s.today || !owned(m.taskId));
   if (milestones.length > 0) {
     const on = earliest(milestones.map((m) => m.due));
     const state = stateOn(on, s.today);

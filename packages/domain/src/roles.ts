@@ -63,6 +63,12 @@ export function canInviteToProject(
   return false;
 }
 
+/**
+ * Who may take somebody off a project (migration 0224): whoever manages it, and a project manager only another one. Nobody takes
+ * themselves off, and the last project manager stays, as the database holds.
+ */
+export const canTakeOffProject = (taker: ProjectRole | null, role: ProjectRole | null): boolean => taker === 'manager' || (taker === 'co_manager' && role !== 'manager');
+
 /** The organisation role an invitation creates when the invited person is not yet a member. */
 export function orgRoleForProjectInvite(projectRole: ProjectRole, external: boolean): OrgRole {
   if (external || isGuestProjectRole(projectRole)) return 'guest';
