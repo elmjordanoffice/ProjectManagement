@@ -25,7 +25,7 @@ export const stagesViewEn = {
   },
   /** What there is to do while a check is still open, on the tile that leads the page. Its name in the list says what is there once it is ready. */
   todo: {
-    contractUnderstood: 'Finish reading the contract and review its facts',
+    contractUnderstood: 'Read the contract and review its facts',
     objectiveStated: 'Write the client’s real objective in one sentence',
     sponsorNamed: 'Name the sponsor',
     rehearsalHeld: 'Rehearse how the project could fail',
