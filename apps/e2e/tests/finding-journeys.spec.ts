@@ -443,6 +443,18 @@ test('the Board stands in rows by person or by phase, and Back returns to the vi
   await page.goForward();
   await expect(page).toHaveURL(/view=board/);
   await expect(page).toHaveURL(/group=phase/);
+
+  // Forward pressed at once after Back leaves both as they were.
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        addEventListener('popstate', () => setTimeout(() => (history.forward(), done()), 3), { once: true });
+        history.back();
+      }),
+  );
+  await expect(views.getByRole('button', { name: 'Board', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(600);
+  await expect(page).toHaveURL(/view=board&group=phase/);
 });
 
 test('the Commitments list keeps its own filters: they combine, live in the address, and come back on the next visit', async ({ page }) => {
