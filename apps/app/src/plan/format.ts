@@ -1,5 +1,5 @@
 /** Reading and writing the plan's dates, lengths and links the way people type them. */
-import { formatDate, FSI, interpolate, intlTag, joinList, PDI, pluralise, shortMonths, type Locale, type Messages } from '@almodeer/i18n';
+import { formatDate, formatTime, FSI, interpolate, intlTag, joinList, PDI, pluralise, shortMonths, type Locale, type Messages } from '@almodeer/i18n';
 import { parsePredecessors, type Calendar, type PredecessorParse } from '@almodeer/schedule';
 import { westernDigits } from '../lib/dates';
 import { dayNumber, isoOf } from './scale';
@@ -80,8 +80,7 @@ export function day(locale: Locale, iso: string, style: 'short' | 'medium' | 'da
  */
 export function dayAndTime(locale: Locale, on: string, at: Date | string): string {
   const day = shortMonths(locale, new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${on}T00:00:00Z`)));
-  const time = new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit' }).format(new Date(at));
-  return `${day}${locale === 'ar' ? '، ' : ', '}${time}`;
+  return `${day}${locale === 'ar' ? '، ' : ', '}${formatTime(locale, at)}`;
 }
 
 /** The weekday's name; 0 is Sunday. */

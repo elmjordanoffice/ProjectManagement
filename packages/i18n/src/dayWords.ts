@@ -1,8 +1,7 @@
 /**
  * What a project's Today says to the people who run it (docs/ui/house-style.md section 8): every line that counts, names
  * or dates something, filled by code from messages/dayEn.ts and dayAr.ts. A date says its year only where it isn't the
- * project's own. On an Arabic page a Latin name never stands inside an address to the reader: the greeting goes without
- * it, and the client is «العميل».
+ * project's own. On an Arabic page a client whose name is in Latin letters is «العميل».
  */
 import { askDateWords } from './askDateWords';
 import { chainWords } from './chainWords';
@@ -58,7 +57,7 @@ export function dayWords(locale: Locale, today: string) {
     greet: (hour: number, name: string): string => {
       const greeting = hour >= 4 && hour < 12 ? w.greeting.morning : hour >= 12 && hour < 17 ? w.greeting.afternoon : w.greeting.evening;
       const first = firstName(name);
-      return first && inOwnLetters(locale, first) ? interpolate(w.greeting.named, { greeting, name: first }) : greeting;
+      return first ? interpolate(w.greeting.named, { greeting, name: isolateName(locale, first) }) : greeting;
     },
     /** "Wednesday 10 March", «الأربعاء 10 مارس». */
     day: (on: string) => `${weekday(on)} ${date(on)}`,

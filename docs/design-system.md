@@ -165,7 +165,7 @@ Rules:
 - Latin is drawn a little tighter the larger it is: −0.042 em on a desktop's `lead`, −0.022 on its `title`, −0.013 on its `name`, −0.005 on `body`, none below. Arabic is never tracked.
 - Arabic lines are taller, about 1.4 for a large thing and 1.75 for text, because Arabic letterforms have tall ascenders and deep descenders.
 - Numbers use tabular figures wherever they align (IDs such as MDR-142, dates in lists, amounts, durations).
-- Digits are Western (0–9) in both languages, which is the norm in Gulf business documents. Eastern Arabic digits that are typed are read as the same number. Contract quotes always show the digits the contract used.
+- Digits are Western (0–9) in both languages, which is the norm in Gulf business documents. Inter draws them on an Arabic page too, in a sentence as in a figure, so that a tile never holds two kinds of them. The time of day is in 24 hours in both languages, "21:40". Eastern Arabic digits that are typed are read as the same number. Contract quotes always show the digits the contract used.
 - Text scales with the reader's setting up to 200%. What is already large grows less, so that a headline keeps its lines: `lead` to 1.3 times, `title` to 1.6. The words of the bars stop at 1.3. Layouts reflow rather than truncate.
 - A record's name may take two lines before it is cut, three once letters are over 1.15 times their size and four from 1.6. Its whole name is always heard.
 - No word is broken in the middle. Where the longest word of a paper's name in a phone's bar, of a title or a heading on its sheet, or of a slide's title has no room at the size the reader asks for, all of that line is set smaller, and never under its usual size (`useGrowth`).
