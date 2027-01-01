@@ -52,14 +52,12 @@ export interface Isolation {
   sandbox: boolean;
 }
 
-const resolveModule = createRequire(import.meta.url);
-let pdfjsDir: string | null = null;
+/** pdf.js for the page: beside the bundle, where scripts/build.ts puts it, for an image holds no workspace packages to find it by; else in the package that reads PDFs. */
 function pdfjsSource(file: 'pdf.min.mjs' | 'pdf.worker.min.mjs'): string {
-  if (!pdfjsDir) {
-    const documents = resolveModule.resolve('@almodeer/documents');
-    pdfjsDir = path.dirname(createRequire(documents).resolve('pdfjs-dist/package.json'));
-  }
-  return readFileSync(path.join(pdfjsDir, 'build', file), 'utf8');
+  const beside = new URL(`./${file}`, import.meta.url);
+  if (existsSync(beside)) return readFileSync(beside, 'utf8');
+  const documents = createRequire(import.meta.url).resolve('@almodeer/documents');
+  return readFileSync(createRequire(documents).resolve(`pdfjs-dist/build/${file}`), 'utf8');
 }
 
 /** Run in the page: pdf.js with no eval and no WebAssembly, each page drawn within the pixel bound. */

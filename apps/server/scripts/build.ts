@@ -32,3 +32,5 @@ cpSync('../../packages/db/migrations', 'dist/migrations', { recursive: true });
 // ("./pdf.worker.mjs"). Bundled, that is beside index.js; without the file every PDF reads as unreadable.
 const fromDocuments = createRequire(new URL('../../../packages/documents/package.json', import.meta.url));
 cpSync(fromDocuments.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs'), 'dist/pdf.worker.mjs');
+// The two files of it that draw a document's preview in a browser (src/archive/preview.ts).
+for (const file of ['pdf.min.mjs', 'pdf.worker.min.mjs']) cpSync(fromDocuments.resolve(`pdfjs-dist/build/${file}`), `dist/${file}`);
