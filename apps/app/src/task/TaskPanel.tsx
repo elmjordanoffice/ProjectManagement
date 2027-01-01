@@ -102,7 +102,7 @@ function Opened({ page }: { page: TaskPage }) {
         <Question owner={owner} />
       </Panel>
     );
-  if (form) return <Panel {...inside} title={form.title} foot={form.foot}>{form.body}</Panel>;
+  if (form) return form.over ?? <Panel {...inside} title={form.title} foot={form.foot}>{form.body}</Panel>;
   if (link) return <Panel {...inside} title={link.title} foot={link.foot}>{link.body}</Panel>;
   if (step.at === 'name') return <Panel {...inside} title={w.name.title} foot={name.foot}>{name.body}</Panel>;
   if (step.at === 'addLink' && canEdit)

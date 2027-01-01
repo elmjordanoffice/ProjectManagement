@@ -2205,16 +2205,18 @@ describe('the rules the tables keep', () => {
       expect(await code(compose(q, { acceptance: integration, instalment: f.instalment }))).toBe('23505');
       // The delivery's own request does.
       await compose(q, { acceptance: design, instalment: f.instalment });
-      // An instalment a live request for an event claims cannot be picked for a delivery, until that request is cancelled.
+      // One that was asked for by hand can be picked for a delivery: the request that stands is its payment's, and no second one is made.
       const signed = await compose(q, { triggerOn: '2027-01-10', instalment: f.signature });
       expect(await code(compose(q, { triggerOn: '2027-01-11', instalment: f.signature }))).toBe('23505');
       expect(await code(q('update acceptance set pay_fact_id = $1, pay_fact_key = $2, pay_fact_hash = $3, pay_fact_label = $4, version = version + 1 where id = $5', [
         ...linkValues(f.signature), integration,
-      ]))).toBe('23505');
-      await cancel(q, signed, 1);
-      expect(await code(q('update acceptance set pay_fact_id = $1, pay_fact_key = $2, pay_fact_hash = $3, pay_fact_label = $4, version = version + 1 where id = $5', [
-        ...linkValues(f.signature), integration,
       ]))).toBe('ok');
+      expect(await code(compose(q, { acceptance: integration, instalment: f.signature }))).toBe('23505');
+      await approve(q, signed, 1);
+      await markSent(q, signed, 2);
+      expect((await q('select status from outgoing where id = $1', [signed]))[0]!.status).toBe('sent');
+      // Another delivery can't pick it as well.
+      expect(await code(deliver(q, 'm4', { pay: f.signature }))).toBe('23505');
     });
   });
 

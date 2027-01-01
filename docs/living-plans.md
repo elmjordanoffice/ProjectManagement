@@ -345,8 +345,8 @@ The task sheet of a milestone owed to a party gains **Delivery and acceptance**.
 
 1. **Recording the delivery.** The manager or co-manager records:
    - **Delivered on:** a date they enter. From 3b it defaults to the day the delivering task was marked done;
-   - **Review rule:** pre-set when there is exactly one active delivery rule (clause 7.1);
-   - **Instalment:** the payment term this acceptance releases. All the payment terms are listed with their quotes, and the manager picks one. Nothing is pre-picked.
+   - **Review rule:** pre-set when there is exactly one active delivery rule (clause 7.1). Where none is confirmed and the contract gives one, the panel says so ("Clause 7.1 gives 10 working days from each delivery.") and opens it to confirm in the same place;
+   - **Instalment:** the payment term this acceptance releases, pre-set when the words of exactly one name this milestone. The others can be picked instead. A share that another delivery releases isn't offered, and the panel says which one does. How long there is to pay ("45 days from each valid invoice") is no instalment, and isn't listed. One that was asked for by hand before says so, with its request's number and day, and can still be this delivery's payment: that request stands, and no other is drafted (`instalmentClaim` in `apps/server/src/living/payments.ts`, migration 0233).
 
    Code computes **Review ends**. For the demo that is Wednesday 24 March 2027.
 2. **Asking the client in the app.** The project manager can tap **"Ask Qamar to answer in Almodeer"**. Until then, the client sees nothing.

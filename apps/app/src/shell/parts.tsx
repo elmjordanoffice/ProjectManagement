@@ -49,6 +49,8 @@ export const ItemPanel = later('item', () => import('../sprints/ItemPanel').then
 export const PersonPanel = later('person', () => import('../people/PersonPanel').then((it) => it.PersonPanel), panel((m) => m.team.title));
 export const AddRisk = later('risk', () => import('../registers/log/AddRisk').then((it) => it.AddRisk), panel((_, locale) => riskPageWords(locale, '').panel.title.risk));
 export const AddDecision = later('decision', () => import('../decisions/AddDecision').then((it) => it.AddDecision), panel((_, locale) => decisionPageWords(locale, '').panel.title));
+/** A rule of the contract to confirm, from wherever something waits for it. */
+export const ConfirmRule = later('rule', () => import('../contract/RulePanel').then((it) => it.FactRulePanel), panel((_, locale) => taskPanelWords(locale, '').path.form.confirmRule));
 export const AboutPanel = later('about', () => import('./About').then((it) => it.AboutPanel), panel((m) => m.about.title));
 export const ShortcutsPanel = later('shortcuts', () => import('./Shortcuts').then((it) => it.ShortcutsPanel), panel((m) => m.find.shortcuts.title));
 

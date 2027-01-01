@@ -15,7 +15,7 @@ import { EXPORT_FORMATS, signLink } from '../exports/links';
 import { headOf, layoutOutgoing, outgoingText } from '../living/export';
 import { currentFacts, factById, linkFrom, projectCalendar, todayOf, type LiveFact } from '../living/load';
 import { approvalDay, approvalMatches, readOutgoing, readShared, sharedSource, sourceFor, type OutgoingRow } from '../living/outgoing';
-import { composeFromAcceptance, composeFromEvent, instalmentClaimed, methodChoiceFor, recompose, unrequested } from '../living/payments';
+import { composeFromAcceptance, composeFromEvent, instalmentClaim, methodChoiceFor, recompose, unrequested } from '../living/payments';
 import { refreshLinks } from '../living/prepare';
 import { agreementDaysOf } from '../reading/agreement';
 import { changeApprovalMatches, layoutChangeRequest, readChangeDocs } from '../decisions/changes';
@@ -106,7 +106,7 @@ async function insteadOf(tx: Tx, row: OutgoingRow, facts: readonly LiveFact[], i
   ).rows[0];
   if (request) return { request, delivery: null, event: null };
   const delivery = row.acceptance_id ? await unrequested(tx, row.acceptance_id, facts, isManager) : null;
-  const byDay = !row.acceptance_id && row.trigger_on !== null && fact && !(await instalmentClaimed(tx, row.project_id, fact.link, null));
+  const byDay = !row.acceptance_id && row.trigger_on !== null && fact && !(await instalmentClaim(tx, row.project_id, fact.link, null));
   return { request: null, delivery, event: byDay && fact.item.kind === 'payment_term' ? { factId: fact.id, trigger: fact.item.fields.trigger, on: row.trigger_on!, note: row.trigger_note ?? '', signed: paidOnSignature(fact.item.fields.trigger) ? await agreementDaysOf(tx, row.project_id) : null } : null };
 }
 
@@ -578,7 +578,7 @@ export const paymentsRouter = router({
         if (input.on > (await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY))) throw bad('dateInFuture');
         const facts = await currentFacts(tx, input.projectId);
         const instalment = factById(facts, input.payFactId, ['payment_term']);
-        if (await instalmentClaimed(tx, input.projectId, instalment.link, null)) throw new TRPCError({ code: 'CONFLICT', message: 'instalmentClaimed' });
+        if (await instalmentClaim(tx, input.projectId, instalment.link, null)) throw new TRPCError({ code: 'CONFLICT', message: 'instalmentClaimed' });
         // The day the work starts isn't the day the agreement was signed: the contract's own day stands, and where it gives none a person says that the two are one.
         if (instalment.item.kind === 'payment_term' && paidOnSignature(instalment.item.fields.trigger)) {
           const { made, starts } = await agreementDaysOf(tx, input.projectId);

@@ -18,6 +18,8 @@ import {
   type AcceptanceStatus,
   type AcceptedMilestone,
   type ItemFields,
+  type OutgoingOutcome,
+  type OutgoingStatus,
 } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
@@ -25,9 +27,10 @@ import { z } from 'zod';
 import { expectUpdated, requireManager, requireProjectManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { citationsFor } from '../reading/shared';
-import { clauseOf, currentFacts, factById, linkFrom, projectCalendar, readRules, todayOf, toDueRule, type LiveFact } from '../living/load';
-import { composeFromAcceptance, instalmentClaimed, requestsToPrepare, unrequested, type ComposeOutcome } from '../living/payments';
+import { clauseOf, currentFacts, factById, linkFrom, loadDue, projectCalendar, readRules, todayOf, toDueRule, type LiveFact } from '../living/load';
+import { asksFor, composeFromAcceptance, instalmentClaim, requestsToPrepare, unrequested, type ComposeOutcome } from '../living/payments';
 import { refreshLinks, reviewEndNow } from '../living/prepare';
+import { isPaymentPeriod, proposalFor } from './dates';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
@@ -65,6 +68,16 @@ type AcceptanceRow = {
   pay_fact_label: string | null;
   version: number;
 };
+
+/** A delivery's payment request, and what came of it. */
+interface Asked extends Record<string, unknown> {
+  id: string;
+  sequence: number;
+  status: OutgoingStatus;
+  sentOn: string | null;
+  outcome: OutgoingOutcome | null;
+  outcomeOn: string | null;
+}
 
 async function readAcceptance(tx: Tx, where: { id: string } | { taskId: string }): Promise<AcceptanceRow | undefined> {
   const filter = 'id' in where ? sql`a.id = ${where.id}` : sql`a.task_id = ${where.taskId}`;
@@ -130,7 +143,16 @@ export const acceptanceRouter = router({
       const rules = (await readRules(tx, task.project_id))
         .filter((r) => r.status === 'active' && r.mode === 'on_event' && r.event_kind === 'delivery' && r.offset_unit !== 'hours')
         .map((r) => toDueRule(r, facts));
-      const terms = facts.filter((f) => f.kind === 'payment_term');
+      // What a manager still has to confirm in the contract's dates before a review can be counted, offered where none was confirmed.
+      const unconfirmed = rules.length
+        ? []
+        : (await loadDue(tx, task.project_id, ctx.userId, ctx.config.ALMODEER_TODAY)).unplaced.flatMap((u) => {
+            const fact = facts.find((f) => f.id === u.fact.id);
+            const rule = fact && proposalFor({ facts }, fact).rule;
+            return fact && rule?.mode === 'on_event' && rule.event === 'delivery' && rule.offset && rule.offset.unit !== 'hours' ? [{ factId: fact.id, label: fact.link.label, offset: rule.offset, clause: clauseOf(fact) }] : [];
+          });
+      // The shares of the fee and the sums. How long there is to pay is a payment term too, and nothing releases it.
+      const terms = facts.filter((f) => f.kind === 'payment_term' && !isPaymentPeriod(f));
       const termQuotes = await citationsFor(tx, 'contract_item', terms.map((t) => t.id));
       const milestones = (
         await tx.execute<{ id: string; name: string }>(
@@ -138,11 +160,36 @@ export const acceptanceRouter = router({
               where t.project_id = ${task.project_id} and (t.id = ${task.id} or (t.duration = 0 and not exists (select 1 from plan_task c where c.parent_id = t.id))) order by t.position, t.id`,
         )
       ).rows;
-      /** The other milestone that a payment's own words name, where they name one. */
+      /** The milestone that a payment's own words name, where they name one. */
+      const releases = (t: (typeof terms)[number]) => releasingMilestone((t.item.fields as ItemFields<'payment_term'>).trigger, milestones);
       const namesAnother = (t: (typeof terms)[number]) => {
-        const named = releasingMilestone((t.item.fields as ItemFields<'payment_term'>).trigger, milestones);
+        const named = releases(t);
         return named && named.id !== task.id ? named.name : null;
       };
+      // A share that another delivery releases is that one's; one that was asked for by hand can still be this delivery's.
+      const claims = (
+        await tx.execute<{ key: string; milestone: string | null; sequence: number | null; status: OutgoingStatus | null; sentOn: string | null; outcome: OutgoingOutcome | null; outcomeOn: string | null }>(sql`
+          select a.pay_fact_key as key, t.name as milestone, null::integer as sequence, null as status, null as "sentOn", null as outcome, null as "outcomeOn"
+            from acceptance a join plan_task t on t.id = a.task_id where a.project_id = ${task.project_id} and a.task_id <> ${task.id} and a.pay_fact_key is not null
+          union all
+          select trigger_fact_key, null, sequence, status::text, sent_on::text, outcome::text, outcome_on::text
+            from outgoing where project_id = ${task.project_id} and kind = 'payment_request' and status <> 'cancelled' and acceptance_id is null`)
+      ).rows;
+      const paymentTerms = terms.map((t) => {
+        const own = claims.filter((c) => c.key === t.key);
+        const asked = own.find((c) => c.status);
+        return {
+          fact: t.link,
+          clause: clauseOf(t),
+          quotes: termQuotes.get(t.id) ?? [],
+          namesAnother: namesAnother(t),
+          /** The other milestone whose delivery releases it. */
+          releasedWith: own.find((c) => c.milestone)?.milestone ?? null,
+          /** The request for it that was made by hand, before this delivery. */
+          asked: asked ? { sequence: asked.sequence!, status: asked.status!, sentOn: asked.sentOn, outcome: asked.outcome, outcomeOn: asked.outcomeOn } : null,
+        };
+      });
+      const itsOwn = terms.filter((t, i) => !paymentTerms[i]!.releasedWith && releases(t)?.id === task.id);
       // The words each review rule stands on: its own clause, or the fact it was read from.
       const factOf = new Map(rules.map((r) => [r.id, r.source === 'fact' && r.fact ? (resolveFactLink(r.fact, facts).fact?.id ?? null) : null]));
       const ruleQuotes = await citationsFor(tx, 'due_rule', rules.filter((r) => r.source === 'clause').map((r) => r.id));
@@ -150,9 +197,10 @@ export const acceptanceRouter = router({
       const a = await readAcceptance(tx, { taskId: task.id });
       let delivery = null;
       if (a) {
-        const request = (
-          await tx.execute<{ id: string; sequence: number; status: string }>(
-            sql`select id, sequence, status from outgoing where acceptance_id = ${a.id} and status <> 'cancelled' order by created_at desc limit 1`,
+        const asked = (
+          await tx.execute<Asked & { own: boolean }>(
+            sql`select o.id, o.sequence, o.status, o.sent_on::text as "sentOn", o.outcome, o.outcome_on::text as "outcomeOn", o.acceptance_id is not null as own
+                from outgoing o join acceptance a on ${asksFor} where a.id = ${a.id} and o.status <> 'cancelled' order by own desc, o.created_at desc limit 1`,
           )
         ).rows[0];
         const rule = a.review_rule_id ? rules.find((r) => r.id === a.review_rule_id) : undefined;
@@ -180,7 +228,7 @@ export const acceptanceRouter = router({
           deemedOn: a.deemed_on,
           instalment: pay ? { fact: pay, state: resolveFactLink(pay, facts).state } : null,
           silence: silence?.fact ? { state: silence.state, clause: clauseOf(silence.fact), quotes: silenceQuotes } : null,
-          request: request ?? null,
+          request: asked ? { id: asked.id, sequence: asked.sequence, status: asked.status, sentOn: asked.sentOn, outcome: asked.outcome, outcomeOn: asked.outcomeOn } : null,
           /** Accepted, with a payment that nothing asks for. */
           unrequested: await unrequested(tx, a.id, facts, isProjectManager),
           actions: acceptanceActions(
@@ -188,7 +236,8 @@ export const acceptanceRouter = router({
               status: a.status,
               reviewDue: due,
               shared: a.shared_at !== null,
-              frozen: request !== undefined && request.status !== 'draft',
+              // One asked for by hand before rests on no answer, so it holds none.
+              frozen: asked !== undefined && asked.own && asked.status !== 'draft',
               silenceCounts: silence?.state === 'current',
               round: a.round,
               replacesKept: a.replaces_kept,
@@ -203,9 +252,11 @@ export const acceptanceRouter = router({
         today: now,
         task: { id: task.id, name: task.name, partyId: task.owed_to_party_id, partyName: task.party_name },
         rules: rules.map((r) => ({ id: r.id, label: r.label, offset: r.offset, onSilence: r.onSilence, clause: r.clause, quotes: ruleQuotes.get(r.id) ?? factQuotes.get(factOf.get(r.id) ?? '') ?? [] })),
-        // Pre-set only when exactly one delivery rule applies; nothing else is picked for the manager.
+        // Pre-set only when exactly one delivery rule applies, and the one payment whose own words name this milestone.
         presetRuleId: rules.length === 1 ? rules[0]!.id : null,
-        paymentTerms: terms.map((t) => ({ fact: t.link, clause: clauseOf(t), quotes: termQuotes.get(t.id) ?? [], namesAnother: namesAnother(t) })),
+        presetPayId: itsOwn.length === 1 ? itsOwn[0]!.id : null,
+        unconfirmed,
+        paymentTerms,
         delivery,
         isProjectManager,
       };
@@ -237,8 +288,8 @@ export const acceptanceRouter = router({
               from acceptance a
               join plan_task t on t.id = a.task_id
               join party pa on pa.id = a.party_id
-              left join lateral (select id, sequence, status from outgoing where acceptance_id = a.id and status <> 'cancelled'
-                                 order by created_at desc limit 1) o on true
+              left join lateral (select o.id, o.sequence, o.status from outgoing o where ${asksFor} and o.status <> 'cancelled'
+                                 order by o.acceptance_id is not null desc, o.created_at desc limit 1) o on true
               where a.project_id = ${input.projectId}
               order by a.delivered_on, a.id`,
         )
@@ -295,7 +346,7 @@ export const acceptanceRouter = router({
         if (input.deliveredOn > (await todayOf(tx, task.project_id, ctx.config.ALMODEER_TODAY))) throw bad('dateInFuture');
         const facts = await currentFacts(tx, task.project_id);
         const pay = input.payFactId ? factById(facts, input.payFactId, ['payment_term']).link : null;
-        if (pay && (await instalmentClaimed(tx, task.project_id, pay, null))) throw new TRPCError({ code: 'CONFLICT', message: 'instalmentClaimed' });
+        if (pay && (await instalmentClaim(tx, task.project_id, pay, null)) === 'delivery') throw new TRPCError({ code: 'CONFLICT', message: 'instalmentClaimed' });
         const due = await reviewEnds(tx, task.project_id, input.deliveredOn, input.reviewRuleId, facts);
         const row = (
           await tx.execute<{ id: string; version: number }>(sql`

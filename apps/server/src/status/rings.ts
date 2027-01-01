@@ -35,6 +35,7 @@ import { loadCommitments } from '../commitments/load';
 import { changeItem, readChangeDocs, readChanges } from '../decisions/changes';
 import { readDecisions } from '../decisions/load';
 import { loadDue } from '../living/load';
+import { asksFor } from '../living/payments';
 import { computePlan, readPlan } from '../plan/snapshot';
 import { workload } from '../plan/workload';
 import { gapInput } from '../registers/gaps';
@@ -107,7 +108,7 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
   const acceptances = (
     await tx.execute<{ id: string; name: string; accepted_on: string; sent: boolean }>(
       sql`select a.id, t.name, coalesce(a.accepted_on, a.deemed_on)::text as accepted_on,
-                 exists (select 1 from outgoing o where o.acceptance_id = a.id and o.kind = 'payment_request' and o.status = 'sent') as sent
+                 exists (select 1 from outgoing o where ${asksFor} and o.kind = 'payment_request' and o.status = 'sent') as sent
           from acceptance a join plan_task t on t.id = a.task_id
           where a.project_id = ${projectId} and a.status in ('accepted', 'deemed') order by a.accepted_on, a.id`,
     )

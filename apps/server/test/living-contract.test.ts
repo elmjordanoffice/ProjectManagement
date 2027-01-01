@@ -53,6 +53,8 @@ vi.mock('../src/plans/jobs', async (importOriginal) => {
 
 let l: Living;
 let rules: J1;
+/** What recording the design's delivery offers before any rule of the contract was confirmed. */
+let beforeRules: Awaited<ReturnType<ReturnType<Living['api']>['acceptance']['forTask']['query']>>;
 /** The delivery of journey J1 and its payment request, read again by the tests of who may do what. */
 let delivery: { id: string; version: number };
 let requestId: string;
@@ -71,6 +73,7 @@ beforeAll(async () => {
   l = await startLiving();
   await readAndConfirm(l);
   await confirmContract(l);
+  beforeRules = await l.api('hana').acceptance.forTask.query({ taskId: M2 });
   rules = await confirmJ1Rules(l);
 }, 180_000);
 
@@ -311,17 +314,26 @@ function toyRule() {
 }
 
 describe('delivery, acceptance and the payment request of journey J1', () => {
+  it('before the review is confirmed, recording the delivery offers the rule that clause 7.1 gives', () => {
+    expect([beforeRules.rules, beforeRules.presetRuleId]).toEqual([[], null]);
+    expect(beforeRules.unconfirmed.map(({ clause, offset }) => [clause, offset])).toEqual([['7.1', { n: 10, unit: 'working_days', direction: 'after' }]]);
+  });
+
   it('the manager records the delivery; code computes when the review ends', async () => {
     const forTask = await l.api('hana').acceptance.forTask.query({ taskId: M2 });
     expect(forTask.rules.map((r) => [r.id, r.clause])).toEqual([[rules['7.1'], '7.1']]);
     expect(forTask.presetRuleId).toBe(rules['7.1']);
-    expect(forTask.paymentTerms).toHaveLength(6);
+    expect(forTask.paymentTerms).toHaveLength(5);
     expect(forTask.paymentTerms.find((t) => t.fact.label === 'Acceptance of the solution design document')!.quotes.map((q) => q.quote)).toEqual([SHARE_QUOTE]);
     // Each payment says which milestone the contract's own words tie it to, where that isn't this one.
     expect(Object.fromEntries(forTask.paymentTerms.map((t) => [t.fact.label, t.namesAnother]).filter(([, named]) => named))).toEqual({
       'Acceptance of the release for user acceptance testing': 'Release for user acceptance testing',
       'Go-live': 'Go-live',
     });
+    // The share whose own words name this milestone is chosen already, and how long there is to pay is no share.
+    expect(forTask.presetPayId).toBe((await instalment(l, 'Acceptance of the solution design document')).id);
+    expect(forTask.paymentTerms.map((t) => t.clause)).not.toContain('8.3');
+    expect(forTask.unconfirmed).toEqual([]);
     expect(forTask.delivery).toBeNull();
     // A task owed to no party has no acceptance.
     await expect(l.api('hana').acceptance.deliver.mutate({ taskId: planId('sdd'), deliveredOn: '2027-03-10', reviewRuleId: rules['7.1'], payFactId: null })).rejects.toSatisfy(
@@ -856,12 +868,18 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect((await l.api('layla').acceptance.forTask.query({ taskId: planId('m5') })).delivery).toMatchObject({ status: 'deemed', deemedOn: '2027-03-01' });
   });
 
-  it('claims an instalment once: a request for an event keeps it from any delivery until it is cancelled', async () => {
+  it('a share that was asked for by hand can still be the payment of its delivery, and is asked for once', async () => {
     const warranty = await instalment(l, 'End of the warranty period');
     const event = await l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: warranty.id, on: '2027-03-01', note: 'The warranty period ended.' });
     if (!event.ok) throw new Error(event.problem);
     const handover = { taskId: planId('handover'), deliveredOn: '2027-03-10', reviewRuleId: null, payFactId: warranty.id };
-    await expect(l.api('hana').acceptance.deliver.mutate(handover)).rejects.toSatisfy(because('instalmentClaimed'));
+    const handed = () => l.api('layla').acceptance.forTask.query({ taskId: handover.taskId });
+    expect((await handed()).paymentTerms.find((t) => t.fact.id === warranty.id)).toMatchObject({ releasedWith: null, asked: { status: 'draft', sentOn: null } });
+    const first = await l.api('hana').acceptance.deliver.mutate(handover);
+    expect((await handed()).delivery).toMatchObject({ request: { id: event.id, status: 'draft' }, unrequested: null });
+    // Another milestone's delivery can't have it: it says which one does.
+    expect((await l.api('layla').acceptance.forTask.query({ taskId: planId('m6') })).paymentTerms.find((t) => t.fact.id === warranty.id)!.releasedWith).toBe((await handed()).task.name);
+    await l.api('layla').acceptance.remove.mutate({ id: first.id, version: first.version });
     await l.api('layla').outgoing.cancel.mutate({ id: event.id, version: (await managerDoc('layla', event.id)).version });
     // A new one starts from the day and the words that were given for it, until a delivery claims the instalment.
     const { instead } = await managerDoc('layla', event.id);
@@ -1209,6 +1227,31 @@ describe('what Deputy did', () => {
     // Stopped after the facts were read: the documents were sent, so their fingerprint is logged with the model.
     const later = await stopAt('find_issues');
     expect(later).toEqual([{ status: 'failed', logged: 'failed', error: 'internal', model: FIXTURE_MODEL, input_key: expect.stringMatching(/^[0-9a-f]{64}$/) }]);
+  });
+});
+
+describe('a share asked for by hand before its delivery', () => {
+  it('is the payment of that delivery once it is accepted: its request stands, and no other is drafted', async () => {
+    const taskId = planId('handover');
+    const handed = () => l.api('layla').acceptance.forTask.query({ taskId });
+    const before = (await handed()).delivery!;
+    await l.api('layla').acceptance.remove.mutate({ id: before.id, version: before.version });
+    const warranty = await instalment(l, 'End of the warranty period');
+    const event = await l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: warranty.id, on: '2027-03-01', note: 'The warranty period ended.' });
+    if (!event.ok) throw new Error(event.problem);
+    const given = await l.api('hana').acceptance.deliver.mutate({ taskId, deliveredOn: '2027-03-10', reviewRuleId: null, payFactId: warranty.id });
+    // It goes on as it was: the database lets it be approved and sent beside the delivery.
+    await l.api('layla').outgoing.approve.mutate({ id: event.id, version: (await managerDoc('layla', event.id)).version });
+    const accepted = await l.api('hana').acceptance.record.mutate({ id: given.id, version: given.version, answer: { kind: 'accepted', on: '2027-03-10', evidence: 'email', note: null } });
+    expect(accepted.payment).toEqual({ ok: true, id: null });
+    expect((await l.api('layla').dates.prepare.mutate({ projectId: P })).waiting.map((x) => x.acceptanceId)).not.toContain(given.id);
+    expect((await handed()).delivery).toMatchObject({ status: 'accepted', request: { id: event.id, status: 'approved' }, unrequested: null });
+    expect((await l.api('layla').acceptance.forProject.query({ projectId: P })).deliveries.find((d) => d.id === given.id)).toMatchObject({ request: { id: event.id, status: 'approved' } });
+    // Cancelled after the delivery, it is the project manager's own word: none is made in its place until they ask.
+    await l.api('layla').outgoing.cancel.mutate({ id: event.id, version: (await managerDoc('layla', event.id)).version });
+    await l.api('layla').dates.prepare.mutate({ projectId: P });
+    const { sequence } = await managerDoc('layla', event.id);
+    expect((await handed()).delivery).toMatchObject({ request: null, unrequested: { acceptanceId: given.id, cancelled: sequence, problem: null } });
   });
 });
 
