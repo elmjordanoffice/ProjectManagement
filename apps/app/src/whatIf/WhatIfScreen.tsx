@@ -17,7 +17,7 @@ import type { LoadingProps, MenuWay } from '../kit/parts/contract';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useManagesProject } from '../money/data';
-import { usePlan, usePlanLive } from '../plan/data';
+import { usePlan } from '../plan/data';
 import { WaitsAct } from '../plan/WaitsAct';
 import { useGoLiveWaits, type Waits } from '../plan/waits';
 import { useShut } from '../state/goOn';
@@ -58,7 +58,6 @@ export default function WhatIfScreen({ view = 'one' }: { view?: Shown }) {
   const manages = useManagesProject();
   const dates = useWhatIfDates();
   const plan = useWhatIfPlan();
-  usePlanLive();
   const w = useMemo(() => whatIfPageWords(locale, dates.data?.today ?? '2027-01-01'), [locale, dates.data?.today]);
   // On a phone what is tried has the window to itself: its action stands in the tab bar's place.
   useInFrame({ name: w.name, back: { words: m.nav.plan, href: '/plan/schedule' }, alone: true });

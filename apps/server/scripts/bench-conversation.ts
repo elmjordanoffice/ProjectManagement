@@ -172,7 +172,7 @@ class Browser {
     const page = await this.api.conversation.page.query({ projectId: P });
     this.after = page.lastNumber;
     this.asOf = page.asOf;
-    const res = await fetch(`${this.base}/api/projects/${P}/conversation/events?org=${DEMO.org}`, { headers: { cookie: this.cookie }, signal: this.closing.signal });
+    const res = await fetch(`${this.base}/api/live?org=${DEMO.org}`, { headers: { cookie: this.cookie }, signal: this.closing.signal });
     if (res.status !== 200) throw new Error(`A stream was refused: ${res.status}`);
     const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
     await reader.read();

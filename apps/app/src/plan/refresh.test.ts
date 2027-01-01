@@ -26,7 +26,7 @@ const AGILE: QueryKey[] = [
   trpc.sprintMoments.today.queryKey({ projectId }),
 ];
 
-describe('a change on the server, announced on the plan’s channel', () => {
+describe('a change to the plan', () => {
   it('reads the pages of work in sprints again, with the plan', async () => {
     const keys: QueryKey[] = [...AGILE, trpc.plan.get.queryKey({ projectId })];
     for (const key of keys) qc.setQueryData(key, { kept: true });
@@ -34,14 +34,14 @@ describe('a change on the server, announced on the plan’s channel', () => {
     for (const key of keys) expect(qc.getQueryState(key)?.isInvalidated, JSON.stringify(key)).toBe(true);
   });
 
-  it('reads again how the work runs, so a conversion made by someone else changes the pages offered and How the work runs at once', async () => {
+  it('reads again how the work runs, so a conversion changes the pages offered and How the work runs at once', async () => {
     const keys: QueryKey[] = [trpc.projects.get.queryKey({ projectId }), trpc.approach.get.queryKey({ projectId })];
     for (const key of keys) qc.setQueryData(key, { kept: true });
     await refreshFromPlan(qc, trpc);
     for (const key of keys) expect(qc.getQueryState(key)?.isInvalidated, JSON.stringify(key)).toBe(true);
   });
 
-  it('reads again who is on the project and who was invited, so somebody added by a colleague can be given work at once', async () => {
+  it('reads again who is on the project and who was invited, so somebody added can be given work at once', async () => {
     const keys: QueryKey[] = [trpc.projects.people.queryKey({ projectId }), trpc.invitations.list.queryKey({ projectId })];
     for (const key of keys) qc.setQueryData(key, { kept: true });
     await refreshFromPlan(qc, trpc);
@@ -76,7 +76,7 @@ describe('two changes one after the other, as when Undo is pressed twice', () =>
 describe('what needs the person, whose number stands in the frame', () => {
   const matters = trpc.matters.list.queryKey({ projectId });
 
-  it('is read again when the plan’s channel says that the project changed', async () => {
+  it('is read again after a change to the plan', async () => {
     qc.setQueryData(matters as QueryKey, { kept: true });
     await refreshFromPlan(qc, trpc);
     expect(qc.getQueryState(matters)?.isInvalidated).toBe(true);

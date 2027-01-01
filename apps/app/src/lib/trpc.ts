@@ -25,16 +25,30 @@ export function orgHeaders(org = currentOrg): Record<string, string> {
 /** What the frame asks for round every page: the number beside Today, and where each project's go-live lands. */
 const FRAME_ASKS: ReadonlySet<string> = new Set(['matters.list', 'status.finishes']);
 
-/** What is asked for at once goes in one request, and no answer in it comes before the slowest. So the frame's go in a request of their own, and a page never waits for them. `org` is for what belongs to one organisation, whichever is open. */
+/** Says of a request that nobody waits for it: the page stands there, and is brought up to what changed elsewhere (`catchUp.ts`). The server answers a few of these at a time, so that whoever opens or presses something goes before them. */
+const NOBODY_WAITS = { 'x-almodeer-again': '1' };
+let nobodyWaits = false;
+/** Asks for what nobody waits for. */
+export function askingAgain<T>(ask: () => T): T {
+  nobodyWaits = true;
+  try {
+    return ask();
+  } finally {
+    nobodyWaits = false;
+  }
+}
+
+/** What is asked for at once goes in one request, and no answer in it comes before the slowest. So the frame's go in a request of their own, and what nobody waits for in another, and a page never waits for them. `org` is for what belongs to one organisation, whichever is open. */
 export function createClient(org?: string) {
-  const together = () =>
+  const together = (more?: Record<string, string>) =>
     httpBatchLink({
       url: '/trpc',
       transformer: superjson,
-      headers: () => orgHeaders(org),
+      headers: () => ({ ...orgHeaders(org), ...more }),
       fetch: (path, init) => request(String(path), init as RequestInit),
     });
-  return createTRPCClient<AppRouter>({ links: [felt(), heard(), splitLink({ condition: ({ path }) => FRAME_ASKS.has(path), true: together(), false: together() })] });
+  const theFrame = splitLink<AppRouter>({ condition: ({ path }) => FRAME_ASKS.has(path), true: together(), false: together() });
+  return createTRPCClient<AppRouter>({ links: [felt(), heard(), splitLink({ condition: () => nobodyWaits, true: together(NOBODY_WAITS), false: theFrame })] });
 }
 
 /** The API's error code for a failed request, for choosing the right message. */

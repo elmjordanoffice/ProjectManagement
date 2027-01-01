@@ -97,9 +97,14 @@ describe('someone who does not read the conversation', () => {
     expect(answers).toEqual(Object.fromEntries(Object.keys(asked).map((name) => [name, ['NOT_FOUND', 'notFound']])));
 
     expect(await (await c.upload(who, FILES.pdf, 'mine.pdf')).json()).toEqual({ error: 'not_found' });
-    const stream = await c.stream(who);
-    expect(stream.status).toBe(404);
+    // Their page hears what they may read of the project, and nothing of a conversation.
+    const [stream, reader] = [await c.stream(who), await c.stream('layla')];
+    await c.owner.query("select pg_notify('almodeer_talk', $1)", [JSON.stringify({ org: DEMO.org, project: P, channel: ids.channel })]);
+    await vi.waitFor(() => expect(reader.events.map((e) => e.event)).toContain('talk'), { timeout: 5000 });
+    await new Promise((r) => setTimeout(r, 100));
+    expect([stream.status, stream.events.map((e) => e.event)]).toEqual([200, ['ready']]);
     await stream.close();
+    await reader.close();
     expect((await c.owner.query('select * from message where project_id = $1 order by number', [P])).rows).toEqual(before);
   });
 
@@ -119,8 +124,8 @@ describe('someone who does not read the conversation', () => {
       for (const org of [DEMO.org, OTHER.org]) expect(await refusalOf(client(c.built.app, c.cookies[who], org).conversation.newer.query(newer))).toEqual(['NOT_FOUND', 'notFound']);
       expect(await refusalOf(c.talk(who).gotIt.mutate({ messageId: OTHER_TALK.announcement }))).toEqual(['NOT_FOUND', 'notFound']);
       expect((await c.upload(who, FILES.pdf, 'mine.pdf', { projectId: OTHER.project })).status).toBe(404);
-      const theirs = await c.stream(who, OTHER.project, OTHER.org);
-      expect(theirs.status).toBe(404);
+      const theirs = await c.stream(who, OTHER.org);
+      expect(theirs.status).toBe(403);
       await theirs.close();
     }
   });
@@ -713,16 +718,16 @@ describe('pins, search and the channel’s details', () => {
 });
 
 describe('the live stream', () => {
-  const talks = (s: OpenStream) => s.events.filter((e) => e.event === 'talk').map((e) => JSON.parse(e.data) as { channel: string | null });
+  const talks = (s: OpenStream) => s.events.filter((e) => e.event === 'talk').map((e) => JSON.parse(e.data) as { project: string; channel: string });
   const until = (check: () => void) => vi.waitFor(check, { timeout: 5000, interval: 20 });
 
   it('tells every open browser which channel changed, and nothing else', async () => {
     const [layla, yousef] = [await c.stream('layla'), await c.stream('yousef')];
-    await until(() => expect([layla.events[0], yousef.events[0]]).toEqual([{ event: 'ready', data: '{}' }, { event: 'ready', data: '{}' }]));
+    await until(() => expect([layla.events[0]?.event, yousef.events[0]?.event]).toEqual(['ready', 'ready']));
     const m = await post('hana', 'Heard at once.');
     await until(() => expect(talks(layla).length).toBeGreaterThan(0));
     await until(() => expect(talks(yousef).length).toBeGreaterThan(0));
-    for (const s of [layla, yousef]) expect(new Set(s.events.slice(1).map((e) => `${e.event} ${e.data}`))).toEqual(new Set([`talk {"channel":"${m.channelId}"}`]));
+    for (const s of [layla, yousef]) expect(new Set(s.events.slice(1).map((e) => `${e.event} ${e.data}`))).toEqual(new Set([`talk {"project":"${P}","channel":"${m.channelId}"}`]));
     await layla.close();
     await yousef.close();
   });
@@ -819,16 +824,16 @@ describe('the live stream', () => {
     await root.end();
     expect(cut.rowCount).toBe(1);
     const missed = await post('yousef', 'Written while nobody listened.');
-    await until(() => expect(talks(s)).toContainEqual({ channel: null }));
+    await until(() => expect(s.events.at(-1)).toEqual({ event: 'ready', data: '{"quiet":0}' }));
     const after = talks(s).length;
     const next = await post('yousef', 'Heard again.');
-    await until(() => expect(talks(s).slice(after)).toContainEqual({ channel: next.channelId }));
+    await until(() => expect(talks(s).slice(after)).toContainEqual({ project: P, channel: next.channelId }));
     const read = (await page('hana')).messages.map((m) => m.id);
     expect([read.filter((id) => id === missed.id), read.filter((id) => id === next.id)]).toEqual([[missed.id], [next.id]]);
     await s.close();
   });
 
-  it('ends for someone taken off the project, and says nothing of anyone’s presence to another server', async () => {
+  it('says nothing more to someone taken off the project, and nothing of anyone’s presence to another server', async () => {
     const listener = await c.pools.app.connect();
     const heard: string[] = [];
     listener.on('notification', (n) => heard.push(n.channel));
@@ -837,7 +842,10 @@ describe('the live stream', () => {
     const s = await c.stream('yousef');
     await until(() => expect(s.events).toHaveLength(1));
     await c.owner.query("update project_member set role = 'observer' where project_id = $1 and user_id = $2", [P, USER.yousef]);
-    await until(() => expect(s.ended).toBe(true));
+    await until(() => expect(s.events.at(-1)?.event).toBe('you'));
+    await post('hana', 'Written once he was off the project.');
+    await new Promise((r) => setTimeout(r, 300));
+    expect([s.ended, talks(s)]).toEqual([false, []]);
     // What he wrote stays, under his name; the line of who reads the channel no longer holds him.
     const left = await page('hana');
     expect(left.messages.find((x) => x.id === m.id)).toMatchObject({ author: 'Yousef Karim', words: 'I will be at the clinic on Sunday.' });

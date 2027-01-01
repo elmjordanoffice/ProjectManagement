@@ -15,7 +15,6 @@ import { Empty, Filter, Go, Loading, Menu, NotLoaded, NotShared, Second, Tool } 
 import type { MenuWay } from '../kit/parts/contract';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
-import { usePlanLive } from '../plan/data';
 import { useHeard } from '../plan/said';
 import { SaidBar } from '../schedule/Bars';
 import { useAgileNav } from '../shell/nav';
@@ -41,7 +40,6 @@ type Running = SprintPage & { sprint: NonNullable<SprintPage['sprint']>; burndow
 
 export default function SprintScreen() {
   // Someone else's change to an item, a column or the sprint shows as it is made.
-  usePlanLive();
   const nav = useAgileNav();
   const { m, layout } = useLook();
   const { view } = useLocalSearchParams<{ view?: string }>();

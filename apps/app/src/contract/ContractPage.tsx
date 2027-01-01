@@ -15,7 +15,7 @@ import { usePrepareOnOpen } from '../living/data';
 import { useLetter } from '../matters/letter';
 import { askQuestion, type AskedQuestion } from '../matters/questions';
 import { useNotInSchedule } from '../plan/ContractMilestones';
-import { usePlan, usePlanLive } from '../plan/data';
+import { usePlan } from '../plan/data';
 import { useWaits } from '../plan/waits';
 import { WaitsLine } from '../plan/WaitsList';
 import { PAGE_HREF } from '../shell/nav';
@@ -57,7 +57,6 @@ export default function ContractPage() {
   const back = { words: m.nav.spaces.plan, href: '/plan' };
   useInFrame({ name, back });
   // The dates follow the Schedule and the contract's reading, and a request is composed for what the client accepted.
-  usePlanLive();
   usePrepareOnOpen();
   const { manages, failed, data, clauses } = useContract();
   const [through, setThrough] = useState(false);

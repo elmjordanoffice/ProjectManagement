@@ -14,6 +14,7 @@ import { Pages } from '../../src/shell/Pages';
 import { Shell } from '../../src/shell/Shell';
 import { WhichServer } from '../../src/phone/OnPhone';
 import { InItsProject } from '../../src/state/InItsProject';
+import { LiveProvider } from '../../src/state/Live';
 import { SessionProvider } from '../../src/state/session';
 import { useWho } from '../../src/state/who';
 import { useTheme } from '../../src/theme/ThemeProvider';
@@ -108,7 +109,9 @@ export default function SignedInLayout() {
   return (
     <SessionProvider me={me.data}>
       <InstantProvider>
-        <Pages>{(open) => <InItsProject page={open}>{(page) => <Shell>{page}</Shell>}</InItsProject>}</Pages>
+        <LiveProvider>
+          <Pages>{(open) => <InItsProject page={open}>{(page) => <Shell>{page}</Shell>}</InItsProject>}</Pages>
+        </LiveProvider>
       </InstantProvider>
     </SessionProvider>
   );

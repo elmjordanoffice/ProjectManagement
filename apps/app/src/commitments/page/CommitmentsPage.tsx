@@ -9,7 +9,7 @@ import { useLooked } from '../../lib/looked';
 import { asksForFile } from '../../lib/query';
 import { useTRPC } from '../../lib/trpc';
 import { usePersonSheet } from '../../people/PersonSheet';
-import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../../plan/data';
+import { usePlan, useSeesPlan, type PlanSnapshot } from '../../plan/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useSession } from '../../state/session';
 import { initialsOf } from '../../ui/initials';
@@ -110,7 +110,6 @@ function Team() {
   const { locale } = useLook();
   const list = useCommitments();
   const plan = usePlan();
-  usePlanLive();
   const reads = useReads();
   const { table } = useAsked();
   // Whom the lists lead with follows from who was asked already. The table says nothing of it.

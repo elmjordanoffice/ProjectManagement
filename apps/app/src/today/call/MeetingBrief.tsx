@@ -9,7 +9,6 @@ import { briefTitle, itemName } from '../../commitments/briefWords';
 import { isManagerRole, type Brief as Meeting, type BriefItem } from '../../commitments/data';
 import { estimateStatus, reasonText } from '../../commitments/estimateWords';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
-import { usePlanLive } from '../../plan/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { ENTRY_PLACE, registerHref } from '../../registers/registerHref';
 import { PAGE_HREF } from '../../shell/navOrder';
@@ -40,7 +39,6 @@ type Half = 'own' | 'table';
 export function MeetingBrief({ id }: { id: string }) {
   const { projectRole } = useSession();
   const { locale } = useLook();
-  usePlanLive();
   const manager = isManagerRole(projectRole);
   const brief = useMeeting(id, manager);
   const name = callDayWords(locale, '').meeting.name;
