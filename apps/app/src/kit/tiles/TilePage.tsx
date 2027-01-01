@@ -8,10 +8,8 @@ import { domProps } from '../../ui/web';
 import { PageArea, usePage, type Page } from '../Page';
 import { PageGround } from '../PageGround';
 import { edge } from '../edge';
-import { DEPUTY_KEYS } from '../frame/DeputyButton';
 import { slides } from '../frame/useAside';
 import { FrameTop, useScroller } from '../frame/FrameTop';
-import { Keys } from '../frame/Keys';
 import { useKeptClear } from '../frame/room';
 import { stoneMark } from '../frame/stoneMark';
 import { useLook } from '../look';
@@ -155,14 +153,14 @@ export function RoundDate({ on }: { on: string }) {
   );
 }
 
-/** Looks like the field it opens: Deputy's panel, with the cursor in its own. */
+/** Looks like the field it opens: Deputy's panel, with the cursor in its own. The keys open what waits, so its button in the frame names them. */
 function AskPill({ onAsk, width }: { onAsk: () => void; width: number }) {
   const { c, locale } = useLook();
   const { line, softHover } = useTiled();
   return (
     <Target
       to={{ onPress: onAsk }}
-      {...domProps({ 'aria-haspopup': 'dialog', 'aria-keyshortcuts': DEPUTY_KEYS })}
+      {...domProps({ 'aria-haspopup': 'dialog' })}
       style={({ hovered }) => [{ minHeight: 52, width, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 8, borderRadius: 26, ...corner, backgroundColor: hovered && !line ? softHover : c.paper }, line ? edge(line) : null]}
     >
       <View {...stoneMark('home')}>
@@ -171,7 +169,6 @@ function AskPill({ onAsk, width }: { onAsk: () => void; width: number }) {
       <Words tone="mute" style={{ flex: 1 }}>
         {tileWords(locale).ask}
       </Words>
-      <Keys of={DEPUTY_KEYS} />
     </Target>
   );
 }
