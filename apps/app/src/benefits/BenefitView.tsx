@@ -152,7 +152,7 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
         {lead ? null : owner}
         {lead ? null : verdictTile}
         {history.some(({ type }) => type === 'value') ? <Came seen={seen} at={at} onCorrect={corrects ? () => setOpen({ is: 'record', of: { correcting: true } }) : undefined} /> : null}
-        <Measured seen={seen} at={at} asked={lead?.opens.is === 'measure'} onChange={changes && benefit.measureReady ? () => setOpen({ is: 'measure' }) : undefined} />
+        <Measured seen={seen} at={at} drawn={!!values} asked={lead?.opens.is === 'measure'} onChange={changes && benefit.measureReady ? () => setOpen({ is: 'measure' }) : undefined} />
         {lead ? verdictTile : null}
         <Written seen={seen} at={at} alone={!stands}>
           {changes && gap?.variant === 'measure' ? (
