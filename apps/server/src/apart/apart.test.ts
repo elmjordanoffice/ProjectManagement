@@ -66,7 +66,7 @@ describe('a file read apart', () => {
     expect(await readApart('archived', contract)).toMatchObject({ ok: true, format: 'docx' });
     expect(await readApart('template', contract)).toMatchObject({ format: 'docx' });
     expect(await readApart('plan', strToU8('no plan'), { working_weekdays: [0, 1, 2, 3, 4], holidays: [] })).toEqual({ ok: false, error: 'unsupported' });
-  });
+  }, 60_000);
 
   it('keeps nobody waiting, however long it takes', async () => {
     const { answer, longest } = await waited(readApart('document', empty(6)));

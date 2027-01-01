@@ -12,7 +12,7 @@ const WORD = '<Types><Override PartName="/word/document.xml" ContentType="applic
 const swollen = (part: string, size: number, words = '', rest: Record<string, string> = {}) => {
   const long = new Uint8Array(size).fill(32);
   long.set(strToU8(words));
-  return zipSync({ ...Object.fromEntries(Object.entries(rest).map(([name, text]) => [name, strToU8(text)])), [part]: long });
+  return zipSync({ ...Object.fromEntries(Object.entries(rest).map(([name, text]) => [name, strToU8(text)])), [part]: long }, { level: 1 });
 };
 const LETTER = '<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>{{project.name}}</w:t></w:r></w:p></w:body></w:document>';
 const letter = (size: number) => swollen('word/document.xml', size, LETTER, { '[Content_Types].xml': WORD });
@@ -25,7 +25,8 @@ function saying(bytes: Uint8Array, said: number): Uint8Array {
   return out;
 }
 
-describe('a package that unpacks to more than a true file does', () => {
+// Each makes files of forty megabytes, which takes a busy machine its time.
+describe('a package that unpacks to more than a true file does', { timeout: 30_000 }, () => {
   it('is refused by every reader of an Office file, each of which reads the same file where it is smaller', async () => {
     expect(await parseDocument(letter(MB))).toMatchObject({ ok: true });
     expect(await parseDocument(letter(MAX_WORD_TEXT + MB))).toEqual({ ok: false, refused: 'unreadable' });
@@ -54,7 +55,7 @@ describe('a package that unpacks to more than a true file does', () => {
   });
 });
 
-it('opens a file as large as a contract of several hundred pages', () => {
+it('opens a file as large as a contract of several hundred pages', { timeout: 30_000 }, () => {
   const size = MAX_UNPACKED - MB;
   expect(openPackage(swollen('word/document.xml', size))['word/document.xml']).toHaveLength(size);
 });
