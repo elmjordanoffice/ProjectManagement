@@ -904,7 +904,7 @@ They stand in the order they are read, and a row that isn't full is filled by th
 | `PinGrid` | Days pinned on a grid of months, the late stretch hatched. Time runs from right to left in Arabic |
 | `MoveBars` | Tasks where they stood and where they go, the ones that hold the rest in ink. It is as wide as its tile and takes all the height that is left in it |
 | `Sides` | What a tile says, and what there is to do about it under it. In a tile that has a row to itself the two stand side by side, so its end isn't empty and it is as low as its words |
-| `DayCards` | What comes next, a card a day: three in a row, a column on a phone |
+| `DayCards` | What comes next, a card a day: three in a row on a wide tile, a row each with its day before its name on a narrower one, a column on a phone |
 | `CountList` | When there is time: undated work as a short list of numbers, each with its way in |
 | `AnswerPills`, `TileActs`, `ChosenChip` | One question answered on its own tile; a tile's own actions, at its foot; what was chosen or accepted, in green with a tick |
 | `WithDrawing` | Words with a small drawing beside them, or under them where the tile is narrow |
