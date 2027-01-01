@@ -316,6 +316,19 @@ describe('the product owner’s answers', () => {
     await expect(t.api('reem').backlog.accept.mutate({ projectId: t.wg.project, taskId: t.wg.items.s4e!, outcome: 'accepted', reason: null })).rejects.toSatisfy(named('notDone'));
   });
 
+  it('lets Reem take back an acceptance that was a slip, and the item waits for an answer again', async () => {
+    const { s4b } = t.wg.items;
+    const accept = () => t.api('reem').backlog.accept.mutate({ projectId: t.wg.project, taskId: s4b!, outcome: 'accepted', reason: null });
+    const takeBack = (who: 'reem' | 'layla', id: string) => t.api(who).backlog.takeBackAcceptance.mutate({ projectId: t.wg.project, id });
+    const { id } = (await t.owner.query('select id from item_acceptance where task_id = $1', [s4b])).rows[0];
+    await expect(takeBack('layla', id)).rejects.toSatisfy(named('notFound'));
+    await takeBack('reem', id);
+    expect((await itemOf(s4b!)).answer).toBeNull();
+    await expect(takeBack('reem', id)).rejects.toSatisfy(named('notFound'));
+    await accept();
+    expect((await itemOf(s4b!)).answer).toMatchObject({ outcome: 'accepted' });
+  });
+
   it('refuses everyone else, the project manager included while a product owner is named', async () => {
     for (const who of ['layla', 'yousef', 'omar', 'lina'] as const) {
       await expect(t.api(who).backlog.accept.mutate({ projectId: t.wg.project, taskId: t.wg.items.s4a!, outcome: 'accepted', reason: null })).rejects.toSatisfy(refused);

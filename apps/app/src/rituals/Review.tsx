@@ -298,7 +298,7 @@ function DoneRow({ item, told, ...page }: ReviewPage & { item: DoneItem; told: s
       {answerable(item) && view.can.answer ? (
         <View style={{ paddingStart: 32 }}>
           <Acts>
-            <Second waiting={save.busy} said={`${accept}: ${item.name}`} onPress={() => save.run(() => client.sprintReview.answer.mutate({ projectId, taskId: item.id, outcome: 'accepted', reason: null }), m.rituals.today.accepted)}>
+            <Second waiting={save.busy} said={`${accept}: ${item.name}`} onPress={() => save.run(() => client.sprintReview.answer.mutate({ projectId, taskId: item.id, outcome: 'accepted', reason: null }), { words: m.rituals.today.accepted, back: ({ id }) => client.backlog.takeBackAcceptance.mutate({ projectId, id }) })}>
               {accept}
             </Second>
             <Act small={wide} said={`${giveBack}: ${item.name}`} onPress={() => setOpen(true)}>

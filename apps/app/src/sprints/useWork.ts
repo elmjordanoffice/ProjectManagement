@@ -63,15 +63,19 @@ export function useVoices(today: string) {
   }, [data, locale, today]);
 }
 
+/** What is said once it is done; with `back`, the way back is offered beside it, from what was kept. */
+type Said<T> = string | { words: string; back: (kept: T) => Promise<unknown> };
+
 /** A change that waits for the server. It is said once it is there, and a refusal says why in the panel that asked for it. */
 export function useSave(says: typeof sprintsErrorText = sprintsErrorText) {
   const refresh = useRefreshSprints();
   const say = useSaid();
   const { m } = useLook();
   const save = useMutation({
-    mutationFn: async ({ run, older }: { run: () => Promise<unknown>; done?: string | undefined; then?: (() => void) | undefined; older?: (() => void) | undefined }) => {
+    mutationFn: async ({ run, older }: { run: () => Promise<unknown>; done?: string | undefined; back?: ((kept: unknown) => Promise<unknown>) | undefined; then?: (() => void) | undefined; older?: (() => void) | undefined }) => {
+      let kept: unknown;
       try {
-        await run();
+        kept = await run();
       } catch (error) {
         // Somebody else changed it first: the page shows theirs before it says so.
         if (httpStatus(error) === 409) {
@@ -81,16 +85,19 @@ export function useSave(says: typeof sprintsErrorText = sprintsErrorText) {
         throw error;
       }
       await refresh();
+      return kept;
     },
     meta: { saysWhy: true },
-    onSuccess: (_, { done, then }) => {
+    onSuccess: (kept, { done, back, then }) => {
       then?.();
-      if (done) say.success(done);
+      // The notice outlives what was pressed, so its way back does its own asking, reading again and saying why not.
+      if (done) say.success(done, back && { label: m.plan.undo, run: () => void back(kept).then(refresh, (error: unknown) => say.error(says({ m }, error))) });
     },
   });
   return {
     /** `older` is called where somebody else's change came first and has been read. */
-    run: (run: () => Promise<unknown>, done?: string, then?: () => void, older?: () => void) => save.mutate({ run, done, then, older }),
+    run: <T,>(run: () => Promise<T>, done?: Said<T>, then?: () => void, older?: () => void) =>
+      save.mutate({ run, then, older, ...(typeof done === 'object' ? { done: done.words, back: done.back as (kept: unknown) => Promise<unknown> } : { done }) }),
     busy: save.isPending,
     error: save.error,
     /** Why it was refused, in a person's words. */

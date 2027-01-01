@@ -1016,6 +1016,29 @@ describe('the client in agile work (section 13, decision D11)', () => {
     });
   });
 
+  it('whoever accepted an item takes that back within the hour, while it is the last answer; nobody else does, and it stays in the record of changes', async () => {
+    await app.as(U.reem.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const accept = async (task: string) => (await q("select app.accept_item($1, 'accepted', null, $2) as id", [task, TODAY]))[0]!.id as string;
+      const takeBack = (id: string) => q('select app.take_back_acceptance($1)', [id]);
+      const id = await accept(I.ready);
+      for (const other of [U.layla.id, U.yousef.id, U.omar.id]) {
+        await actAs(q, other);
+        await expect(takeBack(id)).rejects.toThrow(/answer not found/);
+      }
+      await actAs(q, U.reem.id);
+      await expect(q('delete from item_acceptance where id = $1', [id])).rejects.toThrow();
+      await takeBack(id);
+      await expect(takeBack(id)).rejects.toThrow(/answer not found/);
+      // It waits for an answer as before, and can be given one again.
+      await accept(I.ready);
+      const returned = (await q("select app.accept_item($1, 'returned', 'The card payment step is missing.', $2) as id", [I.pay, TODAY]))[0]!.id as string;
+      await expect(takeBack(returned)).rejects.toThrow(/noLongerValid/);
+      await actAs(q, U.layla.id);
+      expect((await q("select subject_id, details->>'task' as task from audit_event where action = 'item_acceptance.taken_back'")).map((e) => [e.subject_id, e.task])).toEqual([[id, I.ready]]);
+    });
+  });
+
   it('a manager records the client’s product owner’s answer given aloud, with its evidence and the recorder’s name, never as the client’s tap', async () => {
     await app.as(U.hana.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
