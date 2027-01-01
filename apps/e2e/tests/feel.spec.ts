@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { en, interpolate, isolate, scheduleWords } from '@almodeer/i18n';
-import { DEMO, USERS, drawn, expectAccessible, heading, holdReads, openFromSidebar, plansPages, projectButton, setLanguage, signInAs, trpc, viewOf } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, heading, holdReads, openFromSidebar, plansPages, projectButton, setLanguage, signInAs, startRegisters, trpc, viewOf } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
 
@@ -2120,6 +2120,8 @@ test.describe('what was just taken back is done again before the page has read e
 
   test('on who may learn from a lesson', async ({ page }) => {
     await signInAs(page, USERS.layla.email, null);
+    // A project that holds an entry counts as started: Deputy's first drafts, which the journeys after this one read, come before it.
+    await startRegisters(page.request);
     const TITLE = 'Ask the clinics for their opening hours first.';
     const { id } = await trpc<{ id: string }>(
       page.request,
