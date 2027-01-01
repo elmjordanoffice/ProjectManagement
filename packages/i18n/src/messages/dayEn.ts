@@ -152,7 +152,7 @@ export const dayEn = {
     stage: plural({ one: 'stage ready, so {stage} can start', other: 'stages ready, so {stage} can start' }),
     gaps: plural({ one: 'gap in the registers', other: 'gaps in the registers' }),
     lessons: plural({ one: 'lesson from an earlier project', other: 'lessons from an earlier project' }),
-    rehearse: plural({ one: 'rehearsal of how this could fail', other: 'rehearsals of how this could fail' }),
+    rehearse: plural({ one: 'rehearsal to hold: how this could fail', other: 'rehearsals to hold: how this could fail' }),
     approach: plural({ one: 'choice to make: how the work will run', other: 'choices to make: how the work will run' }),
     issues: plural({ one: 'issue to settle in the contract', other: 'issues to settle in the contract' }),
     questions: plural({ one: 'question only the client can answer', other: 'questions only the client can answer' }),

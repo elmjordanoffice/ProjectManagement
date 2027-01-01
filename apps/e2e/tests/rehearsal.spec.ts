@@ -238,7 +238,7 @@ test('F6: a new project in Starting up lists the rehearsal in its readiness and 
   await expect(item.getByRole('link', { name: /^Open the rehearsal room/ })).toBeVisible();
   await page.goto('/today');
   await expectPage(page, 'Today');
-  const offer = spareOnToday(page, '1 rehearsal of how this could fail');
+  const offer = spareOnToday(page, '1 rehearsal to hold: how this could fail');
   await expect(offer).toBeVisible();
   await expectAccessible(page);
   await offer.click();

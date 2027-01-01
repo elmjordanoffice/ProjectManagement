@@ -135,7 +135,7 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose, a
               </View>
             ) : null}
             {head ? <View style={{ marginBottom: 6 }}>{head}</View> : null}
-            <Words as={date ? 'title' : 'body'} weight="600" tight={!date} tone={settled && !on ? 'mute' : 'ink'} record={written(words)}>
+            <Words as={date ? 'title' : 'body'} weight="600" balance tight={!date} tone={settled && !on ? 'mute' : 'ink'} record={written(words)}>
               {words}
             </Words>
             {/* Lines with words of their own stand as they are: each keeps its own direction. */}
