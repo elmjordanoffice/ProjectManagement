@@ -119,6 +119,7 @@ export const dayEn = {
     answerStandup: 'Answer the stand-up',
     acceptItems: 'Look at them',
     says: '{name} says {date}',
+    saysSo: '{name} says so',
     due: 'Due {date}',
     delivered: 'Delivered {date}',
     reviewEnded: 'Its review ended {date}',

@@ -114,6 +114,7 @@ export const dayAr = {
     answerStandup: 'تسجيل وقفتك اليومية',
     acceptItems: 'عرضها',
     says: 'حسب تقدير {name}: {date}',
+    saysSo: 'حسب تقدير {name}',
     due: 'الاستحقاق {date}',
     delivered: 'سُلّم في {date}',
     reviewEnded: 'انتهت مراجعته في {date}',

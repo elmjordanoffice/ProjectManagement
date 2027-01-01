@@ -1127,7 +1127,7 @@ UX-39 merges here: what changed since each person's last visit, for the sponsor 
 | Line | Source | Who gets it |
 |---|---|---|
 | A comment on a task they own or manage; a reply to a comment of theirs | `task_comment`; `comment` | Managers; team members, on their own tasks; the sponsor, for replies to their comments |
-| A new check-in on a commitment they wait on | `commitment_checkin` | Managers and team members; never the sponsor |
+| What its owner says now of a commitment they wait on, in the word given: sure, likely, at risk or that it will miss its date. An answer given since takes the place of the one before | `commitment_checkin` | Managers and team members; never the sponsor |
 | A task's dates, duration, links or deadline changed, with who changed it; a milestone marked done | The plan's audit rows, through `app.changes_since` (below) | Managers: every task. Team members: their tasks and those they wait on. The sponsor: milestones done and contract deadlines changed. Client and vendor representatives: their side's commitments whose date changed |
 | Their own work has other days because other work was given new ones, or a link between tasks was changed: "Prepare the training materials now starts on 26 July, because User acceptance testing moved." (E183) | `task_move`, through `app.my_moves`; the day itself from the plan | Our own people who do the work: team members and managers. Never the sponsor, a client or a vendor |
 | An item newly overdue | Due dates: due after the day of the last look and before today, and not done | Managers; team members, their own items; the sponsor, milestones only |

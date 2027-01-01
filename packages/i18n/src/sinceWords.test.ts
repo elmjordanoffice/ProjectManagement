@@ -16,7 +16,7 @@ const LINES: SinceLineForWords[] = [
   { kind: 'comment', on: 'risk', name: 'Scope disputes because Annex A is missing.', reply: true },
   { kind: 'comment', on: 'decision', name: 'Add a second developer', reply: false },
   { kind: 'comment', on: 'other', name: 'Weekly status, 10 March 2027', reply: false },
-  { kind: 'checkin', task: 'UX design and clickable prototype' },
+  { kind: 'checkin', task: 'UX design and clickable prototype', said: 'will_miss' },
   { kind: 'task_changed', task: 'Build appointment booking', fields: ['dates', 'duration', 'links'] },
   { kind: 'milestone_done', task: 'Project kick-off' },
   { kind: 'overdue', task: 'Solution design accepted', due: '2027-03-07' },
@@ -49,6 +49,12 @@ describe('each line of "Since you last looked", in both languages', () => {
     const [enSaid, arSaid] = both((l) => sinceLineText(l, { kind: 'status', status: null, since: '2027-03-08', likely: null, before: { status: 'off_track', likely: '2027-12-08' } }));
     expect([enSaid, arSaid]).toEqual([en.since.lines.statusNone, ar.since.lines.statusNone]);
     for (const said of [enSaid, arSaid]) expect(said).not.toMatch(/\d|On track|Off track|في المسار الصحيح|خارج المسار/);
+  });
+
+  it('says how sure the owner of a commitment is, and not only that something was said', () => {
+    expect(both((l) => sinceLineText(l, { kind: 'checkin', task: 'Go-live', said: 'will_miss' }))).toEqual(['Its owner says it will miss its date: Go-live.', 'بحسب المسؤول، لن يُلتزم بموعد «Go-live».']);
+    const all = (['sure', 'likely', 'at_risk', 'will_miss'] as const).map((said) => both((l) => sinceLineText(l, { kind: 'checkin', task: 'Go-live', said })).join());
+    expect(new Set(all).size).toBe(4);
   });
 
   it('says what changed in a task and which fields', () => {

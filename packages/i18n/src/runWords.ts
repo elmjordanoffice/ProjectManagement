@@ -39,6 +39,8 @@ const words = {
     tasks: { planned: plural({ one: 'was planned to start by now', other: 'were planned to start by now' }), line: plural({ one: '1 planned to start by now', other: '{count} planned to start by now' }), none: 'None was planned to start by now', parts: { done: 'Done', onTrack: 'On track', late: 'Past their dates', held: 'Held up', risk: 'At risk' } },
     decisions: { lookBack: plural({ one: '{count} to look back on today', other: '{count} to look back on today' }), make: '{count} to make', open: '{count} still open', yours: '{count} for you to answer', with: '{count} with {name}', sponsor: '{count} with the sponsor', none: 'None is waiting', note: { lookBack: 'How did it turn out?', make: 'Yours to decide', open: 'Still open', mine: 'Yours to answer', named: '{name} decides', sponsor: 'The sponsor decides' } },
     heard: { count: plural({ one: '{count} waits for word', other: '{count} wait for word' }), last: 'Last word on {date}' },
+    /** Not late yet, and its owner says it will be. */
+    misses: plural({ one: 'Will miss its date', other: 'Will miss their dates' }),
     unheard: { said: 'No word yet', why: plural({ one: 'Nobody has said when it will land', other: 'Nobody has said when they will land' }), go: 'See what to ask about' },
     kept: 'Kept {date}',
     none: { body: 'A task with an owner and a date is a commitment. They come from the Schedule.', go: 'Open the Schedule' },
@@ -70,6 +72,7 @@ const words = {
     tasks: { line: plural({ one: 'مهمة خُطط لبدئها حتى الآن', two: 'مهمتان خُطط لبدئهما حتى الآن', few: '{count} مهام خُطط لبدئها حتى الآن', many: '{count} مهمة خُطط لبدئها حتى الآن', other: '{count} مهمة خُطط لبدئها حتى الآن' }), planned: plural({ one: 'التزام خُطط لبدئه حتى الآن', two: 'التزامان خُطط لبدئهما حتى الآن', few: 'التزامات خُطط لبدئها حتى الآن', many: 'التزامًا خُطط لبدئها حتى الآن', other: 'التزام خُطط لبدئها حتى الآن' }), none: 'لم يحن بدء أي منها بعد', parts: { done: 'المنجزة', onTrack: 'حسب الخطة', late: 'تجاوزت مواعيدها', held: 'المعطّلة', risk: 'المعرّضة للخطر' } },
     decisions: { lookBack: plural({ one: 'قرار واحد للمراجعة اليوم', two: 'قراران للمراجعة اليوم', few: '{count} قرارات للمراجعة اليوم', many: '{count} قرارًا للمراجعة اليوم', other: '{count} قرار للمراجعة اليوم' }), make: '{count} بانتظار اتخاذها', open: '{count} لم تُحسم بعد', yours: '{count} بانتظار ردك', with: '{count} لدى {name}', sponsor: '{count} لدى الراعي', none: 'لا قرارات منتظرة', note: { lookBack: 'كيف كانت نتيجته؟', make: 'بانتظار قرارك', open: 'لم يُحسم بعد', mine: 'بانتظار ردك', named: 'القرار لدى {name}', sponsor: 'القرار لدى الراعي' } },
     heard: { count: plural({ one: 'واحد بانتظار خبر', two: 'اثنان بانتظار خبر', other: '{count} بانتظار خبر' }), last: 'آخر خبر {date}' },
+    misses: plural({ one: 'لن يُنجز في موعده', two: 'لن يُنجزا في موعديهما', other: 'لن تُنجز في مواعيدها' }),
     unheard: { said: 'لا خبر بعد', why: plural({ one: 'لم يُعرف بعد متى يُنجَز', two: 'لم يُعرف بعد متى يُنجَزان', other: 'لم يُعرف بعد متى تُنجَز' }), go: 'عرض ما يُسأل عنه' },
     kept: 'أُوفي به {date}',
     none: { body: 'كل مهمة لها مسؤول وموعد التزام، ومصدرها الجدول الزمني.', go: 'فتح الجدول الزمني' },
@@ -151,6 +154,7 @@ export function runWords(locale: Locale, today: string) {
       const words = pluralise(locale, w.wait.held, held, { on: onThem(late, roots) });
       return locale === 'ar' && held < 3 ? { words } : { figure: count(held), words };
     },
+    missesOf: (n: number) => pluralise(locale, w.misses, n),
     /** Of late work that holds nothing up. */
     alone: (late: number) => interpolate(w.wait.alone, { on: onThem(late, late) }),
     earlierWork: (late: number) => pluralise(locale, w.earlier, late),

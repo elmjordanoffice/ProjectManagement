@@ -504,9 +504,9 @@ export function mattersOf(d: Pick<TodayDigest, 'role' | 'today' | 'own' | 'wordA
   }
 }
 
-/** The matters of several projects as one list: the late first, then by the day each is needed, then what can be done any day. Matters that tie keep their project's order. */
+/** The matters of several projects as one list: the late first, then what its owner says will miss its date, then by the day each is needed, then what can be done any day. Matters that tie keep their project's order. */
 export function acrossMatters(projects: readonly { projectId: string; matters: readonly Matter[] }[]): { projectId: string; matter: Matter }[] {
-  const rank = (m: Matter) => (m.state === 'late' ? 0 : m.on !== null ? 1 : 2);
+  const rank = (m: Matter) => (m.state === 'late' ? 0 : m.kind === 'will_miss' ? 1 : m.on !== null ? 2 : 3);
   return projects
     .flatMap((p) => p.matters.map((matter) => ({ projectId: p.projectId, matter })))
     .sort((a, b) => rank(a.matter) - rank(b.matter) || (a.matter.on ?? '').localeCompare(b.matter.on ?? ''));

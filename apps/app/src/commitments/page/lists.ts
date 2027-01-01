@@ -96,7 +96,8 @@ export function leadOf(waits: Waits, order: readonly ListName[], moves: (row: Wa
 
 /**
  * How a row stands: how late, or its date and the day it passes that. A day its owner gave is "expected", in their word. One
- * worked out from the plan is the earliest there is, if the rest goes to plan, and never said as if it were known.
+ * worked out from the plan is the earliest there is, if the rest goes to plan, and never said as if it were known. That its
+ * owner says it will miss its date is said before that, to whoever is told how sure its owner is.
  */
 export function dayOf(w: WaitWords, { piece, stands }: Pick<Wait, 'piece' | 'stands'>): Bit[] {
   if (piece.delivered) return [{ words: w.delivered(piece.delivered) }];
@@ -107,5 +108,8 @@ export function dayOf(w: WaitWords, { piece, stands }: Pick<Wait, 'piece' | 'sta
   const due: Bit = { words: w.due(dueDay(piece)), tone: 'mute' };
   if (stands !== 'miss' && stands !== 'moved') return [due];
   const day = said ?? piece.lands;
-  return [due, comma, day && day > (piece.otherDue ?? piece.due) ? { words: said ? w.expected(day) : w.earliest(day), strong: true } : { words: w.risk, tone: 'risk', strong: true }];
+  const passes: Bit[] = day && day > (piece.otherDue ?? piece.due) ? [{ words: said ? w.expected(day) : w.earliest(day), strong: true }] : [];
+  // The day they gave says it already.
+  if (piece.word?.confidence === 'will_miss' && !said) return [due, comma, { words: w.misses, tone: 'risk', strong: true }, ...(passes.length > 0 ? [comma, ...passes] : [])];
+  return [due, comma, ...(passes.length > 0 ? passes : [{ words: w.risk, tone: 'risk', strong: true } satisfies Bit])];
 }

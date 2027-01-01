@@ -1,8 +1,12 @@
 import type { Matter } from '@almodeer/domain';
-import { pushing } from '../manager/leading';
+import { pastDue, pushing } from '../manager/leading';
 
-/** What needs whoever runs a project, in the order it comes into hand: what can't wait, and then the rest in the list's own order. */
-export const inOrder = (matters: readonly Matter[], today: string): Matter[] => [...new Set([...pushing(matters, today), ...matters])];
+/**
+ * What needs whoever runs a project, in the order it comes into hand: what can't wait, and then the rest in the list's own order.
+ * What its owner says will miss its date comes right after what has: there is still time to do something about it, so it stands
+ * beside whatever leads the page.
+ */
+export const inOrder = (matters: readonly Matter[], today: string): Matter[] => [...new Set([...pastDue(matters), ...matters.filter((m) => m.kind === 'will_miss'), ...pushing(matters, today), ...matters])];
 
 /** What waits for whoever doesn't run it, by its kind: what only they can answer, then work of their own, then all that can be done any day. */
 const TURN: Partial<Record<Matter['kind'], number>> = { answer: 0, pack: 0, sign: 0, decide: 0, own: 1, asked: 1 };

@@ -368,6 +368,13 @@ describe('mattersOf', () => {
 });
 
 describe('acrossMatters', () => {
+  it('puts what its owner says will miss its date right after the late, whatever its day is', () => {
+    const qpp = managerMatters(sources({ lookBacks: [{ decisionId: 'x', question: 'q', lookBackOn: TODAY, decidedOn: null }] }));
+    const wgr = managerMatters(sources({ commitments: commitments([task('build', '2027-05-01')], [], [said('build', 'yousef', { confidence: 'will_miss' })]) }));
+    const late = managerMatters(sources({ commitments: design() }));
+    expect(acrossMatters([{ projectId: 'qpp', matters: qpp }, { projectId: 'wgr', matters: wgr }, { projectId: 'qlr', matters: late }]).map((m) => m.matter.kind)).toEqual(['chain', 'will_miss', 'look_back']);
+  });
+
   it('puts the late first, then by the day each is needed, then what can be done any day, and keeps each project’s own order', () => {
     const qpp = managerMatters(
       sources({ commitments: design(), questions: [question('a', { neededBy: '2027-03-15' })], replan: { plannedBeforeToday: 8, week: '2027-03-07', keyDate: null, closeFirst: [] }, lookBacks: [{ decisionId: 'x', question: 'q', lookBackOn: TODAY, decidedOn: null }] }),

@@ -170,6 +170,13 @@ describe('the day a row says', () => {
     expect(said('en', 'late', { lateBy: 24, lands: '2027-04-01', expected: '2027-04-04' })).toBe('24 days late, expected 4 Apr');
   });
 
+  it('says that its owner says it will miss its date, before the earliest there is, and not where they gave a day', () => {
+    const word = { confidence: 'will_miss' } as Wait['piece']['word'];
+    expect([said('en', 'miss', { word }), said('en', 'miss', { word, lands: '2027-09-26' })]).toEqual(['Due 31 Aug, will miss its date', 'Due 31 Aug, will miss its date, earliest 26 Sep']);
+    expect(said('ar', 'miss', { word, lands: '2027-09-26' })).toBe('الاستحقاق 31 أغسطس، لن يُنجز في موعده، أقرب موعد 26 سبتمبر');
+    expect(said('en', 'miss', { word, lands: '2027-09-26', expected: '2027-10-05' })).toBe('Due 31 Aug, expected 5 Oct');
+  });
+
   it('says that work is at risk where no day passes its date, and its date alone where nothing is wrong', () => {
     expect(said('en', 'miss', { lands: '2027-08-31' })).toBe('Due 31 Aug, at risk');
     expect(said('en', 'soon', { lands: '2027-08-31' })).toBe('Due 31 Aug');
