@@ -286,14 +286,14 @@ function IfLate({ data, clauses }: { data: ContractData; clauses: FactClauses })
   const { locale } = useLook();
   const { wide } = usePage();
   const w = contractPageWords(locale).late;
-  const { project } = useSession();
+  const goLive = usePlan().data?.keyDate?.taskId ?? null;
   const { today } = data.dates;
   const rows = rowsOf(data.dates);
   const costs = data.view.penalties.flatMap((p) => {
     const row = p.taskId ? rows.find((r) => milestoneOf(r)?.id === p.taskId) : undefined;
     const on = row?.occurrence?.on ?? null;
     const said = penaltyWords(locale, today, p, on);
-    return said ? [{ p, said, goLive: on !== null && on === project?.finishesOn }] : [];
+    return said ? [{ p, said, goLive: p.taskId !== null && p.taskId === goLive }] : [];
   });
   if (!costs.length) return null;
   return (

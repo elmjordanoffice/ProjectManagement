@@ -735,6 +735,8 @@ export const en = {
     approved: 'Approved by {name} on {date}',
     sent: 'Sent on {date}',
     milestone: 'Milestone',
+    /** What a payment is called that no delivery releases. */
+    shareOf: '{percent} of the fee: {releases}',
     event: 'What happened',
     eventOn: 'On {date}',
     acceptedInApp: 'Accepted on {date} in Almodeer by {name}',
@@ -990,6 +992,8 @@ export const en = {
     },
     happenedOn: 'It happened on',
     note: 'What happened',
+    /** Under it: who reads it. */
+    noteFor: 'For the managers. The client doesn’t read it.',
     noteNeeded: 'Say what happened.',
     prepare: 'Prepare',
     prepared: 'The payment request is composed.',

@@ -148,6 +148,8 @@ type PartyRow = { id: string; name: string; kind: PartyKind };
 type ProjectRow = {
   starts_on: string | null;
   finishes_on: string | null;
+  /** The milestone that is go-live (`app.benefit_start_milestone`). */
+  go_live_id?: string | null;
   working_weekdays: number[];
   holidays: string[];
   time_zone: string;
@@ -202,7 +204,7 @@ export function readPlan(tx: Tx, projectId: string, myUserId: string): Promise<P
 
 async function readPlanNow(tx: Tx, projectId: string, myUserId: string): Promise<PlanData | null> {
   const project = (
-    await tx.execute<ProjectRow>(sql`select starts_on::text, finishes_on::text, working_weekdays, holidays::text[] as holidays, time_zone, version, progress_kept_from::text,
+    await tx.execute<ProjectRow>(sql`select starts_on::text, finishes_on::text, app.benefit_start_milestone(id) as go_live_id, working_weekdays, holidays::text[] as holidays, time_zone, version, progress_kept_from::text,
                                             archived_on is not null as archived, app.manages_project(id) as manages, app.project_role(id)::text as role
                                      from project where id = ${projectId} and app.sees_plan(id)`)
   ).rows[0];
@@ -736,6 +738,7 @@ export function moveInput(data: PlanData, today: string): MoveInput {
       deadline: countedDeadline({ deadline: t.deadline, altDeadline: t.alt_deadline }),
       percentComplete: sprinted?.percentOf.get(t.id) ?? t.percent_complete,
       status: t.status,
+      doneOn: t.status === 'done' ? (data.doneDays.get(t.id) ?? null) : null,
     }),
   );
   const links = data.links.map((l) => ({ id: l.id, predecessorId: l.predecessor_id, successorId: l.successor_id, type: l.type, lag: { value: l.lag, unit: l.lag_unit } }));
@@ -981,10 +984,9 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
   const open = leaves.filter((t) => t.status !== 'done');
   const me = data.people.find((p) => p.user_id === data.myUserId);
   const contractFinish = data.project.finishes_on;
-  // The last-planned milestone due on the contract's finish date, when there are several.
-  const key = contractFinish
-    ? leaves.filter((t) => t.milestone && t.deadline === contractFinish).sort((a, b) => b.finish.localeCompare(a.finish))[0]
-    : undefined;
+  // Go-live, as the project says it, and as the forecast picks it where nothing says it (keyTaskOf).
+  const milestones = contractFinish ? leaves.filter((t) => t.milestone) : [];
+  const key = milestones.find((t) => t.id === data.project.go_live_id) ?? milestones.filter((t) => t.deadline === contractFinish).sort((a, b) => b.finish.localeCompare(a.finish))[0];
   // A contract date with two dates open counts by the earlier, as the reminder and the status rule do.
   const datesFor = (t: PlanTaskView) => contractDatesOf({ ...t, altDeadline: t.altDeadline?.date ?? null, altDeadlineSource: t.altDeadline?.source ?? null }, t.id === key?.id).map((d) => d.date);
   for (const t of leaves) t.contractDate = datesFor(t).length > 0;
@@ -1043,7 +1045,7 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
     issues: result.issues,
     baseline: data.baseline ? { savedOn: projectDayOf({ today, timeZone: data.project.time_zone, now: new Date() }, data.baseline.saved_at), savedBy: data.baseline.saved_by } : null,
     keyDate: key
-      ? { taskId: key.id, name: key.name, deadline: key.deadline!, source: key.deadlineSource, planned: key.finish, late: key.finish > key.deadline! && !key.delivered, expected: key.expected, doneOn: key.doneOn, ...(key.delivered ? { delivered: key.delivered } : {}), ...(unlinked ? { unlinked } : {}) }
+      ? { taskId: key.id, name: key.name, deadline: key.deadline ?? contractFinish!, source: key.deadlineSource, planned: key.finish, late: key.finish > (key.deadline ?? contractFinish!) && !key.delivered, expected: key.expected, doneOn: key.doneOn, ...(key.delivered ? { delivered: key.delivered } : {}), ...(unlinked ? { unlinked } : {}) }
       : null,
     planEnd: { finish: planned, phase: lastPhase?.name ?? null, expected: expectedEnd },
     counts: {

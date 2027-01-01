@@ -50,6 +50,13 @@ function project(build: Partial<ScheduleTaskEvidence> = {}, over: Partial<Schedu
 const FEB_1 = '2027-02-01';
 
 describe('the finish forecast', () => {
+  it('knows go-live by the milestone it is, and not by a date that is the same', () => {
+    const both = project(progress(40));
+    const same = { ...both, tasks: [...both.tasks, task('papers', 0, { name: 'Papers', deadline: '2027-03-31', deadlineSource: 'Clause 9', constraintType: 'SNET', constraintDate: '2027-03-20' })] };
+    expect(finishForecast(same, FEB_1).key?.taskId).toBe('papers');
+    expect(finishForecast({ ...same, goLiveId: 'live' }, FEB_1)).toMatchObject({ key: { taskId: 'live' }, contract: { date: '2027-03-31', source: 'Clause 3' }, earliest: '2027-02-11' });
+  });
+
   it('gives the earliest date from the moved Schedule and the likely date at the pace so far', () => {
     // 21 days planned by today; 12 of the 30 done, a pace of 12/21. The build still finishes on
     // 11 February in the plan, so nothing moves and 8 working days are left.
@@ -246,7 +253,8 @@ describe('the seeded patient portal on 10 March 2027 (section 6.4)', () => {
     expect(on(['sdd']).likely).toBe('2027-11-01');
     expect(on(['sdd', 'ux']).likely).toBe('2027-09-14');
     expect(on(['sdd', 'ux', 'review']).likely).toBe('2027-09-01');
-    expect(on(['sdd', 'ux', 'review', 'm2']).likely).toBe('2027-08-31');
+    // The acceptance stands on today, the day it was done, so the build is free from tomorrow, as it was while that was still to come.
+    expect(on(['sdd', 'ux', 'review', 'm2']).likely).toBe('2027-09-01');
     expect(on(['m2']).likely).toBe('2027-12-08');
     // The build is free from then on. Left alone for two weeks, it makes the date later: 29 November.
     expect(on(['sdd', 'ux', 'review', 'm2'], '2027-03-24')).toMatchObject({ earliest: '2027-09-14', likely: '2027-11-29' });

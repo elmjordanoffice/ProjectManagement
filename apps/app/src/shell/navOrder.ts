@@ -79,6 +79,9 @@ export const PAGE_HREF: Record<Section, string> = {
   sponsorHome: '/sponsor',
 };
 
+/** Where an agreed change of the contract's date is recorded, with the day that was asked for. */
+export const agreedChangeHref = (on: string) => `/settings/project?agreed=${on}`;
+
 /**
  * The pages of each space, in the one order every list of them has, from the menu to its home and search
  * (docs/spaces-and-registers.md section 3.3): in Plan the Schedule first, and each page that stands in another right after it.

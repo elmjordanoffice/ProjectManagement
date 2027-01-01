@@ -621,7 +621,7 @@ As `docs/architecture.md` section 3.9 sets it:
 
 - Only the project manager writes it: 1 to 500 characters, in `status_note`, append-only.
 - The newest shows beside the status for everyone who reads the status in full: the managers, team members, the sponsor and observers. It sits beside the status on tablet and desktop, and beneath it on a phone. The organisation's leaders without a project role see the status alone, without the note.
-- **The box says who will read it:** "The co-manager, the team, the sponsor and observers on this project can read this." «يقرأ هذه الملاحظة المدير المشارك والفريق والراعي والمراقبون في هذا المشروع.» A report that holds the status block carries the note too, once approved, for that report's readers.
+- **The box says who will read it:** "The co-manager, the team, the sponsor and observers on this project can read this." «يقرأ هذه الملاحظة المدير المشارك والفريق والراعي والمراقبون في هذا المشروع.» A report for the sponsor or the team that holds the status block carries the note too, once approved. A client's report never does, even where a manager adds the status to it: whoever wrote the note was told that the people on the project read it.
 - It shows its author, its date and the status it was written under: "Layla Haddad, 10 March 2027, written when the status was At risk." «ليلى حداد، 10 مارس 2027، كُتبت والحالة «معرّض للخطر».» When the status has changed since, the note says so, so an old explanation never sits silently beside a new status.
 - Earlier notes are one tap away, in order.
 - Deputy never drafts the note. It is the project manager's own word to the sponsor.

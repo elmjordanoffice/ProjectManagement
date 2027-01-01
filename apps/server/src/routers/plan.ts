@@ -7,7 +7,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { constraintForMove, wouldCreateCycle } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { expectUpdated, requireManager } from '../access';
+import { expectUpdated, requireManager, requireProjectManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { afterChange } from '../status/afterChange';
 import { addTask, addTaskLink, dropLinksToAncestors, linkGraph, requireOwedParty, slotAfter, taskFacts, type TaskFacts } from '../plan/addTask';
@@ -67,6 +67,8 @@ const taskPatch = z.object({
   deadline: date.nullable().optional(),
   /** Where the contract sets the deadline, such as "Clause 4.4"; empty or null for none said. */
   deadlineSource: z.string().trim().max(80).nullable().optional(),
+  /** What allows go-live another day by hand: it was copied wrongly. What both sides agreed goes through projects.agreeFinish. */
+  correction: z.boolean().optional(),
   /**
    * A second date the contract gives for the same deadline, open with the client; null settles it,
    * keeping the deadline (to keep the other date, send it as the deadline with this null).
@@ -76,6 +78,23 @@ const taskPatch = z.object({
   /** The party outside the team the task is owed to, or null for none. */
   owedToPartyId: z.uuid().nullable().optional(),
 });
+
+/**
+ * Go-live's date in the contract is the project's own, which both sides agreed to, so another day there needs what allows it: an
+ * agreed change, or that the day was copied wrongly, which the project manager says. To choose between the two that the contract
+ * gives, or to open that choice again, is no change to it.
+ */
+async function requireGoLiveAllowed(tx: Tx, projectId: string, { taskId, deadline, altDeadline, correction }: Pick<z.infer<typeof taskPatch>, 'taskId' | 'altDeadline' | 'correction'> & { deadline: string }): Promise<void> {
+  const changes = (
+    await tx.execute(
+      sql`select 1 from plan_task where id = ${taskId} and id = app.benefit_start_milestone(${projectId}) and deadline <> ${deadline}::date
+            and alt_deadline is distinct from ${deadline}::date and deadline is distinct from ${altDeadline?.date ?? null}::date`,
+    )
+  ).rows.length;
+  if (!changes) return;
+  await requireProjectManager(tx, projectId);
+  if (!correction) throw new TRPCError({ code: 'BAD_REQUEST', message: 'goLiveAsks' });
+}
 
 /** A task as it was before "Move unfinished work to after today", at the version the move left it. */
 const movedTask = z
@@ -285,6 +304,7 @@ export const planRouter = router({
         if (task.has_children) throw new TRPCError({ code: 'BAD_REQUEST', message: 'summaryRollsUp' });
         await requireOwedParty(tx, task.project_id, input.owedToPartyId);
       }
+      if (input.deadline) await requireGoLiveAllowed(tx, task.project_id, { ...input, deadline: input.deadline });
 
       const before = scheduling ? await readPlan(tx, task.project_id, ctx.userId) : null;
       const set = [sql`version = version + 1`, sql`updated_at = now()`];

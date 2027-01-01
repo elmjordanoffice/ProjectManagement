@@ -139,6 +139,52 @@ describe('work under way that its links put later (E180)', () => {
     expect(result.after.tasks.find((t) => t.id === 'a')).toMatchObject({ critical: false, totalSlack: 7 });
   });
 
+  describe('a milestone that is done while work before it is open (E192)', () => {
+    // The design, 3 days from 3 January, isn't said to be done; its acceptance is, and the build waits for it.
+    const plan = (accepted: Partial<MoveTaskInput> = {}) => [
+      task('design', 3),
+      task('accepted', 0, { percentComplete: 100, status: 'done', ...accepted }),
+      task('build', 4),
+    ];
+    const links = [link('design', 'accepted'), link('accepted', 'build')];
+    const on = (r: ReturnType<typeof move>, id: string) => r.after.tasks.find((t) => t.id === id)!;
+
+    it('stays where the plan has it, where nobody recorded the day, and what follows it doesn’t wait for the work before it', () => {
+      const r = move(plan(), links);
+      expect(on(r, 'design')).toMatchObject({ start: TODAY, finish: '2027-01-17' });
+      expect(on(r, 'accepted').finish).toBe('2027-01-05');
+      expect(on(r, 'build')).toMatchObject({ start: TODAY, finish: '2027-01-18' });
+      expect(r.plannedBeforeToday).toBe(2);
+      // It is no unfinished work, so it is none of what moves; it is held in its place in the plan.
+      expect(r.moved.map((m) => m.taskId)).toEqual(['design', 'build']);
+      expect(r.edits.find((e) => e.taskId === 'accepted')).toMatchObject({ how: 'stays', after: { constraint: { type: 'MSO', date: '2027-01-05' } } });
+    });
+
+    it('stands on the day it was done, and what follows it counts from there', () => {
+      const late = [links[0]!, link('accepted', 'build', 'FS', 5)];
+      const r = move(plan({ doneOn: '2027-01-12' }), late);
+      expect(on(r, 'accepted').finish).toBe('2027-01-12');
+      // Five working days after the 12th, and not after the 5th.
+      expect(on(r, 'build').start).toBe('2027-01-20');
+      // Said to be done on a day off, it stands on the last working day before that.
+      expect(on(move(plan({ doneOn: '2027-01-08' }), links), 'accepted').finish).toBe('2027-01-07');
+    });
+
+    it('is left alone where it stands on its day already, and where it is fixed', () => {
+      const done = plan({ doneOn: '2027-01-05' });
+      done[0] = task('design', 3, { percentComplete: 100, status: 'done' });
+      expect(move(done, links).edits.map((e) => e.taskId)).toEqual(['build']);
+      const fixed = move(plan({ constraint: { type: 'MSO', date: '2027-01-06' }, doneOn: '2027-01-12' }), links);
+      expect(on(fixed, 'accepted').finish).toBe('2027-01-06');
+    });
+
+    it('moved once, it has nothing left to move', () => {
+      const r = move(plan({ doneOn: '2027-01-12' }), links);
+      const again = move(r.tasks, links);
+      expect(again).toMatchObject({ edits: [], moved: [], plannedBeforeToday: 0 });
+    });
+  });
+
   it('leaves work under way that must finish on a day that has passed as it is, and lists it', () => {
     const tasks = [task('a', 3, { ...done(50), constraint: { type: 'MFO', date: '2027-01-07' } }), task('b', 3, { ...done(50), constraint: { type: 'FNLT', date: '2027-01-07' } })];
     const result = move(tasks);

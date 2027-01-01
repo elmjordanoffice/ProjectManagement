@@ -81,6 +81,17 @@ describe('drafting a plan', () => {
     expect(checkPlan('charter', content).map((c) => c.section)).toEqual(expect.arrayContaining(['success', 'constraints', 'authority']));
   });
 
+  it('leaves out a risk that rests on an issue the manager settled, and keeps what else cites it', () => {
+    const settled = renderBrief({ ...brief, findings: [{ ...brief.findings[0]!, status: 'resolved' }, { ...brief.findings[0]!, id: uuid(302), title: 'Annex A is missing' }] });
+    const risk = (text: string, refs: string[]) => ({ text, refs, why: '' });
+    const output = { ...charter, risks: [risk('The design may stall.', ['A1', 'G1']), risk('Annex A is missing.', ['G2'])], assumptions: [risk('The design is accepted as agreed.', ['G1'])] };
+    const { content, stats } = applyDraft('charter', composePlan('charter', brief, words, newId), output, settled, newId);
+    const texts = (key: string) => (content.sections[key] as ListSection).items.map((i) => i.text);
+    expect(texts('risks')).toEqual(['Annex A is missing.']);
+    expect(texts('assumptions')).toEqual(['The design is accepted as agreed.']);
+    expect(stats.entries).toBe(6);
+  });
+
   it('fills the stakeholder register by person, and ignores people who are not in the brief', () => {
     const composed = composePlan('stakeholders', brief, words, newId);
     const { content, stats } = applyDraft(

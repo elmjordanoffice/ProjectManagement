@@ -150,7 +150,8 @@ export const inContract = (reader: Reader, projectId: string, rows: readonly Par
  */
 export async function goLiveInContract(reader: Reader, projectId: string, due: string): Promise<boolean> {
   const goLive = sql`t.id = (select k.id from plan_task k join project p on p.id = k.project_id
-    where p.id = ${projectId} and k.kind = 'task' and k.duration = 0 and k.deadline = p.finishes_on order by k.position desc, k.id desc limit 1)`;
+    where p.id = ${projectId} and k.kind = 'task' and k.duration = 0 and (k.id = p.go_live_task_id or k.deadline = p.finishes_on)
+    order by (k.id is not distinct from p.go_live_task_id) desc, k.position desc, k.id desc limit 1)`;
   const [taskId] = await readInContract(reader, projectId, goLive);
   if (!taskId) return false;
   const [read] = await withDaysOff(reader, projectId, { rows: [{ taskId, due, agreed: false, otherDue: null }], calendar: await reader.run((tx) => workingDays(tx, projectId)) });

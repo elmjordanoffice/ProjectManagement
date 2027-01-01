@@ -958,8 +958,10 @@ test('the project manager prepares a payment request for an event, with the day 
   eventRequestId = page.url().split('/').pop()!;
   await expect(page.getByText('Payment request 2').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('SAR 480,000').first()).toBeVisible();
-  await expect(page.getByText('The agreement was signed.').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('On 1 December 2026').filter({ visible: true }).first()).toBeVisible();
+  // What they wrote of it stands beside the request, for the managers, and not in it.
+  await expect(page.getByRole('note').filter({ hasText: 'Only the managers read this' })).toContainText('The agreement was signed.');
+  await expect(page.getByText('The agreement was signed.').filter({ visible: true })).toHaveCount(1);
   await expect(page.getByText('10 January 2027')).toHaveCount(0);
 });
 

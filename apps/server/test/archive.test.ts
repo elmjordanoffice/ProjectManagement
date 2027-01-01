@@ -34,7 +34,7 @@ describe('Documents is the archive', () => {
       'Acceptance certificate': 'signed',
       'Hosting approval letter': 'received',
       'CR-1 signed': 'signed',
-      'The agreement was signed.': 'sent',
+      '30% of the fee: Signing': 'sent',
       'Change request 1': 'signed',
       'Change request 2': 'signed',
     });

@@ -17,8 +17,10 @@ import { datesOf, useFinish } from '../plan/finish';
 import { durationToFinish, parseDuration } from '../plan/format';
 import { dayNumber, isoOf } from '../plan/scale';
 import { useWrittenOver } from '../registers/Stands';
+import { useProject } from '../screens/hooks';
 import type { Correcting } from '../registers/useCorrection';
 import { NewDaysHere } from '../schedule/NewDaysBar';
+import { agreedChangeHref, PAGE_HREF } from '../shell/navOrder';
 import { MinusIcon, PlusIcon } from '../ui/icons';
 import { Comes, Fact, Fold, Said } from './parts';
 import { useTaskPage } from './useTask';
@@ -248,11 +250,19 @@ function PlacedEdit({ onDone, at }: { onDone: () => void; at: string }) {
   );
 }
 
+/** Whether it is the project's go-live, whose date in the contract is the whole project's. */
+const useGoLive = () => {
+  const { task, snapshot } = useTaskPage();
+  return snapshot.keyDate?.taskId === task.id;
+};
+
 /** The day the contract gives it, where the contract says so, and a second one while it gives two. What is begun here is kept, and what a colleague changed since stands under it. */
 function ContractEdit({ onDone, at }: { onDone: () => void; at: string }) {
   const { locale } = useLook();
   const { w, task } = useTaskPage();
   const d = w.dates;
+  const goLive = useGoLive();
+  const mayMove = useProject().data?.can.editDetails ?? false;
   const alt = task.altDeadline;
   const now = { on: task.deadline, source: task.deadlineSource ?? '', other: '', otherSource: '' };
   const own = useWrittenOver('contractDate', task.id, task.version, now, {
@@ -294,23 +304,36 @@ function ContractEdit({ onDone, at }: { onDone: () => void; at: string }) {
   }
   const second = parseDay(other);
   const changed = on !== task.deadline || source.trim() !== (task.deadlineSource ?? '');
+  const asks = goLive && on !== null && on !== task.deadline;
   return (
     <>
       <Words as="note" tone="mute">
-        {d.contractNote}
+        {goLive ? (mayMove ? d.goLive.note : `${d.goLive.note} ${d.goLive.who}`) : d.contractNote}
       </Words>
       <Brought of={own} changed={own.clashes.length > 0} />
-      <Day label={d.contract} value={on} onChange={(day) => own.set({ on: day })} />
+      {goLive && !mayMove ? null : <Day label={d.contract} value={on} onChange={(day) => own.set({ on: day })} />}
       {own.under('on')}
       <Field label={d.source} placeholder={d.sourceLike} help={own.help('source')} value={source} onChange={(words) => own.set({ source: words.slice(0, 80) })} />
       {own.under('source', true)}
+      {asks ? (
+        <Words as="note" weight="600">
+          {w.fill(d.goLive.ask, { date: w.long(on) })}
+        </Words>
+      ) : null}
       <Acts>
-        {changed && on ? (
+        {asks ? (
+          <>
+            <Second href={agreedChangeHref(on)}>{d.goLive.agreed}</Second>
+            <Second waiting={busy} onPress={() => void save({ deadline: on, deadlineSource: source.trim() || null, correction: true }, kept(on), { on, source })}>
+              {d.goLive.copied}
+            </Second>
+          </>
+        ) : changed && on ? (
           <Second waiting={busy} onPress={() => void save({ ...(on === task.deadline ? null : { deadline: on }), deadlineSource: source.trim() || null }, kept(on), { on, source })}>
             {on === task.deadline ? d.save : w.fill(d.saveDay, { date: w.long(on) })}
           </Second>
         ) : null}
-        {task.deadline ? (
+        {task.deadline && !goLive ? (
           <Act small onPress={() => void save({ deadline: null }, d.saved, { on, source })}>
             {d.remove}
           </Act>
@@ -373,6 +396,26 @@ export function DatesFold({ first = false }: { first?: boolean }) {
     <Fold id="dates" title={d.title} note={note} first={first}>
       <Facts key={task.id} task={task} started={snapshot.progressKeptFrom} dates={dates} />
     </Fold>
+  );
+}
+
+/** What the contract itself says of go-live, once both sides agreed to another day. */
+function FirstSaid() {
+  const { locale } = useLook();
+  const { w } = useTaskPage();
+  const goLive = useGoLive();
+  const agreed = useProject().data?.agreedFinish;
+  if (!goLive || !agreed) return null;
+  const said = w.fill(w.dates.goLive.first, { date: w.long(agreed.contract.on) });
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', columnGap: 12, marginTop: -8, marginBottom: 4 }}>
+      <Words as="note" tone="mute" align="end">
+        {agreed.contract.source ? `${said}${w.comma}${clauseLabel(locale, agreed.contract.source)}` : said}
+      </Words>
+      <Act small href={`${PAGE_HREF.decisions}/${agreed.decisionId}`}>
+        {w.dates.goLive.decision}
+      </Act>
+    </View>
   );
 }
 
@@ -455,6 +498,7 @@ function Facts({ task, started, dates }: { task: PlanTask; started: string | nul
               />
             </Fact>
             <Said at={at} />
+            {row.id === 'contract' ? <FirstSaid /> : null}
             {row.id === (task.milestone || !dated ? 'start' : 'finish') ? (
               <>
                 {expected.map((x) => (
