@@ -326,6 +326,8 @@ function Pick({ icon, words, onPress, off, opens }: { icon: IconComponent; words
 }
 
 const STATUSES: PlanTask['status'][] = ['not_started', 'in_progress', 'done'];
+/** From this window on, what can be done to the chosen rows has its words beside the tools that move them. */
+const NAMED = 1280;
 
 /**
  * What can be done to several tasks at once, over the foot of what they were chosen in. Each is one change that one undo
@@ -333,7 +335,7 @@ const STATUSES: PlanTask['status'][] = ['not_started', 'in_progress', 'done'];
  */
 export function PickBar({ snapshot, chosen, w, outline, onAssign, onShift, onDelete, onClear }: { snapshot: PlanSnapshot; chosen: ReadonlySet<string>; w: ScheduleWords; outline: boolean; onAssign: () => void; onShift: () => void; onDelete: () => void; onClear: () => void }) {
   const actions = usePlanActions();
-  const { layout, rtl, scale } = useLook();
+  const { layout, rtl, scale, window } = useLook();
   const [busy, setBusy] = useState(false);
   const going = useRef(false);
   const tasks = tasksIn(snapshot.tasks, chosen);
@@ -341,7 +343,7 @@ export function PickBar({ snapshot, chosen, w, outline, onAssign, onShift, onDel
   const chain = sequenceLinks(snapshot.tasks, chosen, snapshot.links).length > 0;
   const none = tasks.length === 0;
   const keys = outlineKeys(rtl);
-  const small = layout !== 'desktop' || scale >= 1.25;
+  const small = layout !== 'desktop' || scale >= 1.25 || (outline && window.width < NAMED * scale);
   // One press is one change: a second while the first is on its way would move the rows twice.
   const once = (run: () => Promise<unknown>) => () => {
     if (going.current) return;

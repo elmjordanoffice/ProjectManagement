@@ -160,6 +160,7 @@ function Desk({ data }: { data: Planned }) {
   const phone = layout === 'phone';
   // With large text there is no room for the box beside the list, so it lies over it as on a phone.
   const lies = phone || (layout === 'tablet' && scale >= 1.5);
+  const narrow = size.width < 1400 * scale;
   const mayEstimate = lists.data?.can.estimate ?? false;
 
   const items = useMemo(() => [...chosen, ...backlog].sort((a, b) => (a.rank < b.rank ? -1 : 1)), [chosen, backlog]);
@@ -260,6 +261,7 @@ function Desk({ data }: { data: Planned }) {
                       chosen={on}
                       pulled={can.plan}
                       note={item.epic && !lies ? w.own(item.epic.name) : null}
+                      narrow={narrow}
                       onOpen={() => openItem(item.id)}
                       onEstimate={mayEstimate ? (points) => estimate(item, points) : undefined}
                       end={can.plan ? <Chooses on={on} label={w.named(on ? p.out : w.of(p.add, sprint), item.name)} onPress={() => put(item, !on)} /> : null}

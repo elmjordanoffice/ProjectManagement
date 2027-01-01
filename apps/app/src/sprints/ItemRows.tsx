@@ -134,6 +134,8 @@ export interface ItemLineProps {
   onEstimate?: ((points: number | null) => void) | undefined;
   /** Its other words, at its end where there is room and under its name where there isn't. */
   note?: string | null;
+  /** It stands in a column beside something else, too narrow for them at its end. */
+  narrow?: boolean;
   /** What stands under its name wherever it is: who sees it, what was answered. */
   small?: readonly string[];
   /** What stands at its end: the plus that chooses it, or its menu. */
@@ -143,10 +145,10 @@ export interface ItemLineProps {
 }
 
 /** One item: its points, its name, which opens it, and what can be done with it here. */
-export function ItemLine({ item, w, sized = true, chosen = false, onOpen, onEstimate, note, small = [], end, pulled = false }: ItemLineProps) {
+export function ItemLine({ item, w, sized = true, chosen = false, onOpen, onEstimate, note, narrow = false, small = [], end, pulled = false }: ItemLineProps) {
   const { c, layout, scale } = useLook();
   const place = usePlace<TargetNode>(`item:${item.id}`);
-  const wide = layout === 'desktop' && scale < 1.4;
+  const wide = layout === 'desktop' && scale < 1.4 && !narrow;
   const look = chosen ? 'solid' : 'line';
   const from = <Kept item={item} w={w} />;
   const quiet = item.kind !== 'story' || item.carriedFrom !== null || !!item.addedOn;

@@ -71,16 +71,19 @@ export function ReviewScreen() {
   );
 }
 
+/** From this window on, what was said stands beside what was done. */
+const BESIDE = 1280;
+
 function Opened({ name, back, ...page }: ReviewPage & { name: string; back: ReactNode }) {
   const { view, w } = page;
-  const { m, layout, scale } = useLook();
+  const { m, layout, scale, window } = useLook();
   const { figures, unit, review, sprint, can } = view;
   const { review: r } = m.rituals;
   const record = useRecord(page);
   const [open, setOpen] = useState(false);
   const turn = useTurn(open, setOpen);
   const phone = layout === 'phone';
-  const beside = layout === 'desktop' && scale < 1.6;
+  const beside = window.width >= BESIDE && scale < 1.6;
   const starts = can.record && !review && sprint.offered;
   const go = starts ? (
     <Go wide={phone} waiting={record.save.busy} onPress={() => record.keep()}>
