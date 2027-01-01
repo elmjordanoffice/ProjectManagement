@@ -70,7 +70,8 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
   const { on, kind, evidence, note } = form.written;
   const rule = form.written.rule ?? data?.presetRuleId ?? (data?.rules.length === 0 ? NONE : null);
   const pay = form.written.pay ?? (data?.paymentTerms.length === 0 ? NONE : null);
-  const names = data?.paymentTerms.find((x) => x.fact.id === pay)?.namesAnother;
+  /** The milestone that the contract ties the chosen payment to, where that is another: said over the button, in sight whatever is scrolled. */
+  const names = at === 'deliver' ? data?.paymentTerms.find((x) => x.fact.id === pay)?.namesAnother : null;
   const goes: 'remove' | TakenBack = d?.actions.takeBack ?? 'remove';
   /**
    * `back`: what goes, the whole of a first delivery or what was recorded last; it stays what was asked, whatever comes of the
@@ -180,11 +181,6 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
               {f.noTerms}
             </Words>
           )}
-          {names ? (
-            <Words as="note" weight="600" style={{ marginTop: 10 }}>
-              {w.fill(f.payNames, { name: w.record(names) })}
-            </Words>
-          ) : null}
         </Part>
       </>
     ) : at === 'again' ? (
@@ -223,6 +219,11 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
     foot: (
       <View style={{ gap: 10 }}>
         {save.error ? <NotSaved {...why(save.error)} /> : null}
+        {names ? (
+          <Words as="note" weight="600">
+            {w.fill(f.payNames, { name: w.record(names) })}
+          </Words>
+        ) : null}
         <Go wide onPress={() => void save.mutateAsync().then(form.letGo, () => undefined)} waiting={save.isPending} notYet={lacking?.why} missing={complete}>
           {save.error ? w.question.again : button}
         </Go>
