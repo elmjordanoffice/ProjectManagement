@@ -130,6 +130,7 @@ export function MoveBar({ landing, waits, move, w, whatIf, answer, place, ...on 
   return (
     <FootBar
       {...(place ? { place } : {})}
+      wordy={!answer}
       acts={
         answer ? (
           <NewDaysEnd answer={answer} w={w} named={layout === 'desktop'} {...on} />

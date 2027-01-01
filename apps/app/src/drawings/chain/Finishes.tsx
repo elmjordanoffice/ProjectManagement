@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { dayNumber, finishesForm, layFinishes, isoOfDay } from '@almodeer/charts';
 import { landsWords, partsWords, type SlipBit } from '@almodeer/i18n';
 import { useLook } from '../../kit/look';
+import { useFaces } from '../../schedule/type';
 import { Act } from '../../kit/parts/Buttons';
 import { Target } from '../../kit/Target';
 import { Words } from '../../kit/Words';
@@ -16,13 +17,13 @@ import { placed, useAxisWords, useWorkRoom } from './shared';
 const numbered = (on: string | null | undefined): number | null => (on ? dayNumber(on) : null);
 
 /** What stands under a project's day, in one run of words: how it stands to the contract, then what the day rests on. */
-function Under({ of, after = false }: { of: readonly SlipBit[]; after?: boolean }) {
-  // Each stands on one line of its own, but where the reader's text is too large for a line to hold it.
-  const large = useLook().scale > 1.3;
+function Under({ of, room, after = false }: { of: readonly SlipBit[]; /** How wide a line of them may be. */ room: number; after?: boolean }) {
+  // Each stands on one line of its own, but where no line here can hold it.
+  const faces = useFaces();
   return of.map(({ words, strong, late }, i) => (
     <Words key={i} as="note" weight={strong ? '600' : undefined} tone={late ? 'lateInk' : i === 0 && of.length > 1 ? 'ink' : strong ? 'ink' : 'mute'}>
       {i === 0 ? (after ? ' · ' : '') : ' '}
-      {large ? words.replaceAll('\u00A0', ' ') : words}
+      {faces.wide(words, 'note', strong ? '600' : '400') > room ? words.replaceAll('\u00A0', ' ') : words}
     </Words>
   ));
 }
@@ -81,13 +82,14 @@ export function Finishes({ today, label, projects, alone = false, onList }: Fini
             );
           if (kind === 'end') {
             const { day, under: stands } = say.projectEnds(p);
+            const wide = laid.places.find((place) => place.key === key)?.w ?? room.width;
             // How late it is and what that rests on were said over the drawing where they are told there. What stands under a name goes here where there is none.
             const under = alone === 'told' ? (stands.some((bit) => bit.strong) ? [] : stands) : alone && p.note ? [...stands, { words: p.note }] : stands;
             if (phone)
               return (
                 <Words as="note" weight="600" tone={day.late ? 'lateInk' : 'ink'}>
                   {day.words}
-                  <Under of={under} after={!!day.words} />
+                  <Under of={under} room={wide} after={!!day.words} />
                 </Words>
               );
             return (
@@ -97,7 +99,7 @@ export function Finishes({ today, label, projects, alone = false, onList }: Fini
                 </Words>
                 {under.length ? (
                   <Words as="note" tone="mute">
-                    <Under of={under} />
+                    <Under of={under} room={wide} />
                   </Words>
                 ) : null}
               </View>
