@@ -2152,6 +2152,43 @@ test.describe('what was just taken back is done again before the page has read e
     expect((await kept()).scope).toBe('organisation');
     await trpc(page.request, 'registers.setAside', { table: 'register_entry', id, version: (await kept()).version, reason: 'Written down by a test.' }, 'mutation');
   });
+
+  test('of an item of the Library, which is then said to be right as it stands, or is retired', async ({ page }) => {
+    await signInAs(page, USERS.hana.email, null);
+    const TITLE = 'Booking the training rooms';
+    const item = { kind: 'guide', title: TITLE, body: 'Ask the clinic manager two weeks ahead.', fields: {}, tags: [], reviewOn: '2027-03-01', links: [] };
+    const { id } = await trpc<{ id: string }>(page.request, 'knowledge.save', { id: null, version: null, item }, 'mutation');
+    const kept = async () => (await trpc<{ item: { title: string; status: string; reviewOn: string } }>(page.request, 'knowledge.item', { id }, 'query')).item;
+    await page.goto(`/knowledge/library/${id}`);
+    const panel = page.getByRole('dialog');
+    /** Gives it another name and takes that back, with what the page then reads held until `arrive`. */
+    const changedAndBack = async (name: string) => {
+      await panel.getByRole('button', { name: 'Change it', exact: true }).click();
+      await panel.getByLabel('Title').fill(name);
+      await panel.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.getByRole('dialog', { name, exact: true })).toBeVisible();
+      await expect(undo(page)).toBeVisible();
+      const arrive = await holdReads(page);
+      await undo(page).click();
+      await expect.poll(async () => (await kept()).title).toBe(TITLE);
+      return arrive;
+    };
+
+    let arrive = await changedAndBack('Booking rooms for training');
+    await panel.getByRole('button', { name: 'Still right', exact: true }).click();
+    arrive();
+    await expect(panel.getByText('The next check is on 10 March 2028')).toBeVisible();
+    await expect(panel.getByRole('alert')).toHaveCount(0);
+    expect(await kept()).toMatchObject({ title: TITLE, reviewOn: '2028-03-10' });
+
+    arrive = await changedAndBack('Rooms for training');
+    await panel.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Retire it', exact: true }).click();
+    await panel.getByRole('button', { name: 'Retire it', exact: true }).click();
+    arrive();
+    await expect(panel).toHaveCount(0);
+    expect((await kept()).status).toBe('retired');
+  });
 });
 
 test.describe('what is filled in wrongly', () => {
