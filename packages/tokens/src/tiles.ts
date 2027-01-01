@@ -274,30 +274,12 @@ export const placeEdge: Record<Appearance, string | undefined> = { light: undefi
 /** The round at the end of the orange action, the one mark on it beside its words. */
 export const actionArrow = { ground: 'rgba(27,13,5,0.92)', mark: '#FFFFFF' } as const;
 
-/** The widest a page of tiles gets on most desktops. Past it the tiles would stand so far apart that their order is lost. */
-export const TILES_MOST = 1120;
+/** The widest a page of tiles gets: the whole of a window of 1920. Past it the tiles would stand so far apart that their order is lost. */
+export const TILES_MOST = 1600;
 
-/** From this window on, a page of tiles gets what the window has more, up to its `GROWS`. */
-const GROWS_FROM = 1680;
-/** Wider than that, what a row says at its two ends no longer reads as one. */
-const GROWS = 160;
-const grown = (window: number): number => Math.min(GROWS, Math.max(0, window - GROWS_FROM));
-
-/** The widest a page of tiles gets in a window: 1280 in a wide one. */
-export const tilesMost = (window: number): number => TILES_MOST + grown(window);
-
-/** What a window with room for it leaves before and after what fills it, besides the room of its bars. */
-export const TILES_ASIDE = 8;
-
-/**
- * How far into its room a page of tiles starts in a wide window: where a page starts that fills it, so that going from one to the
- * other moves nothing. Null in any other, where it stands in the middle.
- */
-export function tilesFrom(window: number, room: number): number | null {
-  if (window <= GROWS_FROM) return null;
-  const middle = (room - (window - GROWS_FROM) - TILES_MOST) / 2;
-  return middle + ((TILES_ASIDE - middle) * grown(window)) / GROWS;
-}
+/** What a window with room for it leaves before and after what fills it, besides the room of its bars; and from how much room it has any. */
+const ASIDE = { most: 8, from: 1120 } as const;
+export const tilesAside = (room: number): number => Math.min(ASIDE.most, Math.max(0, (room - ASIDE.from) / 2));
 
 /** How a page's tiles stand, by the width their content really gets: twelve columns, six, or the two of a phone. */
 export type TileColumns = 12 | 6 | 2;

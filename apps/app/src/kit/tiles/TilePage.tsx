@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { estimateTextWidth } from '@almodeer/charts/geometry';
-import { corner, FIGURE_GROWS, growthOf, styleOf, tilePlace, tilesFrom, tilesMost, WIDE } from '@almodeer/tokens';
+import { corner, FIGURE_GROWS, growthOf, styleOf, TILES_MOST, WIDE } from '@almodeer/tokens';
 import { formatDate, formatNumber, tileWords } from '@almodeer/i18n';
 import { DeputyStone } from '../../ui/DeputyStone';
 import { domProps } from '../../ui/web';
@@ -22,6 +22,7 @@ import type { PageHeadProps, TilePageProps } from './contract';
 import { Digits } from './Figure';
 import { useTiled } from './look';
 import { TileGrid } from './Tile';
+import { useEdges } from './useEdges';
 import { useRealWidth } from './useRealWidth';
 
 /** A page of tiles. It fills the window under the bars, holds its light in the corners while it scrolls, and is never wider than its tiles can be read across. */
@@ -49,18 +50,15 @@ function Whole({ head, children, scrollRef }: TilePageProps) {
 
 /** From where a page of tiles starts, and as wide as its tiles are read across. `above`: what stands over it, from edge to edge. */
 export function AsTiles({ above, children }: { above?: ReactNode; children: ReactNode }) {
-  const { frame, scale, window } = useLook();
-  const { start, end } = tilePlace[frame];
-  const most = tilesMost(window.width);
-  const room = window.width - start - end;
-  const from = tilesFrom(window.width, room);
-  const { width, ...measured } = useRealWidth(Math.min(most, room));
+  const { scale, window } = useLook();
+  const { start, end } = useEdges();
+  const { width, ...measured } = useRealWidth(Math.min(TILES_MOST, window.width - start - end));
   const page = useMemo<Page>(() => ({ width, wide: width / scale >= WIDE, pad: 24 }), [width, scale]);
   return (
     <PageArea page={page}>
       <View style={{ paddingStart: start, paddingEnd: end }}>
         {above}
-        <View {...measured} {...slides} style={{ width: '100%', maxWidth: most, ...(from === null ? { alignSelf: 'center' } : { marginStart: from }) }}>
+        <View {...measured} {...slides} style={{ width: '100%', maxWidth: TILES_MOST }}>
           {children}
         </View>
       </View>

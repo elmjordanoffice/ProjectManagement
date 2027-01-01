@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Appearance } from './color';
 import { contrastRatio, over, parseColor } from './contrast';
 import { rolesFor, type Role } from './roles';
-import { actionArrow, figureOf, leadLight, leadLights, LIGHT_FROM, pageLight, pageLights, placeColours, rolesOnTile, spaceOf, tileColours, tileColumns, tilePlace, tileSpace, tilesFrom, tilesMost, tileStyleOf, tileWidth, toneGround, type FigureSize, type TileSize, type TileTone } from './tiles';
+import { actionArrow, figureOf, leadLight, leadLights, LIGHT_FROM, pageLight, pageLights, placeColours, rolesOnTile, spaceOf, tileColours, tileColumns, tilePlace, tileSpace, tilesAside, TILES_MOST, tileStyleOf, tileWidth, toneGround, type FigureSize, type TileSize, type TileTone } from './tiles';
 
 const WORDS = 4.5;
 const MARK = 3;
@@ -181,15 +181,16 @@ describe('how tiles stand', () => {
     expect([tileColumns(1120, 1.3), tileColumns(1120, 2), tileColumns(684, 2)]).toEqual([6, 6, 2]);
   });
 
-  it('are 1120 together in a window up to 1680, and take what a wider one has more, up to 1280', () => {
-    expect([390, 1440, 1680, 1681, 1760, 1840, 1920, 2560].map(tilesMost)).toEqual([1120, 1120, 1120, 1121, 1200, 1280, 1280, 1280]);
+  it('start where a page starts that fills its window, a step further in once there is room for one, without a jump on the way there', () => {
+    const { start, end } = tilePlace.desktop;
+    const from = (window: number) => tilesAside(window - start - end);
+    expect([1240, 1424, 1430, 1440, 1680, 1920, 2560].map(from)).toEqual([0, 0, 3, 8, 8, 8, 8]);
   });
 
-  it('start in the middle of their room, and in a wide window where a page starts that fills it, without a jump on the way there', () => {
-    // The middle at 1680 is 128 in.
+  it('fill a window up to 1920', () => {
     const { start, end } = tilePlace.desktop;
-    const from = (window: number) => tilesFrom(window, window - start - end);
-    expect([1240, 1440, 1600, 1680, 1681, 1760, 1840, 1920, 2560].map(from)).toEqual([null, null, null, null, 127.25, 68, 8, 8, 8]);
+    const wide = (window: number) => Math.min(TILES_MOST, window - start - end - 2 * tilesAside(window - start - end));
+    expect([1280, 1440, 1680, 1920, 2560].map(wide)).toEqual([976, 1120, 1360, 1600, 1600]);
   });
 
   it.each([1120, 1064, 903])('fills a row of %s without passing it', (width) => {

@@ -1160,7 +1160,7 @@ test.describe('on a wide screen', () => {
       return null;
     });
 
-  test('the sidebar runs to the foot of the window with the gap it has at the top, and a page of tiles is wider than on a laptop and starts where the Schedule does', async ({ page }) => {
+  test('the sidebar runs to the foot of the window with the gap it has at the top, and a page of tiles fills the window and starts where the Schedule does', async ({ page }) => {
     await signInAs(page, USERS.layla.email, '/plan/schedule');
     const row = page.getByRole('main').locator('[data-row]').first();
     await expect(row).toBeVisible();
@@ -1168,7 +1168,7 @@ test.describe('on a wide screen', () => {
     await page.goto('/plan');
     const plan = page.getByRole('heading', { level: 1 }).first();
     await expect(plan).toBeVisible();
-    await expect.poll(async () => (await column(plan))?.width).toBe(1280);
+    await expect.poll(async () => (await column(plan))?.width).toBe(1600);
     expect(Math.abs((await column(plan))!.left - working.left)).toBeLessThan(1);
     const bar = mainNav(page);
     const foot = async () => {

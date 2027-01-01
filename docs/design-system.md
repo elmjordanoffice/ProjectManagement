@@ -189,7 +189,7 @@ Rules:
 | A page's words | 312 and 64 | 136 and 64 | 124 and 40 | 20 and 20 |
 | Tiles and tools, whose own edges stand further out | 276 and 28 | 124 and 28 | 116 and 20 | 12 and 12 |
 
-A page of tiles is as wide as its window allows, to 1120, and to 1280 in a window wider than 1680 (UX-61; section 15.4). A tool such as the Schedule fills its window; other content is never wider than 1560. A paper keeps the width of its sheet and stands in the middle where a wide window leaves room beside it. A page that stands alone, with no bars round it, is at most 1120 wide.
+A page of tiles is as wide as its window allows, to 1600, which is the whole of a window of 1920 (UX-61; section 15.4). A tool such as the Schedule fills its window; other content is never wider than 1560. A paper keeps the width of its sheet and stands in the middle where a wide window leaves room beside it. A page that stands alone, with no bars round it, is at most 1120 wide.
 
 **Touch.** Control sizes follow the pointer, not the width (UX-35, UX-53): on a phone, and on any screen whose main pointer is coarse (a tablet, or a touch laptop), whatever is pressed is at least 44 by 44. With a mouse on the same width it keeps its pointer size.
 
@@ -865,7 +865,7 @@ The second line of a tile is #5D5D66 on every tone, 5.0:1 or more.
 
 ### 15.4 The grid
 
-A page is as wide as its window allows, to 1120. A window wider than 1680 gives it more, point for point, to 1280: at 1360 what a row says at its two ends no longer read as one. It stands in the middle of its room there, and from 1840 on it starts where the pages start that fill their window, so that going from Plan to the Schedule moves nothing. A paper, a text and a tool that fills its window keep their own widths. A paper starts at the edge its page's name starts at, and stands in the middle of its row, with its outline and its notes, once 200 or more would be left empty beside them. Its tiles stand by the width they really get, not by the window's: twelve columns from 900, six from 560, a phone's two below. The reader's text size counts as width taken away, so at 200% a desktop's page stands as a tablet's does.
+A page is as wide as its window allows, to 1600, which fills a window of 1920. It starts where the pages start that fill their window, so that going from Plan to the Schedule moves nothing. Tiles and drawings take that room and lines of words don't: a sentence is at most about 75 letters long, and a row's hairline leads the eye from its name to its end. A paper, a text and a tool that fills its window keep their own widths. A paper starts at the edge its page's name starts at, and stands in the middle of its row, with its outline and its notes, once 200 or more would be left empty beside them. Its tiles stand by the width they really get, not by the window's: twelve columns from 900, six from 560, a phone's two below. The reader's text size counts as width taken away, so at 200% a desktop's page stands as a tablet's does.
 
 | Size | Of twelve | Of six | On a phone |
 |---|---|---|---|
