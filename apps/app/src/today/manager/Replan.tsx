@@ -3,7 +3,7 @@ import { interpolate } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import type { Matter } from '@almodeer/domain';
 import { useMovingWorkList } from '../../drawings';
-import { Done, Go, LeadFoot, LeadLine, ListPanel, Loading, MoveBars, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, Words } from '../../kit';
+import { Done, Go, LeadFoot, LeadLine, ListPanel, Loading, MoveBars, NotLoaded, NotSaved, Row, Second, Third, Tile, TileActs, useLook, Words } from '../../kit';
 import { moveGroups } from '../../plan/moveGroups';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { sprintLabel } from '../../sprints/words';
@@ -48,11 +48,21 @@ function Takes({ matter, moves }: { matter: ReplanMatter; moves: NonNullable<Day
   );
 }
 
-/** Each piece where it stood and where it would go. */
-function Bars({ of: { drawn } }: { of: Moves }) {
+/** Each piece where it stood and where it would go. One alone also has its name, whose it is and its days, since a single bar says next to nothing. */
+function Bars({ of: { drawn, list } }: { of: Moves }) {
   const { say } = useDayPage();
+  const { groups } = useMovingWorkList(list);
   const rows = drawn.rows.slice(0, DRAWN);
-  return <MoveBars today={drawn.today} rows={rows.map((r) => ({ id: r.id, was: r.planned, now: r.moves }))} said={say.movingSaid(rows.length)} />;
+  const bars = <MoveBars today={drawn.today} rows={rows.map((r) => ({ id: r.id, was: r.planned, now: r.moves }))} said={say.movingSaid(rows.length)} />;
+  const only = rows.length === 1 ? groups[0]!.items[0]! : null;
+  return only ? (
+    <>
+      <Row name={only.name} note={only.note} end={only.end} open={only.open} />
+      <View style={{ height: 30, marginTop: 4 }}>{bars}</View>
+    </>
+  ) : (
+    bars
+  );
 }
 
 /** Unfinished work planned before today: where it stood, where it would go, and what that does to go-live. */
