@@ -317,6 +317,11 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect(forTask.presetRuleId).toBe(rules['7.1']);
     expect(forTask.paymentTerms).toHaveLength(6);
     expect(forTask.paymentTerms.find((t) => t.fact.label === 'Acceptance of the solution design document')!.quotes.map((q) => q.quote)).toEqual([SHARE_QUOTE]);
+    // Each payment says which milestone the contract's own words tie it to, where that isn't this one.
+    expect(Object.fromEntries(forTask.paymentTerms.map((t) => [t.fact.label, t.namesAnother]).filter(([, named]) => named))).toEqual({
+      'Acceptance of the release for user acceptance testing': 'Release for user acceptance testing',
+      'Go-live': 'Go-live',
+    });
     expect(forTask.delivery).toBeNull();
     // A task owed to no party has no acceptance.
     await expect(l.api('hana').acceptance.deliver.mutate({ taskId: planId('sdd'), deliveredOn: '2027-03-10', reviewRuleId: rules['7.1'], payFactId: null })).rejects.toSatisfy(

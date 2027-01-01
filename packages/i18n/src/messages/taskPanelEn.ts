@@ -326,6 +326,7 @@ export const taskPanelEn = {
       noRules: 'No rule in Contract dates runs from a delivery yet.',
       pay: 'The payment it releases',
       noPay: 'None',
+      payNames: 'The contract ties this payment to another milestone, {name}. Check that this delivery releases it.',
       noTerms: 'The contract has no confirmed payment term.',
       saveDay: 'Save {date}',
       save: 'Save the delivery',

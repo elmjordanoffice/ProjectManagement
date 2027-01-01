@@ -9,6 +9,7 @@ import {
   deemedDateProblem,
   isIsoDate,
   RECORDED_EVIDENCE,
+  releasingMilestone,
   resolveFactLink,
   reviewDue,
   reviewState,
@@ -16,6 +17,7 @@ import {
   type AcceptanceEvidence,
   type AcceptanceStatus,
   type AcceptedMilestone,
+  type ItemFields,
 } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
@@ -130,6 +132,17 @@ export const acceptanceRouter = router({
         .map((r) => toDueRule(r, facts));
       const terms = facts.filter((f) => f.kind === 'payment_term');
       const termQuotes = await citationsFor(tx, 'contract_item', terms.map((t) => t.id));
+      const milestones = (
+        await tx.execute<{ id: string; name: string }>(
+          sql`select t.id, t.name from plan_task t
+              where t.project_id = ${task.project_id} and (t.id = ${task.id} or (t.duration = 0 and not exists (select 1 from plan_task c where c.parent_id = t.id))) order by t.position, t.id`,
+        )
+      ).rows;
+      /** The other milestone that a payment's own words name, where they name one. */
+      const namesAnother = (t: (typeof terms)[number]) => {
+        const named = releasingMilestone((t.item.fields as ItemFields<'payment_term'>).trigger, milestones);
+        return named && named.id !== task.id ? named.name : null;
+      };
       // The words each review rule stands on: its own clause, or the fact it was read from.
       const factOf = new Map(rules.map((r) => [r.id, r.source === 'fact' && r.fact ? (resolveFactLink(r.fact, facts).fact?.id ?? null) : null]));
       const ruleQuotes = await citationsFor(tx, 'due_rule', rules.filter((r) => r.source === 'clause').map((r) => r.id));
@@ -192,7 +205,7 @@ export const acceptanceRouter = router({
         rules: rules.map((r) => ({ id: r.id, label: r.label, offset: r.offset, onSilence: r.onSilence, clause: r.clause, quotes: ruleQuotes.get(r.id) ?? factQuotes.get(factOf.get(r.id) ?? '') ?? [] })),
         // Pre-set only when exactly one delivery rule applies; nothing else is picked for the manager.
         presetRuleId: rules.length === 1 ? rules[0]!.id : null,
-        paymentTerms: terms.map((t) => ({ fact: t.link, clause: clauseOf(t), quotes: termQuotes.get(t.id) ?? [] })),
+        paymentTerms: terms.map((t) => ({ fact: t.link, clause: clauseOf(t), quotes: termQuotes.get(t.id) ?? [], namesAnother: namesAnother(t) })),
         delivery,
         isProjectManager,
       };

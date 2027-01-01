@@ -637,7 +637,12 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   // Every payment term is listed with its clause, and nothing is picked for the manager.
   const instalments = form.getByRole('radiogroup', { name: 'The payment it releases' });
   await expect(instalments.getByRole('radio', { checked: true })).toHaveCount(0);
+  // One that the contract ties to another milestone says which, and the one of this milestone says nothing.
+  const another = form.getByText('The contract ties this payment to another milestone, Go-live. Check that this delivery releases it.');
+  await instalments.getByRole('radio', { name: /^Go-live\b/ }).click();
+  await expect(another).toBeVisible();
   await instalments.getByRole('radio', { name: /^Acceptance of the solution design document\b.*Clause 8\.2$/ }).click();
+  await expect(another).toHaveCount(0);
   await form.getByRole('button', { name: 'Save 10 March', exact: true }).click();
   await expect(panel.getByText('The delivery is recorded.')).toBeVisible();
   await expect(way(panel, 'Delivered')).toContainText(/Today, 10\sMarch/);
