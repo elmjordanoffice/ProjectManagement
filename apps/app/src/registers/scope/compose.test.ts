@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { composeEdge, composeScope, requestStones, standingRequest, type ScopeReads } from './compose';
-import { byHand, check, contract, dates, deliverables, deliveredWork, excusedGap, gaps, item, ITEMS, linked, openGap, reads, request, TEST, TITLE, TODAY } from './test/qamar';
+import { byHand, check, contract, dates, deliverables, deliveredWork, excusedGap, gaps, handedOver, item, ITEMS, keyOf, linked, openGap, reads, request, TEST, TITLE, TODAY } from './test/qamar';
 
 const one = (seen: ReturnType<typeof composeScope>, id: string) => seen.deliverables.find((x) => x.id === id)!;
 
@@ -55,10 +55,15 @@ describe('composeScope', () => {
 
   it('isn’t late once it was handed over, and is again when it came back with defects', () => {
     const design = deliverables({ design: linked('design', { deliveredOn: '2027-03-09', reviewEnds: '2027-03-23' }) });
-    const waits = composeScope(reads({ deliverables: design, tasks: deliveredWork('design', '2027-03-09'), deliveries: [{ task: { id: 'm-design' }, status: 'delivered' }] }));
+    const waits = composeScope(reads({ deliverables: design, tasks: deliveredWork('design', '2027-03-09'), deliveries: [handedOver('m-design', 'delivered')] }));
     expect(one(waits, 'design')).toMatchObject({ returned: false, work: { late: 0, linked: true, delivered: { on: '2027-03-09', daysAfter: 2, to: 'client' } } });
-    const back = composeScope(reads({ deliverables: design, deliveries: [{ task: { id: 'm-design' }, status: 'defects' }] }));
+    const back = composeScope(reads({ deliverables: design, deliveries: [handedOver('m-design', 'defects')] }));
     expect(one(back, 'design')).toMatchObject({ returned: true, work: { late: 3, delivered: null } });
+  });
+
+  it('says what was delivered, though the contract gave no deliverable to list', () => {
+    const none = composeScope(reads({ items: [], deliverables: { ...deliverables(), deliverables: [] }, deliveries: [handedOver('m-design', 'deemed')] }));
+    expect([none.deliverables, none.found, none.handed]).toEqual([[], 0, [{ name: 'Solution design accepted', on: '2027-03-01', status: 'deemed', acceptedOn: '2027-03-09' }]]);
   });
 
   it('knows that the milestone only suggested for one was delivered and waits', () => {
@@ -76,7 +81,7 @@ describe('composeScope', () => {
   });
 
   it('knows the link a person made, which can be taken off, from the one the contract’s rule holds', () => {
-    const links = [{ id: 'link-1', relation: 'related', from: { type: 'deliverable', id: null, label: 'Solution design document' }, to: { type: 'plan_task', id: 'm-design', label: 'Solution design accepted' } }];
+    const links = [{ id: 'link-1', relation: 'related', from: { type: 'deliverable', id: null, key: keyOf('design'), label: 'What the contract called it when it was linked' }, to: { type: 'plan_task', id: 'm-design', label: 'Solution design accepted' } }];
     const seen = composeScope(reads({ deliverables: deliverables({ design: linked('design'), production: linked('production') }), links: links as never }));
     expect(one(seen, 'design').work?.linkId).toBe('link-1');
     expect(one(seen, 'production').work?.linkId).toBeNull();

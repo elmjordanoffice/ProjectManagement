@@ -5,7 +5,7 @@
  */
 import type { StoneState } from '@almodeer/charts';
 import { answerWithin, deliverablesTested, feeShareWith, missingFiles, withOff, type ChangeStatus, type DayOff, type Delivered, type ItemFields } from '@almodeer/domain';
-import { daysPast } from '@almodeer/i18n';
+import { daysPast, type HandedOver } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { DatesView } from '../../living/data';
 import type { ChecksData, DeliverablesData, GapList, Link } from '../data';
@@ -110,6 +110,8 @@ export interface ScopeSeen {
   notBegun: boolean;
   /** Read from the contract and not confirmed. */
   found: number;
+  /** What was delivered of the plan's milestones. */
+  handed: readonly HandedOver[];
   tests: readonly ContractTest[];
   drafts: ChecksData['drafts'];
   way: ScopeWay;
@@ -126,7 +128,7 @@ export interface ScopeReads {
   tasks: readonly PlanTask[];
   dates: DatesView;
   /** What was handed over, and whether it came back. */
-  deliveries: readonly { task: { id: string }; status: 'delivered' | 'accepted' | 'deemed' | 'defects' }[];
+  deliveries: readonly { task: { id: string; name: string }; status: HandedOver['status']; deliveredOn: string; acceptedOn: string | null; deemedOn: string | null }[];
   links: readonly Link[];
 }
 
@@ -207,6 +209,7 @@ export function composeScope({ readOnly, deliverables: read, checks, gaps, items
     accepted: deliverables.filter(({ steps: { done } }) => done.accepted).length,
     notBegun: deliverables.length > 0 && deliverables.every(({ steps: { done }, excused }) => !excused && STEPS.every((step) => !done[step])),
     found: items.filter((item) => item.kind === 'deliverable' && item.reviewStatus === 'proposed').length,
+    handed: deliveries.map(({ task, status, deliveredOn, acceptedOn, deemedOn }) => ({ name: task.name, on: deliveredOn, status, acceptedOn: acceptedOn ?? deemedOn })),
     tests,
     drafts: checks.drafts,
     way: composeWay(items, dates, criteria.filter(({ id }) => !about.get(id)!.length)),
