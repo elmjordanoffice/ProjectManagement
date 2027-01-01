@@ -59,6 +59,33 @@ describe('the managers’ matters', () => {
   });
 });
 
+describe('what waits behind late work', () => {
+  it('is the same number on every page, also where nobody has a milestone in between', async () => {
+    const layla = p.api('layla');
+    const [doc, stone] = [planId('sdd'), planId('m2')];
+    const said = async () => {
+      const chain = (await list('layla')).matters.find((m) => m.kind === 'chain')!;
+      const { commitments, chains } = await layla.commitments.list.query({ projectId: P });
+      const digest = await layla.today.project.query({ projectId: P });
+      const of = commitments.find((c) => c.taskId === doc)!;
+      return { today: chain.holds, next: chain.next.map((n) => n.taskId), commitments: of.downstream, digest: digest.atRisk.find((c) => c.taskId === doc)!.downstream, chain: chains.find((c) => c.steps[0] === doc)!.downstream };
+    };
+    const had = await said();
+    expect(had).toMatchObject({ today: 19, commitments: 19, digest: 19, chain: 19 });
+    expect(had.next).toContain(stone);
+
+    const { rows: whose } = await p.owner.query<{ personId: string; allocation: number }>('select person_id as "personId", allocation from task_assignment where task_id = $1', [stone]);
+    await layla.plan.assign.mutate({ taskId: stone, assignees: [], expected: whose });
+    // The milestone is nobody's commitment now, and all that comes after it still waits.
+    const { next, ...counted } = await said();
+    expect(counted).toEqual({ today: 18, commitments: 18, digest: 18, chain: 18 });
+    // So the path shows one step more.
+    expect([next.length, next.slice(0, -1)]).toEqual([had.next.length, had.next.filter((id) => id !== stone)]);
+    await layla.plan.assign.mutate({ taskId: stone, assignees: whose, expected: [] });
+    expect(await said()).toEqual(had);
+  });
+});
+
 describe('what a role may not see', () => {
   it('is refused, or not in its answer: no question, issue, risk, dependency, lesson, forecast or count of them', async () => {
     const records = (

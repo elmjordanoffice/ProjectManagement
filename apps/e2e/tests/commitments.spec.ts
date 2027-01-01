@@ -636,10 +636,10 @@ test('each late piece is named once, with whose it is, how late, and how much wa
     await expect(at).toHaveCount(1);
     await expect(at).toContainText(who);
     await expect(at).toContainText(/\d+\sdays\slate/);
-    await expect(at.getByRole('button', { name: /^\d+\stasks wait for this$/ })).toBeVisible();
+    await expect(at.getByRole('button', { name: /^\d+\scommitments wait for this$/ })).toBeVisible();
   }
   // The client's review, where the two paths meet, is named once behind the first, and opens its commitment.
-  const behind = darkTile(page).getByRole('button', { name: /^\d+\stasks wait for this$/ });
+  const behind = darkTile(page).getByRole('button', { name: /^\d+\scommitments wait for this$/ });
   await expect(behind).toHaveAttribute('aria-expanded', 'false');
   await behind.click();
   await expect(behind).toHaveAttribute('aria-expanded', 'true');

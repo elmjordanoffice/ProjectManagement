@@ -61,6 +61,22 @@ const design = () =>
   );
 
 describe('managerMatters', () => {
+  it('follows late work through a milestone nobody has to all that waits behind it', () => {
+    const plan = (who: string[]) =>
+      commitments(
+        [
+          task('document', '2027-02-14', { row: 1, percentComplete: 60 }),
+          task('accepted', '2027-03-31', { row: 2, milestone: true, status: 'not_started', percentComplete: 0, assignees: who }),
+          task('build', '2027-04-11', { row: 3, status: 'not_started', percentComplete: 0, assignees: ['tariq'] }),
+          task('release', '2027-05-09', { row: 4, status: 'not_started', percentComplete: 0, assignees: ['layla'] }),
+        ],
+        [['document', 'accepted'], ['accepted', 'build'], ['build', 'release']],
+      );
+    const chain = (who: string[]) => managerMatters(sources({ commitments: plan(who) })).map((m) => m.kind === 'chain' && [m.tasks.map((t) => t.name), m.holds, m.next.map((n) => n.name)]);
+    expect(chain(['salma'])).toEqual([[['document'], 3, ['accepted', 'build', 'release']]]);
+    expect(chain([])).toEqual([[['document'], 2, ['build', 'release']]]);
+  });
+
   it('names the contract’s milestones that no work leads to as one matter, but for one that is late already', () => {
     expect(managerMatters(sources({ unlinked: [stone('Design accepted', '2027-03-07'), stone('Integration complete'), stone('Testing complete', '2027-08-03')] }))).toEqual([
       { kind: 'unlinked', key: 'unlinked', state: 'open', on: null, parts: ['unlinked:Integration complete', 'unlinked:Testing complete'], milestones: [stone('Integration complete'), stone('Testing complete', '2027-08-03')] },

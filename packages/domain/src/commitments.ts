@@ -185,9 +185,9 @@ export interface Commitment {
    */
   waitingSource: 'linked' | 'product_owner' | 'manager' | 'none';
   owedToPartyId: string | null;
-  /** Unfinished commitments this one waits for. */
+  /** Unfinished commitments this one waits for, the next before it (`waysOf`). */
   waitsOn: string[];
-  /** Unfinished commitments that wait for this one. */
+  /** Unfinished commitments that wait for this one, the next after it (`waysOf`). */
   waitedOnBy: string[];
   /** Its due date (`dueOf`). For an item of continuous flow with none (`inProgressSince`), today, so it sorts with today's work; it is shown no due date. */
   due: string;
@@ -281,6 +281,39 @@ export function lowNote(history: readonly Pick<CheckinInput, 'confidence' | 'not
 /** Links through which a task waits for another to finish or start: the rule My tasks uses. */
 const WAITS = new Set(['FS', 'SS']);
 
+/** What a way through the plan is read from. */
+type OnTheWay = Pick<CommitmentTaskInput, 'id' | 'summary' | 'status'> & { assignees: readonly unknown[] };
+
+/**
+ * The unfinished commitments next to a piece of work, after it and before it. Work nobody has is no commitment and is never
+ * one of them, but it holds up what follows it all the same: while it isn't done, the way runs on through it.
+ */
+export function waysOf<T extends OnTheWay>(tasks: readonly T[], links: readonly CommitmentLinkInput[]): { after: (id: string) => T[]; before: (id: string) => T[] } {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const successors = new Map<string, string[]>();
+  const predecessors = new Map<string, string[]>();
+  for (const l of links) {
+    if (!WAITS.has(l.type)) continue;
+    successors.set(l.predecessorId, [...(successors.get(l.predecessorId) ?? []), l.successorId]);
+    predecessors.set(l.successorId, [...(predecessors.get(l.successorId) ?? []), l.predecessorId]);
+  }
+  const along = (way: ReadonlyMap<string, string[]>) => (from: string) => {
+    const found: T[] = [];
+    const seen = new Set([from]);
+    const queue = [...(way.get(from) ?? [])];
+    while (queue.length > 0) {
+      const id = queue.shift()!;
+      const t = byId.get(id);
+      if (!t || t.summary || t.status === 'done' || seen.has(id)) continue;
+      seen.add(id);
+      if (t.assignees.length > 0) found.push(t);
+      else queue.push(...(way.get(id) ?? []));
+    }
+    return found;
+  };
+  return { after: along(successors), before: along(predecessors) };
+}
+
 export function buildCommitments(input: {
   today: string;
   tasks: readonly CommitmentTaskInput[];
@@ -294,16 +327,8 @@ export function buildCommitments(input: {
   stuckToday?: ReadonlySet<string>;
 }): Commitment[] {
   const { today } = input;
-  const byId = new Map(input.tasks.map((t) => [t.id, t]));
-  const isCommitment = (t: CommitmentTaskInput | undefined): t is CommitmentTaskInput => !!t && !t.summary && t.assignees.length > 0;
   const history = checkinHistory(input.checkins);
-  const successors = new Map<string, string[]>();
-  const predecessors = new Map<string, string[]>();
-  for (const l of input.links) {
-    if (!WAITS.has(l.type)) continue;
-    successors.set(l.predecessorId, [...(successors.get(l.predecessorId) ?? []), l.successorId]);
-    predecessors.set(l.successorId, [...(predecessors.get(l.successorId) ?? []), l.predecessorId]);
-  }
+  const ways = waysOf(input.tasks, input.links);
 
   // Late, waiting and held up are read of every piece of the plan, with an owner or without: work nobody is assigned to holds up what follows it too.
   const work = input.tasks.filter((t) => !t.summary);
@@ -311,7 +336,7 @@ export function buildCommitments(input: {
 
   const list: Commitment[] = [];
   for (const t of input.tasks) {
-    if (!isCommitment(t)) continue;
+    if (t.summary || t.assignees.length === 0) continue;
     const kept = t.status === 'done';
     const { due: dueOn, dueSource, late: overdue, daysLate, landsLateBy, waiting: waitsToStart, heldUp, behind, delivered } = trouble.get(t.id)!;
     const due = dueOn ?? today;
@@ -335,10 +360,9 @@ export function buildCommitments(input: {
     // The latest check-in among the owners who gave that confidence.
     const confidenceOn = owners.filter((o) => o.confidence === confidence && o.checkedOn).map((o) => o.checkedOn!).sort().at(-1) ?? null;
     const expectedOn = owners.map((o) => o.expectedOn).filter((d): d is string => d !== null).sort().at(-1) ?? null;
-    const next = (successors.get(t.id) ?? []).map((id) => byId.get(id)).filter(isCommitment);
     // Only someone whose own task is still to do waits: a finished task, as after a start-to-start
     // link, no longer waits for anything.
-    const stillWaiting = next.filter((s) => s.status !== 'done');
+    const stillWaiting = ways.after(t.id);
     const waitingSet = new Set<string>();
     for (const s of stillWaiting) for (const p of s.assignees) if (!t.assignees.includes(p)) waitingSet.add(p);
     let waitingSource: Commitment['waitingSource'] = waitingSet.size > 0 ? 'linked' : 'none';
@@ -376,10 +400,7 @@ export function buildCommitments(input: {
       waiting: [...waitingSet],
       waitingSource,
       owedToPartyId: t.owedToPartyId,
-      waitsOn: (predecessors.get(t.id) ?? []).filter((id) => {
-        const p = byId.get(id);
-        return isCommitment(p) && p.status !== 'done';
-      }),
+      waitsOn: ways.before(t.id).map((p) => p.id),
       waitedOnBy: kept ? [] : stillWaiting.map((s) => s.id),
       due,
       dueSource: dueSource ?? 'plan',

@@ -38,10 +38,10 @@ function dataOf(tasks: CommitmentTaskInput[], links: readonly WaitLink[]): Commi
     told: [],
   } as unknown as CommitmentsData;
 }
-const pieces = (data: CommitmentsData, tasks: CommitmentTaskInput[]) => piecesOf(data, tasks.map((t) => ({ ...t, expected: null, due: t.finish, late: t.progress === 'late', deadlines: [] })) as unknown as PlanTask[], { manages: true, dated: false });
+const pieces = (data: CommitmentsData, tasks: CommitmentTaskInput[], links = LINKS) => piecesOf(data, tasks.map((t) => ({ ...t, expected: null, due: t.finish, late: t.progress === 'late', deadlines: [] })) as unknown as PlanTask[], { manages: true, dated: false }, links.map((l) => ({ ...l, type: 'FS' })));
 function waits(who: string, tasks = PLAN, links = LINKS) {
   const data = dataOf(tasks, links);
-  return waitsOf(data, pieces(data, tasks), links, who);
+  return waitsOf(data, pieces(data, tasks, links), links, who);
 }
 const names = (row: Wait) => [...row.people.map((p) => p.name.split(' ')[0]), ...row.parties.map((p) => p.name)];
 
@@ -81,6 +81,17 @@ describe('what the client is owed and nobody has', () => {
     expect(waitedOn.map((r) => [r.piece.name, r.stands, names(r)])).toEqual([['Design accepted', 'late', ['Tariq', 'Qamar Health Cluster']]]);
     expect([names(waitedOn[0]!), waitedOn[0]!.behind]).toEqual([names(had!), had!.behind]);
     expect(dayOf(waitWords('en', TODAY), waitedOn[0]!)).toEqual(dayOf(waitWords('en', TODAY), had!));
+  });
+
+  it('is held up by as many as ever, and holds as many up itself, everywhere the page says so', () => {
+    const counted = (tasks: CommitmentTaskInput[]) => {
+      const all = pieces(dataOf(tasks, LINKS), tasks);
+      return [...all.all, ...all.unowned].map((c): [string, number] => [c.id, c.downstream]).sort();
+    };
+    expect(counted(PLAN)).toEqual([['a', 4], ['b', 3], ['c', 2], ['d', 1], ['e', 0], ['f', 0]]);
+    // The milestone itself is nobody's commitment now: each count is less by that one alone.
+    expect(counted(free())).toEqual([['a', 3], ['b', 2], ['c', 1], ['d', 1], ['e', 0], ['f', 0]]);
+    expect(waits('layla', free()).waitsFor.map((r) => [r.id, r.behind.map((c) => c.id)])).toEqual([['b', ['c', 'e']], ['a', ['c', 'e', 'f']]]);
   });
 
   it('is in nobody else’s lists, and in nobody’s once it is done or delivered', () => {
