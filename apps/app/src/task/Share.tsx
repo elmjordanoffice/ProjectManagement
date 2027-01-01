@@ -1,6 +1,7 @@
 /** How much of a task is done: the figure, a step down and a step up, and its bar. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { startedText } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { heardAs } from '../kit/Heard';
 import { Act, Acts, Field, Go } from '../kit/parts';
@@ -20,7 +21,7 @@ type By = 'points' | 'days';
 
 /** The figure with its bar. With no `onChange` it is only read. */
 export function Percent({ value, by = null, onChange }: { value: number; by?: By | null; onChange?: ((value: number) => void) | undefined }) {
-  const { c, m } = useLook();
+  const { c, m, locale } = useLook();
   const { w } = useTaskPage();
   const tell = useTell();
   const s = w.share;
@@ -35,7 +36,9 @@ export function Percent({ value, by = null, onChange }: { value: number; by?: By
     onChange?.(next);
     tell(w.percent(next));
   };
-  const [before, after] = s.figure.split('{percent}');
+  /** Nobody has said how far it is yet. What its parts add up to is a figure, however small. */
+  const started = by ? null : startedText(locale, value);
+  const [before, after] = started ? [] : s.figure.split('{percent}');
   const said = (part: string | undefined) =>
     part ? (
       <Words as="note" tone="mute">
@@ -46,7 +49,7 @@ export function Percent({ value, by = null, onChange }: { value: number; by?: By
     <Words as="body" style={{ flexShrink: 1 }}>
       {said(before)}
       <Words as="name" piece>
-        {w.percent(value)}
+        {started ?? w.percent(value)}
       </Words>
       {said(by ? `${after}${s.by[by]}` : after)}
     </Words>
@@ -73,7 +76,7 @@ export function Percent({ value, by = null, onChange }: { value: number; by?: By
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: onChange ? 44 : 28, marginBottom: 6 }}>
           <View style={{ flex: 1 }}>
             {onChange ? (
-              <Typable said={w.fill(s.type, { percent: w.percent(value) })} onPress={() => setTyped(String(value))}>
+              <Typable said={started ? w.fill(s.typeStarted, { started }) : w.fill(s.type, { percent: w.percent(value) })} onPress={() => setTyped(String(value))}>
                 {words}
               </Typable>
             ) : (

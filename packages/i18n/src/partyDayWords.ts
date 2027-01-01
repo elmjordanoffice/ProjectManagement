@@ -7,10 +7,11 @@ import { chainWords } from './chainWords';
 import { ARABIC, secondCount } from './counts';
 import { dueDays, type DueDay } from './dayOff';
 import { dayWords, figured, type Figured } from './dayWords';
-import { formatNumber, formatPercent, interpolate, isolate, pluralise, type Locale } from './format';
+import { formatNumber, interpolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { firstName, isolateName, joinList, personName } from './names';
+import { howFarText } from './progressWords';
 
 const ARABIC_LETTER = /[\u0600-\u06FF]/;
 
@@ -55,7 +56,7 @@ export function partyDayWords(locale: Locale, today: string) {
     /** What they last said of a piece, and how far it is: a fact each. */
     last: ({ percent, level, on, day }: { percent: number; level: keyof typeof en.confidence | null; on: string; day: string | null }) => [
       ...(day !== null ? [interpolate(w.time.day, { day: date(day), date: date(on) })] : level !== null ? [interpolate(w.time.level, { level: (locale === 'ar' ? ar : en).confidence[level], date: date(on) })] : []),
-      ...(percent > 0 ? [interpolate(w.time.done, { percent: isolate(formatPercent(locale, percent / 100)) })] : []),
+      ...(percent > 0 ? [howFarText(locale, w.time.done, percent)] : []),
     ],
     seen: (manager: string | null) => (calls(manager) === null ? w.time.seesManager : interpolate(w.time.sees, { name: calls(manager)! })),
     /** Both sides' open pieces in one line, and only the side that has any. */

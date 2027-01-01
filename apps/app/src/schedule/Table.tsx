@@ -2,7 +2,7 @@ import { memo, useImperativeHandle, useMemo, useRef, useState, type ComponentRef
 import { Text, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { GanttReading } from '@almodeer/charts';
-import type { Locale, ScheduleWords } from '@almodeer/i18n';
+import { startedText, type Locale, type ScheduleWords } from '@almodeer/i18n';
 import { Face, Stone } from '../drawings/marks';
 import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
@@ -436,7 +436,7 @@ const TableRow = memo(function TableRow(p: TableRowProps) {
           said(w.phone.nobody, 'mute')
         );
       case 'done':
-        return !task.milestone && task.percentComplete ? said(w.percent(task.percentComplete)) : null;
+        return !task.milestone && task.percentComplete ? said(startedText(locale, task.percentComplete) ?? w.percent(task.percentComplete)) : null;
       case 'length':
         return task.milestone ? said(w.milestone, 'mute') : said(w.count(w.days, task.duration));
       case 'after':

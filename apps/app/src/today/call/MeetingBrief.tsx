@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { calendarDaysBetween, type BriefSection } from '@almodeer/domain';
-import { callDayWords, dayWords, deliveryWords, formatPercent, headlines, interpolate, isolate, madeWords, names, pluralise, slipLateness, type HeadlineSaid } from '@almodeer/i18n';
+import { callDayWords, dayWords, deliveryWords, headlines, howFarText, isolate, madeWords, names, pluralise, slipLateness, type HeadlineSaid } from '@almodeer/i18n';
 import { Act, Acts, BackTo, Coming, DatedRow, Facts, GroupHeading, Heading, Lines, NotSaved, PageHead, Row, Rows, Second, Tile, TilePage, TileStack, useLook, useInFrame, Views, Words } from '../../kit';
 import { briefTitle, itemName } from '../../commitments/briefWords';
 import { isManagerRole, type Brief as Meeting, type BriefItem } from '../../commitments/data';
@@ -269,7 +269,7 @@ function StandsRow({ item, today, two }: { item: Piece; today: string; two: bool
             {slipLateness(locale, late)}
           </Words>
         ) : null,
-        item.percentComplete ? interpolate(m.commitments.percentDone, { percent: formatPercent(locale, item.percentComplete / 100) }) : null,
+        item.percentComplete ? howFarText(locale, m.commitments.percentDone, item.percentComplete, owners !== null || late > 0) : null,
       ];
   return (
     <DatedRow

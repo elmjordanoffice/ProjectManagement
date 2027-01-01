@@ -10,6 +10,7 @@ import { formatDate, formatPercent, intlTag, interpolate, isolate, pluralise, ty
 import { scheduleAr } from './messages/scheduleAr';
 import { scheduleEn } from './messages/scheduleEn';
 import { firstName, isolateName, joinList, names as nameList } from './names';
+import { howFarText } from './progressWords';
 import type { SlipDue } from './slipWords';
 
 const words = (locale: Locale): typeof scheduleEn => (locale === 'ar' ? scheduleAr : scheduleEn);
@@ -68,7 +69,8 @@ export function scheduleWords(locale: Locale, today: string) {
     deliveredOn: (on: string) => deliveredDayText(locale, on, near(on)),
     answerOf: (d: DeliveredForWords, party: string | null = null) =>
       d.to === null ? w.answer.nobody : d.to === 'client' ? w.answer.client : d.to === 'party' && party ? interpolate(w.answer.party, { party: isolateName(locale, party) }) : w.answer.acceptance,
-    share: (percent: number) => interpolate(w.done, { percent: isolate(formatPercent(locale, percent / 100)) }),
+    /** How much of it is done. `after`: other words stand before it on its line. */
+    share: (percent: number, after = false) => howFarText(locale, w.done, percent, after),
     phase: (done: number, all: number) => (done === all ? w.phaseDone : done ? interpolate(w.phaseOf, { done, all }) : ''),
     between: (from: string, to: string) => (from === to ? day(from) : interpolate(w.span, { from: day(from), to: day(to) })),
     fill: (text: string, params: Record<string, string | number>) => interpolate(text, params),

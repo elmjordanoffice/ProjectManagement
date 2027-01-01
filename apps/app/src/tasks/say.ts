@@ -39,7 +39,7 @@ export function lineOf(row: Row, today: string, w: TasksWords, { behind = null, 
     return [quiet(on ? w.fill(s.state.doneOn, { date: w.day(on) }) : s.state.done)];
   }
   if (task.delivered) return [ink(s.delivered(task.delivered, row.party))];
-  const done = share && task.percentComplete > 0 ? [quiet(`${w.comma}${s.share(task.percentComplete)}`)] : [];
+  const done = share && task.percentComplete > 0 ? [quiet(`${w.comma}${s.share(task.percentComplete, true)}`)] : [];
   if (task.late) return [...lateParts({ task, waits }, today, w.schedule), ...done];
   const due = dueOf(row, w, true);
   const planned = plannedLate(row, w);

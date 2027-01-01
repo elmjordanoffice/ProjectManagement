@@ -291,7 +291,7 @@ function laneSays(row: ScheduleRow, { reading, today, w }: Pick<PhoneProps, 'rea
   if (task.delivered) return { end: null, under: [ink(w.delivered(task.delivered, row.party))] };
   const asked = reading === 'plan' ? askedOf(task, today, w) : null;
   if (past) return { end: null, under: [ink(w.day(to), '600'), ink(w.comma), bad(past), ...(asked ? [DOT, ink(asked)] : [])] };
-  if (task.late) return { end: null, under: [...lateParts(row, today, w), ...(task.percentComplete ? [DOT, quiet(w.share(task.percentComplete))] : [])] };
+  if (task.late) return { end: null, under: [...lateParts(row, today, w), ...(task.percentComplete ? [DOT, quiet(w.share(task.percentComplete, true))] : [])] };
   const by = due ? quiet(`${w.comma}${w.fill(w.due, { date: due })}`) : null;
   if (asked) return { end: w.day(to), under: [ink(asked), ...(by && !dueToday(task, today) ? [by] : [])] };
   if (by) return { end: null, under: [ink(w.day(to)), by] };

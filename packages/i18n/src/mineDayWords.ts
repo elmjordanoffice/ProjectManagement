@@ -7,11 +7,12 @@ import { chainWords } from './chainWords';
 import { secondCount } from './counts';
 import { dueDays, type DueDay } from './dayOff';
 import { dayWords, figured, type Figured, type TwoLines } from './dayWords';
-import { formatPercent, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
+import { formatPercent, interpolate, pluralise, type Locale, type Plural } from './format';
 import type { HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { firstName, isolateName, names, personName } from './names';
+import { howFarText } from './progressWords';
 import { piecesText } from './troubleWords';
 
 const ARABIC_LETTER = /[\u0600-\u06FF]/;
@@ -37,7 +38,7 @@ export function mineDayWords(locale: Locale, today: string) {
   /** Pieces of work inside a sentence, set apart from its own words. */
   const pieces = (of: readonly string[]) => piecesText(locale, of);
   const plural = (forms: Plural, n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
-  const percent = (of: number) => interpolate(w.said.percent, { percent: isolate(formatPercent(locale, of / 100)) });
+  const percent = (of: number) => howFarText(locale, w.said.percent, of);
   /** A name in its own letters; anyone else is their part in the project. */
   const calls = (name: string | null) => (name !== null && (locale === 'en' || ARABIC_LETTER.test(name)) ? personName(locale, firstName(name)) : null);
   const to = (name: string | null, named: string, manager: string) => (calls(name) === null ? manager : interpolate(named, { name: calls(name)! }));

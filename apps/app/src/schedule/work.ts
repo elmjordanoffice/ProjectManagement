@@ -307,7 +307,7 @@ export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string
     state = task.unlinked ? [...owed(true), DOT, quiet(w.unlinked)] : [ink(`${w.day(task.finish)}${andDue}`)];
     brief = task.unlinked ? [quiet(w.unlinked)] : owed(false);
   }
-  const share = task.status !== 'done' && task.percentComplete > 0 && reading === 'plan' && (task.late || how === 'behind') ? [quiet(w.share(task.percentComplete))] : null;
+  const share = task.status !== 'done' && task.percentComplete > 0 && reading === 'plan' && (task.late || how === 'behind') ? [quiet(w.share(task.percentComplete, true))] : null;
   // One that runs in sprints, before it holds anything, says that much wherever it stands.
   const runs = task.inSprints && !state && detail ? [quiet(detail)] : null;
   state ??= runs;
