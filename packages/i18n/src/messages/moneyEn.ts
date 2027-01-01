@@ -151,7 +151,7 @@ export const moneyEn = {
     today: 'Today',
     late: 'Late',
     kinds: { general: 'General', request: 'Client request', slip: 'Slip' },
-    statuses: { open: 'Open', decided: 'Decided' },
+    statuses: { open: 'Open', decided: 'Decided', closed: 'Closed, the work is done' },
     outcomes: { as_expected: 'As expected', better: 'Better than expected', worse: 'Worse than expected', mixed: 'Mixed' },
     key: 'Kinds: general, client request, slip. Outcomes: as expected, better, worse, mixed.',
     columns: {
@@ -311,6 +311,7 @@ export const moneyEn = {
     notDecided: 'Record how it turned out once it is decided.',
     outcomeRecorded: 'How it turned out is already recorded.',
     lookBackPast: 'The date to look back on can’t be before today.',
+    workDone: 'The work is done, so nothing is left to decide. The latest is shown.',
     decidedAhead: 'The day it was decided can’t be after today.',
     decidedBeforeRaised: 'It can’t have been decided before the day it was asked.',
     tooManyOptions: 'A decision holds at most eight options.',

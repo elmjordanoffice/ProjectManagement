@@ -21,7 +21,7 @@ import type { FitReason, OfferAnswer, TouchedRecord } from './lessons';
 import type { NotHeardLine } from './notHeard';
 import type { PlanKind } from './plans';
 import { decisionCounts, type SponsorAsk } from './decisions';
-import type { DecisionOption, DecisionOutcome, DecisionStatus } from './registers';
+import type { DecisionOption, DecisionOutcome, DecisionState } from './registers';
 import type { ProjectRole } from './roles';
 import type { SprintCard } from './sprintMoments';
 import type { ProjectStatus, ShownStatus, StatusReasonView } from './status';
@@ -426,7 +426,7 @@ export interface TodayCountSources {
   decisions:
     | {
         today: string;
-        decisions: readonly { id: string; status: DecisionStatus; kind: string; askedOfSponsor: boolean; decideBy: string | null; lookBackOn: string | null; outcome: DecisionOutcome | null }[];
+        decisions: readonly { id: string; status: DecisionState; kind: string; askedOfSponsor: boolean; decideBy: string | null; lookBackOn: string | null; outcome: DecisionOutcome | null }[];
       }
     | null
     | undefined;

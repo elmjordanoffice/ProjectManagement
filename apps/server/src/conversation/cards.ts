@@ -26,6 +26,7 @@ import {
   type ReportKind,
 } from '@almodeer/domain';
 import { archivePaths } from '../archive/routes';
+import { decisionState } from '../decisions/load';
 import { computePlan, readPlan, type TaskStatus } from '../plan/snapshot';
 import { acceptedMilestones, deliveredMilestones } from '../status/doneDays';
 import type { Reader } from './reader';
@@ -120,10 +121,10 @@ async function taskCards(tx: Tx, who: Reader, ids: readonly string[]): Promise<T
 
 async function decisionCards(tx: Tx, who: Reader, ids: readonly string[] | null): Promise<OpenRecord[]> {
   const rows = await tx.execute<{ id: string; kind: DecisionKind; question: string; status: string; decide_by: string | null }>(
-    sql`select id, kind, question, status, decide_by::text from decision
-        where project_id = ${who.projectId} ${ids === null ? sql`` : sql`and id = any(${uuids(ids)})`} order by raised_on desc, id desc`,
+    sql`select d.id, d.kind, d.question, ${decisionState(who.projectId)} as status, d.decide_by::text from decision d
+        where d.project_id = ${who.projectId} ${ids === null ? sql`` : sql`and d.id = any(${uuids(ids)})`} order by d.raised_on desc, d.id desc`,
   );
-  return rows.rows.map((r) => ({ open: true, type: 'decision', id: r.id, question: r.question, decisionKind: r.kind, decided: r.status === 'decided', decideBy: r.decide_by }));
+  return rows.rows.map((r) => ({ open: true, type: 'decision', id: r.id, question: r.question, decisionKind: r.kind, decided: r.status !== 'open', decideBy: r.decide_by }));
 }
 
 async function entryCards(tx: Tx, who: Reader, ids: readonly string[] | null): Promise<OpenRecord[]> {

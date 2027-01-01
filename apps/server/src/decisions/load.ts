@@ -22,7 +22,7 @@ import {
   type DecisionKind,
   type DecisionOption,
   type DecisionOutcome,
-  type DecisionStatus,
+  type DecisionState,
   type DeputyReading,
   type PersonRef,
   type SponsorAsk,
@@ -33,6 +33,7 @@ import { loadCommitments } from '../commitments/load';
 import { computePlan, readPlan, type PlanSnapshot, type PlanTaskView } from '../plan/snapshot';
 import { currentFacts, loadDue } from '../living/load';
 import { personRef } from '../registers/load';
+import { doneDays } from '../status/doneDays';
 
 export type DecisionRow = {
   id: string;
@@ -51,7 +52,9 @@ export type DecisionRow = {
   options: unknown;
   deputy_reading: unknown;
   raised_on: string;
-  status: DecisionStatus;
+  status: DecisionState;
+  /** The day its work was done, where that closed it. */
+  closed_on: string | null;
   chosen_option: string | null;
   reason: string | null;
   evidence: unknown;
@@ -74,13 +77,23 @@ export type DecisionRow = {
   version: number;
 };
 
+/**
+ * Where a decision of `decision d` stands. A slip asks what to do about work that will miss its date, so once that work is
+ * done, marked so or accepted by its party, nothing is left to decide: it reads as closed, without anyone closing it, and
+ * as open again when the work turns out not to be done.
+ */
+export const decisionState = (projectId: string) =>
+  sql<DecisionState>`case when d.kind = 'slip' and d.status = 'open' and exists (
+      select 1 from plan_task st where st.id = d.task_id and (st.status = 'done' or st.id in (select a.task_id from app.accepted_milestones(${projectId}) a)))
+    then 'closed' else d.status end`;
+
 /** The decisions the reader may read, oldest first; or one of them. */
 export async function readDecisions(tx: Tx, projectId: string, id?: string): Promise<DecisionRow[]> {
-  return (
-    await tx.execute<DecisionRow>(
+  const rows = (
+    await tx.execute<Omit<DecisionRow, 'closed_on'>>(
       sql`select d.id, d.project_id, d.kind, d.question, d.context, d.change_request_id, d.task_id, d.issue_id, d.finding_id, d.replaces_id,
                  d.involved_person_ids::text[], d.agreed_with_person_ids::text[], d.decide_by::text, d.options, d.deputy_reading, d.raised_on::text,
-                 d.status, d.chosen_option, d.reason, d.evidence, ub.name as decided_by_name, d.decided_on::text, d.new_due_on::text, d.look_back_on::text,
+                 ${decisionState(projectId)} as status, d.chosen_option, d.reason, d.evidence, ub.name as decided_by_name, d.decided_on::text, d.new_due_on::text, d.look_back_on::text,
                  d.outcome, d.outcome_note, d.outcome_on::text, uo.name as outcome_by_name,
                  d.addressed_to_person_id, d.asks, to_char(d.asked_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as asked_at, d.asked_by, ua.name as asked_by_name,
                  to_char(d.reminded_at[cardinality(d.reminded_at)] at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as reminded_at, d.version
@@ -89,6 +102,8 @@ export async function readDecisions(tx: Tx, projectId: string, id?: string): Pro
           order by d.raised_on, d.created_at, d.id`,
     )
   ).rows;
+  const done = rows.some((r) => r.status === 'closed') ? await doneDays(tx, projectId) : null;
+  return rows.map((r) => ({ ...r, closed_on: (r.status === 'closed' && r.task_id && done?.get(r.task_id)) || null }));
 }
 
 export async function mustReadDecision(tx: Tx, id: string): Promise<DecisionRow> {
@@ -174,7 +189,9 @@ export interface DecisionListItem {
   question: string;
   raisedOn: string;
   decideBy: string | null;
-  status: DecisionStatus;
+  status: DecisionState;
+  /** The day its work was done, where that closed it. */
+  closedOn: string | null;
   chosen: OptionView | null;
   reason: string | null;
   decidedOn: string | null;
@@ -210,6 +227,7 @@ export function listItem(row: DecisionRow, people: Map<string, PersonRef>, tasks
     raisedOn: row.raised_on,
     decideBy: row.decide_by,
     status: row.status,
+    closedOn: row.closed_on,
     chosen: chosen ? optionView(chosen) : null,
     reason: row.reason,
     decidedOn: row.decided_on,

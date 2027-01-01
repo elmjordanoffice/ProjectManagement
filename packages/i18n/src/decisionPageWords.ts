@@ -28,6 +28,8 @@ const words = {
     chose: 'Chosen: {option}',
     turned: { as_expected: 'It turned out as expected', better: 'It turned out better', worse: 'It turned out worse', mixed: 'It turned out mixed' },
     lookOn: 'Look back on it on {date}',
+    /** A question about late work that was done after all. */
+    closed: { on: 'The work was done on {date}', plain: 'The work is done', nothing: 'Nothing is left to decide' },
     replaced: { later: 'A later decision took its place', again: 'It is being decided again', inPlaceOf: 'In place of the decision of {date}', state: 'No longer stands' },
     question: 'A question to decide',
     decision: 'A decision',
@@ -55,7 +57,7 @@ const words = {
       take_on: 'The sponsor deals with it.',
       back_to_project: 'The project deals with it, with the sponsor’s guidance.',
     },
-    rests: { title: 'What it rests on', first: 'working days in the first plan', now: 'working days in the plan now', more: '{count} more', done: 'Done {date}.', due: 'Due {date}.', dueLands: 'Due {date}. Lands {lands} if the rest goes to plan.', lands: 'Lands {lands}', ifRest: 'if the rest goes to plan,', late: '{days} late' },
+    rests: { title: 'What it rests on', first: 'working days in the first plan', now: 'working days in the plan now', more: '{count} more', done: 'Done {date}.', doneLate: 'Done {date}, {days} late.', due: 'Due {date}.', dueLands: 'Due {date}. Lands {lands} if the rest goes to plan.', lands: 'Lands {lands}', ifRest: 'if the rest goes to plan,', late: '{days} late' },
     days: plural({ one: '1 day', other: '{count} days' }),
     /** After "by", which in Arabic asks for another form. */
     byDays: plural({ one: '1 day', other: '{count} days' }),
@@ -162,6 +164,7 @@ const words = {
     chose: 'الخيار المتّخذ: {option}',
     turned: { as_expected: 'جاءت النتيجة كما كان متوقعًا', better: 'جاءت النتيجة أفضل من المتوقع', worse: 'جاءت النتيجة أسوأ من المتوقع', mixed: 'كانت النتيجة متفاوتة' },
     lookOn: 'موعد مراجعته {date}',
+    closed: { on: 'أُنجز العمل في {date}', plain: 'أُنجز العمل', nothing: 'لم يبقَ ما يُبتّ فيه' },
     replaced: { later: 'حلّ محلّه قرار لاحق', again: 'يُعاد البتّ فيه', inPlaceOf: 'بدلًا من قرار {date}', state: 'لم يعد قائمًا' },
     question: 'سؤال للبتّ فيه',
     decision: 'قرار',
@@ -184,7 +187,7 @@ const words = {
       take_on: 'يتولّى الراعي الأمر.',
       back_to_project: 'يتولّى المشروع الأمر بتوجيه الراعي.',
     },
-    rests: { title: 'ما يستند إليه', first: 'يوم عمل في الخطة الأولى', now: 'يوم عمل في الخطة الآن', more: '{count} إضافية', done: 'أُنجز في {date}.', due: 'الموعد {date}.', dueLands: 'الموعد {date}، والإنجاز {lands} إن سار الباقي حسب الخطة.', lands: 'الإنجاز {lands}', ifRest: 'إن سار الباقي حسب الخطة،', late: 'متأخرًا {days}' },
+    rests: { title: 'ما يستند إليه', first: 'يوم عمل في الخطة الأولى', now: 'يوم عمل في الخطة الآن', more: '{count} إضافية', done: 'أُنجز في {date}.', doneLate: 'أُنجز في {date}، بعد موعده بـ{days}.', due: 'الموعد {date}.', dueLands: 'الموعد {date}، والإنجاز {lands} إن سار الباقي حسب الخطة.', lands: 'الإنجاز {lands}', ifRest: 'إن سار الباقي حسب الخطة،', late: 'متأخرًا {days}' },
     days: plural({ one: 'يومًا واحدًا', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),
     byDays: plural({ one: 'يوم واحد', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),
     asked: 'أُرسل معه',
@@ -293,6 +296,9 @@ export function decisionPageWords(locale: Locale, today: string) {
     readyFor: (name: string) => interpolate(w.whose.ready, { name: called(name) }),
     choseOf: (option: string) => interpolate(w.chose, { option: isolateName(locale, option.replace(/[.،]$/, '')) }),
     lookOnOf: (on: string) => interpolate(w.lookOn, { date: day(on) }),
+    closedOf: (on: string | null) => (on ? interpolate(w.closed.on, { date: day(on) }) : w.closed.plain),
+    /** That a piece of work is done, and how many days after its date. */
+    doneOf: (on: string, late: number) => (late > 0 ? interpolate(w.rests.doneLate, { date: day(on), days: pluralise(locale, w.byDays, late, { count: formatNumber(locale, late) }) }) : interpolate(w.rests.done, { date: day(on) })),
     inPlaceOf: (on: string) => interpolate(w.replaced.inPlaceOf, { date: day(on) }),
     /** Whose question it is, and since when. */
     sinceOf: (by: { me: boolean; name: string | null }, on: string) => (by.me ? interpolate(w.yoursSince, { date: day(on) }) : by.name ? interpolate(w.since, { name: personName(locale, by.name), date: day(on) }) : interpolate(w.sinceAny, { date: day(on) })),

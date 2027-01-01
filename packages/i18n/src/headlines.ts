@@ -630,6 +630,13 @@ export const headlines = {
     open: fixed(['Not decided', 'yet'], ['لم يُحسم', 'بعد']),
     /** Written for the sponsor, who has been told nothing of it. */
     ready: fixed(['Ready to ask,', 'not asked yet'], ['السؤال جاهز', 'ولم يُرسل بعد']),
+    /** It asked about late work, which is done. */
+    closed: form<{ on: string }>(
+      ({ on: day }, on) => ['Done', `on ${on(day)}`],
+      ({ on: day }, on) => ['أُنجز العمل', `في ${on(day)}`],
+    ),
+    /** The same where nobody kept the day. */
+    closedPlain: fixed(['The work', 'is done'], ['أُنجز', 'العمل']),
     /** Decided in words yesterday, with nothing recorded yet. */
     unrecorded: fixed(['Decided yesterday,', 'not recorded yet'], ['قرار اتُّخذ أمس', 'ولم يُسجَّل بعد']),
     /** Recorded by the one who decided. */

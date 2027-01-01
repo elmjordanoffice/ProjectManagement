@@ -110,6 +110,7 @@ function Open({ read, back, w }: { read: DecisionRead; back: Way; w: DecisionPag
     stage === 'back' ? null : (
       <>
         <HowItStands says={headlineOf({ locale, today }, stage, decision)} late={decision.status === 'open' && !!decision.decideBy && decision.decideBy < today} />
+        {stage === 'closed' ? `. ${w.closed.nothing}` : null}
         {stage === 'answer' && ask ? `. ${w.asksYouOf(ask.askedBy, ask.askedOn ?? decision.raisedOn)}` : null}
       </>
     );
@@ -156,6 +157,7 @@ function Body({ read, acts, w, stage, onPanel, onSelf, offered }: BodyProps) {
   const at = { read, acts, w };
   const phone = layout === 'phone';
   const after = stage === 'back' || stage === 'decided' || stage === 'turned';
+  const closed = stage === 'closed';
   const left = decision.decideBy && decision.decideBy > today && (stage === 'waits' || stage === 'reads') ? <Countdown today={today} until={decision.decideBy} calendar={read.calendar} notes={[{ on: decision.decideBy, words: w.isDue }]} /> : null;
   const written = decision.context || decision.involved.length ? <Background of={of} w={w} /> : null;
   const said = useSaidOf({ type: 'decision', id: decision.id });
@@ -184,7 +186,7 @@ function Body({ read, acts, w, stage, onPanel, onSelf, offered }: BodyProps) {
       <ReadyToAsk {...at} onChange={() => onPanel('sponsor')} onSelf={read.leads ? () => onSelf(true) : null} />
     ) : stage === 'own' ? (
       <Own {...at} onBack={offered ? () => onSelf(false) : undefined} />
-    ) : canManage || decision.lookBackOn || decision.outcome ? (
+    ) : closed ? null : canManage || decision.lookBackOn || decision.outcome ? (
       <HowItTurned {...at} asks={stage === 'back'} onDay={() => onPanel('look')} onSettle={() => onPanel('settle')} />
     ) : null;
   const ifs = stage === 'waits' && options.length ? <OptionRows read={read} options={options} w={w} /> : null;
@@ -236,11 +238,13 @@ function Slip({ of, w }: { of: Page; w: DecisionPageWords }) {
   const { locale, m } = useLook();
   const say = m.money.decisions;
   const f = of.slip!;
+  // What waited on it waits no more once it is done.
+  const closed = of.decision.status === 'closed';
   const day = (on: string) => formatDate(locale, on, 'long');
   const lines = [
     f.saidBy && f.saidOn ? w.slipSaid(f.saidBy, f.saidOn) : null,
-    f.waiting > 0 ? pluralise(locale, say.slipWaiting, f.waiting) : say.slipNoneWaiting,
-    f.critical === null ? null : f.critical ? say.slipCritical : say.slipNotCritical,
+    closed ? null : f.waiting > 0 ? pluralise(locale, say.slipWaiting, f.waiting) : say.slipNoneWaiting,
+    closed || f.critical === null ? null : f.critical ? say.slipCritical : say.slipNotCritical,
     f.deadline ? interpolate(f.deadline.source ? say.slipDeadline : say.slipDeadlineNoSource, { date: day(f.deadline.on), source: f.deadline.source ?? '' }) : f.due ? interpolate(say.slipDue, { date: day(f.due) }) : null,
   ].filter((line): line is string => !!line);
   return (

@@ -91,7 +91,7 @@ export function RestsOn({ of, today, w }: { of: Rests; today: string; w: Decisio
       <View style={{ marginTop: 8, maxWidth: 480 }}>
         {of.doneOn ? (
           <Words as="note" tone="mute">
-            {interpolate(w.rests.done, { date: w.day(of.doneOn) })}
+            {doneSaid(of, w)}
           </Words>
         ) : grew ? (
           <TwoWaits
@@ -116,12 +116,14 @@ export function RestsOn({ of, today, w }: { of: Rests; today: string; w: Decisio
   );
 }
 
+/** The day a piece of work was done, and how late that was. */
+const doneSaid = (of: Pick<Dated, 'due' | 'doneOn'>, w: DecisionPageWords) => w.doneOf(of.doneOn!, of.due ? calendarDaysBetween(of.due, of.doneOn!) : 0);
+
 /** "Due 30 April. Lands 30 May if the rest goes to plan, 30 days late." */
 function Lands({ of, w }: { of: Pick<Dated, 'due' | 'lands' | 'doneOn'>; w: DecisionPageWords }) {
   const late = of.due && of.lands && of.lands > of.due ? calendarDaysBetween(of.due, of.lands) : 0;
   if (!of.due) return null;
-  if (of.doneOn || !of.lands || of.lands < of.due)
-    return <Words as="note">{interpolate(of.doneOn ? w.rests.done : w.rests.due, { date: w.day(of.doneOn ?? of.due) })}</Words>;
+  if (of.doneOn || !of.lands || of.lands < of.due) return <Words as="note">{of.doneOn ? doneSaid(of, w) : interpolate(w.rests.due, { date: w.day(of.due) })}</Words>;
   if (!late) return <Words as="note">{interpolate(w.rests.dueLands, { date: w.day(of.due), lands: w.day(of.lands) })}</Words>;
   return (
     <Words as="note" balance>

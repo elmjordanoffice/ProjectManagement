@@ -218,7 +218,7 @@ export const moneyAr: typeof moneyEn = {
     today: 'اليوم',
     late: 'فات موعده',
     kinds: { general: 'عام', request: 'طلب من العميل', slip: 'تأخر' },
-    statuses: { open: 'مفتوح', decided: 'متّخذ' },
+    statuses: { open: 'مفتوح', decided: 'متّخذ', closed: 'أُغلق بإنجاز العمل' },
     outcomes: { as_expected: 'كما كان متوقعًا', better: 'أفضل من المتوقع', worse: 'أسوأ من المتوقع', mixed: 'متفاوتة' },
     key: 'الأنواع: عام، طلب من العميل، تأخر. النتائج: كما كان متوقعًا، أفضل، أسوأ، متفاوتة.',
     columns: {
@@ -403,6 +403,7 @@ export const moneyAr: typeof moneyEn = {
     notDecided: 'سجّل ما آل إليه القرار بعد اتخاذه.',
     outcomeRecorded: 'سُجّل ما آل إليه القرار من قبل.',
     lookBackPast: 'لا يمكن أن يسبق موعد المراجعة اليوم.',
+    workDone: 'أُنجز العمل، فلم يبقَ ما يُبتّ فيه، ويظهر آخر ما سُجّل.',
     decidedAhead: 'لا يمكن أن يكون يوم القرار بعد اليوم.',
     decidedBeforeRaised: 'لا يمكن أن يسبق يوم القرار يوم طرح السؤال.',
     tooManyOptions: 'يتّسع القرار لثمانية خيارات على الأكثر.',
