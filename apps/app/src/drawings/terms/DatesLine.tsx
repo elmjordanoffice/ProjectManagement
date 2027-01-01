@@ -3,7 +3,7 @@ import type { ViewStyle } from 'react-native';
 import { Path } from 'react-native-svg';
 import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { dayNumber, isoOfDay, ticksAt, writtenLine, type WrittenDrawn } from '@almodeer/charts';
-import { formatDate, slipDay, slipWords } from '@almodeer/i18n';
+import { formatDate, isolate, slipDay, slipWords } from '@almodeer/i18n';
 import { movement } from '@almodeer/tokens';
 import type { Day } from '../../kit/hand';
 import { useLook } from '../../kit/look';
@@ -14,7 +14,7 @@ import { Drawing, type Label } from '../Drawing';
 import { Shapes } from '../Shapes';
 import { useLaid, type Pen, type PenRoom } from '../slip/pen';
 
-/** A day that a contract writes, and what it says is due then: a few of its own words, or its clause. */
+/** A day that a contract writes, and what it says is due then: a few of its own words, or its clause. Without one, the day alone. */
 export interface LineDay {
   on: Day;
   name: string | null;
@@ -42,17 +42,13 @@ interface Facts {
 const YEAR = 330;
 /** A day of each month: they are set as far apart as the longest of their names needs. */
 const MONTHS = Array.from({ length: 12 }, (_, i) => dayNumber(`2027-${String(i + 1).padStart(2, '0')}-01`));
-/** `bare`: the day alone, where there is no room for what it is. */
-type Piece = { is: 'name'; i: number; bare: boolean } | { is: 'month' | 'year'; on: number };
-type Laid = WrittenDrawn & { of: Facts; bare: boolean; scale: number };
+/** A word of a name, the gap between two of them, a day as it is said. */
+type Piece = { is: 'word'; of: string } | { is: 'gap' } | { is: 'day'; i: number } | { is: 'month' | 'year'; on: number };
+type Laid = WrittenDrawn & { of: Facts; scale: number };
 
-/** Longer than this, a name ends at a word. The list under the line has the whole of it. */
-const FLAG = 32;
-const onFlag = (name: string): string => (name.length <= FLAG ? name : `${name.slice(0, FLAG).replace(/\s+\S*$/, '')}…`);
-/** From this width on a day has its name beside it. */
+/** From this width on a day has its name under it. */
 const WIDE = 640;
-/** How many steps the names may take: every one of a few, and the first of many. */
-const stepsFor = (days: number, bare: boolean) => (bare ? 2 : days <= 12 ? 10 : 5);
+const wordsIn = (name: string | null): string[] => name?.split(/\s+/u).filter(Boolean) ?? [];
 const CURVE = Easing.bezier(...movement.curve);
 
 /**
@@ -71,15 +67,24 @@ export function DatesLine({ today, days, said, onDay }: DatesLineProps) {
   const { still } = useLook();
   const lay = useCallback(
     (room: PenRoom, pen: Pen<Piece>): Laid => {
-      const bare = room.width < WIDE * room.scale;
+      const wide = room.width >= WIDE * room.scale;
       const now = dayNumber(facts.today);
+      const word = (of: string) => pen.width({ is: 'word', of });
       return {
         of: facts,
-        bare,
         scale: room.scale,
         ...writtenLine(
           { today: now, days: facts.days.map((d) => dayNumber(d.on)) },
-          { width: room.width, scale: room.scale, name: (i) => pen.width({ is: 'name', i, bare }), month: Math.max(...MONTHS.map((on) => pen.width({ is: 'month', on }))), year: pen.width({ is: 'year', on: now }), steps: stepsFor(facts.days.length, bare) },
+          {
+            width: room.width,
+            scale: room.scale,
+            line: room.lines.note,
+            space: pen.width({ is: 'gap' }),
+            day: (i) => pen.width({ is: 'day', i }),
+            name: (i) => (wide ? wordsIn(facts.days[i]!.name).map(word) : []),
+            month: Math.max(...MONTHS.map((on) => pen.width({ is: 'month', on }))),
+            year: pen.width({ is: 'year', on: now }),
+          },
         ),
       };
     },
@@ -114,7 +119,7 @@ export function DatesLine({ today, days, said, onDay }: DatesLineProps) {
               </>
             ),
             labels: labelsOf(laid, come, pressed),
-            press: onDay ? laid.names.map(({ i, s, y, w, end }) => <Spot key={laid.of.days[i]!.on} at={{ s: end ? s - w : s, y, w }} on={(place) => onDay(laid.of.days[i]!.on, place)} />) : null,
+            press: onDay ? laid.names.map(({ i, s, y, w, h, end }) => <Spot key={laid.of.days[i]!.on} at={{ s: end ? s - w : s, y, w, h }} on={(place) => onDay(laid.of.days[i]!.on, place)} />) : null,
           })}
         />
       ) : null}
@@ -145,23 +150,36 @@ function Stems({ of: { stems }, come }: Came) {
   return <Marks animatedProps={way} d={stems.map(({ d }) => d).join('')} fill="none" stroke={c.planned} strokeWidth={1.25} />;
 }
 
-function Lit({ come, children }: { come: SharedValue<number>; children: ReactNode }) {
+function Lit({ come, end, children }: { come: SharedValue<number>; end: boolean; children: ReactNode }) {
   const way = useAnimatedStyle(() => ({ opacity: lit(come.get()) }));
-  return <Animated.View style={way}>{children}</Animated.View>;
+  return <Animated.View style={[{ alignItems: end ? 'flex-end' : 'flex-start' }, way]}>{children}</Animated.View>;
 }
 
-/** The whole of a day's words is pressed: each stands in a step of its own. */
-function Spot({ at, on }: { at: { s: number; y: number; w: number }; on: (place: ViewStyle) => ReactNode }) {
-  const { scale } = useLook();
-  return on({ position: 'absolute', start: at.s, top: at.y - 2, width: at.w, height: 24 * scale });
+/** The whole of a day's words is pressed, and a little round them. */
+function Spot({ at, on }: { at: { s: number; y: number; w: number; h: number }; on: (place: ViewStyle) => ReactNode }) {
+  return on({ position: 'absolute', start: at.s - 4, top: at.y - 2, width: at.w + 8, height: at.h + 4 });
 }
 
-function labelsOf({ of, bare, scale, names, months, today }: Laid, come: SharedValue<number>, pressed: boolean): Label[] {
+function labelsOf({ of, scale, names, months, today }: Laid, come: SharedValue<number>, pressed: boolean): Label[] {
   // With no days yet nothing is drawn behind these words, and they need no ground of their own.
   const empty = !of.days.length;
   const words = (piece: Piece) => <LineWords piece={piece} of={of} pressed={pressed} />;
   return [
-    ...names.map(({ i, s, y, w, end }): Label => ({ key: `name:${of.days[i]!.on}`, s, y, w, a: end ? 'end' : 'start', silent: true, words: <Lit come={come}>{words({ is: 'name', i, bare })}</Lit> })),
+    ...names.map(
+      ({ i, s, y, w, end, lines }): Label => ({
+        key: `name:${of.days[i]!.on}`, s, y, w: w + 8, a: end ? 'end' : 'start', silent: true,
+        words: (
+          <Lit come={come} end={end}>
+            {words({ is: 'day', i })}
+            {lines.map(([from, to]) => (
+              <Words key={from} as="note" piece>
+                {isolate(wordsIn(of.days[i]!.name).slice(from, to).join(' '))}
+              </Words>
+            ))}
+          </Lit>
+        ),
+      }),
+    ),
     ...months.map(({ on, s, y, year }): Label => ({ key: `month:${on}`, s, y, w: 90 * scale, bare: empty, silent: true, words: words({ is: year ? 'year' : 'month', on }) })),
     { key: 'today', ...today, w: 120 * scale, bare: empty, silent: true, words: <Today /> },
   ];
@@ -179,7 +197,14 @@ function Today() {
 function LineWords({ piece, of, pressed }: { piece: Piece; of: Facts; pressed: boolean }) {
   const { locale } = useLook();
   const line = useSourceLine();
-  if (piece.is !== 'name') {
+  if (piece.is === 'word' || piece.is === 'gap') {
+    return (
+      <Words as="note" piece>
+        {piece.is === 'word' ? piece.of : '\u00a0'}
+      </Words>
+    );
+  }
+  if (piece.is !== 'day') {
     const on = isoOfDay(piece.on);
     return (
       <Words as="small" tone="mute" piece>
@@ -187,13 +212,10 @@ function LineWords({ piece, of, pressed }: { piece: Piece; of: Facts; pressed: b
       </Words>
     );
   }
-  const { on, name } = of.days[piece.i]!;
+  const { on } = of.days[piece.i]!;
   return (
-    <Words as="note" weight="500" piece>
-      <Words weight="600" style={pressed ? line : null}>
-        {of.years ? slipDay({ locale, today: of.today }, on, true) : formatDate(locale, on, 'short').replaceAll(' ', '\u00a0')}
-      </Words>
-      {name && !piece.bare ? ` ${onFlag(name)}` : null}
+    <Words as="note" weight="600" piece style={pressed ? line : null}>
+      {of.years ? slipDay({ locale, today: of.today }, on, true) : formatDate(locale, on, 'short').replaceAll(' ', '\u00a0')}
     </Words>
   );
 }

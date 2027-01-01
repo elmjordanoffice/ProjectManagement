@@ -1,7 +1,7 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { dayNumber, feeBar, isoOfDay, terms, TERMS_WIDE, type TermFacts, type TermsDrawn } from '@almodeer/charts';
-import { contractPageWords, formatDate, interpolate, ofHundred, slipDay, slipDue, slipLateness, slipSoBy, slipWords, type Locale } from '@almodeer/i18n';
+import { briefName, contractPageWords, formatDate, interpolate, isolate, ofHundred, slipDay, slipDue, slipLateness, slipSoBy, slipWords, type Locale } from '@almodeer/i18n';
 import type { Day, Due } from '../../kit/hand';
 import { useLook } from '../../kit/look';
 import { useSourceLine } from '../../kit/parts/Source';
@@ -49,11 +49,9 @@ export interface TermsProps {
 /** What is pressed over a date: it takes the place it is given, and says the date itself. */
 export type OnDate = (date: TermsDate, place: ViewStyle) => ReactNode;
 
-type Piece = { is: 'name' | 'foot' | 'word'; i: number } | { is: 'month'; on: number };
-
-/** A name longer than a line can hold beside the others ends at a word. The list and the words read out have the whole of it. */
-const FLAG = 48;
-const onFlag = (name: string): string => (name.length <= FLAG ? name : `${name.slice(0, FLAG).replace(/\s+\S*$/, '')}…`);
+type Piece = { is: 'day' | 'foot' | 'longest'; i: number } | { is: 'word'; of: string; strong?: boolean } | { is: 'gap' } | { is: 'month'; on: number };
+/** Its words, a day with its month being one of them. */
+const wordsIn = (said: string): string[] => said.split(/[^\S\u00a0]+/u).filter(Boolean);
 
 /** How late a date is that was missed: from its later day, while the contract gives two. */
 const daysLate = (due: Due, today: Day) => Math.max(0, dayNumber(today) - dayNumber(due.or && due.or > due.on ? due.or : due.on));
@@ -105,14 +103,17 @@ export function Terms({ onDate, ...props }: TermsProps & { onDate?: OnDate }) {
         ...terms(factsOf(facts), {
           width: room.width,
           scale: room.scale,
-          name: (i) => pen.width({ is: 'name', i }),
+          line: room.lines.note,
+          space: pen.width({ is: 'gap' }),
+          day: (i) => pen.width({ is: 'day', i }),
+          name: (i) => underOf(locale, facts, i).map(({ words, strong }) => words.map((of) => pen.width({ is: 'word', of, ...(strong && { strong }) }))),
           foot: (i, w) => pen.height({ is: 'foot', i }, w),
-          word: (i) => pen.width({ is: 'word', i }),
+          word: (i) => pen.width({ is: 'longest', i }),
           month: pen.width({ is: 'month', on: dayNumber(facts.today) }),
         }),
       };
     },
-    [facts],
+    [facts, locale],
   );
   const write = useCallback((piece: Piece) => <TermsWords piece={piece} of={facts} />, [facts]);
   const { onSize, laid, unseen } = useLaid(lay, write, key);
@@ -122,23 +123,54 @@ export function Terms({ onDate, ...props }: TermsProps & { onDate?: OnDate }) {
       {laid === null ? null : laid.narrow ? (
         <Standing of={facts} said={said} onDate={onDate} />
       ) : (
-        <Drawing said={said} draw={() => ({ height: laid.height, under: <Shapes of={laid.under} />, over: <Shapes of={laid.over} />, labels: labelsOf(laid, laid.of, scale), press: onDate ? laid.names.map((name) => <Spot key={laid.of.dates[name.i]!.id} at={name} date={laid.of.dates[name.i]!} onDate={onDate} />) : null })} />
+        <Drawing said={said} draw={() => ({ height: laid.height, under: <Shapes of={laid.under} />, over: <Shapes of={laid.over} />, labels: labelsOf(laid, laid.of, locale, scale), press: onDate ? laid.names.map((name) => <Spot key={laid.of.dates[name.i]!.id} at={name} date={laid.of.dates[name.i]!} onDate={onDate} />) : null })} />
       )}
       {unseen}
     </Measured>
   );
 }
 
-/** The whole of a date's words is pressed: each stands in a step of its own. */
-function Spot({ at, date, onDate }: { at: TermsDrawn['names'][number]; date: TermsDate; onDate: OnDate }) {
-  const { scale } = useLook();
-  return onDate(date, { position: 'absolute', start: at.end ? at.s - at.w : at.s, top: at.y - 2, width: at.w, height: 24 * scale });
+/** What stands under a date, each thing on a line of its own: what is due then, and how that stands. */
+function underOf(locale: Locale, { dates, today }: TermsProps, i: number): { words: string[]; strong?: boolean; tone: 'ink' | 'mute' | 'lateInk' }[] {
+  const w = contractPageWords(locale).dates;
+  const date = dates[i]!;
+  const late = lateOf(date, today);
+  const stands = late > 0 ? slipLateness(locale, late) : date.met ? (date.after ?? w.done) : date.delivered ? w.delivered : date.due.off ? slipSoBy({ locale, today }, date.due.off, true) : null;
+  return [
+    { words: wordsIn(briefName(date.name) || date.name), tone: 'ink' as const },
+    ...(stands ? [{ words: wordsIn(stands), tone: late > 0 ? ('lateInk' as const) : ('mute' as const), ...(late > 0 && { strong: true }) }] : []),
+  ];
 }
 
-function labelsOf(laid: TermsDrawn, facts: TermsProps, scale: number): Label[] {
+/** The whole of a date's words is pressed, and a little round them. */
+function Spot({ at, date, onDate }: { at: TermsDrawn['names'][number]; date: TermsDate; onDate: OnDate }) {
+  return onDate(date, { position: 'absolute', start: (at.end ? at.s - at.w : at.s) - 4, top: at.y - 2, width: at.w + 8, height: at.h + 4 });
+}
+
+function labelsOf(laid: TermsDrawn, facts: TermsProps, locale: Locale, scale: number): Label[] {
   const words = (piece: Piece) => <TermsWords piece={piece} of={facts} />;
+  const under = (i: number, lines: TermsDrawn['names'][number]['lines']) => {
+    const all = underOf(locale, facts, i);
+    return lines.flatMap((broken, n) =>
+      broken.map(([from, to]) => (
+        <Words key={`${n}:${from}`} as="note" weight={all[n]!.strong ? '600' : undefined} tone={all[n]!.tone} piece>
+          {isolate(all[n]!.words.slice(from, to).join(' '))}
+        </Words>
+      )),
+    );
+  };
   return [
-    ...laid.names.map(({ i, s, y, w, end }): Label => ({ key: `name:${facts.dates[i]!.id}`, s, y, w, a: end ? 'end' : 'start', silent: true, words: words({ is: 'name', i }) })),
+    ...laid.names.map(
+      ({ i, s, y, w, end, lines }): Label => ({
+        key: `name:${facts.dates[i]!.id}`, s, y, w: w + 8, a: end ? 'end' : 'start', silent: true,
+        words: (
+          <View style={{ alignItems: end ? 'flex-end' : 'flex-start' }}>
+            {words({ is: 'day', i })}
+            {under(i, lines)}
+          </View>
+        ),
+      }),
+    ),
     ...laid.months.map(({ on, s, y }): Label => ({ key: `month:${on}`, s, y, w: 90 * scale, silent: true, words: words({ is: 'month', on }) })),
     ...(laid.today ? [{ key: 'today', ...laid.today, w: 90 * scale, silent: true, words: <Today /> }] : []),
     ...laid.shares.map(
@@ -171,7 +203,6 @@ function Today() {
 
 function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
   const { locale } = useLook();
-  const w = contractPageWords(locale).dates;
   const line = useSourceLine();
   if (piece.is === 'month') {
     return (
@@ -187,7 +218,7 @@ function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
       </Words>
     );
   }
-  if (piece.is === 'word') {
+  if (piece.is === 'longest') {
     // Each of its words on a line of its own, for the width of the longest.
     return (
       <Words as="note" tone="mute">
@@ -195,35 +226,17 @@ function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
       </Words>
     );
   }
-  const date = of.dates[piece.i]!;
-  const late = lateOf(date, of.today);
-  return (
-    <Words as="note" weight="500" piece>
-      <Words weight="600" style={date.proven ? line : null}>
-        {date.due.off ? slipDay({ locale, today: of.today }, date.due.off.on, true) : slipDue({ locale, today: of.today }, date.due, true)}
+  if (piece.is !== 'day') {
+    return (
+      <Words as="note" weight={piece.is === 'word' && piece.strong ? '600' : undefined} piece>
+        {piece.is === 'word' ? piece.of : '\u00a0'}
       </Words>
-      {date.due.off ? (
-        <Words weight="400" tone="mute">
-          {` (${slipSoBy({ locale, today: of.today }, date.due.off, true)})`}
-        </Words>
-      ) : null}
-      {` ${onFlag(date.name)}`}
-      {late > 0 ? (
-        <>
-          {' '}
-          <Words weight="600" tone="lateInk">
-            {slipLateness(locale, late)}
-          </Words>
-        </>
-      ) : date.met || date.delivered ? (
-        <>
-          {/* What became of the share is a word of its own, and not the end of the name. */}
-          {date.met && date.after ? (locale === 'ar' ? '، ' : ', ') : ' '}
-          <Words weight="400" tone="mute">
-            {date.met ? (date.after ?? w.done) : w.delivered}
-          </Words>
-        </>
-      ) : null}
+    );
+  }
+  const date = of.dates[piece.i]!;
+  return (
+    <Words as="note" weight="600" piece style={date.proven ? line : null}>
+      {date.due.off ? slipDay({ locale, today: of.today }, date.due.off.on, true) : slipDue({ locale, today: of.today }, date.due, true)}
     </Words>
   );
 }
