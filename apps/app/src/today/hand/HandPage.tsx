@@ -111,7 +111,6 @@ export function HandPage({ waits, done, quiet, line: first, title, height, head,
         ) : null}
         {held ? (
           <>
-            {phone ? <Strut high={height} /> : null}
             {alone && !beside && !next ? (
               // A project of which nothing else is known yet has nothing to stand beside it.
               <TileStack key="lone" size="full" fills>
@@ -120,6 +119,7 @@ export function HandPage({ waits, done, quiet, line: first, title, height, head,
             ) : (
               hand
             )}
+            {phone ? <Strut high={height} /> : null}
           </>
         ) : quiet ? (
           <Kept key="quiet" id={quiet.id} as="calm">
@@ -184,8 +184,8 @@ export function HandPage({ waits, done, quiet, line: first, title, height, head,
   );
 }
 
-/** Whatever stands in the place of the thing in hand, that is as high as this. */
-const Strut = ({ high }: { high: number }) => <View aria-hidden style={{ width: 0, minHeight: high, marginEnd: -10 }} />;
+/** Whatever stands in the place of the thing in hand, that is as high as this. It has no width and comes after it: before it, it would stand in the row of what comes first and make that as high. */
+const Strut = ({ high }: { high: number }) => <View aria-hidden style={{ width: 0, minHeight: high, marginStart: -10 }} />;
 
 /** Those that have no tile, a line each. A press brings one to the front. */
 function Queue({ of }: { of: readonly Waiting[] }) {

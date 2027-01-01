@@ -1,15 +1,20 @@
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { CommitmentDates, WhatIfBase } from '@almodeer/domain';
 import { Face } from '../drawings/marks';
 import { useLook } from '../kit/look';
-import { Act, Lands, Row, Rows } from '../kit/parts';
+import { Act, Lands, Row, Rows, Unfolds } from '../kit/parts';
 import { useFold } from '../kit/parts/Fold';
+import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { usePlan } from '../plan/data';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { sideOf } from '../tasks/FilterTools';
 import { initialsOf } from '../ui';
+import { Icon } from '../ui/Icon';
+import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
+import { domProps } from '../ui/web';
+import { ContractDates, countsOf } from './Answer';
 import { amountOf } from './changes';
 import type { WhatIf } from './useWhatIf';
 
@@ -38,59 +43,93 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** What comes back to its date, and what else a change moves: what is owed to us and by us, the tasks, the money. */
+/**
+ * What a change does to the rest, one line for each: the contract's dates, which unfold on their axis, the commitments, the
+ * tasks and the money, each with what it was and the way to all of it. Under them, by name, what comes back to its date, and
+ * what others would be asked for on another day.
+ */
 export function Rest({ page, onLate, onTasks, onMoney }: { page: WhatIf; onLate: () => void; onTasks: () => void; onMoney: () => void }) {
   const { w, answer, result, base, settled } = page;
+  const { layout } = useLook();
   const { open } = useTaskSheet();
   if (!answer || !result) return null;
+  const phone = layout === 'phone';
+  const { dates, late } = countsOf(page);
+  /** What it was stands at the line's end, and under it on a phone. */
+  const was = (words: string) => (phone ? { note: words } : { end: words });
   const back = answer.backOnDates[base];
-  const late = stillLate(page, base);
   const { registers, duties, critical } = result.moves;
   const missed = result.tasks.filter((t) => t.deadline && t.finish > t.deadline && !(t.asIsFinish > t.deadline)).length;
-  const nothing = !registers.length && !duties.length && !critical.added.length && !critical.removed.length && !answer.moved.length;
+  const else_ = registers.length + duties.length + critical.added.length + critical.removed.length > 0;
   return (
-    <View aria-busy={!settled} style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 44, rowGap: 28 }}>
-      {back.length || late.length ? (
-        <Part title={w.rest.back}>
-          {back.length ? (
-            <Rows>
-              {back.map((c) => (
-                <Row key={c.taskId} plain face={<OwnerFace page={page} taskId={c.taskId} />} name={c.name} note={w.fill(w.rest.ends, { date: w.day(landsOn(c.dates, base)), was: w.day(landsOn(c.asIs, base)) })} open={{ onPress: () => open(c.taskId) }} />
-              ))}
-            </Rows>
-          ) : (
-            <Words as="note" tone="mute">
-              {w.rest.noneBack}
-            </Words>
-          )}
-          {late.length ? (
-            <View style={{ flexDirection: 'row' }}>
-              <Act small onPress={onLate}>
-                {w.count(w.rest.still, late.length)}
-              </Act>
-            </View>
-          ) : null}
-        </Part>
-      ) : null}
-      <Part title={w.rest.else}>
-        {nothing ? (
-          <Words as="note" tone="mute">
-            {w.rest.nothing}
-          </Words>
+    <View aria-busy={!settled} style={{ gap: 24 }}>
+      <Rows>
+        {dates ? (
+          <Opens key="dates" name={dates.words} was={dates.was}>
+            <ContractDates page={page} />
+          </Opens>
         ) : null}
-        <Rows>
-          {registers.map((x) => (
-            <Row key={x.id} plain name={x.title} note={w.fill(w.rest.neededBy, { date: w.day(x.start), was: w.day(x.asIsStart) })} />
-          ))}
-          {duties.map((x) => (
-            <Row key={x.id} plain name={x.label} note={w.fill(w.rest.ends, { date: w.day(x.on), was: w.day(x.asIsOn) })} />
-          ))}
-          {critical.added.length ? <Named key="added" of={critical.added} says={w.count(w.rest.decides, critical.added.length)} /> : null}
-          {critical.removed.length ? <Named key="removed" of={critical.removed} says={w.count(w.rest.decidesNot, critical.removed.length)} /> : null}
-          {answer.moved.length ? <Row key="tasks" plain name={<>{w.count(w.rest.tasks, answer.moved.length)}</>} note={missed ? w.count(w.rest.tasksNote, missed) : undefined} caret open={{ onPress: onTasks }} /> : null}
-          <MoneyRow key="money" page={page} onMoney={onMoney} />
-        </Rows>
-      </Part>
+        {late ? <Row key="late" plain name={<>{late.words}</>} {...was(late.was)} {...(stillLate(page, base).length ? { caret: true, open: { onPress: onLate } } : null)} /> : null}
+        {answer.moved.length ? <Row key="tasks" plain name={<>{w.count(w.rest.tasks, answer.moved.length)}</>} note={missed ? w.count(w.rest.tasksNote, missed) : undefined} caret open={{ onPress: onTasks }} /> : null}
+        <MoneyRow key="money" page={page} onMoney={onMoney} />
+      </Rows>
+      {back.length || else_ ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 44, rowGap: 24 }}>
+          {back.length ? (
+            <Part title={w.rest.back}>
+              <Rows>
+                {back.map((c) => (
+                  <Row key={c.taskId} plain face={<OwnerFace page={page} taskId={c.taskId} />} name={c.name} note={w.fill(w.rest.ends, { date: w.day(landsOn(c.dates, base)), was: w.day(landsOn(c.asIs, base)) })} open={{ onPress: () => open(c.taskId) }} />
+                ))}
+              </Rows>
+            </Part>
+          ) : null}
+          {else_ ? (
+            <Part title={w.rest.else}>
+              <Rows>
+                {registers.map((x) => (
+                  <Row key={x.id} plain name={x.title} note={w.fill(w.rest.neededBy, { date: w.day(x.start), was: w.day(x.asIsStart) })} />
+                ))}
+                {duties.map((x) => (
+                  <Row key={x.id} plain name={x.label} note={w.fill(w.rest.ends, { date: w.day(x.on), was: w.day(x.asIsOn) })} />
+                ))}
+                {critical.added.length ? <Named key="added" of={critical.added} says={w.count(w.rest.decides, critical.added.length)} /> : null}
+                {critical.removed.length ? <Named key="removed" of={critical.removed} says={w.count(w.rest.decidesNot, critical.removed.length)} /> : null}
+              </Rows>
+            </Part>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A line of the list that shows all of it in its own place, so that it goes on moving while the change is held. */
+function Opens({ name, was, children }: { name: string; was: string; children: ReactNode }) {
+  const { c, layout } = useLook();
+  const phone = layout === 'phone';
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <View>
+      <Target to={{ onPress: () => setOpen(!open) }} aria-expanded={open} {...domProps({ 'aria-controls': open ? id : undefined })} style={{ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: phone ? 52 : 50, paddingVertical: 10 }}>
+        {({ hovered }) => (
+          <>
+            <View style={[{ flex: 1, minWidth: 0 }, phone ? null : { flexDirection: 'row', alignItems: 'baseline', gap: 16 }]}>
+              <Words weight="500" style={[phone ? null : { flex: 1 }, { textDecorationLine: hovered ? 'underline' : 'none' }]}>
+                {name}
+              </Words>
+              <Words as="note" tone="mute">
+                {was}
+              </Words>
+            </View>
+            <Icon icon={open ? CaretUpIcon : CaretDownIcon} weight="bold" size={14} color={c.mute} />
+          </>
+        )}
+      </Target>
+      <Unfolds open={open} id={id} style={{ paddingTop: 4, paddingBottom: 14 }}>
+        {children}
+      </Unfolds>
     </View>
   );
 }
@@ -122,7 +161,7 @@ function Named({ of, says }: { of: readonly { taskId: string; name: string }[]; 
 /** The money in one line, or what has to be confirmed before it can be worked out. */
 function MoneyRow({ page, onMoney }: { page: WhatIf; onMoney: () => void }) {
   const { w, result, plan } = page;
-  const { locale } = useLook();
+  const { locale, layout } = useLook();
   const { money } = result!;
   const ask = money.unread?.payments === 'fee' || money.unread?.penalties === 'fee';
   const said = (() => {
@@ -138,23 +177,18 @@ function MoneyRow({ page, onMoney }: { page: WhatIf; onMoney: () => void }) {
   })();
   const more = money.payments.length > 0 || money.penalties.length > 0 || money.costs.length > 0 || !!money.unread?.instalments.length;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, paddingVertical: 8 }}>
-      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 180 }}>
-        <Words weight="500">{w.money.title}</Words>
-        <Words as="note" tone="mute">
-          {said.join(w.comma)}
-        </Words>
-      </View>
-      {ask ? (
-        <Act small href="/plan/contract">
-          {w.money.confirm}
-        </Act>
-      ) : null}
-      {more ? (
-        <Act small onPress={onMoney}>
-          {w.money.see}
-        </Act>
-      ) : null}
-    </View>
+    <Row
+      plain
+      name={<>{w.money.title}</>}
+      {...(layout === 'phone' || said.length > 1 || ask ? { note: said.join(w.comma) } : { end: said[0] })}
+      acts={
+        ask ? (
+          <Act small href="/plan/contract">
+            {w.money.confirm}
+          </Act>
+        ) : undefined
+      }
+      {...(more ? { caret: true, open: { onPress: onMoney } } : null)}
+    />
   );
 }
