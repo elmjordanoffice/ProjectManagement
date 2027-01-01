@@ -125,10 +125,11 @@ export function pathOfMine(work: Work, late: readonly Commitment[], from: PathFr
 /** How much waits on the late work, however far behind it: what one piece holds, or everything behind several of them once each, when the plan is here to say. */
 export const heldBy = (late: readonly Commitment[], path: Pick<PathOfWork, 'then' | 'waits'> | null): number => (late.length === 1 ? late[0]!.downstream : path ? path.then.length + path.waits.length : 0);
 
-/** What else a piece waits for beside the ones named, by name. */
+/** What else a piece waits for beside the ones named, by name, what nobody has last. */
 export function othersBefore(work: Work, taskId: string, but: readonly string[]): string[] {
   const byId = new Map(work.commitments.map((c) => [c.taskId, c]));
-  return (byId.get(taskId)?.waitsOn ?? []).flatMap((id) => (!but.includes(id) && byId.get(id)?.kept === false ? [byId.get(id)!.name] : []));
+  const { waitsOn = [], waitsFor = [] } = byId.get(taskId) ?? {};
+  return [...waitsOn.flatMap((id) => (!but.includes(id) && byId.get(id)?.kept === false ? [byId.get(id)!.name] : [])), ...waitsFor.flatMap((w) => (w.owners.length === 0 ? [w.name] : []))];
 }
 
 /** What can start once a piece is done, and what else that waits for. */

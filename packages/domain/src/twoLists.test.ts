@@ -167,14 +167,23 @@ describe('who waits for somebody', () => {
   });
 
   it('is said of what a party is owed and nobody has, where they answer for it, among their own by the same order', () => {
-    const nobodys = (id: string, over: Partial<OwedByNobody> = {}): OwedByNobody => ({ taskId: id, name: `Task ${id}`, row: id.charCodeAt(0), due: '2027-03-05', otherDue: null, overdue: false, ...over });
+    const nobodys = (id: string, over: Partial<OwedByNobody> = {}): OwedByNobody => ({ taskId: id, name: `Task ${id}`, row: id.charCodeAt(0), due: '2027-03-05', otherDue: null, overdue: false, waitedOnBy: [], ...over });
     // The handover (x) is late and the lab (y) and the ward (z) wait for it, one behind the other; the site (v) lands after its date; the last two keep theirs.
     const tasks = [...PLAN, task('x', { owedToPartyId: 'client', finish: '2027-03-05', progress: 'late' }), task('y', { assignees: ['lina'], finish: '2027-04-01' }), task('z', { assignees: ['layla'], finish: '2027-04-09' })];
-    const owed = [nobodys('v', { due: '2027-04-30' }), nobodys('t', { due: '2027-05-30' }), nobodys('u', { due: '2027-03-20' }), nobodys('x', { overdue: true })];
+    const owed = [nobodys('v', { due: '2027-04-30' }), nobodys('t', { due: '2027-05-30' }), nobodys('u', { due: '2027-03-20' }), nobodys('x', { overdue: true, waitedOnBy: ['y'] })];
     const { waitsFor, waitedOn } = lists('layla', tasks, [...LINKS, ['x', 'y'], ['y', 'z']], { v: '2027-05-02' }, [], [], owed);
     expect(said(waitedOn)).toEqual(['x late', 'd late', 'v miss', 'u soon', 't later']);
     expect(waitedOn[0]).toEqual({ taskId: 'x', stands: 'late', told: [], behind: ['y', 'z'], waiting: ['lina'] });
     // Nobody has it, so there is nobody to wait for.
     expect(said(waitsFor)).toEqual(said(lists('layla', tasks, [...LINKS, ['x', 'y'], ['y', 'z']], { v: '2027-05-02' }).waitsFor));
+  });
+
+  it('runs on through work nobody has: whoever comes after it waits for what came before it', () => {
+    // Nobody has the milestone (d) any more, and nobody the delivery (n) between the build (e) and the handbook (h).
+    const tasks = [...PLAN.map((t) => (t.id === 'd' ? { ...t, assignees: [] } : t)), task('n'), task('h', { assignees: ['hana'], finish: '2027-05-01' })];
+    const links: Link[] = [...LINKS, ['e', 'n'], ['n', 'h']];
+    expect(lists('salma', tasks, links).waitedOn).toEqual([{ taskId: 'c', stands: 'late', told: [], behind: ['e', 'h'], waiting: ['tariq'] }]);
+    // The build she waits for is told with what holds it up.
+    expect(lists('hana', tasks, links).waitsFor).toMatchObject([{ taskId: 'b', told: ['e'], behind: ['c', 'e', 'h'] }, { taskId: 'a', told: ['e'], behind: ['c', 'e', 'h'] }]);
   });
 });

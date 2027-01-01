@@ -43,7 +43,7 @@ export function waitsOf(data: CommitmentsData, pieces: Pieces, links: readonly W
   const ends = new Map([...pieces.all, ...nobodys.values()].flatMap((c) => (c.lands ? [[c.id, c.lands] as [string, Day]] : [])));
   // A day is given to the reader alone, so nobody else's list shows that it was.
   const given = new Set(who === data.myPersonId ? data.told.map((d) => d.taskId) : []);
-  const { waitsFor, waitedOn } = twoListsOf(data.commitments, links, ends, who, data.today, given, [...nobodys.values()].map((c) => ({ ...c, taskId: c.id, overdue: c.state === 'late' })));
+  const { waitsFor, waitedOn } = twoListsOf(data.commitments, links, ends, who, data.today, given, [...nobodys.values()].map((c) => ({ ...c, taskId: c.id, overdue: c.state === 'late', waitedOnBy: [...(c.after ?? [])] })));
   const partyOf = new Map(data.parties.map((p) => [p.id, p]));
   const people = (ids: readonly string[]) => ids.flatMap((id) => pieces.people.get(id) ?? []);
   const parties = (ids: readonly (string | null)[]): WaitParty[] => [...new Set(ids)].flatMap((id) => (id && partyOf.get(id)) || []);

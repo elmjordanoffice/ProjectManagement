@@ -441,6 +441,49 @@ describe('chains that meet (UX-56)', () => {
   });
 });
 
+describe('work nobody has, on the way', () => {
+  // Yousef's document (a) is late. Nobody has the milestone after it (m), which Salma's review (b) waits for; after that stand two more that nobody has (n, o), then Tariq's build (c).
+  const plan = (over: Record<string, Partial<CommitmentTaskInput>> = {}) =>
+    [
+      task('a', { assignees: ['yousef'], finish: '2027-03-01', progress: 'late', status: 'in_progress' }),
+      task('m', { milestone: true }),
+      task('b', { assignees: ['salma'] }),
+      task('n'),
+      task('o'),
+      task('c', { assignees: ['tariq'] }),
+    ].map((t) => ({ ...t, ...over[t.id] }));
+  const LINKS = ['am', 'mb', 'bn', 'no', 'oc'].map(([a, b]) => ({ predecessorId: a!, successorId: b!, type: 'FS' as const }));
+  const from = (tasks: CommitmentTaskInput[], links: CommitmentLinkInput[] = LINKS) => {
+    const list = built({ today: TODAY, tasks, links, checkins: [], managerPersonId: 'layla' });
+    return { list, of: (id: string) => list.find((c) => c.taskId === id)! };
+  };
+
+  it('is no commitment and is not counted, and what comes after it waits all the same', () => {
+    const { list, of } = from(plan());
+    expect(['a', 'b', 'c'].map((id) => [of(id).downstream, of(id).waitedOnBy, of(id).waitsOn])).toEqual([[2, ['b'], []], [1, ['c'], ['a']], [0, [], ['b']]]);
+    expect([of('a').waiting, of('a').waitingSource]).toEqual([['salma'], 'linked']);
+    const chains = blockedChains(list);
+    expect(chains).toEqual([{ steps: ['a', 'b', 'c'], more: 0, downstream: 2 }]);
+    expect(mergeChains(chains, list)).toEqual([{ roots: [{ taskId: 'a', via: [] }], steps: ['b', 'c'], more: 0, downstream: 2 }]);
+    expect(of('c').blockedBy).toBe('a');
+    // Somebody is given the milestone: it is counted then, and nothing else changes.
+    expect(from(plan({ m: { assignees: ['layla'] } })).of('a').downstream).toBe(3);
+  });
+
+  it('passes nothing on once it is done, nor what is only a phase', () => {
+    for (const over of [{ status: 'done', progress: 'done', percentComplete: 100 }, { summary: true }] as Partial<CommitmentTaskInput>[]) {
+      const { of } = from(plan({ m: over }));
+      expect([of('a').downstream, of('a').waiting, of('b').waitsOn]).toEqual([0, ['layla'], []]);
+    }
+  });
+
+  it('counts each piece once however many ways lead to it, and ends where a plan turns back on itself', () => {
+    const more = ['ab', 'an', 'oa', 'nm'].map(([a, b]) => ({ predecessorId: a!, successorId: b!, type: 'FS' as const }));
+    const { of } = from(plan(), [...LINKS, ...more]);
+    expect([[...of('a').waitedOnBy].sort(), of('a').downstream]).toEqual([['b', 'c'], 2]);
+  });
+});
+
 describe('the reader’s own earlier work', () => {
   it('is told apart: they own both pieces, and nobody else owns only the earlier one', () => {
     expect(isOwnCause({ owners: ['me'] }, ['me', 'you'], 'me')).toBe(true);

@@ -359,9 +359,13 @@ export function managerMatters(s: ManagerSources): Matter[] {
     for (const d of s.decisions) if (!held.has(d.decisionId)) out.push({ kind: 'decision', ...oneOf(`decision:${d.decisionId}`, stateOn(d.decideBy, s.today)), on: d.decideBy, decision: d });
   }
   for (const e of s.entries) if (!held.has(e.entryId)) out.push({ kind: 'entry', ...oneOf(`entry:${e.entryId}`, 'late'), on: e.dueOn, entry: e });
-  // One whose date has passed is late work already, and is counted once.
-  const milestones = s.unlinked.filter((m) => m.due >= s.today);
-  if (milestones.length > 0) out.push({ kind: 'unlinked', key: 'unlinked', state: 'open', on: null, parts: milestones.map((m) => part(`unlinked:${m.taskId}`)), milestones });
+  // One that is late and somebody's is asked about above, and is counted once. Where nobody has it, it stays here.
+  const milestones = s.unlinked.filter((m) => m.due >= s.today || !byId.has(m.taskId));
+  if (milestones.length > 0) {
+    const on = earliest(milestones.map((m) => m.due));
+    const state = stateOn(on, s.today);
+    out.push({ kind: 'unlinked', key: 'unlinked', state, on: state === 'late' ? on : null, parts: milestones.map((m) => part(`unlinked:${m.taskId}`, stateOn(m.due, s.today))), milestones });
+  }
   if (s.replan) out.push({ kind: 'replan', ...oneOf(`replan:${s.replan.week}`, 'open'), on: null, replan: s.replan });
   for (const m of [...momentMatters(s.sprint), ...valueMatters(s.due)]) out.push(m);
   for (const milestone of s.accepted) out.push({ kind: 'accepted', ...oneOf(`accepted:${milestone.taskId}`, 'open'), on: null, milestone });

@@ -35,8 +35,8 @@ describe('what a row says', () => {
     expect(both((w) => w.due({ on: '2027-05-13', off: { on: '2027-05-15', by: '2027-05-13', holiday: false } }))).toEqual(['Due 15 May (a Saturday, so by 13 May)', 'الاستحقاق 15 مايو (يوم السبت، أي بحلول 13 مايو)']);
     expect(both((w) => w.expected('2028-01-02'))).toEqual(['expected 2 Jan 2028', 'المتوقع 2 يناير 2028']);
     expect(both((w) => w.earliest('2027-09-26'))).toEqual(['earliest 26 Sep', 'أقرب موعد 26 سبتمبر']);
-    expect(both((w) => w.held(19))).toEqual(['19 tasks wait for this', '19 مهمة بانتظار هذا']);
-    expect([ar.held(1), ar.held(2), ar.held(3)].map(plain)).toEqual(['مهمة واحدة بانتظار هذا', 'مهمتان بانتظار هذا', '3 مهام بانتظار هذا']);
+    expect(both((w) => w.held(19))).toEqual(['19 commitments wait for this', '19 التزامًا بانتظار هذا']);
+    expect([en.held(1), ar.held(1), ar.held(2), ar.held(3)].map(plain)).toEqual(['1 commitment waits for this', 'التزام واحد بانتظار هذا', 'التزامان بانتظار هذا', '3 التزامات بانتظار هذا']);
   });
 
   it('gives a day to whoever of ours waits, and tells a client or a vendor the date where only they do', () => {

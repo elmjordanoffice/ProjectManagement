@@ -35,7 +35,8 @@ const WORDS = {
     expected: 'expected {date}',
     /** The day the app worked out: the plan's from today, if the rest goes to plan. */
     earliest: 'earliest {date}',
-    held: plural({ one: '{count} task waits for this', other: '{count} tasks wait for this' }),
+    /** Commitments, as every page counts them: work nobody has holds up what follows it, and isn't one. */
+    held: plural({ one: '{count} commitment waits for this', other: '{count} commitments wait for this' }),
     give: { one: 'Give {name} a date', two: 'Give them a date', more: 'Give them a date' },
     /** To somebody who doesn't read our plan: a letter tells them, and the page doesn't. */
     tell: { one: 'Tell {name} the date', client: 'Tell the client the date', vendor: 'Tell the vendor the date', more: 'Tell them the date' },
@@ -80,7 +81,7 @@ const WORDS = {
     risk: 'معرّض للخطر',
     expected: 'المتوقع {date}',
     earliest: 'أقرب موعد {date}',
-    held: plural({ one: 'مهمة واحدة بانتظار هذا', two: 'مهمتان بانتظار هذا', few: '{count} مهام بانتظار هذا', many: '{count} مهمة بانتظار هذا', other: '{count} مهمة بانتظار هذا' }),
+    held: plural({ one: 'التزام واحد بانتظار هذا', two: 'التزامان بانتظار هذا', few: '{count} التزامات بانتظار هذا', many: '{count} التزامًا بانتظار هذا', other: '{count} التزام بانتظار هذا' }),
     give: { one: 'إبلاغ {name} بموعد الإنجاز', two: 'إبلاغهما بموعد الإنجاز', more: 'إبلاغهم بموعد الإنجاز' },
     tell: { one: 'إبلاغ {name} بموعد الإنجاز', client: 'إبلاغ العميل بموعد الإنجاز', vendor: 'إبلاغ المورّد بموعد الإنجاز', more: 'إبلاغهم بموعد الإنجاز' },
     change: 'تغيير الموعد',

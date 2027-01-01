@@ -289,6 +289,21 @@ describe('another milestone of the contract that no work leads to, on a project 
     for (const who of ['omar', 'yousef', 'salma'] as const) expect((await matters(who)).map(({ kind }) => kind), who).not.toContain('unlinked');
   });
 
+  it('stays there once its date has passed, while nobody has it: then its owner is asked about it, and it is counted once', async () => {
+    const PASSED = '2027-03-04';
+    const mine = async () => (await api('layla').matters.list.query(of())).matters;
+    const past = (await api('layla').plan.addTask.mutate({ ...of(), name: 'Kick-off held', milestone: true, deadline: PASSED })).id;
+    await owner.query("update plan_task set deadline_source = 'Annex B, M1' where id = $1", [past]);
+    expect((await mine()).filter(({ kind }) => kind === 'unlinked')).toMatchObject([
+      { state: 'late', on: PASSED, parts: [`unlinked:${past}:late`, `unlinked:${stone}`], milestones: [{ taskId: past, name: 'Kick-off held', due: PASSED }, { taskId: stone }] },
+    ]);
+    const { id } = (await owner.query<{ id: string }>('select person_id as id from project_member where project_id = $1 and user_id = $2', [P.another.id, DEMO.users.yousef.id])).rows[0]!;
+    await api('layla').plan.assign.mutate({ taskId: past, assignees: [{ personId: id, allocation: 100 }], expected: [] });
+    const said = (await mine()).flatMap((m) => (m.kind === 'unlinked' ? m.milestones : 'tasks' in m ? m.tasks : []).map(({ taskId }) => [m.kind, taskId]));
+    expect(said).toEqual([['late', past], ['unlinked', stone]]);
+    await api('layla').plan.deleteTasks.mutate({ ...of(), tasks: (await api('layla').plan.get.query(of())).tasks.flatMap((t) => (t.id === past ? [{ taskId: past, version: t.version }] : [])) });
+  });
+
   it('a client is given the contract’s date alone, on their page and in their report, and the manager reads why beside the draft', async () => {
     const salma = api('salma');
     const answers = { party: await salma.commitments.party.query(of()), project: await salma.projects.get.query(of()), home: await salma.status.reportHome.query(of()) };

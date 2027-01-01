@@ -55,7 +55,7 @@ const GIVE = /^(Give them a date|إبلاغهم بموعد الإنجاز): /;
 const stories: Stories = {
   mine: at(),
   /** What waits for the first of them, by a press. */
-  held: at({ press: [/^19 (tasks wait for this|مهمة بانتظار هذا)$/] }),
+  held: at({ press: [/^19 (commitments wait for this|التزامًا بانتظار هذا)$/] }),
   whose: at({ press: [/^(Whose lists|قائمتا مَن): Layla$/] }),
   asked: at({ asked: ['7'] }),
   askedAll: at({ asked: ['7', '8', '21'] }),

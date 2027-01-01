@@ -912,7 +912,7 @@ Every Plan and Run page in the table below, Today and Report → Stages follow t
 - Documents for anyone but the managers: the list of what is shared with them.
 - Budget → Costs: a ledger. Its picture is the budget lines above it.
 - Tasks → Board: the board is itself the picture of the work.
-- Run → Commitments: two short lists of people, each row with how many tasks wait for it drawn as dots.
+- Run → Commitments: two short lists of people, each row with how many commitments wait for it drawn as dots.
 - An entry's sheet, a decision's page, a client request's page and the document reader: each holds one record.
 
 **On the demo,** computed with the seed and the Schedule's own engine at 10 March 2027:

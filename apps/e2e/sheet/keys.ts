@@ -1958,7 +1958,7 @@ const checks: Check[] = [
     width: 1440,
     run: async (page, lang) => {
       const main = page.locator('main');
-      const opener = main.getByRole('button', { name: pick(lang, /^19\stasks wait for this$/, /^19\sمهمة بانتظار هذا$/) });
+      const opener = main.getByRole('button', { name: pick(lang, /^19\scommitments wait for this$/, /^19\sالتزامًا بانتظار هذا$/) });
       await opener.focus();
       await page.keyboard.press('Enter');
       if ((await opener.getAttribute('aria-expanded')) !== 'true') return 'it doesn’t say that it is open';

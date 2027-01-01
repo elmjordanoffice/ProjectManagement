@@ -35,8 +35,8 @@ export interface TwoLists {
   waitedOn: WaitRow[];
 }
 
-/** What a party is owed and nobody has yet: no one's commitment, so only its dates say how it stands. */
-export type OwedByNobody = Pick<Commitment, 'taskId' | 'name' | 'row' | 'due' | 'otherDue' | 'overdue'>;
+/** What a party is owed and nobody has yet: no one's commitment, so only its dates say how it stands. What waits for it is read from the plan (`waysOf`). */
+export type OwedByNobody = Pick<Commitment, 'taskId' | 'name' | 'row' | 'due' | 'otherDue' | 'overdue' | 'waitedOnBy'>;
 
 type Links = readonly Pick<CommitmentLinkInput, 'predecessorId' | 'successorId'>[];
 /** Where the plan has each piece land if the rest goes to plan, empty for a reader who isn't told. */
@@ -60,7 +60,7 @@ export const dayIsAsked = (c: Commitment, ends: Ends, today: string): boolean =>
  */
 export function twoListsOf(list: readonly Commitment[], links: Links, ends: Ends, personId: string, today: string, given: ReadonlySet<string> = new Set(), owed: readonly OwedByNobody[] = []): TwoLists {
   const index = new Map(list.map((c) => [c.taskId, c]));
-  const named = new Map<string, OwedByNobody>([...list, ...owed].map((c) => [c.taskId, c]));
+  const named = new Map<string, Omit<OwedByNobody, 'waitedOnBy'>>([...list, ...owed].map((c) => [c.taskId, c]));
   const before = new Map<string, string[]>();
   for (const l of links) before.set(l.successorId, [...(before.get(l.successorId) ?? []), l.predecessorId]);
   const troubled = (c: Commitment) => !c.kept && !c.delivered && (isLateOrAtRisk(c) || misses(c, ends));
@@ -121,7 +121,7 @@ export function twoListsOf(list: readonly Commitment[], links: Links, ends: Ends
   }
 
   const nobodys = owed.map((c): WaitRow => {
-    const next = open.filter((o) => o.waitsFor.some((w) => w.taskId === c.taskId));
+    const next = c.waitedOnBy.flatMap((id) => index.get(id) ?? []);
     after.set(c.taskId, [...new Set(next.flatMap((o) => [o.taskId, ...behind(o.taskId)]))].sort(byDay));
     const waiting = next.flatMap((o) => o.owners.map((p) => p.personId)).filter((id) => id !== personId);
     return { taskId: c.taskId, stands: standsOf({ ...c, kept: false, reasons: [], inProgressSince: null }, ends, today), told: [], behind: [...behind(c.taskId)], waiting: [...new Set(waiting)] };

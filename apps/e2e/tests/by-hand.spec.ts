@@ -1,7 +1,7 @@
 import { byHandWords, contractPaperWords, headlines, messages, partsWords, scopePageWords, taskPanelWords, type Locale } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, USERS, expectAccessible, presetLook, said, signInAs, trpc } from './helpers';
+import { DEMO, USERS, expectAccessible, holdReads, presetLook, said, signInAs, trpc } from './helpers';
 import { like, within } from './shot-page';
 
 /**
@@ -236,4 +236,36 @@ test('a deliverable that was added without its clause is given it from the full 
   const [fact] = await trpc<{ reviewStatus: string; added: { by: string | null } | null; citations: { clauseRef: string | null; quote: string }[] }[]>(page.request, 'reading.items', { projectId: DEMO.project }, 'query');
   // Its clause was given and its words are as they were first typed, so it is confirmed, not corrected.
   expect(fact).toMatchObject({ reviewStatus: 'confirmed', added: { by: 'Layla Haddad' }, citations: [{ clauseRef: '4.1', quote: expect.stringContaining('the training materials') }] });
+});
+
+test('one whose change was just taken back is taken off the list before the page has read either', async ({ page }) => {
+  const [name, other] = ['Poster for the clinics', 'Posters for the clinics'];
+  await presetLook(page, 'en', 'light');
+  await signInAs(page, USERS.layla.email, null);
+  const added = { projectId: DEMO.project, kind: 'deliverable', fields: { title: name, description: null, dueDate: null, dueRule: null }, clause: null, acceptedWhen: null };
+  const { facts } = await trpc<{ facts: { id: string }[] }>(page.request, 'reading.add', added, 'mutation');
+  const kept = async () => (await trpc<{ id: string; fields: { title: string }; reviewStatus: string }[]>(page.request, 'reading.items', { projectId: DEMO.project }, 'query')).find(({ id }) => id === facts[0]!.id)!;
+  await page.goto('/plan/scope');
+  const main = page.getByRole('main');
+  const open = async (now: string) => {
+    await main.getByRole('button', { name: now, exact: true }).click();
+    return page.getByRole('dialog', { name: now, exact: true });
+  };
+  await (await open(name)).getByRole('button', { name: 'Change it', exact: true }).click();
+  const form = page.getByRole('dialog', { name, exact: true });
+  await form.getByRole('textbox', { name: 'Deliverable', exact: true }).fill(other);
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form).toHaveCount(0);
+  const undo = main.getByRole('button', { name: 'Undo', exact: true });
+  await expect(undo).toBeVisible();
+
+  const arrive = await holdReads(page);
+  await undo.click();
+  await expect.poll(async () => (await kept()).fields.title).toBe(name);
+  const one = await open(other);
+  await one.getByRole('button', { name: 'Take it off the list', exact: true }).click();
+  arrive();
+  await expect(one).toHaveCount(0);
+  await expect(main.getByText('is off the list')).toBeVisible();
+  expect((await kept()).reviewStatus).toBe('rejected');
 });

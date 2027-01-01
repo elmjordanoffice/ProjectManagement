@@ -151,7 +151,7 @@ function Loaded({ data, plan }: LoadedProps) {
   const manages = useManages();
   const { projectRole } = useSession();
   const dated = projectRole === 'sponsor';
-  const pieces = useMemo(() => piecesOf(data, plan.tasks, { manages, dated }), [data, plan.tasks, manages, dated]);
+  const pieces = useMemo(() => piecesOf(data, plan.tasks, { manages, dated }, plan.links), [data, plan, manages, dated]);
   const { table, who } = useAsked();
   const reading = useCommitments();
   // Whoever is asked for is shown or nobody is: somebody else's lists would be read as theirs.

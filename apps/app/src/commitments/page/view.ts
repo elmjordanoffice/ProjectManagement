@@ -5,10 +5,10 @@
  * (docs/prd.md section 3); an owner's word is the owner's and the project manager's.
  */
 import type { StoneState } from '@almodeer/charts';
-import { calendarDaysBetween, causeGroupOf, datedReasons, downstreamOf, holdingUp, lateOrder, promisesOf, shouldHaveStarted, type CauseGroup, type Confidence, type DayOff, type Delivered, type PartyKind, type RiskReason } from '@almodeer/domain';
+import { calendarDaysBetween, causeGroupOf, datedReasons, downstreamOf, holdingUp, lateOrder, promisesOf, shouldHaveStarted, waysOf, type CauseGroup, type Confidence, type DayOff, type Delivered, type PartyKind, type RiskReason } from '@almodeer/domain';
 import { interpolate as fill, type Awaited, type CommitmentPageWords, type DeliveredHere } from '@almodeer/i18n';
 import type { Day, Person } from '../../kit/hand';
-import type { PlanTask } from '../../plan/data';
+import type { PlanLink, PlanTask } from '../../plan/data';
 import { dueDay } from '../../today/due';
 import { initialsOf } from '../../ui/initials';
 import type { CommitmentsData } from '../data';
@@ -68,8 +68,11 @@ export interface Piece {
   reason: RiskReason | null;
   /** Days between its date and where the plan has it end; 0 while it keeps it. */
   plannedAfter: number;
+  /** How many commitments wait for it, directly or further on. */
   downstream: number;
   before: readonly string[];
+  /** The next commitments after it: said only of what nobody has, which the record of commitments doesn't hold. */
+  after?: readonly string[];
   owedTo: string | null;
   /** The outside party it is owed to, by name. */
   owedToName: string | null;
@@ -125,7 +128,8 @@ interface Reader {
   dated: boolean;
 }
 
-export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { manages, dated }: Reader): Pieces {
+/** `links`: the plan's, for a page that says what waits for work nobody has. */
+export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { manages, dated }: Reader, links: readonly Pick<PlanLink, 'predecessorId' | 'successorId' | 'type'>[] = []): Pieces {
   const people = peopleOf(data);
   const task = new Map(tasks.map((t) => [t.id, t]));
   const partyName = new Map(data.parties.map((p) => [p.id, p.name]));
@@ -177,7 +181,13 @@ export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { ma
     };
   });
   const byId = new Map(all.map((c) => [c.id, c]));
-  const free = tasks.filter((t) => outside.has(t.owedToPartyId ?? '') && !t.summary && t.assignees.length === 0 && !byId.has(t.id)).map((t) => unowned(t, data.today, outside.get(t.owedToPartyId!)!, waitsWith(t.id, t.delivered)));
+  const ways = waysOf(tasks, links);
+  const free = tasks
+    .filter((t) => outside.has(t.owedToPartyId ?? '') && !t.summary && t.assignees.length === 0 && !byId.has(t.id))
+    .map((t): Piece => {
+      const after = t.status === 'done' ? [] : ways.after(t.id).flatMap(({ id }) => (index.has(id) ? [id] : []));
+      return { ...unowned(t, data.today, outside.get(t.owedToPartyId!)!, waitsWith(t.id, t.delivered)), after, downstream: new Set(after.flatMap((id) => [id, ...downstreamOf(index, id)])).size };
+    });
   const pick = (list: readonly { taskId: string }[]) => list.map((c) => byId.get(c.taskId)!);
   const { roots, behind } = holdingUp(data.commitments);
   const byPath = lateOrder(data.commitments);
@@ -210,7 +220,7 @@ export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { ma
 const byDue = (a: Piece, b: Piece) => a.due.localeCompare(b.due) || a.row - b.row;
 
 /** Something owed that nobody has yet: it is owed all the same. */
-function unowned(t: PlanTask, today: Day, party: string, delivered: DeliveredHere | null): Piece {
+function unowned(t: PlanTask, today: Day, party: string, delivered: DeliveredHere | null): Omit<Piece, 'downstream'> {
   const kept = t.status === 'done';
   const due = t.due ?? t.finish;
   return {
@@ -237,7 +247,6 @@ function unowned(t: PlanTask, today: Day, party: string, delivered: DeliveredHer
     underway: t.status === 'in_progress',
     reason: null,
     plannedAfter: 0,
-    downstream: 0,
     before: [],
     owedTo: t.owedToPartyId,
     owedToName: party,

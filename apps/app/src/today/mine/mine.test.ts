@@ -93,6 +93,12 @@ describe('what stands behind their work', () => {
     const doc = work.commitments.find((c) => c.name === DOC)!;
     expect(startsAfter(work, doc.taskId)).toEqual({ name: 'Client review of the design', others: ['UX design and clickable prototype'] });
   });
+
+  it('starts once what nobody has between them is in too', () => {
+    const doc = work.commitments.find((c) => c.name === DOC)!;
+    const between = withOwn((c) => (c.name === 'Client review of the design' ? { waitsFor: [{ taskId: 'm', name: 'Design frozen', owners: [] }] } : {}));
+    expect(startsAfter(between, doc.taskId)).toEqual({ name: 'Client review of the design', others: ['UX design and clickable prototype', 'Design frozen'] });
+  });
 });
 
 describe('what their work waits for', () => {

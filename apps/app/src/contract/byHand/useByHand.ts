@@ -1,5 +1,7 @@
 /** What a manager adds of the contract by hand, changes of it and takes off again. Each gives the way back, and is done once every page that rests on the contract is read again. */
+import { useState } from 'react';
 import { byHandWords } from '@almodeer/i18n';
+import { ownVersions } from '../../lib/ownVersions';
 import { useTRPCClient } from '../../lib/trpc';
 import { useRefreshRegisters } from '../../registers/data';
 import type { Back } from '../../registers/useSaid';
@@ -33,6 +35,7 @@ export function useByHand(): HandActs {
   const { locale } = useTheme();
   const [contract, registers] = [useRefreshContract(), useRefreshRegisters()];
   const projectId = project?.id ?? '';
+  const [own] = useState(ownVersions);
   /** Read again after a refusal too: what was refused may have been changed by somebody else. */
   const after = <T>(step: Promise<T>): Promise<T> => step.finally(() => Promise.all([contract(), registers()]));
   return {
@@ -42,10 +45,10 @@ export function useByHand(): HandActs {
     },
     change: async (was, to) => {
       const { version } = await after(reading.review.mutate({ action: 'correct', itemId: was.id, version: was.version, ...to }));
-      return () => after(reading.review.mutate({ action: 'correct', itemId: was.id, version, ...asItWas(was) }));
+      return () => after(reading.review.mutate({ action: 'correct', itemId: was.id, version, ...asItWas(was) }).then((now) => own.keep(was.id, now)));
     },
     takeOff: async ({ id, version }) => {
-      const off = await after(reading.review.mutate({ action: 'reject', itemId: id, version, reason: 'not_relevant' }));
+      const off = await after(reading.review.mutate({ action: 'reject', itemId: id, version: own.of(id, version), reason: 'not_relevant' }));
       return () => after(reading.review.mutate({ action: 'reopen', itemId: id, version: off.version }));
     },
   };
