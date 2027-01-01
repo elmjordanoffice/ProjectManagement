@@ -59,9 +59,11 @@ interface Read {
   first?: (page: Page) => Promise<unknown>;
 }
 
-const PAGES = (locale: Locale): Record<'plan' | 'today' | 'schedule' | 'whatIf' | 'health' | 'report', Read> => ({
+const PAGES = (locale: Locale): Record<'plan' | 'today' | 'planned' | 'schedule' | 'whatIf' | 'health' | 'report', Read> => ({
   plan: { path: '/plan' },
   today: { path: '/today' },
+  // The Schedule as it opens, and read from today.
+  planned: { path: '/plan/schedule' },
   schedule: { path: '/plan/schedule', first: (page) => page.getByRole('button', { name: scheduleWords(locale, '2027-03-10').reading.today, exact: true }).click() },
   whatIf: { path: '/plan/what-if' },
   health: { path: '/report/health' },

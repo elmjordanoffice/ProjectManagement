@@ -11,7 +11,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatDate, interpolate, pluralise, unlinkedWords, type ScheduleWords } from '@almodeer/i18n';
+import { clauseNumber, formatDate, interpolate, pluralise, unlinkedWords, type ScheduleWords } from '@almodeer/i18n';
 import { Diamond } from '../drawings/marks';
 import { Act, Done, Go, NotSaved, Panel, Row, Rows, Second } from '../kit/parts';
 import { useLook } from '../kit/look';
@@ -137,7 +137,7 @@ function AddPanel({ data, onClose }: { data: Offered; onClose: () => void }) {
               key={x.factId}
               mark={<Diamond state="promised" />}
               name={x.name}
-              note={[formatDate(locale, x.date, 'long'), x.clause ? interpolate(w.clause, { clause: x.clause }) : null].filter(Boolean).join(' · ')}
+              note={[formatDate(locale, x.date, 'long'), x.clause ? interpolate(w.clause, { clause: clauseNumber(x.clause) }) : null].filter(Boolean).join(' · ')}
               end={
                 x.added ? (
                   <Words as="note" tone="mute">

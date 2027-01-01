@@ -57,6 +57,9 @@ describe('a matter as a row', () => {
     expect(said(review)).toEqual(['Sprint 4 ends tomorrow', 'Its review is still to record']);
     expect(said(replan)).toEqual(['8 tasks are still planned before today', 'Moving them puts go-live on 26 September']);
     expect(said(apart)).toEqual(['2 contract milestones have no work before them yet', 'Design accepted and Service in use']);
+    const beyond = (name: string) => ({ ...stone(name, '2027-06-15'), planned: '2027-08-03', daysAfter: 49 });
+    expect(said(matter('past_contract', { milestones: [beyond('Beta version')] }))).toEqual(['The plan goes past one contract date', 'Beta version', 'Planned for 3 August, 49 days late']);
+    expect(said(matter('past_contract', { milestones: [beyond('Beta version'), beyond('User guide')] }))).toEqual(['The plan goes past 2 contract dates', 'Beta version and User guide']);
     expect(said(matter('unlinked', { milestones: [stone('Service in use', '2027-08-31', true)] }))).toEqual(['No work leads to go-live yet', 'Due 31 August']);
     const past = matter('unlinked', { state: 'late', on: '2027-03-07', milestones: [stone('Design accepted', '2027-03-07')] });
     expect([said(past), said(past, 'ar')]).toEqual([['No work leads to Design accepted yet', '3 days late'], ['لا عمل يوصل إلى Design accepted بعد', 'متأخر 3 أيام']]);

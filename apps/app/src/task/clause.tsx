@@ -1,6 +1,6 @@
 /** Where the contract says something of a task: a press on the clause's number opens its own words beside it. */
 import type { ReactNode } from 'react';
-import { interpolate, isolate } from '@almodeer/i18n';
+import { clauseNumber, interpolate, isolate } from '@almodeer/i18n';
 import { SourceCard, SourceLink, Sources } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
@@ -48,7 +48,7 @@ export function Clause({ clause, quotes = [] }: { clause: string | null; quotes?
   const [quote] = quotes;
   const number = clause ?? quote?.clauseRef ?? null;
   if (number === null) return null;
-  const label = interpolate(m.dates.source.clause, { clause: number });
+  const label = interpolate(m.dates.source.clause, { clause: clauseNumber(number) });
   return quote ? (
     <SourceLink source={{ id: JSON.stringify({ clause: number, quote } satisfies Held), label }} />
   ) : (

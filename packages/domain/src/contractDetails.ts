@@ -57,6 +57,8 @@ const REGISTERED = /,? (?:\(|a (?:company|limited|public|private|joint|governmen
 /** Who signs for somebody else isn't the one the work is for, and whom of the two the contract means isn't said by the name alone. */
 const FOR_ANOTHER = new RegExp(`${WORD_START}(?:on behalf of|نيابه عن|بالنيابه عن)${WORD_END}`, 'u');
 const LONGEST_NAME = 120;
+/** "between the Ministry of Health and": a small "the" is the sentence's own, and no part of the name. */
+const withoutThe = (text: string, span: { start: number; end: number }) => (text.startsWith('the ', span.start) ? { ...span, start: span.start + 4 } : span);
 
 /** The two sides a contract is made between, each with what it is called from there on. */
 function partiesIn(text: string): { called: string; name: string; span: readonly [number, number] }[] {
@@ -75,7 +77,7 @@ function partiesIn(text: string): { called: string; name: string; span: readonly
     const start = at + lead + joined;
     at = m.index + m[0].length;
     if (name.length < 2 || FOR_ANOTHER.test(name)) return [];
-    const span = sourceSpan(folded, start, start + name.length);
+    const span = withoutThe(text, sourceSpan(folded, start, start + name.length));
     const written = text.slice(span.start, span.end);
     if (written.length > LONGEST_NAME || /[.;]\s/u.test(written) || !/^(?:\p{Lu}|\p{Lo}|\d)/u.test(written)) return [];
     found.push({ called: m[1]!.trim(), name: written, span: [span.start, sourceSpan(folded, m.index, at).end] });
@@ -309,7 +311,7 @@ function partiesOf(document: DetailDocument): DetailInWords[] {
     if (!two) continue;
     const second = two.index + two[0].lastIndexOf(two[2]!);
     const at = [sourceSpan(folded, two.index, two.index + two[1]!.length), sourceSpan(folded, second, second + two[2]!.length)];
-    return at.map(({ start, end }) => ({ ...about, clause, value: text.slice(start, end), quote: text.slice(start, end), text: text.slice(0, at[1]!.end) }));
+    return at.map((span) => withoutThe(text, span)).map(({ start, end }) => ({ ...about, clause, value: text.slice(start, end), quote: text.slice(start, end), text: text.slice(0, at[1]!.end) }));
   }
   return linesOf(document.text).flatMap((line) => {
     const [, label, who] = PARTY_LINE.exec(line) ?? [];

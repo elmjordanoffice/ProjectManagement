@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCommitments, type CheckinInput, type Commitment, type CommitmentTaskInput } from './commitments';
-import { acrossMatters, comingUpDays, laterRows, managerMatters, matterLeft, mattersOf, MATTER_KINDS, withNobody, type ComingUp, type ManagerSources, type OpenQuestion } from './matters';
+import { acrossMatters, comingUpDays, laterRows, managerMatters, matterLeft, mattersOf, MATTER_KINDS, pastTheContract, withNobody, type ComingUp, type ManagerSources, type OpenQuestion } from './matters';
 import type { TodayCounts, TodayDigest } from './today';
 
 const TODAY = '2027-03-10';
@@ -38,14 +38,14 @@ const stone = (name: string, due = '2027-04-30') => ({ taskId: name, name, due, 
 type Piece = Parameters<typeof withNobody>[0][number];
 /** A piece of the plan that nobody has, and that starts today. */
 const piece = (id: string, over: Partial<Piece> = {}): Piece => ({
-  id, name: id, summary: false, milestone: false, inSprints: false, sprintDated: false, status: 'not_started', percentComplete: 0, delivered: null, start: TODAY, due: '2027-03-18', late: false, waiting: false, assignees: [], ...over,
+  id, name: id, summary: false, milestone: false, inSprints: false, sprintDated: false, status: 'not_started', percentComplete: 0, delivered: null, start: TODAY, due: '2027-03-18', late: false, waiting: false, assignees: [], deadlines: [], unlinked: false, ...over,
 });
 const unassigned = (pieces: Piece[], today = TODAY) => ({ today, unassigned: withNobody(pieces, today) });
 
 function sources(over: Partial<ManagerSources> = {}): ManagerSources {
   return {
     pm: true, today: TODAY, factsToCheck: 0, reading: 'first', commitments: [], people: new Map([['yousef', { name: 'Yousef', side: 'internal', account: true }], ['dana', { name: 'Dana', side: 'internal', account: false }], ['faris', { name: 'Faris', side: 'vendor', account: true }]]), asked: new Map(), slips: [],
-    questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], unassigned: [], unlinked: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [], ...over,
+    questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], unassigned: [], pastContract: [], unlinked: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [], ...over,
   };
 }
 
@@ -75,6 +75,31 @@ describe('managerMatters', () => {
     const chain = (who: string[]) => managerMatters(sources({ commitments: plan(who) })).map((m) => m.kind === 'chain' && [m.tasks.map((t) => t.name), m.holds, m.next.map((n) => n.name)]);
     expect(chain(['salma'])).toEqual([[['document'], 3, ['accepted', 'build', 'release']]]);
     expect(chain([])).toEqual([[['document'], 2, ['build', 'release']]]);
+  });
+
+  it('names the milestones that the plan itself puts after the contract’s date for them, the soonest due first', () => {
+    const planned = (id: string, due: string | null, finish: string, over: object = {}) => ({ id, name: id, milestone: true, status: 'not_started' as const, delivered: null, finish, deadlines: due ? [{ date: due }] : [], unlinked: false, ...over });
+    const pastContract = pastTheContract(
+      [
+        planned('launch', '2027-08-31', '2027-09-02'),
+        planned('beta', '2027-06-15', '2027-08-03'),
+        planned('in time', '2027-06-15', '2027-06-15'),
+        // Its date has passed, so it is late work, and not a plan that goes past it.
+        planned('late', '2027-03-09', '2027-04-01'),
+        planned('alone', '2027-06-15', '2027-08-03', { unlinked: true }),
+        planned('done', '2027-06-15', '2027-08-03', { status: 'done' }),
+        planned('delivered', '2027-06-15', '2027-08-03', { delivered: {} }),
+        planned('our own', null, '2027-08-03'),
+        planned('a task', '2027-06-15', '2027-08-03', { milestone: false }),
+      ],
+      TODAY,
+    );
+    const [beta, launch] = [
+      { taskId: 'beta', name: 'beta', due: '2027-06-15', otherDue: null, planned: '2027-08-03', daysAfter: 49 },
+      { taskId: 'launch', name: 'launch', due: '2027-08-31', otherDue: null, planned: '2027-09-02', daysAfter: 2 },
+    ];
+    expect(pastContract).toEqual([beta, launch]);
+    expect(managerMatters(sources({ pastContract }))).toEqual([{ kind: 'past_contract', key: 'past_contract', state: 'open', on: null, parts: ['past_contract:beta', 'past_contract:launch'], milestones: [beta, launch] }]);
   });
 
   it('names the contract’s milestones that no work leads to as one matter, but for one that is late and somebody’s: its owner is asked about it', () => {
@@ -119,6 +144,12 @@ describe('managerMatters', () => {
   it('names late work that nobody has there, the longest late first, since no owner can be asked about it', () => {
     const list = managerMatters(sources(unassigned([piece('today'), piece('late', { start: '2027-03-01', due: '2027-03-08', late: true }), piece('later', { start: '2027-03-02', due: '2027-03-05', late: true })])));
     expect(list).toMatchObject([{ kind: 'unassigned', state: 'late', on: '2027-03-05', parts: ['unassigned:later:late', 'unassigned:late:late', 'unassigned:today'], work: [{ name: 'later', daysLate: 5 }, { name: 'late', daysLate: 2 }, { name: 'today', daysLate: 0 }] }]);
+  });
+
+  it('names there what is past its contract’s date, a milestone too, though the plan has it later, but for a milestone that no work leads to', () => {
+    const past: Partial<Piece> = { milestone: true, start: '2027-04-04', due: '2027-01-31', late: true, waiting: true, deadlines: [{}] };
+    const pieces = [piece('plan handed over', past), piece('first group starts', { ...past, due: '2027-03-31', late: false }), piece('alone', { ...past, unlinked: true }), piece('our own date', { ...past, deadlines: [] }), piece('theirs', { ...past, assignees: [{}] }), piece('handbook', { start: '2027-04-04', due: '2027-03-09', late: true })];
+    expect(managerMatters(sources(unassigned(pieces)))).toMatchObject([{ kind: 'unassigned', state: 'late', on: '2027-01-31', parts: ['unassigned:plan handed over:late', 'unassigned:handbook:late'], work: [{ name: 'plan handed over', waits: true, daysLate: 38 }, { name: 'handbook', daysLate: 1 }] }]);
   });
 
   it('says both dates of late work the contract dates twice, and is late by the earlier', () => {

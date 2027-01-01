@@ -91,6 +91,12 @@ describe('who the work is for', () => {
     expect(client(counted, 'The Second Party shall pay each invoice within 30 days.', 'The First Party shall pay the fee of the notary.')).toBeNull();
   });
 
+  it('is named without the "the" of the sentence, and with the one that is its own', () => {
+    expect(client(between('the Nahr Housing Authority ("the Client")', 'Sarab Systems ("the Supplier")'))).toBe('Nahr Housing Authority');
+    expect(client(between('Sarab Systems ("the Supplier")', 'the Nahr Housing Authority ("the Client")'))).toBe('Nahr Housing Authority');
+    expect(client(between('The Nahr Company ("the Client")', 'Sarab Systems ("the Supplier")'))).toBe('The Nahr Company');
+  });
+
   it('is the main contractor in a subcontract', () => {
     expect(client(between('Rimal Contracting Company ("the Contractor")', 'Sarab Systems ("the Subcontractor")'))).toBe('Rimal Contracting Company');
   });
@@ -336,6 +342,7 @@ describe('what it offers where it doesn’t say', () => {
 
   it('are the parties it names, to say which the client is, and never whoever starts the project', () => {
     expect(offers('Port signals', 'between Khaleej Marina (Customer) and Nabd Controls (Service Provider)')[1]).toEqual(['Khaleej Marina', 'Nabd Controls']);
+    expect(offers('Port signals', 'between the Khaleej Marina Authority (Customer) and the Nabd Group (Service Provider)')[1]).toEqual(['Khaleej Marina Authority', 'Nabd Group']);
     expect(offers('Shared data centre', 'First Party: Nahr Holding', 'Second Party: Noor Networks')[1]).toEqual(['Nahr Holding', 'Noor Networks']);
     expect(offers('توريد أجهزة', 'الطرف الأول: مؤسسة الركن', 'الطرف الثاني: جمعية النسيم')[1]).toEqual(['مؤسسة الركن', 'جمعية النسيم']);
     expect(offers('Shared data centre', 'First Party: Nahr Holding', 'Second Party: Sarab Systems')[1]).toEqual(['Nahr Holding']);

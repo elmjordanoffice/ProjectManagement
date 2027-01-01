@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clauseLabel } from './clauseLabel';
+import { clauseLabel, clauseNumber } from './clauseLabel';
 import { FSI, PDI } from './format';
 
 describe('a contract reference in the reader’s language', () => {
@@ -13,6 +13,10 @@ describe('a contract reference in the reader’s language', () => {
       expect(clauseLabel('ar', ref)).toBe('البند 5-2');
       expect(clauseLabel('en', ref)).toBe('Clause 5-2');
     }
+  });
+
+  it('writes its number alone in the digits of every other number, for a sentence of its own', () => {
+    expect(['٢-١', '5.3', ' ١٢.١(b) ', 'B.3'].map(clauseNumber)).toEqual(['2-1', '5.3', '12.1(b)', 'B.3']);
   });
 
   it('writes an annex with its Arabic letter, and keeps what follows the comma as the contract writes it', () => {

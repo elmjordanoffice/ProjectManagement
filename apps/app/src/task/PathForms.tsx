@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RECORDED_EVIDENCE, type RecordedEvidence, type TakenBack } from '@almodeer/domain';
-import { isolate } from '@almodeer/i18n';
+import { clauseNumber, isolate } from '@almodeer/i18n';
 import { rereadCommitments } from '../commitments/reread';
 import { Brought } from '../drafts/Brought';
 import { useForm } from '../drafts/useDraft';
@@ -162,7 +162,7 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
               label={f.rule}
               chosen={rule}
               onChoose={(next) => form.set({ rule: next })}
-              choices={[...data.rules.map((r) => ({ id: r.id, words: isolate(r.label), note: [r.offset ? amountWords(locale, m, r.offset) : null, r.clause ? w.fill(m.dates.source.clause, { clause: r.clause }) : null].filter(Boolean).join(w.comma) || undefined })), { id: NONE, words: f.noRule }]}
+              choices={[...data.rules.map((r) => ({ id: r.id, words: isolate(r.label), note: [r.offset ? amountWords(locale, m, r.offset) : null, r.clause ? w.fill(m.dates.source.clause, { clause: clauseNumber(r.clause) }) : null].filter(Boolean).join(w.comma) || undefined })), { id: NONE, words: f.noRule }]}
             />
           ) : (
             <Words as="note" tone="mute">
@@ -173,7 +173,7 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
         <Part at="pay" spot={spot}>
           <Label>{f.pay}</Label>
           {data.paymentTerms.length ? (
-            <Choices label={f.pay} chosen={pay} onChoose={(next) => form.set({ pay: next })} choices={[...data.paymentTerms.map((x) => ({ id: x.fact.id, words: isolate(x.fact.label), note: x.clause ? w.fill(m.dates.source.clause, { clause: x.clause }) : undefined })), { id: NONE, words: f.noPay }]} />
+            <Choices label={f.pay} chosen={pay} onChoose={(next) => form.set({ pay: next })} choices={[...data.paymentTerms.map((x) => ({ id: x.fact.id, words: isolate(x.fact.label), note: x.clause ? w.fill(m.dates.source.clause, { clause: clauseNumber(x.clause) }) : undefined })), { id: NONE, words: f.noPay }]} />
           ) : (
             <Words as="note" tone="mute">
               {f.noTerms}

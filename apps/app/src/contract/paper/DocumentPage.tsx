@@ -6,7 +6,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { contractPageWords, contractPaperWords, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { clauseNumber, contractPageWords, contractPaperWords, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { useSaidPanel } from '../../conversation/SaidOf';
 import { FilePage } from '../../documents/file/FilePage';
 import { OnlyItsName } from '../../documents/file/OnlyItsName';
@@ -494,7 +494,7 @@ function FactPanel({ of }: { of: CardOf }) {
   const { passage, document, beside } = of;
   const cited = beside.facts[0]?.fact.citations.find((c) => c.passageId === passage.id);
   return (
-    <Panel open onClose={of.onClose} title={passage.clauseRef ? interpolate(w.from, { clause: isolate(passage.clauseRef) }) : w.fromWords}>
+    <Panel open onClose={of.onClose} title={passage.clauseRef ? interpolate(w.from, { clause: isolate(clauseNumber(passage.clauseRef)) }) : w.fromWords}>
       <ClauseCard {...of} quote={<Quote of={quotedIn(passage.text, cited?.quote ?? '', document.language)} />} />
     </Panel>
   );

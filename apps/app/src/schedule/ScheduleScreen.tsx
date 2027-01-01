@@ -294,7 +294,7 @@ function Aside({ page, viewers }: { page: SchedulePage; viewers: string[] }) {
   return (
     <>
       {canEdit ? <ContractMilestonesOffer w={w} /> : null}
-      <WaitsLine plan={snapshot} said={page.goLiveWaits !== null} />
+      <WaitsLine plan={snapshot} said={page.reading === 'today'} />
       {out ? (
         <View testID="schedule-not-in-sprint" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
           <Words as="note">{w.count(w.sprints.out, out)}</Words>

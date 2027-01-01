@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { unlinkedAllWords, unlinkedLine } from '@almodeer/i18n';
+import { unlinkedAllWords, unlinkedLine, unlinkedOfThem } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
 import { Act, Panel, Row, Rows } from '../kit/parts';
 import { Words } from '../kit/Words';
@@ -44,10 +44,11 @@ export function WaitsLine({ plan, said = false }: { plan: PlanSnapshot; said?: b
   const { locale } = useLook();
   const [open, setOpen] = useState(false);
   const waits = useWaits(plan);
-  if (!waits.length || (said && waits.length === 1 && waits[0]!.taskId === plan.keyDate?.taskId)) return null;
+  const them = waits.map(({ taskId, name }) => ({ name, goLive: taskId === plan.keyDate?.taskId }));
+  if (!them.length || (said && them.length === 1 && them[0]!.goLive)) return null;
   return (
     <View testID="milestones-without-work" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
-      <Words as="note">{unlinkedLine(locale, waits.map(({ name }) => name))}</Words>
+      <Words as="note">{unlinkedOfThem(locale, them).title}</Words>
       {waits.length === 1 ? <WaitsAct waits={waits[0]!} /> : plan.canEdit ? (
         <Act small onPress={() => setOpen(true)}>
           {unlinkedAllWords(locale).act}

@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { layRise, stepsAhead, type BurnupInput } from '@almodeer/charts';
 import { addDays, type FlowReleaseForecast, type ReleaseForecast } from '@almodeer/domain';
-import { releaseListRows, releaseTitle, type SprintPageWords } from '@almodeer/i18n';
+import { clauseNumber, releaseListRows, releaseTitle, type SprintPageWords } from '@almodeer/i18n';
 import { Drawing, type Label } from '../drawings/Drawing';
 import { placed, useWorkRoom } from '../drawings/chain/shared';
 import { Shapes } from '../drawings/Shapes';
@@ -55,7 +55,7 @@ export function Rise({ forecast, chart, due, stands, w, today, tall }: { forecas
     if (key === 'due' && due)
       return (
         <Words as="small" weight="600" piece={scale < LARGE}>
-          {due.clause ? w.fill(r.dueBy, { date: w.day(due.date), clause: due.clause }) : w.fill(r.due, { date: w.day(due.date) })}
+          {due.clause ? w.fill(r.dueBy, { date: w.day(due.date), clause: clauseNumber(due.clause) }) : w.fill(r.due, { date: w.day(due.date) })}
         </Words>
       );
     if (key === 'today')

@@ -2,7 +2,7 @@ import { acrossMatters, calendarDaysBetween, type Matter, type NotHeardLine, typ
 import { joinList, partyDayWords, sponsorDayWords, sprintCardText, sprintCardWarning, unlinkedOfThem, type AllDayWords } from '@almodeer/i18n';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { asideOf, isAside, type AsideOpens } from '../aside';
-import { dueDay } from '../due';
+import { dueDay, inSchedule } from '../due';
 import { howItStands, NAMED } from '../nobody';
 import { matterSays, spoken, type SaidAt } from '../says';
 import type { Visit } from '../visit';
@@ -100,6 +100,13 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
       const more = matter.work.length - NAMED;
       return said([...matter.work.slice(0, NAMED).map(({ name }) => ({ words: name, record: true })), ...(others.length ? [] : [howItStands(one!, { locale, say, today })]), ...(more > 0 ? [{ words: all.moreOf(more) }] : [])]);
     }
+    case 'past_contract': {
+      const [one, ...others] = matter.milestones;
+      return said([
+        { words: joinList(locale, matter.milestones.map(({ name }) => name)), record: true },
+        ...(others.length ? [] : [{ words: say.plannedPast(one!.planned, one!.daysAfter), late: true }]),
+      ]);
+    }
     case 'unlinked': {
       const [one, ...others] = matter.milestones;
       const late = calendarDaysBetween(one!.due, today);
@@ -148,6 +155,8 @@ export function rowActs(matter: Matter, { locale, m, say, today, all }: RowAt, r
       return [project(w.questions), { words: say.questions.call, opens: { href: '/today/brief/call' } }];
     case 'unassigned':
       return [{ words: say.giveOne(matter.work.length), opens: { task: matter.work[0]!.taskId, part: 'who' } }];
+    case 'past_contract':
+      return [{ words: say.showPast(matter.milestones.length), opens: { href: inSchedule(matter.milestones[0]!.taskId) } }];
     case 'unlinked':
       return [project(unlinkedOfThem(locale, matter.milestones).act, '?waits=open')];
     case 'replan':

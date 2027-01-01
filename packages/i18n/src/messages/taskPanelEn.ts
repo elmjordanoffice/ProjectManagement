@@ -188,6 +188,7 @@ export const taskPanelEn = {
     planned: 'Planned',
     actual: 'Actual',
     span: '{from} to {to}',
+    before: 'The project starts on {date}. Nothing in the Schedule can come before it.',
     on: 'In the plan',
     plan: 'If the rest goes to plan',
     pace: 'At the pace so far',

@@ -300,6 +300,8 @@ export interface DayRulerProps {
   label: string;
   /** The first day that can be given: tomorrow, unless it is said. */
   first?: Day;
+  /** Why no day before the first can be given, said to whoever types one. Left out, they read which days can be. */
+  before?: string;
   /** The last day that can be given. */
   last: Day;
   /** What the day in hand is to what is being dated, in the place of how far off it is. */

@@ -36,7 +36,7 @@ export const MATTER_KINDS = [
   'own', 'asked', 'decide', 'answer',
   'chain', 'late', 'will_miss', 'unassigned',
   'questions', 'delivery', 'sponsor',
-  'facts', 'request', 'decision', 'entry', 'unlinked', 'replan', 'sprint', 'value', 'accepted',
+  'facts', 'request', 'decision', 'entry', 'past_contract', 'unlinked', 'replan', 'sprint', 'value', 'accepted',
   'look_back',
 ] as const;
 export type MatterKind = (typeof MATTER_KINDS)[number];
@@ -149,6 +149,8 @@ export type Matter =
   | (MatterBase<'decision'> & { decision: DecisionToMake })
   /** A risk, an issue or a dependency past its day. */
   | (MatterBase<'entry'> & { entry: EntryPastItsDay })
+  /** Milestones that the plan itself puts after the contract's date for them, while that date has still to come, all of them together. */
+  | (MatterBase<'past_contract'> & { milestones: MilestonePastContract[] })
   /** Milestones of the contract that no work in the plan leads to yet, all of them together (docs/reports-and-sponsor.md section 6.3). */
   | (MatterBase<'unlinked'> & { milestones: MilestoneWithoutWork[] })
   /** Unfinished work still planned before today. */
@@ -173,6 +175,8 @@ export interface RequestToCheck { changeId: string; title: string; assessBy: str
 export interface EntryPastItsDay { entryId: string; kind: 'dependency' | 'risk' | 'issue'; label: string | null; title: string; dueOn: string }
 /** What the contract says of a milestone that nothing leads to: its date, and the second while two are open, or its own day where that is a day off. */
 export interface MilestoneWithoutWork { taskId: string; name: string; due: string; otherDue: string | null; off?: DayOff; source: string | null; goLive: boolean }
+/** What the contract says of a milestone, and the later day the plan has for it. */
+export interface MilestonePastContract { taskId: string; name: string; due: string; otherDue: string | null; off?: DayOff; planned: string; daysAfter: number }
 /** A piece of work that nobody has, and how it stands. */
 export interface WorkWithNobody {
   taskId: string;
@@ -220,6 +224,8 @@ export interface ManagerSources {
   entries: readonly EntryPastItsDay[];
   /** `withNobody` of the plan. */
   unassigned: readonly WorkWithNobody[];
+  /** `pastTheContract` of the plan. */
+  pastContract: readonly MilestonePastContract[];
   /** The contract's milestones that no work leads to, in the order they are due. */
   unlinked: readonly MilestoneWithoutWork[];
   replan: Replan | null;
@@ -245,15 +251,20 @@ interface PlanPiece {
   late: boolean;
   waiting: boolean;
   assignees: readonly unknown[];
+  /** The contract's own dates for it. */
+  deadlines: readonly unknown[];
+  /** A milestone of the contract that no work leads to: a matter of its own. */
+  unlinked: boolean;
 }
 
 /**
  * The work that starts today, or should have by now, or is under way, and that nobody has: what is late first, the longest late before
- * the rest, and then the soonest planned. An item of a sprint is left out: the Sprint page says which of them nobody has, and gives them.
+ * the rest, and then the soonest planned. A milestone is no work to begin, so it is among them only once its contract's date has passed.
+ * An item of a sprint is left out: the Sprint page says which of them nobody has, and gives them.
  */
 export function withNobody(tasks: readonly PlanPiece[], today: string): WorkWithNobody[] {
   return tasks
-    .filter((t) => !t.summary && !t.milestone && !t.inSprints && !t.sprintDated && t.status !== 'done' && !t.delivered && t.assignees.length === 0)
+    .filter((t) => !t.summary && (!t.milestone || (t.late && t.deadlines.length > 0 && !t.unlinked)) && !t.inSprints && !t.sprintDated && t.status !== 'done' && !t.delivered && t.assignees.length === 0)
     .map((t) => ({
       taskId: t.id,
       name: t.name,
@@ -262,8 +273,37 @@ export function withNobody(tasks: readonly PlanPiece[], today: string): WorkWith
       waits: t.waiting,
       daysLate: t.late && t.due ? calendarDaysBetween(t.due, today) : 0,
     }))
-    .filter((w) => w.start <= today || w.begun)
+    // What is past its contract's date is late, however far ahead the plan has put it.
+    .filter((w) => w.start <= today || w.begun || w.daysLate > 0)
     .sort((a, b) => b.daysLate - a.daysLate || a.start.localeCompare(b.start));
+}
+
+/** What the plan says of a milestone, as far as this goes. The contract's dates for it, the earlier first. */
+interface PlannedMilestone {
+  id: string;
+  name: string;
+  milestone: boolean;
+  status: 'not_started' | 'in_progress' | 'done';
+  delivered?: object | null;
+  finish: string;
+  deadlines: readonly { date: string }[];
+  off?: DayOff | null;
+  unlinked: boolean;
+}
+
+/**
+ * The milestones that the plan, with everything in it going as planned, reaches after the contract's date for them, the soonest due
+ * first. Only while that date has still to come: once it has passed the work is late, which is another matter. Work that is late now
+ * isn't counted either, since the plan keeps its days until somebody moves it.
+ */
+export function pastTheContract(tasks: readonly PlannedMilestone[], today: string): MilestonePastContract[] {
+  return tasks
+    .flatMap(({ id, name, milestone, status, delivered, finish, deadlines: [due, other], off, unlinked }) =>
+      milestone && !unlinked && status !== 'done' && !delivered && due && due.date >= today && finish > due.date
+        ? [{ taskId: id, name, due: due.date, otherDue: other?.date ?? null, ...(off ? { off } : {}), planned: finish, daysAfter: calendarDaysBetween(due.date, finish) }]
+        : [],
+    )
+    .sort((a, b) => a.due.localeCompare(b.due));
 }
 
 const earliest = (days: readonly (string | null)[]): string | null => days.filter((d): d is string => d !== null).sort()[0] ?? null;
@@ -359,6 +399,9 @@ export function managerMatters(s: ManagerSources): Matter[] {
     for (const d of s.decisions) if (!held.has(d.decisionId)) out.push({ kind: 'decision', ...oneOf(`decision:${d.decisionId}`, stateOn(d.decideBy, s.today)), on: d.decideBy, decision: d });
   }
   for (const e of s.entries) if (!held.has(e.entryId)) out.push({ kind: 'entry', ...oneOf(`entry:${e.entryId}`, 'late'), on: e.dueOn, entry: e });
+  if (s.pastContract.length > 0) {
+    out.push({ kind: 'past_contract', key: 'past_contract', state: 'open', on: null, parts: s.pastContract.map((m) => part(`past_contract:${m.taskId}`)), milestones: [...s.pastContract] });
+  }
   // One that is late and somebody's is asked about above, and is counted once. Where nobody has it, it stays here.
   const milestones = s.unlinked.filter((m) => m.due >= s.today || !byId.has(m.taskId));
   if (milestones.length > 0) {

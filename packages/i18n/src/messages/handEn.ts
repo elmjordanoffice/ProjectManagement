@@ -36,7 +36,7 @@ export const handEn = {
     kept: 'Kept with the contract',
     answered: plural({ one: '{names} has answered', other: '{names} have answered' }),
     /** What was put off, by a short name of its own that goes on the sentence. */
-    short: { questions: 'questions for {name}', questionsClient: 'questions for the client', unassigned: 'tasks with nobody on them', unlinked: 'milestones with no work before them', replan: 'tasks planned before today', late: 'the late tasks' },
+    short: { questions: 'questions for {name}', questionsClient: 'questions for the client', unassigned: 'tasks with nobody on them', unlinked: 'milestones with no work before them', past_contract: 'contract dates the plan goes past', replan: 'tasks planned before today', late: 'the late tasks' },
   },
   /** Under or beside the figure, in one sentence with it. */
   questions: { of: plural({ one: 'One question\n{for}', other: 'questions\n{for}' }), named: 'for {name}', client: 'for the client' },

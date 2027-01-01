@@ -4,7 +4,7 @@
  * date comes from; and a rule as a sentence. Everything here only words what code computed.
  */
 import { weekdayOf, type CalendarRow, type DueRule, type Occurrence, type Offset, type SourceLabel } from '@almodeer/domain';
-import { clauseLabel, contractSource, dayOffText, deliveredText, doneText, formatDate, formatMoneyMinor, intlTag, interpolate, listFormat, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { clauseLabel, clauseNumber, contractSource, dayOffText, deliveredText, doneText, formatDate, formatMoneyMinor, intlTag, interpolate, listFormat, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 
 /** A calendar date as words with its weekday: "Wednesday 24 March 2027". */
 export function fullDay(locale: Locale, iso: string): string {
@@ -52,8 +52,8 @@ export function occurrenceWords(locale: Locale, m: Messages, o: Pick<Occurrence,
     const each = o.candidates.map((c) => {
       const date = longDay(locale, c.date);
       const flagged = c.nonWorking ? `${date} ${nonWorkingWords(locale, m, c.date)}` : date;
-      if (c.document) return interpolate(c.clause ? m.dates.candidateIn : m.dates.candidateInDocument, { date: flagged, document: clauseLabel(locale, c.document), clause: c.clause ?? '' });
-      return c.clause ? interpolate(m.dates.candidate, { date: flagged, clause: c.clause }) : interpolate(m.dates.candidateNoClause, { date: flagged });
+      if (c.document) return interpolate(c.clause ? m.dates.candidateIn : m.dates.candidateInDocument, { date: flagged, document: clauseLabel(locale, c.document), clause: clauseNumber(c.clause ?? '') });
+      return c.clause ? interpolate(m.dates.candidate, { date: flagged, clause: clauseNumber(c.clause) }) : interpolate(m.dates.candidateNoClause, { date: flagged });
     });
     return interpolate(m.dates.disputed, { dates: listOf(locale, each, 'disjunction') });
   }
@@ -76,7 +76,7 @@ export function nonWorkingWords(locale: Locale, m: Messages, iso: string): strin
 export function sourceWords(locale: Locale, m: Messages, s: SourceLabel): string {
   switch (s.kind) {
     case 'clause':
-      return s.clause ? interpolate(m.dates.source.clause, { clause: s.clause }) : m.dates.source.contract;
+      return s.clause ? interpolate(m.dates.source.clause, { clause: clauseNumber(s.clause) }) : m.dates.source.contract;
     case 'written':
       return contractSource(locale, s.source);
     case 'plan':
