@@ -676,12 +676,12 @@ The rhythm engine of `docs/second-additions.md` section 2 is not built (see the 
 |---|---|---|---|---|---|---|
 | Planning «تخطيط الدورة» | The next sprint's first day | 2 working days before | The backlog's first items fill the last three sprints' average and are estimated | "{u} of the first items have no estimate" «{u بند} من البنود الأولى بلا تقدير». Options: estimate them, or plan without them | The planning page, with the backlog's first items up to the average chosen | Starting the sprint |
 | Stand-up «الوقفة اليومية» | Each working day of an active sprint | That day | – | – | Each person's card | Each answer |
-| Review «مراجعة الدورة» | The sprint's last day | 1 working day before | – | "{left} points left" «المتبقي {left نقطة}». Options: move what will not land to the next sprint now, or at the close | The review record, with what was done | The review recorded |
-| Retrospective «وقفة التحسين» | The sprint's last day | 1 working day before | – | – | The retrospective, with last time's tries | The retrospective recorded |
+| Review «مراجعة الدورة» | The sprint's last day | That day, when it can be recorded | – | "{left} points left" «المتبقي {left نقطة}», from 1 working day before. Options: move what will not land to the next sprint now, or at the close | The review record, with what was done | The review recorded |
+| Retrospective «وقفة التحسين» | The sprint's last day | That day, when it can be recorded | – | – | The retrospective, with last time's tries | The retrospective recorded |
 | Close «إغلاق الدورة» | From the sprint's last day | That day | – | – | The close sheet, each unfinished item set for the next sprint; the work goes to the sprint the sheet named, and when that one was cancelled or started meanwhile the close is refused and the sheet reads it again | Closing |
 | Release «الإصدار» | Its planned date | 5 working days before, as step 3a's reminders | Its items done | "{left} points not done" «لم يُنجز بعد {left نقطة}» | The delivery sheet (section 8.3) | Delivered |
 
-**A warning is a line beside the thing it is about,** never one of its own, and it doesn't say the day again (`sprintCardWarning`, `releaseNotDoneText`). Planning's and the review's stand under their cards, for whoever runs the sprints, on the project's Today and on All my projects; a release's stands beside its planned date in "Coming up", for the managers and the team. The options are what the card's own page offers: the planning page has a dash where an item has no estimate, and pressing it gives one; the sprint's page says how much of it is done and the days it has left; the release's page what is left of it.
+**A warning is a line beside the thing it is about,** never one of its own, and it doesn't say the day again (`sprintCardWarning`, `releaseNotDoneText`). Planning's and the review's stand under their cards, for whoever runs the sprints, on the project's Today and on All my projects; the review's stands beside its day in "Coming up" until its card comes, and a release's beside its planned date there, for the managers and the team. The options are what the card's own page offers: the planning page has a dash where an item has no estimate, and pressing it gives one; the sprint's page says how much of it is done and the days it has left; the release's page what is left of it.
 - **None for a sprint past its last day.** There was to be one, "Sprint {n} ended on {date} and is not closed." Today says it by its card, "A sprint to close" «دورة بانتظار الإغلاق», and the sprint's page in red with the closing as its main action, so a warning would say it a second time.
 
 ### 11.2 Where they show
@@ -694,14 +694,14 @@ The rhythm engine of `docs/second-additions.md` section 2 is not built (see the 
 | Stand-up | Each person with an item in the active sprint, until answered | Your stand-up for today. | وقفتك اليومية لهذا اليوم. |
 | Stand-up summary | Team lead | {a} of {n} answers are in; {s} items are stuck. | وصلت {a} من أصل {n إجابة}، ومتعثّر: {s بند}. |
 | Plan the sprint | Team lead, managers, from the planning reminder | Plan Sprint {n}, which starts on {date}. | خطّط للدورة {n}، التي تبدأ في {date}. |
-| Review and retrospective | Team lead, managers, from the reminder | Sprint {n} ends on {date}: record its review and retrospective. | تنتهي الدورة {n} في {date}: سجّل مراجعتها ووقفة التحسين. |
+| Review and retrospective | Team lead, managers, from the sprint's last day: neither can be recorded before it, and nobody is asked for what can't be done yet | Sprint {n} ends on {date}: record its review and retrospective. | تنتهي الدورة {n} في {date}: سجّل مراجعتها ووقفة التحسين. |
 | Close the sprint | Team lead, managers | Close Sprint {n}. | أغلق الدورة {n}. |
 | Items to accept | Product owner, ours or the client's | {n} items wait for your acceptance. | بانتظار قبولك: {n بند}. |
 
 "Items to accept" opens the list of them on Today, from its card, from the Next step and from All my projects alike (`/today?accept=open`): a client's product owner is not shown the sprint.
 
 **In "Coming up"** (step 3a), for the managers and the team: "Sprint {n} review" «مراجعة الدورة {n}», "Sprint {n} starts" «بدء الدورة {n}», and each release not yet delivered, by its name, with "Planned delivery" «موعد التسليم المخطَّط», each beside its day (`comingUpMoments`, `SprintDay`).
-- **From two weeks before,** as everything there, and not from the moment's reminder: by then the managers and the team lead have its card. A day that a card of the reader's says isn't said again, and comes back if they put the card off. A release planned for the day its milestone falls on is said once, as the milestone, unless its warning has to be said (section 11.1).
+- **From two weeks before,** as everything there, and not from the moment's reminder: from then on the managers and the team lead have its card. A day that a card of the reader's says isn't said again, and comes back if they put the card off. A release planned for the day its milestone falls on is said once, as the milestone, unless its warning has to be said (section 11.1).
 - **For the team** they stand under "Next for you" «التالي لك», below the dates of the reader's own work, or by themselves as "Coming up" where nothing is theirs. Nobody else is given them: the sponsor's page asks for no moment, and a client's product owner reads only the items that wait for their acceptance.
 
 **On the Schedule,** the sprint lane (section 17.1).

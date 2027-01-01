@@ -200,14 +200,17 @@ describe('the stand-up of 10 March 2027', () => {
     const read = async (who: Who) => (await api(who).matters.list.query(P()));
     const days = async (who: Who) => (await read(who)).comingUp.flatMap((r) => (r.kind === 'sprint' ? [[r.moment, r.number, r.on]] : r.kind === 'release' ? [['release', r.number, r.on]] : []));
     expect(await days('lina')).toEqual([['review', 4, '2027-03-11'], ['start', 5, '2027-03-14']]);
-    // Yousef leads the team, so both are cards of his; with nothing else in two weeks, the releases stand.
-    expect(await days('yousef')).toEqual([['release', 1, '2027-04-08'], ['release', 2, '2027-06-03']]);
-    expect((await days('layla')).filter(([kind]) => kind !== 'release')).toEqual([]);
+    // Yousef leads the team, so planning is a card of his; with one other day in two weeks, the releases stand with it.
+    expect(await days('yousef')).toEqual([['review', 4, '2027-03-11'], ['release', 1, '2027-04-08'], ['release', 2, '2027-06-03']]);
+    expect((await days('layla')).filter(([kind]) => kind !== 'release')).toEqual([['review', 4, '2027-03-11']]);
     // The sponsor and the client's product owner are given none of them.
     for (const who of ['omar', 'reem'] as const) expect((await read(who)).comingUp, who).toEqual([]);
-    // Their cards warn while there is time: what isn't estimated of what Sprint 5 may take, and what is left of Sprint 4.
-    const cards = (await read('yousef')).matters.flatMap((m) => (m.kind === 'sprint' ? [m.card] : []));
-    expect(cards).toEqual(expect.arrayContaining([{ kind: 'review_and_retrospective', number: 4, on: '2027-03-11', undone: { amount: 9, unit: 'points' } }]));
+    // What is left of Sprint 4 is said the day before, beside its day, and its review is a card once it can be recorded.
+    const cards = async () => (await read('yousef')).matters.flatMap((m) => (m.kind === 'sprint' && m.card.kind === 'review_and_retrospective' ? [m.card] : []));
+    const undone = { amount: 9, unit: 'points' };
+    expect([(await read('yousef')).comingUp.find((r) => r.kind === 'sprint'), await cards()]).toEqual([{ kind: 'sprint', on: '2027-03-11', moment: 'review', number: 4, undone }, []]);
+    t.day('2027-03-11');
+    expect([await cards(), (await days('yousef')).filter(([kind]) => kind === 'review')]).toEqual([[{ kind: 'review_and_retrospective', number: 4, on: '2027-03-11', undone }], []]);
     // Before the reminder there is no card, and the managers have the day.
     t.day('2027-03-09');
     expect(await days('layla')).toEqual(expect.arrayContaining([['review', 4, '2027-03-11'], ['start', 5, '2027-03-14']]));

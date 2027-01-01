@@ -426,9 +426,12 @@ export function sprintCardText(locale: Locale, card: SprintCardForWords): string
 export function sprintCardWarning(locale: Locale, card: SprintCardForWords): string | null {
   const w = words(locale).moments.warnings;
   if (card.kind === 'plan_sprint') return card.unestimated ? pluralise(locale, w.planning, card.unestimated) : null;
-  if (card.kind === 'review_and_retrospective') return card.undone ? interpolate(w.review, { left: amountPhrase(locale, card.undone.unit, card.undone.amount) }) : null;
+  if (card.kind === 'review_and_retrospective') return card.undone ? sprintLeftText(locale, card.undone) : null;
   return null;
 }
+
+/** "9 points left" of a sprint, once its last day is near. */
+export const sprintLeftText = (locale: Locale, { amount, unit }: UndoneForWords): string => interpolate(words(locale).moments.warnings.review, { left: amountPhrase(locale, unit, amount) });
 
 /** "36 points not done", beside a release's planned date once it is near. */
 export const releaseNotDoneText = (locale: Locale, { amount, unit }: UndoneForWords): string => interpolate(words(locale).moments.warnings.release, { left: amountPhrase(locale, unit, amount) });
