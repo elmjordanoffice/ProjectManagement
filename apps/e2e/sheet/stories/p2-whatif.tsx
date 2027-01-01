@@ -103,7 +103,7 @@ const its = (of: (w: WhatIfPageWords) => string): Name => [bare(of(en)), bare(of
 const TRY = its((w) => w.try);
 const MONEY = its((w) => w.money.title);
 /** The contract's dates, which unfold in the list of what the change does. */
-const missed = (n: number): Name => new RegExp(`^(${its((w) => w.count(w.answer.missed, n)).join('|')})`);
+const missed = (n: number): Name => new RegExp(`^(${[en, ar].map((w) => bare(w.count(w.answer.missed, n))).join('|')})`);
 const part = (of: (w: WhatIfPageWords) => string, name: string | ((w: WhatIfPageWords) => string)) => its((w) => `${of(w)}: ${typeof name === 'string' ? name : name(w)}`);
 
 const stories: Stories = {
