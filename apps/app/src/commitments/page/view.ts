@@ -366,3 +366,12 @@ export function isShown(c: Piece, show: Shown): boolean {
 }
 
 export const countOf = (all: readonly Piece[]) => ({ open: all.filter((c) => c.state !== 'done').length, late: all.filter((c) => c.state === 'late').length, risk: all.filter((c) => c.state === 'risk').length });
+
+/**
+ * Whose lists the page shows, and everyone whose can be read: the reader first, also where nothing is promised by them. A
+ * sponsor owes nothing and waits for the whole of it, so theirs are the project manager's lists.
+ */
+export function listsOf({ me, cast }: Pick<Pieces, 'me' | 'cast'>, { sponsor, managerPersonId, asked }: { sponsor: boolean; managerPersonId: string | null; asked: string | null }): { own: string | null; who: string; cast: readonly string[] } {
+  const own = me && (!sponsor || cast.includes(me)) ? me : (managerPersonId ?? cast[0] ?? me);
+  return { own, who: asked ?? own ?? '', cast: own ? [own, ...cast.filter((id) => id !== own)] : cast };
+}
