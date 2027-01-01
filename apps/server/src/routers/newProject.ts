@@ -15,6 +15,7 @@ import {
   approachOf,
   itemTitle,
   orgRoleForProjectInvite,
+  unnumbered,
   type BuiltInTemplate,
   type DeliveryApproach,
   type ProjectRole,
@@ -85,15 +86,21 @@ async function sidesOf(tx: Tx, projectId: string): Promise<{ ourPartyId: string;
 
 /**
  * A milestone of the contract as the Schedule would hold it: its name, date and clause, from a
- * confirmed fact. Offered on a project made through the New project page, whose Schedule starts from
+ * confirmed fact; and a delivery with a day of its own, where no milestone of the contract is it. Offered on a project made through the New project page, whose Schedule starts from
  * the contract; a project made before step 3f keeps its Schedule exactly as it is (decision E42).
  */
 async function contractMilestones(tx: Tx, projectId: string) {
   const made = (await tx.execute<{ made: boolean }>(sql`select created_by is not null as made from project where id = ${projectId}`)).rows[0]?.made === true;
-  const facts = made ? (await currentFacts(tx, projectId)).filter((f) => f.item.kind === 'milestone') : [];
-  const tasks = (
-    await tx.execute<{ name: string; deadline: string | null; source: string | null }>(sql`select name, deadline::text, deadline_source as source from plan_task where project_id = ${projectId} and duration = 0`)
+  const all = made ? await currentFacts(tx, projectId) : [];
+  const milestones = all.filter((f) => f.item.kind === 'milestone');
+  const work = (
+    await tx.execute<{ name: string; deadline: string | null; source: string | null; lasts: boolean }>(sql`select name, deadline::text, deadline_source as source, duration > 0 as lasts from plan_task where project_id = ${projectId}`)
   ).rows;
+  const tasks = work.filter((t) => !t.lasts);
+  // A delivery that stands there as work, or whose day or name is a milestone's, is there already.
+  const names = new Set([...milestones.map((f) => itemTitle(f.item)), ...work.filter((t) => t.lasts).map((t) => t.name)].map(unnumbered));
+  const days = new Set(milestones.map((f) => f.date));
+  const facts = [...milestones, ...all.filter((f) => f.item.kind === 'deliverable' && f.date && !days.has(f.date) && !names.has(unnumbered(itemTitle(f.item))))];
   const client = (
     await tx.execute<{ id: string; name: string }>(sql`select id, name from party where project_id = ${projectId} and kind = 'client' order by created_at limit 1`)
   ).rows[0];

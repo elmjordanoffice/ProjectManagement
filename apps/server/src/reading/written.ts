@@ -6,8 +6,10 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import type { DayOrder, OpenBecause } from '@almodeer/documents';
-import type { ItemFields, Side } from '@almodeer/domain';
+import type { AnyItem, ItemFields, Side } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
+import { keepItsDay } from '../living/itsDay';
+import { factLinkOf } from '../living/load';
 import { answersOf, asWritten, datesSaid, NOTHING_SAID, ordersAmong, type DatesSaid } from './openDates';
 
 /** Where a date is written: its sentence, and the date's own place in that sentence. */
@@ -143,7 +145,7 @@ export type KeepAs = (typeof KEEP_AS)[number];
  * Keeps one date as a fact that its reader has checked, or records that it is none of the project's. The quote is taken
  * from the stored words, never from what was sent. A day that was already answered is refused, so nothing is kept twice.
  */
-export async function keepDate(tx: Tx, orgId: string, input: { projectId: string; passageId: string; on: string; as: KeepAs; name: string; owedBy?: Side | undefined }): Promise<{ id: string }> {
+export async function keepDate(tx: Tx, orgId: string, input: { projectId: string; passageId: string; on: string; as: KeepAs; name: string; owedBy?: Side | undefined }, today: string): Promise<{ id: string }> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${input.projectId} || ':reading', 0))`);
   const day = (await writtenIn(tx, input.projectId)).days.find((d) => d.on === input.on);
   const place = day?.places.find((p) => p.passageId === input.passageId);
@@ -165,5 +167,10 @@ export async function keepDate(tx: Tx, orgId: string, input: { projectId: string
                                ${as === 'none' ? 'rejected' : 'confirmed'}, ${as === 'none' ? 'not_relevant' : null}, app.user_id(), now())`);
   await tx.execute(sql`insert into citation (id, org_id, project_id, subject_type, subject_id, passage_id, quote, start_offset, end_offset)
                        values (app.uuidv7(), ${orgId}, ${input.projectId}, 'contract_item', ${id}, ${place.passageId}, ${place.sentence}, ${place.start}, ${place.start + place.sentence.length})`);
+  // What it is was the one question: its day is the one that was kept.
+  if (kind !== 'milestone') {
+    const item = { kind, fields } as AnyItem;
+    await keepItsDay(tx, input.projectId, { fact: factLinkOf(id, item), owedBy: input.owedBy ?? 'supplier', on: kind === 'obligation' ? on : null, today });
+  }
   return { id };
 }

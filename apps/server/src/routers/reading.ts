@@ -26,6 +26,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { expectUpdated, requireManager } from '../access';
+import { todayOf } from '../living/load';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { answerQuestion, requireLatestReading, setFinding } from '../reading/answer';
 import { addFact, changeClauses, giveBack, LONGEST_FIELD, takeBack, takeIn, typedItem, type Stood } from '../reading/byHand';
@@ -132,7 +133,7 @@ export const readingRouter = router({
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         await requireManager(tx, input.projectId);
-        return keepDate(tx, ctx.orgId, input);
+        return keepDate(tx, ctx.orgId, input, await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY));
       }),
     ),
 
@@ -165,7 +166,7 @@ export const readingRouter = router({
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         await requireManager(tx, input.projectId);
-        return addFact(tx, ctx.orgId, input);
+        return addFact(tx, ctx.orgId, input, await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY));
       }),
     ),
 

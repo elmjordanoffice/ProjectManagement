@@ -12,6 +12,7 @@ import { fieldsAreValid, ITEM_FIELDS, parseItem, type AnyItem, type ContractItem
 import { TRPCError } from '@trpc/server';
 import { expectUpdated } from '../access';
 import { addCheck } from '../living/checks';
+import { keepItsDay, letItsDayGo } from '../living/itsDay';
 import { factLinkOf } from '../living/load';
 import { exactQuote, passageOf } from '../living/quotes';
 import { carrying, shownRun } from './shared';
@@ -107,7 +108,7 @@ export interface Added {
  * Adds a fact. A deliverable may come with how it is accepted: that is a test of its own, which its first check carries, so the three
  * are there together or not at all.
  */
-export async function addFact(tx: Tx, orgId: string, input: { projectId: string; kind: ContractItemKind; fields: unknown; clause: Clause | null; acceptedWhen: string | null }): Promise<Added> {
+export async function addFact(tx: Tx, orgId: string, input: { projectId: string; kind: ContractItemKind; fields: unknown; clause: Clause | null; acceptedWhen: string | null }, today: string): Promise<Added> {
   const { projectId, clause, acceptedWhen } = input;
   // Two people adding the same thing at once: the second waits here, and then finds it.
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${projectId} || ':reading', 0))`);
@@ -115,6 +116,7 @@ export async function addFact(tx: Tx, orgId: string, input: { projectId: string;
   // What was read and confirmed is changed where it stands, and what somebody added a moment ago isn't added again.
   if (await thereAlready(tx, projectId, item)) throw new TRPCError({ code: 'CONFLICT', message: 'factThere' });
   const fact = await insertFact(tx, orgId, projectId, item, clause);
+  if (item.kind === 'deliverable' && item.fields.dueDate) await keepItsDay(tx, projectId, { fact, owedBy: 'supplier', today });
   const facts = [{ id: fact.id, version: 1 }];
   if (item.kind !== 'deliverable' || !acceptedWhen) return { facts, check: null };
   const test = typedItem('acceptance_criterion', { deliverable: item.fields.title, criterion: acceptedWhen, measurable: true });
@@ -170,6 +172,7 @@ export async function takeBack(tx: Tx, { projectId, facts, check, reason }: Adde
 
 /** Names other clauses for a fact added by hand, or none. */
 export async function changeClauses(tx: Tx, orgId: string, projectId: string, factId: string, clauses: readonly Clause[]): Promise<void> {
+    await letItsDayGo(tx, projectId, id);
   const keep: string[] = [];
   for (const clause of clauses) keep.push(await cite(tx, orgId, projectId, factId, clause));
   await tx.execute(sql`select app.take_off_quotes(${factId}, ${sql.param(keep)}::uuid[])`);
