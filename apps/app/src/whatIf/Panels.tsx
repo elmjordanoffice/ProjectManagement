@@ -169,7 +169,7 @@ function DayPanel({ page: { w, plan, dates }, change, part, onClose, onChange }:
 /** A due day, with the contract's own where that is a day off. */
 const dueDay = ({ w, plan }: Pick<WhatIf, 'w' | 'plan'>, taskId: string, on: string): string => {
   const off = plan.off?.[taskId];
-  return off?.by === on ? w.schedule.dueDays({ on, off }, true) : w.day(on);
+  return off && (off.by === on || off.on === on) ? w.schedule.dueDays({ on, off }, true) : w.day(on);
 };
 
 /** Every commitment that would still land after its day, with whose it is and to whom. */

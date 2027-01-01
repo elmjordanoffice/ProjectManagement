@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { withOff } from '@almodeer/domain';
 import { headlines, ownDay } from '@almodeer/i18n';
 import { useLook, useInFrame } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
@@ -93,13 +94,13 @@ function useCalm(own: Owe | null): { calm: CalmOf | null; comes: boolean } {
   // The papers say whether they can read the contract, and so whether a day may be said to be the contract's.
   const comes = read.isPending || reads.project.isPending || reads.papers.isPending;
   if (comes || project?.live?.done) return { calm: null, comes };
-  const goLive: GoLive | null = project?.contract ? { is: 'asked', contract: project.contract } : null;
+  const goLive: GoLive | null = project?.contract ? { is: 'asked', contract: project.contract, ...withOff(project) } : null;
   const dates = marksOf(sides, project?.contract ?? null);
   const line = horizonOf(dates, goLive, today, reads.project.data?.startsOn);
   if (!line) return { calm: null, comes: false };
   const next = nextDay(sides, own, today);
   // Neither side owes the other a day that is still to come: what the line goes to is go-live itself.
-  if (!next) return { calm: { line, dates, goLive: null, next: goLive && { due: { on: goLive.contract }, name: say.tiles.goLive, ...(readsContract ? {} : { whose: 'next' as const }) }, ours: false }, comes: false };
+  if (!next) return { calm: { line, dates, goLive: null, next: goLive && { due: { on: goLive.contract, ...withOff(goLive) }, name: say.tiles.goLive, ...(readsContract ? {} : { whose: 'next' as const }) }, ours: false }, comes: false };
   const { piece, mine } = next;
   const due = dueFrom(piece, today);
   const whose = namedIn(piece, readsContract) ? {} : { whose: mine && !piece.agreed ? ('yours' as const) : ('next' as const) };

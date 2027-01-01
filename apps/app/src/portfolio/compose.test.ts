@@ -151,6 +151,8 @@ describe('one project', () => {
     expect(read([insteadOf(at, row())!])).toBe('8 December instead of 31 August');
     expect(read([insteadOf(at, row({ likely: '2028-01-12' }))!])).toBe('12 January 2028 instead of 31 August');
     expect(read([insteadOf({ ...at, locale: 'ar' }, row())!])).toBe('8 ديسمبر بدلًا من 31 أغسطس');
+    const off = { on: '2027-08-31', by: '2027-08-30', holiday: true };
+    expect(read([insteadOf(at, row({ off }))!])).toBe('8 December instead of 31 August (a holiday, so by 30 August)');
     expect([onTrack, live, row({ likely: null }), row({ contract: null })].map((one) => insteadOf(at, one))).toEqual([null, null, null, null]);
   });
 

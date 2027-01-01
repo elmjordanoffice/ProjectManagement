@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { calendarDaysBetween, changeDates, WHAT_IF_LIMITS, type ChangeDates, type WhatIfBase, type WhatIfResult } from '@almodeer/domain';
 import { dayNumber, laneHead, laneLines, layLane, type LaneData } from '@almodeer/charts';
+import { dueDays, ownDay } from '@almodeer/i18n';
 import { styleOf } from '@almodeer/tokens';
 import { Drawing } from '../drawings/Drawing';
 import { Shapes } from '../drawings/Shapes';
@@ -93,7 +94,9 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
   const month = monthOf(locale);
   const wide = (day: number) => month(day).length * styleOf('small', locale, layout).size * scale * 0.6 + 8;
   const { key } = lanes[0]!.dates;
-  const contract = key.contract ? dayNumber(key.contract) : null;
+  const due = key.contract ? { on: key.contract, off: key.taskId === null ? null : page.plan.off?.[key.taskId] } : null;
+  // The line stands on the day the contract gives, as its words do.
+  const contract = due && dayNumber(ownDay(due));
   const days = lanes.flatMap((lane) => [ends(lane).plan, ends(lane).pace ?? ends(lane).plan]).concat(contract ?? []);
   const [low, high] = [Math.min(...days), Math.max(...days)];
   const room = Math.max(14, Math.round((high - low) * 0.12));
@@ -102,7 +105,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
   const roomy = desktop && ample;
   const head = (
     <Drawing
-      said={contract === null ? w.keyed(w.side.lanesPlain, key.name) : w.keyed(w.side.lanes, key.name, { date: w.long(key.contract!) })}
+      said={due === null ? w.keyed(w.side.lanesPlain, key.name) : w.keyed(w.side.lanes, key.name, { date: dueDays(locale, due, w.long) })}
       draw={(room1) => {
         const laid = laneHead(roomOf(room1), axis, wide);
         return {
@@ -110,7 +113,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
           labels: placed(laid.places, (at) =>
             at === 'contract' ? (
               <Words as="small" weight="600" piece>
-                {w.fill(w.side.contract, { date: w.day(key.contract!) })}
+                {w.fill(w.side.contract, { date: w.day(ownDay(due!)) })}
               </Words>
             ) : (
               <Words as="small" tone="mute" piece>
