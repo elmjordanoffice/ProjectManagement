@@ -153,7 +153,7 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, on
   const letters = look.letters(as, { weight: own.weight, script, grows });
   const line = tight ? (TIGHT[tight === 'panel' ? 'panel' : 'row'][script] * letters.fontSize) / 16 : letters.lineHeight;
   const most = typeof record === 'number' ? record : record === true ? recordLines(look.scale) : record === 'longer' ? recordLines(look.scale) + 1 : null;
-  const cut = useCut(name === null ? null : held(look, name), most, line, letters.fontSize, `${letters.fontFamily} ${letters.letterSpacing}`);
+  const cut = useCut(name === null ? null : held(look, name), most, line, letters.fontSize, `${letters.fontFamily} ${letters.letterSpacing}`, `${look.frame} ${look.window.width}`);
 
   const isCut = cut.is !== null;
   // Said once it is known: words that were just drawn, or that are shown whole, say nothing.
@@ -212,19 +212,22 @@ function CutName({ shown, whole }: { shown: string; whole: string }) {
 export const HEARD = web({ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' });
 
 /**
- * How wide the words may stand, told by what holds them where that is only as wide as they are, as a drawing's label is.
- * There a name that was cut has no way to hear of more room: its box is as wide as what is left of it.
+ * How wide the words may stand, told by a drawing to the names in it: it is drawn anew for more room only after they were tried.
  */
 export const RoomForWords = createContext<number | null>(null);
 
-/** The name as it is shown, cut to its lines; null while it fits. A page tries the words unseen; the apps go by the lines the system says it set. */
-function useCut(whole: string | null, most: number | null, line: number, size: number, face: string) {
+/**
+ * The name as it is shown, cut to its lines; null while it fits. A page tries the words unseen; the apps go by the lines the system says
+ * it set. `among`: the window it stands in. A name that was cut, in a holder only as wide as its words, has no other way to hear of more
+ * room: its box is as wide as what is left of it.
+ */
+function useCut(whole: string | null, most: number | null, line: number, size: number, face: string, among: string) {
   const ref = useRef<TextNode>(null);
   // What is known holds only for the name and the letters it was learnt of, and a cut on a page for its width as well.
   const came = useLettersCame();
   // The apps hear of the room from the name's own box, and a name that is as it was isn't told its lines again.
   const room = useContext(RoomForWords);
-  const of = `${whole}|${most}|${line}|${size}|${face}|${came}|${onWeb ? room : null}`;
+  const of = `${whole}|${most}|${line}|${size}|${face}|${came}|${onWeb ? `${among} ${room}` : null}`;
   const [told, setTold] = useState({ of, ...UNTOLD });
   const [cut, setCut] = useState<{ of: string; widths: number[]; is: Cut | null }>({ of: '', widths: [], is: null });
   const known = told.of === of ? told : { of, ...UNTOLD };
