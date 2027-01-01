@@ -13,6 +13,7 @@ import { Go, Paper, Part, useInFrame, useLook, Words, type Way } from '../../kit
 import { Clause, PaperComing, PaperMore, SheetHeading, SheetTitle, StoredPages } from '../../kit/sheet';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
+import { whyNotTaken } from '../../lib/readErrorText';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { usePeople, useProject } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/nav';
@@ -127,7 +128,7 @@ function Kept({ f, today, elsewhere, back }: { f: ArchiveFile; today: string; el
   const lost = take.error ? (
     <View role="alert" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16 }}>
       <Words as="note" weight="600">
-        {w.lost}
+        {whyNotTaken(m, { failed: w.lost }, 'failed', take.error)}
       </Words>
     </View>
   ) : null;

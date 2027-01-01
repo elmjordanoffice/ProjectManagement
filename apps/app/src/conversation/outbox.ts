@@ -42,7 +42,7 @@ export const outbox = sendings<Unsent>((one) => (one.failed ? one : { ...one, fa
 /** Where the reader's own are, in the project that is open. */
 export const useOutboxPlace = (): DraftName => useDraftName('outbox', 'messages');
 
-export type Uploaded = { ok: true; file: Attached } | { ok: false; why: 'tooLarge' | 'empty' | 'failed' };
+export type Uploaded = { ok: true; file: Attached } | { ok: false; why: 'tooLarge' | 'empty' | 'failed'; refused?: unknown };
 
 /** Sends a file up, to go with the message being written. Until it does, only its sender can read it. */
 export async function upload(projectId: string, channelId: string | null, picked: PickedFile): Promise<Uploaded> {
@@ -54,9 +54,9 @@ export async function upload(projectId: string, channelId: string | null, picked
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   if (channelId) form.append('channel', channelId);
   try {
-    const { ok, body } = await sendForm<Attached>(`/api/projects/${projectId}/conversation/files`, form);
+    const { ok, body, refused } = await sendForm<Attached>(`/api/projects/${projectId}/conversation/files`, form);
     if (ok && body.id && body.channelId && body.name && body.kind) return { ok: true, file: { id: body.id, channelId: body.channelId, name: body.name, size: body.size ?? 0, kind: body.kind } };
-    return { ok: false, why: body.error === 'too_large' ? 'tooLarge' : body.error === 'no_file' ? 'empty' : 'failed' };
+    return { ok: false, why: body.error === 'too_large' ? 'tooLarge' : body.error === 'no_file' ? 'empty' : 'failed', refused };
   } catch {
     return { ok: false, why: 'failed' };
   }

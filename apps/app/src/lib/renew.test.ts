@@ -103,7 +103,7 @@ describe('loading the app again', () => {
     const { sendForm } = await import('./send');
     const sent = sendForm<{ id: string }>('/api/projects/1/documents', new FormData());
     expect(page.renew()).toBe(false);
-    answer({ ok: true, json: () => new Promise((resolve) => (stored = resolve)) } as unknown as Response);
+    answer({ ok: true, status: 201, json: () => new Promise((resolve) => (stored = resolve)) } as unknown as Response);
     await vi.advanceTimersByTimeAsync(1);
     expect(page.renew()).toBe(false);
     stored({ id: 'd' });

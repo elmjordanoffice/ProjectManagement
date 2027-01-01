@@ -15,6 +15,7 @@ import { Launch } from '../shell/Launch';
 import { landingFor, todayHref, type TodayFacts, type TodayScope } from '../shell/navOrder';
 import { useTheirLook } from './theirLook';
 import { useLost } from './useLost';
+import { usePlace } from './usePlace';
 
 export type Me = NonNullable<Outputs['me']['get']>;
 export type ProjectSummary = Outputs['projects']['list'][number];
@@ -156,6 +157,16 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
     [me.user.id, org.id, choose],
   );
   const facts = useMemo<TodayFacts>(() => ({ offered: held.offered, scope: todayScope, sponsorOnly: held.sponsorOnly }), [held, todayScope]);
+
+  const openNext = useCallback(() => {
+    const next = projects[0] ?? null;
+    const scope: TodayScope = held.offered ? 'all' : 'project';
+    kept.set(lastProject(me.user.id, org.id), next?.id ?? null);
+    choose({ project: next?.id ?? null });
+    keepScope(scope);
+    return landingFor(next?.myRole ?? null, org.role, { ...facts, scope }, next?.id ?? null);
+  }, [me.user.id, org, projects, held.offered, facts, choose, keepScope]);
+  usePlace({ org, project, projects: projectsQuery.data ?? null, facts, openNext });
 
   const setOrg = useCallback(
     (id: string, to: Href = '/') => {

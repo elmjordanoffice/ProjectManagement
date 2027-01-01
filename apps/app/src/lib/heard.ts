@@ -69,8 +69,15 @@ export async function changesAnswered(most: number): Promise<void> {
 
 /** How many changes the server has taken since the app was opened, files among them. */
 let taken = 0;
+/** When it took the last of them. */
+let takenAt = -Infinity;
 export const changesKept = (): number => taken;
-export const wasKept = (): void => void (taken += 1);
+export const wasKept = (): void => {
+  taken += 1;
+  takenAt = Date.now();
+};
+/** Whether what comes now may be this tab's own doing. */
+export const keptLately = (): boolean => Date.now() - takenAt < LATELY_MS;
 
 /** The changes that were made without a connection, which never left the device. */
 const stayed = new Set<number>();

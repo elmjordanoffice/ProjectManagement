@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ENTRY_LIMITS } from '@almodeer/domain';
 import type { LiveBy } from '@almodeer/i18n';
+import { whyNotTaken } from '../lib/readErrorText';
 import { useTheme } from '../theme/ThemeProvider';
 import { pickDocument } from '../lib/files';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
@@ -233,10 +234,10 @@ export function useImportActs(): ImportActs {
       const picked = await pickDocument(VALUES_FILE_TYPES);
       if (!picked) return null;
       const sent = await readValuesFile(projectId, picked);
-      if (!sent.ok) throw new Error(m.benefits.import.errors[sent.error]);
+      if (!sent.ok) throw new Error(whyNotTaken(m, m.benefits.import.errors, sent.error, sent.refused));
       const input = { projectId, file: sent.file };
-      const preview = await benefits.importPreview.query(input).catch(() => {
-        throw new Error(m.benefits.import.errors.failed);
+      const preview = await benefits.importPreview.query(input).catch((refused: unknown) => {
+        throw new Error(whyNotTaken(m, m.benefits.import.errors, 'failed', refused));
       });
       return {
         name: sent.file.name,

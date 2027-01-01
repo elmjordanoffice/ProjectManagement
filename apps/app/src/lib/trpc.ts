@@ -4,6 +4,7 @@ import superjson from 'superjson';
 import type { AppRouter } from '@almodeer/server/router';
 import { felt } from './felt';
 import { heard } from './heard';
+import { FileRefused, refusals } from './refusal';
 import { request } from './request';
 
 export const { TRPCProvider, useTRPC, useTRPCClient } = createTRPCContext<AppRouter>();
@@ -48,11 +49,12 @@ export function createClient(org?: string) {
       fetch: (path, init) => request(String(path), init as RequestInit),
     });
   const theFrame = splitLink<AppRouter>({ condition: ({ path }) => FRAME_ASKS.has(path), true: together(), false: together() });
-  return createTRPCClient<AppRouter>({ links: [felt(), heard(), splitLink({ condition: () => nobodyWaits, true: together(NOBODY_WAITS), false: theFrame })] });
+  return createTRPCClient<AppRouter>({ links: [felt(), heard(), refusals(), splitLink({ condition: () => nobodyWaits, true: together(NOBODY_WAITS), false: theFrame })] });
 }
 
 /** The API's error code for a failed request, for choosing the right message. */
 export function errorCode(error: unknown): string | null {
+  if (error instanceof FileRefused) return error.message;
   if (error instanceof TRPCClientError) {
     const data = error.data as { code?: string } | undefined;
     return error.message && /^[a-zA-Z]+$/.test(error.message) ? error.message : (data?.code ?? null);
@@ -61,6 +63,16 @@ export function errorCode(error: unknown): string | null {
 }
 
 export function httpStatus(error: unknown): number | null {
+  if (error instanceof FileRefused) return error.status;
   if (error instanceof TRPCClientError) return (error.data as { httpStatus?: number } | undefined)?.httpStatus ?? null;
   return null;
+}
+
+/** Nothing was decided about what was asked: it took too long, or there was too much at once. */
+const UNDECIDED: ReadonlySet<number> = new Set([408, 425, 429]);
+
+/** The server heard what was asked and said no: the record is gone, it isn't the person's, or it can't be done. Asked once more, it says no again. */
+export function refused(error: unknown): boolean {
+  const status = httpStatus(error);
+  return status !== null && status >= 400 && status < 500 && !UNDECIDED.has(status);
 }

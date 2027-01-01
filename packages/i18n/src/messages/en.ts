@@ -49,6 +49,7 @@ import { organisationPageEn } from './organisationPageEn';
 import { portfolioPageEn } from './portfolioPageEn';
 import { newProjectPageEn } from './newProjectPageEn';
 import { settingsPageEn } from './settingsPageEn';
+import { refusalsEn } from './refusalsEn';
 import { signInEn } from './signInEn';
 import { feelEn } from './feelEn';
 import { waitingEn } from './waitingEn';
@@ -140,6 +141,7 @@ export const en = {
     other: 'Document',
   },
   signIn: signInEn,
+  refusals: refusalsEn,
   overview: {
     /** Of their side's work that can't start before something of ours. */
     guestNothingYet: 'Nothing is needed from you yet.',
@@ -666,7 +668,6 @@ export const en = {
     start: 'Start the registers',
     started: 'The registers are started. The drafts composed from the contract and the team list are ready to confirm.',
     startedDeputy: 'The registers are started. Deputy is drafting the rest.',
-    startFailed: 'The registers didn’t start. Try again.',
     drafting: 'Deputy is drafting the registers',
     failed: 'Deputy stopped before it finished drafting. What Almodeer composed is kept.',
     waitingTitle: 'Drafts to confirm',

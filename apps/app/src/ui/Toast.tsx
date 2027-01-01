@@ -22,6 +22,8 @@ interface ToastItem {
   tone: 'success' | 'error' | 'asked';
   message: string;
   action?: { label: string; run: () => void };
+  /** Until it is pressed away: it tells of something that the person didn't do and may not have seen happen. */
+  stays?: true;
 }
 
 /** Shows one, and gives what takes it away again. `named`: it says which change it is about, so the notice that no answer came can't have said it already. */
@@ -44,7 +46,7 @@ const NONE: ToastItem[] = [];
 /** A page's own words for a save, said this soon after the notice that no answer came, are about the same save. */
 const SAME_SAVE_MS = 1000;
 
-/** Short confirmations in a polite live region, three at once at most (`standing`). Each stays at least five seconds unless a fourth takes its room, and as long as the pointer or the keyboard is on it. */
+/** Short confirmations in a polite live region, three at once at most (`standing`). Each stays at least five seconds unless a fourth takes its room, as long as the pointer or the keyboard is on it, and one that says so (`stays`) until it is pressed away. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const t = useTheme();
   const [items, setItems] = useState<ToastItem[]>([]);
@@ -123,7 +125,7 @@ function ToastView({ item, onDone }: { item: ToastItem; onDone: () => void }) {
   const words = useId();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const paused = hovered || focused;
+  const paused = item.stays || hovered || focused;
   useEffect(() => {
     if (paused) return;
     const timer = setTimeout(onDone, VISIBLE_MS);
@@ -188,6 +190,8 @@ export function useToast() {
       failed: (message: string, action?: ToastItem['action']) => show({ tone: 'error', message, action }, true),
       /** Neither: something to answer, such as whether to undo a change made on another page. */
       asked: (message: string, action?: ToastItem['action']) => show({ tone: 'asked', message, action }),
+      /** What happened to the person's own pages. `read` is the word on what takes it away. */
+      stays: (message: string, read: string) => show({ tone: 'asked', message, action: { label: read, run: () => undefined }, stays: true }),
     }),
     [show],
   );
