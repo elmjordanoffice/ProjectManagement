@@ -20,7 +20,7 @@ import { File } from './Comment';
 import { MentionInput } from './MentionInput';
 import { FaceOf, Fold, Said } from './parts';
 import { useTaskPage, type ActivityItem } from './useTask';
-import { sideOf } from './view';
+import { lastSaid, sideOf } from './view';
 
 type Kind = 'all' | 'comments' | 'answers' | 'changes';
 const OF: Record<Exclude<Kind, 'all'>, ActivityItem['kind']> = { comments: 'comment', answers: 'checkin', changes: 'change' };
@@ -40,10 +40,8 @@ function useSide() {
 export function Voices({ first = false }: { first?: boolean }) {
   const { w, activity } = useTaskPage();
   const items = activity.data?.items ?? [];
-  // What was changed, or that it was added, is among them but was said by nobody.
-  const last = items.findLast((i) => i.kind !== 'change');
-  const who = !last ? null : last.kind === 'comment' ? last.authorName : last.personName;
-  const note = !activity.data ? (activity.error ? w.unread : '') : last ? (who ? w.person(w.said.last, who, { date: w.long(last.on) }) : w.long(last.on)) : w.said.none;
+  const last = lastSaid(items);
+  const note = !activity.data ? (activity.error ? w.unread : '') : last ? (last.by ? w.person(w.said.last, last.by, { date: w.long(last.on) }) : w.long(last.on)) : w.said.none;
   return (
     <Fold id="said" title={w.said.title} note={note} first={first}>
       <List items={items} />
