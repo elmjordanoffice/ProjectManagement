@@ -10,6 +10,7 @@
  * pages that show such words.
  */
 import type { Query, QueryClient } from '@tanstack/react-query';
+import { pathOf, projectOf } from './asks';
 import { askingAgain } from './trpc';
 
 /** What the server said of a change (apps/server/src/live/updates.ts). */
@@ -47,14 +48,6 @@ const PARTS: Readonly<Record<Exclude<Part, 'all'>, ReadonlySet<string>>> = {
  * would draw every picture anew.
  */
 const LEFT: ReadonlySet<string> = new Set(['search', 'ask', 'privateReview', 'conversation.page', 'conversation.recordable', 'lessons.forRisk', 'archive.thumbnails']);
-
-const pathOf = ({ queryKey: [root] }: Query): readonly string[] | null => (Array.isArray(root) ? (root as string[]) : null);
-
-/** The project a question is about, where it names one. */
-function projectOf({ queryKey: [, of] }: Query): string | null {
-  const input = (of as { input?: { projectId?: unknown } } | undefined)?.input;
-  return typeof input?.projectId === 'string' ? input.projectId : null;
-}
 
 /** Whether a question's answer may be another one after the change. One that names no project may be about any. */
 export function concerns(query: Query, { project, part }: Pick<News, 'project' | 'part'>): boolean {

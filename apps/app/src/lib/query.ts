@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
 import { forgetDrafts } from '../drafts/store';
 import { ends, failed, kept, sentBy, unseen, type PressIn } from './fromPanel';
+import { projectOf } from './asks';
 import { beside } from './beside';
 import { onChangeEnded } from './heard';
 import { forgetAllButWaiting, forgetKept, forgetOthers, isKeptFor } from './kept';
@@ -12,9 +13,10 @@ import { kv } from './kv';
 import { forgetOpened } from './openFile';
 import { cacheOwner, leftByAnother, sessionEnded, setCacheOwner, setLeftBy, setSessionEnded, watchOwner } from './owner';
 import { faultOf } from './readErrorText';
-import { isAccount, refused, rereadAfterConflict, rereadMatters, staysRead } from './reread';
+import { onRefused } from './refusal';
+import { isAccount, rereadAfterRefusal, rereadMatters, staysRead } from './reread';
 import { tab } from './tab';
-import { httpStatus, setRequestOrg } from './trpc';
+import { httpStatus, refused, setRequestOrg } from './trpc';
 
 /** Told when a save got no answer: the toasts say so, whatever the page that made it says itself. */
 const unanswered = new Set<(error: unknown) => void>();
@@ -95,11 +97,8 @@ queryClient.getMutationCache().subscribe((news) => {
   else kept(press);
 });
 
-/**
- * Every change a page sends, with a hook or without one. One that is kept reads what needs the person again, and one refused
- * because someone changed the record meanwhile the pages on screen.
- */
-onChangeEnded((path, error) => void (error === null ? rereadMatters(queryClient, [path.split('.')]) : rereadAfterConflict(queryClient, error)));
+/** Every change a page sends, with a hook or without one. One that is kept reads what needs the person again, and one that is refused the pages on screen. */
+onChangeEnded((path, error) => void (error === null ? rereadMatters(queryClient, [path.split('.')]) : rereadAfterRefusal(queryClient, error, path)));
 
 /**
  * The organisation this tab's answers belong to, or null while it holds none of an organisation's
@@ -112,6 +111,26 @@ let answersOrg: string | null = null;
 let holder: string | null = null;
 /** Every tab writes the one copy, so each looks, at the moment it writes, whether the device still keeps this account's pages. */
 const mayKeep = () => holder !== null && cacheOwner() === holder;
+
+/** What else is refused within this is of the same matter. */
+const ONE_MATTER_MS = 10_000;
+const askedAt = new Map<string, number>();
+const asksAgain = (path: readonly string[]) => {
+  const name = path.join('.');
+  if (Date.now() - (askedAt.get(name) ?? -Infinity) < ONE_MATTER_MS) return;
+  askedAt.set(name, Date.now());
+  void queryClient.invalidateQueries({ queryKey: [path] });
+};
+
+/**
+ * A refusal may be about the person: nobody is signed in any more, or they were taken off what stands open. So whose pages these are,
+ * and where they belong, is asked again, and the answer takes them where they may be (`app/(app)/_layout.tsx`, `state/place.ts`).
+ */
+onRefused((status) => {
+  if (holder === null) return;
+  if ([401, 403, 404].includes(status)) asksAgain(['me', 'get']);
+  if ([403, 404].includes(status)) asksAgain(['projects', 'list']);
+});
 
 /** The offline copy, with the account and the organisation its answers belong to written beside them. */
 type KeptCopy = PersistedClient & { org: string | null; user: string | null };
@@ -291,6 +310,16 @@ export async function keepFor(userId: string): Promise<{ after: boolean }> {
   setSessionEnded(false);
   return { after: leftByAnother(userId) };
 }
+
+/** They belong to no organisation any more: what this tab holds of the last one goes, and the offline copy with its next write. */
+export function actNowhere(): void {
+  setRequestOrg(null);
+  queryClient.removeQueries({ predicate: (q) => !isAccount(q) });
+  answersOrg = null;
+}
+
+/** Forgets what was read of a project in a role that isn't theirs any more, and with `open` also what stands on the page. */
+export const forgetProject = (projectId: string, { open }: { open: boolean }): void => queryClient.removeQueries({ type: open ? 'all' : 'inactive', predicate: (q) => projectOf(q) === projectId });
 
 export function useOnline(): boolean {
   return useSyncExternalStore(

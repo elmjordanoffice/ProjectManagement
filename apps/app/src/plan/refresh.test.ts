@@ -5,7 +5,8 @@ import superjson from 'superjson';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import type { AppRouter } from '@almodeer/server/router';
 import { freshenFromPlan, refreshFromPlan } from './refresh';
-import { rereadAfterConflict, rereadMatters } from '../lib/reread';
+import { FileRefused } from '../lib/refusal';
+import { rereadAfterRefusal, rereadMatters } from '../lib/reread';
 
 const qc = new QueryClient();
 const client = createTRPCClient<AppRouter>({ links: [httpLink({ url: 'http://localhost/trpc', transformer: superjson })] });
@@ -92,22 +93,29 @@ describe('what needs the person, whose number stands in the frame', () => {
   });
 });
 
-describe('a change refused because someone changed the record meanwhile', () => {
+describe('a change that the server refused', () => {
   const board = trpc.sprints.board.queryKey({ projectId }) as unknown as QueryKey;
   const refusal = (code: string, httpStatus: number) =>
     new TRPCClientError(code, { result: { error: { code: -32000, message: code, data: { code, httpStatus } } } } as never);
-
-  it('reads what is on screen again, so it shows what changed', async () => {
+  const readAgain = async (error: unknown, change?: string) => {
     const fresh = new QueryClient();
     fresh.setQueryData(board, { kept: true });
-    await rereadAfterConflict(fresh, refusal('changedElsewhere', 409));
-    expect(fresh.getQueryState(board)?.isInvalidated).toBe(true);
+    await rereadAfterRefusal(fresh, error, change);
+    return fresh.getQueryState(board)?.isInvalidated;
+  };
+
+  it.each([['changedElsewhere', 409], ['notAllowed', 403], ['notFound', 404], ['notWaiting', 400]])('reads what is on screen again, so it shows what is (%s)', async (code, status) => {
+    expect(await readAgain(refusal(code, status))).toBe(true);
   });
 
-  it('leaves the page as it is after any other refusal', async () => {
-    const fresh = new QueryClient();
-    fresh.setQueryData(board, { kept: true });
-    await rereadAfterConflict(fresh, refusal('notAllowed', 403));
-    expect(fresh.getQueryState(board)?.isInvalidated).toBe(false);
+  it('leaves the page as it is where the refusal is about what was sent, and where the fault is ours', async () => {
+    const tooLong = JSON.stringify([{ code: 'too_big', origin: 'string', maximum: 300, path: ['name'], message: 'Too big' }]);
+    for (const error of [refusal('signInRequired', 401), refusal('tooManyAtOnce', 429), new FileRefused('too_large', 413), refusal(tooLong, 400), refusal('internal', 500), new TypeError('Failed to fetch')]) {
+      expect(await readAgain(error)).toBe(false);
+    }
+  });
+
+  it('comes to rest where a page sends a change as it reads, and is refused it', async () => {
+    for (const change of ['dates.prepare', 'conversation.keepPlace']) expect(await readAgain(refusal('projectArchived', 403), change)).toBe(false);
   });
 });
