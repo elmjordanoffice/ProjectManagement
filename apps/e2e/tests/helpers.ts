@@ -293,7 +293,12 @@ export async function answerTo(page: Page, procedure: string): Promise<{ hold: (
     (url) => url.pathname.includes(procedure),
     async (route) => {
       await held;
-      const response = await route.fetch();
+      const response = await route.fetch().catch((lost: Error) => {
+        // What the page still reads as its test ends has nowhere to go.
+        if (/disposed|been closed/.test(lost.message)) return null;
+        throw lost;
+      });
+      if (!response) return;
       if (!fails) return route.fulfill({ response });
       const procedures = decodeURIComponent(new URL(route.request().url()).pathname).split('/trpc/')[1]!.split(',');
       const failed = { error: { json: { message: 'unavailable', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500, path: procedure } } } };
