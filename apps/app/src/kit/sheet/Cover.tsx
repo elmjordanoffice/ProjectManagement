@@ -16,6 +16,13 @@ const INSIDE = 40;
 const HEAD = 17 + 34;
 /** The part of a page that a small cover shows: from its title down, on a sixth of its height. */
 const PEEK = { x: 24, y: 40, width: 226, height: 158 };
+/** From the edge of a small cover to its title. */
+const PEEK_TOP = 17;
+/**
+ * The words of a small cover are set for its own width, and a line that has no room under the ones before it isn't there:
+ * it goes to a second column, past the edge. None is cut through its letters.
+ */
+const PEEKED = { width: PEEK.width - (INSIDE - PEEK.x) * 2, height: PEEK.height - PEEK_TOP, flexWrap: 'wrap', alignContent: 'flex-start', overflow: 'hidden' } as const;
 /** A stored picture of a first page is its top, four wide and three high. */
 const STORED = 3 / 4;
 
@@ -76,7 +83,7 @@ export function Cover({ of, picture, photo = false, width, peek = false }: Cover
   // A page is white in the dark as well, a shade softer.
   const { raised, ink, mute } = roles.light;
   const k = width / (peek ? PEEK.width : WIDE);
-  const top = peek ? Math.max(0, INSIDE + (head ? HEAD : 0) - 17) : 0;
+  const top = peek ? Math.max(0, INSIDE + (head ? HEAD : 0) - PEEK_TOP) : 0;
   const start = peek ? (rtl ? WIDE - PEEK.x - PEEK.width : PEEK.x) : 0;
   const style = (as: CoverLine['as'], colour = ink): TextStyle => {
     const s = SET[as];
@@ -115,11 +122,13 @@ export function Cover({ of, picture, photo = false, width, peek = false }: Cover
                 </Text>
               </View>
             ) : null}
-            {lines.map(({ as, text }, i) => (
-              <Text key={i} allowFontScaling={false} style={[style(as), i ? null : { marginTop: 0 }, peek && as === 'title' ? { maxWidth: PEEK.width - INSIDE } : null]}>
-                {text}
-              </Text>
-            ))}
+            <View style={peek ? PEEKED : null}>
+              {lines.map(({ as, text }, i) => (
+                <Text key={i} allowFontScaling={false} numberOfLines={peek ? (as === 'text' ? 2 : 3) : undefined} style={[style(as), i ? null : { marginTop: 0 }, peek ? { width: '100%' } : null]}>
+                  {text}
+                </Text>
+              ))}
+            </View>
           </View>
         )}
       </View>
