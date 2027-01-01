@@ -130,6 +130,19 @@ describe('what the Project plan says of a drafted date (planDateMarks)', () => {
       ['milestones', 'date', '2027-06-15', '2027-06-22'],
     ]);
     expect(marksOn('scope', [testing], facts).map((m) => [m.section, m.column])).toEqual([['deliverables', 'due']]);
+    // Settled, every paper written from then on gives the day that holds, and nothing of it is open.
+    const days = (kind: 'charter' | 'scope', milestones: BriefMilestone[]) =>
+      Object.values(composePlan(kind, { ...brief('en', facts), milestones }, words, newId).sections).flatMap((s) => (s.block === 'table' ? s.rows.map((r) => [r.cells.deliverable ?? r.cells.milestone, r.cells.due ?? r.cells.date]) : []));
+    expect(days('charter', [settled])).toEqual([
+      ['Release for user acceptance testing', '2027-06-22'],
+      ['M4 Release for user acceptance testing', '2027-06-22'],
+      ['M5 User acceptance testing complete', '2027-08-03'],
+    ]);
+    expect(days('scope', [settled])).toEqual([['Release for user acceptance testing', '2027-06-22']]);
+    expect(marksOn('charter', [settled], facts)).toEqual([]);
+    // Open, each keeps the day its own clause gives; and a name that only begins alike is another thing.
+    expect(days('scope', [testing])).toEqual([['Release for user acceptance testing', '2027-06-15']]);
+    expect(days('scope', [{ ...settled, name: 'Release for user acceptance testing, second round' }])).toEqual([['Release for user acceptance testing', '2027-06-15']]);
     // A row whose date the manager wrote as neither of the two is theirs, and is left as it is.
     expect(marksOn('charter', [testing], [fact(1, { kind: 'milestone', fields: { title: 'M4 Release for user acceptance testing', date: '2027-07-01', dateRule: null } })])).toEqual([]);
   });
