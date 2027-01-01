@@ -1045,7 +1045,7 @@ const checks: Check[] = [
   ...(
     [
       ['plan', [1440, 820, 390], '1 contract date missed', 'فات موعد واحد في العقد'],
-      ['missedToo', [1440, 390], '1 contract date missed, 1 met late', 'فات موعد واحد في العقد، وأُنجز عمل موعد آخر بعد فواته'],
+      ['missedToo', [1440, 820, 390], '1 contract date missed, 1 met late', 'فات موعد واحد في العقد، وأُنجز عمل موعد آخر بعد فواته'],
       ['delivered', [1440], '1 contract date met late', 'موعد واحد في العقد أُنجز عمله بعد فواته'],
       ['inTime', [1440, 390], 'No contract date missed', 'لم يفت أي موعد في العقد'],
       // None is missed, and some would be: that is for "From today" to say, with what it rests on.
@@ -1064,7 +1064,9 @@ const checks: Check[] = [
           if (!(await said.isVisible().catch(() => false))) return 'nothing is said of them';
           if (asWritten(await said.innerText()) !== words) return `it says "${asWritten(await said.innerText())}"`;
           const [its, name] = await Promise.all([said.boundingBox(), page.getByRole('heading', { level: 1 }).boundingBox()]);
-          return its!.y < name!.y + name!.height + 8 ? null : `it stands at ${its!.y}, and the name ends at ${name!.y + name!.height}`;
+          // A tablet's tools leave no room for it beside the name: it has one whole line under it.
+          if (width === 820 && its!.height > 30) return `it takes ${its!.height} of height, more than one line`;
+          return its!.y < name!.y + name!.height + (width === 820 ? 20 : 8) ? null : `it stands at ${its!.y}, and the name ends at ${name!.y + name!.height}`;
         },
       }),
     ),

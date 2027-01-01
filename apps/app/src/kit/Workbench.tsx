@@ -61,7 +61,21 @@ export function useFootRoom(): number {
 }
 
 /** The one line over a tool: its name, what is said beside it, its views, and at the line's other end the few tools. */
-export function BenchLine({ name, back, beside, views, end, whole = false }: Pick<WorkbenchProps, 'name' | 'back' | 'views' | 'end'> & { beside?: ReactNode; /** The name keeps its one line, and what is said beside it takes a second. */ whole?: boolean }) {
+export function BenchLine({
+  name,
+  back,
+  beside,
+  under,
+  views,
+  end,
+  whole = false,
+}: Pick<WorkbenchProps, 'name' | 'back' | 'views' | 'end'> & {
+  beside?: ReactNode;
+  /** What is said on a line of its own under the name, as wide as the page: a tablet's tools leave no room for a sentence beside it. */
+  under?: ReactNode;
+  /** The name keeps its one line, and what is said beside it takes a second. */
+  whole?: boolean;
+}) {
   const { layout, scale } = useLook();
   const phone = layout === 'phone';
   // With larger text the line's parts take lines of their own rather than push one another out of the window.
@@ -95,6 +109,8 @@ export function BenchLine({ name, back, beside, views, end, whole = false }: Pic
       {/* Its words begin inside their own targets. */}
       {views ? <View style={{ marginStart: loose ? 9 : 25, flexShrink: loose ? 1 : 0 }}>{views}</View> : null}
       {end ? <View style={{ marginStart: phone ? 0 : 'auto', maxWidth: '100%', flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', gap: 6 }}>{end}</View> : null}
+      {/* The line over it is taller than its words, so it comes up to where the line under the chosen view ends. */}
+      {under ? <View style={{ width: '100%', marginTop: loose ? 0 : -5 }}>{under}</View> : null}
     </View>
   );
 }
@@ -142,9 +158,10 @@ function Bench({ name, count, news, back, views, end, row, one, foot, flow = fal
                 {count}
               </Words>
             ) : null}
-            {news}
+            {layout === 'tablet' ? null : news}
           </>
         }
+        under={layout === 'tablet' ? news : undefined}
         views={phone ? null : views}
         end={end}
         whole={!phone && !!news}
