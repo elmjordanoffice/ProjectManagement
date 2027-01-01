@@ -90,17 +90,30 @@ export function templateHolds(rows: readonly { name: string; level: number; kind
   return holds;
 }
 
+/** The Latin letter that each Arabic one is written with, near enough for a code. */
+const LATIN: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries({ A: 'اأإآءع', B: 'ب', T: 'تثط', J: 'ج', H: 'حهة', K: 'خك', D: 'دذض', R: 'ر', Z: 'زظ', S: 'سشص', G: 'غ', F: 'ف', Q: 'ق', L: 'ل', M: 'م', N: 'ن', W: 'وؤ', Y: 'يىئ' }).flatMap(([latin, arabic]) => [...arabic].map((a) => [a, latin])),
+);
+/** Words that join two others and carry no meaning of their own. */
+const JOINING: ReadonlySet<string> = new Set(['في', 'من', 'إلى', 'على', 'عن', 'مع', 'أو']);
+
+/** The first letter of each word, in capitals. An Arabic word is taken without the article it opens with. */
+const latinInitials = (name: string) => name.split(/[^A-Za-z]+/).filter(Boolean).map((w) => w[0]!.toUpperCase());
+const arabicInitials = (name: string) =>
+  (name.replace(/[\u064b-\u0652\u0640]/g, '').match(/[A-Za-z]+|[\u0621-\u064a]+/g) ?? [])
+    .filter((w) => !JOINING.has(w))
+    .map((w) => w.replace(/^(?:[وبك]?ال|لل)(?=..)/, ''))
+    .map((w) => LATIN[w[0]!] ?? w[0]!.toUpperCase());
+
 /**
  * A project's short code from its name (section 4.2): the first letters of its first three words,
- * in capitals ("Wadi Ghaim refill app" gives WGR), then of its first four or five, then the three
+ * in capitals ("Wadi Ghaim refill app" gives WGR, «تطبيق وادي غيم» TWG), then of its first four or five, then the three
  * with a letter added, until one is not taken in the organisation. Null when the name has fewer than
- * two words in Latin letters to make one from, such as an Arabic name; the person types the code.
+ * two words to make one from; the person types the code.
  */
 export function projectCodeFrom(name: string, taken: ReadonlySet<string> = new Set()): string | null {
-  const initials = name
-    .split(/[^A-Za-z]+/)
-    .filter(Boolean)
-    .map((w) => w[0]!.toUpperCase());
+  const latin = latinInitials(name);
+  const initials = latin.length < 2 ? arabicInitials(name) : latin;
   if (initials.length < 2) return null;
   const candidates = [3, 4, 5].filter((n) => n <= initials.length || n === 3).map((n) => initials.slice(0, n).join(''));
   const base = candidates[0]!;
