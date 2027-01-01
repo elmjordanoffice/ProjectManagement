@@ -2303,6 +2303,22 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'table: a press with Shift chooses the rows between, and none of their words',
+    story: RISKS,
+    width: 1440,
+    run: async (page) => {
+      const box = page.locator('[data-line] [role=checkbox]');
+      await box.nth(0).click();
+      await box.nth(3).click({ modifiers: ['Shift'] });
+      const chosen = await page.locator('[role=checkbox][aria-checked=true]').count();
+      if (chosen !== 4) return `${chosen} rows are chosen, not 4`;
+      const words = await page.evaluate(() => getSelection()?.toString() ?? '');
+      if (words) return `the browser chose the words "${words.slice(0, 40)}"`;
+      const on = await focused(page);
+      return on.role === 'checkbox' ? null : `the keyboard is on ${on.tag} "${on.name}"`;
+    },
+  },
+  {
     name: 'table: a second press opens a cell, the first only comes to it',
     story: RISKS,
     width: 1440,
