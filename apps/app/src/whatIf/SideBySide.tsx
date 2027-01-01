@@ -7,7 +7,7 @@ import { dueDays, ownDay } from '@almodeer/i18n';
 import { styleOf } from '@almodeer/tokens';
 import { Drawing } from '../drawings/Drawing';
 import { Shapes } from '../drawings/Shapes';
-import { monthOf, placed, useWorkRoom } from '../drawings/chain/shared';
+import { monthOf, monthSaid, placed, useWorkRoom } from '../drawings/chain/shared';
 import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
 import { usePage } from '../kit/Page';
@@ -92,7 +92,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
   const { wide: ample } = usePage();
   const roomOf = useWorkRoom();
   const month = monthOf(locale);
-  const wide = (day: number) => month(day).length * styleOf('small', locale, layout).size * scale * 0.6 + 8;
+  const wide = (day: number, year: boolean) => month(day, year).length * styleOf('small', locale, layout).size * scale * 0.6 + 8;
   const { key } = lanes[0]!.dates;
   const due = key.contract ? { on: key.contract, off: key.taskId === null ? null : page.plan.off?.[key.taskId] } : null;
   // The line stands on the day the contract gives, as its words do.
@@ -117,7 +117,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
               </Words>
             ) : (
               <Words as="small" tone="mute" piece>
-                {month(Number(at.slice(6)))}
+                {monthSaid(locale, at)}
               </Words>
             ),
           ),

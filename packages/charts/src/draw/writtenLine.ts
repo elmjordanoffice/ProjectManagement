@@ -110,7 +110,8 @@ export function writtenLine({ today, days }: WrittenFacts, room: WrittenRoom): W
   // Over many years the months are too close to be told apart, and the years are named instead.
   const long = starts.length > 30;
   const all = starts.filter(({ on }) => !long || january(on)).map((one) => ({ ...one, w: !long && january(one.on) ? Math.max(room.month, room.year) : long ? room.year : room.month }));
-  const months = evenly(all).filter(({ x, w: own }) => x < w - own - 8);
+  // January is among those that are named, since it is where the year is said.
+  const months = evenly(all, Math.max(0, all.findIndex(({ on }) => january(on)))).filter(({ x, w: own }) => x < w - own - 8);
   under.push(...months.map(({ x }): Shape => ({ d: down(x, by + 3, by + 3 + 11 * k), line: 'planned', width: 1 })));
   const near = (x: number, own: number) => x > T - own - 10 && x < T + 52 * k;
   return {

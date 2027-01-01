@@ -1,6 +1,7 @@
 import { contractDay, diamond } from '../marks';
 import { across, dashes, dayScale, down, type Shape } from '../shapes';
 import type { WorkPlace, WorkRoom } from '../work';
+import { monthKey } from '../work/room';
 import { ganttAxis } from './gantt';
 
 /**
@@ -21,7 +22,7 @@ export interface DueRow {
 export interface DuesData {
   today: number;
   rows: readonly DueRow[];
-  nameWidth: (day: number) => number;
+  nameWidth: (day: number, year: boolean) => number;
 }
 
 export interface DuesLayout {
@@ -107,7 +108,7 @@ export function layDues(room: WorkRoom, { today, rows, nameWidth }: DuesData): D
 
   const { lines, names } = ganttAxis(scale, from, to, false, nameWidth);
   under.unshift(...lines.map(({ x }): Shape => ({ d: down(x, top, y), line: 'hair', width: 1 })), { d: across(0, width, top), line: 'planned', width: 1 });
-  places.push(...names.filter(({ day, x }) => (day !== from || nameWidth(day) < 30 * scale.per) && (now < x || now > x + nameWidth(day) + 4)).map(({ x, day, room: w }): WorkPlace => ({ key: `month:${day}`, s: x + 4, y: head + small + 1, w, silent: true })));
+  places.push(...names.filter(({ day, x, year }) => (day !== from || nameWidth(day, year) < 30 * scale.per) && (now < x || now > x + nameWidth(day, year) + 4)).map(({ x, day, year, room: w }): WorkPlace => ({ key: monthKey(day, year), s: x + 4, y: head + small + 1, w, silent: true })));
   if (based) places.push({ key: 'basis', s: 0, y: beside ? small + 1 : 0, w: beside ? NAMES - 24 : width });
   // Where the names stand over the line, today passes under them.
   const passed = beside ? [[head + small + 2, y] as const] : [[head + small + 2, top] as const, ...placed.map(({ line, y: from, height }) => [line - 13, from + height] as const)];

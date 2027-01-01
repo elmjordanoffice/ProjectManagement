@@ -34,7 +34,7 @@ export function rangeOf(days: readonly number[], today: number, contract: number
   return [range[0], ganttUntil(range, told, room, perOf(zoom))];
 }
 
-export function groundOf([from, to]: readonly [from: number, to: number], today: number, contract: number | null, room: number, zoom: Zoom, nameWidth: (day: number) => number): Ground {
+export function groundOf([from, to]: readonly [from: number, to: number], today: number, contract: number | null, room: number, zoom: Zoom, nameWidth: (day: number, year: boolean) => number): Ground {
   const width = Math.round(Math.max(room, perOf(zoom) * (to - from)));
   const scale = dayScale(from, to, 0, width);
   return { scale, from, to, width, today, contractX: contract === null ? null : scale.at(contract + 1), todayX: scale.at(today), axis: ganttAxis(scale, from, to, zoom === 'weeks', nameWidth) };

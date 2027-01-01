@@ -6,7 +6,7 @@
 import { chainWords } from './chainWords';
 import { dayOffText, workingBy, type OffDay } from './dayOff';
 import { deliveredDayText, deliveredText, unlinkedItsWords, type DeliveredForWords } from './finishWords';
-import { formatDate, formatPercent, intlTag, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
+import { axisMonth, formatPercent, intlTag, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { scheduleAr } from './messages/scheduleAr';
 import { scheduleEn } from './messages/scheduleEn';
 import { firstName, isolateName, joinList, names as nameList } from './names';
@@ -45,8 +45,10 @@ export function scheduleWords(locale: Locale, today: string) {
     workingBy: (off: OffDay) => workingBy(locale, off, day),
     /** Of a milestone of the contract, in the place of a day in the plan. */
     unlinked: unlinkedItsWords(locale).title,
-    /** A month on an axis, or over the days of a list. */
-    month: (on: string, whole = false) => (whole ? new Intl.DateTimeFormat(intlTag(locale), { month: 'long', timeZone: 'UTC' }).format(new Date(on)) : formatDate(locale, on, 'month')),
+    /** A month on an axis, with its year where a name would come again. */
+    month: (on: string, year = false) => axisMonth(locale, on, year),
+    /** A month over the days of a list. */
+    wholeMonth: (on: string) => new Intl.DateTimeFormat(intlTag(locale), { month: 'long', timeZone: 'UTC' }).format(new Date(on)),
     percent: (share: number) => isolate(formatPercent(locale, share / 100)),
     late: chain.workLate,
     /** Past the contract's date, or the two it holds, by so many days: a task's in the feminine, a milestone's in the masculine. */

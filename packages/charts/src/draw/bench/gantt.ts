@@ -1,4 +1,4 @@
-import { isoOfDay, monthStarts } from '../../time';
+import { isoOfDay, monthStarts, yearsSaid } from '../../time';
 import { contractDay, diamond, spanBar } from '../marks';
 import { across, box, type DayScale, type Shape } from '../shapes';
 
@@ -313,12 +313,12 @@ export function ganttWords(says: readonly GanttSay[], marks: Pick<GanttMarks, 'f
 export interface GanttAxis {
   /** Lines down the drawing: a month's whole, a week's fainter. */
   lines: { x: number; faint: boolean }[];
-  /** What the axis names, and where: a month by its first day, or in weeks a Sunday. */
-  names: { x: number; day: number; room: number }[];
+  /** What the axis names, and where: a month by its first day, with its year where `yearsSaid` has it, or in weeks a Sunday. */
+  names: { x: number; day: number; room: number; year: boolean }[];
 }
 
 /** The month a day stands in, and the days that start a week. The drawing's first month is named too, where it has room. */
-export function ganttAxis(scale: DayScale, from: number, to: number, weeks: boolean, nameWidth: (day: number) => number): GanttAxis {
+export function ganttAxis(scale: DayScale, from: number, to: number, weeks: boolean, nameWidth: (day: number, year: boolean) => number): GanttAxis {
   const months = monthStarts(from, to - 1);
   const starts = [from, ...months];
   const lines = months.map((day) => ({ x: scale.at(day), faint: false }));
@@ -326,23 +326,27 @@ export function ganttAxis(scale: DayScale, from: number, to: number, weeks: bool
     const at = (i: number) => scale.at(starts[i]!) + (i ? 5 : 0);
     const month = 30 * scale.per;
     // Every month, or every second or third, always evenly. The first and the last may be cut short by the drawing's edge.
-    const step = [1, 2, 3, 6].find((n) => months.every((day) => nameWidth(day) + 8 <= n * month)) ?? 12;
-    const shown = starts.map((day, i) => ({ day, i })).filter(({ i }) => i === 0 || (i - 1) % step === 0);
+    const every = (n: number) => {
+      const kept = starts.map((day, i) => ({ day, i })).filter(({ i }) => i === 0 || (i - 1) % n === 0);
+      const years = yearsSaid(kept.map(({ day }) => day));
+      return kept.map((one, j) => ({ ...one, year: years[j]! }));
+    };
+    const shown = every([1, 2, 3, 6].find((n) => every(n).every(({ day, i, year }) => i === 0 || nameWidth(day, year) + 8 <= n * month)) ?? 12);
     return {
       lines,
       names: shown
-        .map(({ day, i }, j) => ({ x: at(i), day, room: scale.at(shown[j + 1]?.day ?? to) - at(i) }))
-        .filter(({ day, room }) => nameWidth(day) + 3 <= room),
+        .map(({ day, i, year }, j) => ({ x: at(i), day, year, room: scale.at(shown[j + 1]?.day ?? to) - at(i) }))
+        .filter(({ day, room, year }) => nameWidth(day, year) + 3 <= room),
     };
   }
   // 4 January 1970, day 3, was a Sunday.
   const first = from + ((3 - (from % 7) + 7) % 7);
   const sundays = Array.from({ length: Math.max(0, Math.ceil((to - first) / 7)) }, (_, i) => first + i * 7);
   const each = 7 * scale.per;
-  const step = Math.max(1, Math.ceil((Math.max(...sundays.slice(0, 8).map(nameWidth), 0) + 8) / each));
+  const step = Math.max(1, Math.ceil((Math.max(...sundays.slice(0, 8).map((day) => nameWidth(day, false)), 0) + 8) / each));
   return {
     lines: [...sundays.map((day) => ({ x: scale.at(day), faint: true })), ...lines],
-    names: sundays.filter((_, i) => i % step === 0).map((day) => ({ x: scale.at(day) + 5, day, room: each * step - 8 })),
+    names: sundays.filter((_, i) => i % step === 0).map((day) => ({ x: scale.at(day) + 5, day, year: false, room: each * step - 8 })),
   };
 }
 

@@ -1,7 +1,7 @@
 import { round } from '../geometry';
 import { monthStarts } from '../time';
 import { contractDay, diamond, touching } from './marks';
-import { across, box, dayScale, down, evenly, type Shape } from './shapes';
+import { across, box, dayScale, down, namedMonths, type Shape } from './shapes';
 import { nameSteps } from './nameSteps';
 
 /**
@@ -45,8 +45,8 @@ export interface TermRoom {
   name: (i: number) => number;
   foot: (i: number, room: number) => number;
   word: (i: number) => number;
-  /** How wide a month's name is. */
-  month: number;
+  /** How wide a month's name is, with its year or without. */
+  month: (on: number, year: boolean) => number;
 }
 
 export interface TermPlace {
@@ -61,7 +61,7 @@ export interface TermsDrawn {
   under: Shape[];
   over: Shape[];
   names: (TermPlace & { end: boolean })[];
-  months: { on: number; s: number; y: number }[];
+  months: { on: number; s: number; y: number; year: boolean }[];
   today: { s: number; y: number } | null;
   shares: (TermPlace & { met: boolean })[];
   feet: TermPlace[];
@@ -164,12 +164,12 @@ export function terms(facts: TermFacts, room: TermRoom): TermsDrawn {
   over.push({ d: down(T, Y - 12, Y + 14), line: 'today', width: 2.5, round: true });
 
   const by = Y + 9;
-  const months = evenly(monthStarts(from, to).map((on) => ({ on, x: X.at(on), w: room.month }))).filter(({ x }) => x < w - room.month - 8);
+  const months = namedMonths(monthStarts(from, to), X.at, room.month).filter(({ x, w: own }) => x < w - own - 8);
   under.push(...months.map(({ x }): Shape => ({ d: down(x, by + 3, by + 3 + 11 * k), line: 'planned', width: 1 })));
-  const near = (x: number) => x > T - room.month - 10 && x < T + 52 * k;
+  const named = months.filter(({ x, w: own }) => x <= T - own - 10 || x >= T + 52 * k).map(({ on, x, year }) => ({ on, s: x + 5, y: by, year }));
 
   if (facts.shares.length === 0) {
-    return { height: by + 20 * k, under, over, names, months: months.filter(({ x }) => !near(x)).map(({ on, x }) => ({ on, s: x + 5, y: by })), today: { s: T + 6, y: by }, shares: [], feet: [] };
+    return { height: by + 20 * k, under, over, names, months: named, today: { s: T + 6, y: by }, shares: [], feet: [] };
   }
   // Each share is joined to its date by a line that leaves the axis, crosses in its own lane and comes down on the share's middle.
   const top = by + 18 * k + 12;
@@ -191,7 +191,7 @@ export function terms(facts: TermFacts, room: TermRoom): TermsDrawn {
     under,
     over,
     names,
-    months: months.filter(({ x }) => !near(x)).map(({ on, x }) => ({ on, s: x + 5, y: by })),
+    months: named,
     today: { s: T + 6, y: by },
     shares: bar.boxes.map((b, i) => ({ i, s: b.x + b.w / 2, y: B + H / 2, w: b.w, met: b.met })),
     feet,

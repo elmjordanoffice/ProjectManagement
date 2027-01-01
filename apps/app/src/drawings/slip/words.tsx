@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { isoOfDay, type SlipLabel, type SlipOf, type SlipPiece } from '@almodeer/charts';
-import { formatDate, interpolate, landedLateness, slipBasis, slipDated, slipDay, slipDue, slipLanded, slipLive, slipMore, slipNoDay, slipRoom, slipText, slipTwice, slipWords, type SlipBasis, type SlipBit } from '@almodeer/i18n';
+import { axisMonth, interpolate, landedLateness, slipBasis, slipDated, slipDay, slipDue, slipLanded, slipLive, slipMore, slipNoDay, slipRoom, slipText, slipTwice, slipWords, type SlipBasis, type SlipBit } from '@almodeer/i18n';
 import { useLook } from '../../kit/look';
 import { Act } from '../../kit/parts/Buttons';
 import { Words } from '../../kit/Words';
@@ -72,7 +72,7 @@ export function SlipWords({ piece, of: hand, onList }: { piece: SlipPiece; of: S
     case 'month':
       return (
         <Words as="small" tone="mute" piece>
-          {formatDate(locale, isoOfDay(piece.on), 'month')}
+          {axisMonth(locale, isoOfDay(piece.on), piece.year)}
         </Words>
       );
     case 'today':

@@ -22,7 +22,7 @@ export interface CascadeData {
   today: number;
   over: Stretch;
   rows: readonly CascadeRow[];
-  monthName: (day: number) => string;
+  monthName: (day: number, year: boolean) => string;
 }
 
 /**

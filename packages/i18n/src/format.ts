@@ -217,6 +217,9 @@ export function formatDate(locale: Locale, value: Date | string, style: keyof ty
   return DATE_STYLES[style].month === 'short' ? shortMonths(locale, text) : text;
 }
 
+/** A month on an axis, and with `year` its year beside it, for where the year begins or a name would come again. */
+export const axisMonth = (locale: Locale, on: string, year = false): string => `${formatDate(locale, on, 'month')}${year ? `\u00A0${on.slice(0, 4)}` : ''}`;
+
 /**
  * A span of calendar dates written short: "14–25 March 2027" «14–25 مارس 2027» within a month,
  * "28 February – 11 March 2027" within a year, else both dates in full. The month and year are written

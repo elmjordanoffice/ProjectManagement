@@ -1,7 +1,7 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { dayNumber, feeBar, isoOfDay, terms, TERMS_WIDE, type TermFacts, type TermsDrawn } from '@almodeer/charts';
-import { contractPageWords, formatDate, interpolate, ofHundred, slipDay, slipDue, slipLateness, slipSoBy, slipWords, type Locale } from '@almodeer/i18n';
+import { axisMonth, contractPageWords, interpolate, ofHundred, slipDay, slipDue, slipLateness, slipSoBy, slipWords, type Locale } from '@almodeer/i18n';
 import type { Day, Due } from '../../kit/hand';
 import { useLook } from '../../kit/look';
 import { useSourceLine } from '../../kit/parts/Source';
@@ -49,7 +49,7 @@ export interface TermsProps {
 /** What is pressed over a date: it takes the place it is given, and says the date itself. */
 export type OnDate = (date: TermsDate, place: ViewStyle) => ReactNode;
 
-type Piece = { is: 'name' | 'foot' | 'word'; i: number } | { is: 'month'; on: number };
+type Piece = { is: 'name' | 'foot' | 'word'; i: number } | { is: 'month'; on: number; year: boolean };
 
 /** A name longer than a line can hold beside the others ends at a word. The list and the words read out have the whole of it. */
 const FLAG = 48;
@@ -108,7 +108,7 @@ export function Terms({ onDate, ...props }: TermsProps & { onDate?: OnDate }) {
           name: (i) => pen.width({ is: 'name', i }),
           foot: (i, w) => pen.height({ is: 'foot', i }, w),
           word: (i) => pen.width({ is: 'word', i }),
-          month: pen.width({ is: 'month', on: dayNumber(facts.today) }),
+          month: (on, year) => pen.width({ is: 'month', on, year }),
         }),
       };
     },
@@ -139,7 +139,7 @@ function labelsOf(laid: TermsDrawn, facts: TermsProps, scale: number): Label[] {
   const words = (piece: Piece) => <TermsWords piece={piece} of={facts} />;
   return [
     ...laid.names.map(({ i, s, y, w, end }): Label => ({ key: `name:${facts.dates[i]!.id}`, s, y, w, a: end ? 'end' : 'start', silent: true, words: words({ is: 'name', i }) })),
-    ...laid.months.map(({ on, s, y }): Label => ({ key: `month:${on}`, s, y, w: 90 * scale, silent: true, words: words({ is: 'month', on }) })),
+    ...laid.months.map(({ on, s, y, year }): Label => ({ key: `month:${on}`, s, y, w: 90 * scale, silent: true, words: words({ is: 'month', on, year }) })),
     ...(laid.today ? [{ key: 'today', ...laid.today, w: 90 * scale, silent: true, words: <Today /> }] : []),
     ...laid.shares.map(
       ({ i, s, y, w, met }): Label => ({
@@ -176,7 +176,7 @@ function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
   if (piece.is === 'month') {
     return (
       <Words as="small" tone="mute" piece>
-        {formatDate(locale, isoOfDay(piece.on), 'month')}
+        {axisMonth(locale, isoOfDay(piece.on), piece.year)}
       </Words>
     );
   }
