@@ -262,7 +262,7 @@ const HEADINGS: Record<Column, string[]> = (() => {
     level: ['Outline Level', 'Level', 'مستوى المخطط التفصيلي', 'المستوى', ...own('level')],
     wbs: ['WBS', 'Outline Number', 'رقم المخطط التفصيلي', ...own('wbs')],
     percent: ['% Complete', 'Percent Complete', 'Complete', 'Progress', 'نسبة الإنجاز', '% مكتمل', ...own('percent')],
-    notes: ['Notes', 'Note', 'ملاحظات', ...own('notes')],
+    notes: ['Notes', 'Note', 'ملاحظات', 'الملاحظات', ...own('notes')],
     deadline: ['Deadline', 'الموعد النهائي', ...own('deadline')],
     milestone: ['Milestone', 'معلم', 'مرحلة رئيسية'],
   };

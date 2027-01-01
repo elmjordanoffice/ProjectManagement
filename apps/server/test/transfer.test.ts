@@ -358,9 +358,9 @@ describe('reading files to import', () => {
 
   it('reads «السابق» as what comes before, and names a column that holds something and isn’t read', () => {
     const rows = [
-      ['المهمة', 'المدة', 'السابق', 'المنطقة', 'فارغ'],
-      ['كتابة التصميم', 5, null, 'الرياض', null],
-      ['مراجعة التصميم', 3, 1, 'جدة', null],
+      ['المهمة', 'المدة', 'السابق', 'المنطقة', 'الملاحظات', 'فارغ'],
+      ['كتابة التصميم', 5, null, 'الرياض', 'مسودة أولى', null],
+      ['مراجعة التصميم', 3, 1, 'جدة', null, null],
     ];
     const read = readPlanFile(writeXlsx([{ name: 'Plan', rows }], {}), WEEK);
     if (!read.ok) throw new Error(read.error);
