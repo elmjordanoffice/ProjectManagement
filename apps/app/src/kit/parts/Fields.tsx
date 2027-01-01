@@ -42,13 +42,13 @@ export function Field({ label, beside, value, onChange, onSubmit, kind = 'text',
   const lines = kind === 'lines';
   const wraps = lines || grows;
   const text = letters('body');
-  // Words that are already there are gone on with, as on a phone: a browser puts the caret before them.
-  const goesOn = focused && lines;
+  // Words that are already there are gone on with, as on a phone: a browser puts the caret before them. A figure is typed anew.
+  const opens = !focused ? null : lines ? 'after' : kind === 'number' ? 'over' : null;
   useEffect(() => {
-    if (!goesOn || !isWeb) return;
+    if (!opens || !isWeb) return;
     const field = input.current as unknown as HTMLTextAreaElement | null;
-    field?.setSelectionRange(field.value.length, field.value.length);
-  }, [goesOn]);
+    field?.setSelectionRange(opens === 'over' ? 0 : field.value.length, field.value.length);
+  }, [opens]);
   return (
     <View style={{ alignSelf: 'stretch' }}>
       {unlabelled ? null : (

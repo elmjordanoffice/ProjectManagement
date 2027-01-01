@@ -482,7 +482,9 @@ export function closureShots(): ClosureShot[] {
       ready: async (p, ar) => {
         const shown = await theWhole(p, ar);
         await shown.getByRole('button', { name: words(ar).download.go, exact: true }).click();
-        await expect(shown.getByText(like(words(ar).download.changed))).toBeVisible();
+        // The line of the package made before says that a file changed, and goes as the answer comes, which names the file.
+        const { changed, old } = words(ar).download;
+        await expect(shown.getByText(like(changed)).filter({ hasNotText: old.itemChanged })).toBeVisible();
       },
     },
     { name: 'pack-link-sheet', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: async (p, ar) => void (await fromDots(p, ar, words(ar).menu.links, words(ar).links.title)) },

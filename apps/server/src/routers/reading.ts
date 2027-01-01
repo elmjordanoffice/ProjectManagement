@@ -64,9 +64,10 @@ export const readingRouter = router({
         )
       ).rows[0]!;
       const run = (
-        await tx.execute<{ id: string; status: RunStatus; step: RunStep; error_code: string | null; created_at: Date; finished_at: Date | null; documents: number }>(
-          sql`select id, status, step, error_code, created_at, finished_at, cardinality(document_ids) as documents
-              from extraction_run where project_id = ${input.projectId} order by created_at desc limit 1`,
+        await tx.execute<{ id: string; status: RunStatus; step: RunStep; error_code: string | null; created_at: Date; finished_at: Date | null; documents: number; whole: boolean }>(
+          sql`select id, status, step, error_code, created_at, finished_at, cardinality(document_ids) as documents,
+                     not exists (select 1 from source_document d where d.project_id = r.project_id and d.purpose = 'source' and d.status = 'parsed' and d.id <> all (r.document_ids)) as whole
+              from extraction_run r where project_id = ${input.projectId} order by created_at desc limit 1`,
         )
       ).rows[0];
       const reviewed = await shownRun(tx, input.projectId);
@@ -93,7 +94,7 @@ export const readingRouter = router({
         ai: aiState,
         documents: docs,
         run: run
-          ? { id: run.id, status: run.status, step: run.step, errorCode: run.error_code, readOn: projectDayOf(clock, run.finished_at ?? run.created_at), documentCount: run.documents }
+          ? { id: run.id, status: run.status, step: run.step, errorCode: run.error_code, readOn: projectDayOf(clock, run.finished_at ?? run.created_at), documentCount: run.documents, /** Nothing came after it that it hasn't been given. */ whole: run.whole }
           : null,
         stands: !!standing,
         stopped: standing && standing.step !== 'done' ? standing.step : null,

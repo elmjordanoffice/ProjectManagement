@@ -18,10 +18,20 @@ export class FixtureProvider implements AiProvider {
   constructor(private fixtures: FixtureSet) {}
 
   async complete<T>(request: AiRequest<T>): Promise<AiResponse<T>> {
-    const answer = this.fixtures[request.task];
-    if (!answer) throw new AiError('recording_missing', request.task);
-    const parsed = request.schema.safeParse(answer(request as AiRequest<unknown>));
+    const parsed = request.schema.safeParse(this.written(request as AiRequest<unknown>));
     if (!parsed.success) throw new AiError('invalid_output', request.task);
     return { output: parsed.data, model: this.model, usage: NO_USAGE, replayed: true };
+  }
+
+  /** An answer that doesn't find in the request what it was written for throws: nothing was written for this one, and asking again won't change that. */
+  private written(request: AiRequest<unknown>): unknown {
+    const answer = this.fixtures[request.task];
+    if (!answer) throw new AiError('recording_missing', request.task);
+    try {
+      return answer(request);
+    } catch (error) {
+      if (error instanceof AiError) throw error;
+      throw Object.assign(new AiError('recording_missing', request.task), { cause: error });
+    }
   }
 }

@@ -1,5 +1,6 @@
 /** The pages a new customer opens before there is much in them. */
 import { changeDates, workOutScenario, type WhatIfPlan } from '@almodeer/domain';
+import { partsWords } from '@almodeer/i18n';
 import ContractPage from '@/contract/ContractPage';
 import DocumentsPage from '@/documents/DocumentsPage';
 import { ReportsPage } from '@/reports/page/ReportsPage';
@@ -16,7 +17,7 @@ import Today from '../../../app/app/(app)/today/index';
 import Conversation from '../../../app/app/(app)/run/conversation';
 import day from '../answers/p1-today.json';
 import talk from '../answers/p1-conversation.json';
-import { closed, noDeputy, noneRead, said, view } from '../answers/contract';
+import { closed, counts, noDeputy, noneRead, said, view } from '../answers/contract';
 import { portal } from '../answers/documents';
 import { invitationFor, personOf, reads as team } from '../answers/p3Team';
 import portfolio from '../answers/p5-portfolio.json';
@@ -24,19 +25,22 @@ import project from '../answers/schedule.json';
 import captured from '../answers/whatif.json';
 import { base as rehearsal, nothing, room } from '../answers/p3Rehearsal';
 import { listed, lists, project as reports, rulesNone } from '../answers/reports';
+import { bare, Pressed } from '../pressed';
 import { served, type Answers } from '../served';
 import type { Stories } from '../story';
 import { manager as manages, whole } from './frame';
 import { ACTS } from './p5-scope';
 
 const plan = captured as unknown as WhatIfPlan;
-const bare: WhatIfPlan = { ...plan, agile: null, schedule: { ...plan.schedule, tasks: [], links: [] } };
-const asIs = workOutScenario(bare, [], 'plan');
+const unplannedPlan: WhatIfPlan = { ...plan, agile: null, schedule: { ...plan.schedule, tasks: [], links: [] } };
+const asIs = workOutScenario(unplannedPlan, [], 'plan');
 const answers: Answers = {
   ...(project as unknown as Answers),
-  'whatIf.dates': { today: plan.today, paced: false, planAsIs: changeDates(bare, [], asIs), kept: [], applied: [], limit: 10, finished: false },
-  'whatIf.get': { plan: bare, scenario: null, result: asIs, kept: 0, limit: 10, applied: null },
+  'whatIf.dates': { today: plan.today, paced: false, planAsIs: changeDates(unplannedPlan, [], asIs), kept: [], applied: [], limit: 10, finished: false },
+  'whatIf.get': { plan: unplannedPlan, scenario: null, result: asIs, kept: 0, limit: 10, applied: null },
 };
+
+const AS_LIST = [bare(partsWords('en').asList), bare(partsWords('ar').asList)] as const;
 
 const { layla, after } = talk as unknown as Record<'layla' | 'after', Answers & { 'conversation.page': object }>;
 const unsaid = { deputy: false, onTop: [], messages: [], pinned: [], lastNumber: 0 };
@@ -74,6 +78,17 @@ const begun: Answers = {
   ...closed,
 };
 
+/** Its dates were gone through by hand and kept, and the Schedule has none of them yet. */
+const kept = (...dates: [name: string, date: string, clause: string][]): Answers => ({
+  ...begun,
+  'projects.get': { ...(people['projects.get'] as object), approachChoice: { choice: 'step_by_step', chosen: true } },
+  'reading.state': { ...noneRead, ai: noDeputy, counts: { ...counts, proposed: 0, confirmed: dates.length, corrected: 0, rejected: 0, findingsOpen: 0, questionsOpen: 0 } },
+  'reading.written': { days: [], hijri: [], open: [] },
+  'reading.findings': [],
+  'reading.questions': [],
+  'newProject.contractMilestones': { client: { id: 'client', name: 'Qamar Health Cluster' }, offered: dates.map(([name, date, clause], i) => ({ factId: `kept${i}`, name, date, clause, added: false })), needsRule: [] },
+});
+
 const { faris } = portfolio as unknown as { faris: Answers & Record<'me.get' | 'portfolio.list', object> };
 const { organisations } = faris['me.get'] as { organisations: object[] };
 const alone: Answers = {
@@ -106,6 +121,14 @@ const stories: Stories = {
   /** Where a project that was started a moment ago opens: with its contract, and without one. */
   begun: served({ at: '/plan/contract', answers: begun }, ContractPage),
   begunBare: served({ at: '/plan/contract', answers: { ...begun, 'projects.documents': [], 'reading.written': { days: [], hijri: [], open: [] }, 'reading.findings': [], 'reading.questions': [], 'matters.questions': { ...closed['matters.questions'], questions: [] } } }, ContractPage),
+  /** The first of its dates was kept, and then all of them. */
+  kept: served({ at: '/plan/contract', answers: kept(['Practical completion of the works', '2027-05-31', '2.2']) }, ContractPage),
+  keptAll: served({ at: '/plan/contract', answers: kept(['Kick-off', '2027-03-21', '2.1'], ['Design accepted', '2027-04-11', '2.2'], ['First release to the hospitals', '2027-06-06', '2.3'], ['Practical completion of the works', '2027-08-31', '2.4'], ['End of the warranty', '2028-08-31', '9.1']) }, ContractPage),
+  keptListed: served({ at: '/plan/contract', answers: kept(['Practical completion of the works', '2027-05-31', '2.2']) }, () => (
+    <Pressed each={[AS_LIST]}>
+      <ContractPage />
+    </Pressed>
+  )),
   /** Stages, Reports and the Rehearsal room on a copy that has no Deputy: each says what a person does there. */
   stages: whole({
     facts: manages(() => ({ here: { space: 'report', page: 'stages' } })),

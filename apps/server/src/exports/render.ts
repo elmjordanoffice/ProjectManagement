@@ -634,11 +634,15 @@ export class PdfRenderer {
 
   constructor(private readonly executablePath?: string) {}
 
-  private launch(): Promise<Browser> {
-    if (this.browser) return this.browser;
+  private start(): Promise<Browser> {
     // Without the second switch a machine that has no settings of its own for letters, as the image, sets each one on a whole pixel:
     // the gaps between them come out uneven, and whoever copies a heading or hears it gets its letters one by one.
-    const launching: Promise<Browser> = chromium.launch({ executablePath: this.executablePath, args: ['--no-sandbox', '--font-render-hinting=none'] }).then(
+    return chromium.launch({ executablePath: this.executablePath, args: ['--no-sandbox', '--font-render-hinting=none'] });
+  }
+
+  private launch(): Promise<Browser> {
+    if (this.browser) return this.browser;
+    const launching: Promise<Browser> = this.start().then(
       (browser) => {
         browser.on('disconnected', () => this.forget(launching));
         return browser;
@@ -708,16 +712,28 @@ export class PdfRenderer {
     return drawn;
   }
 
-  private async draw(svg: string, width: number, height: number): Promise<Buffer> {
-    const browser = await this.connected();
+  /** Where the browser gives a picture up, the same page would give it up again: the second try has a page of its own, and the third a browser of its own. */
+  private draw(svg: string, width: number, height: number): Promise<Buffer> {
+    const kept = async () => this.drawIn(await this.connected(), svg, width, height);
+    return kept()
+      .catch(kept)
+      .catch(async () => {
+        const own = await this.start();
+        try {
+          return await this.drawIn(own, svg, width, height);
+        } finally {
+          await own.close();
+        }
+      });
+  }
+
+  private async drawIn(browser: Browser, svg: string, width: number, height: number): Promise<Buffer> {
     const context = await browser.newContext({ javaScriptEnabled: false, offline: true, deviceScaleFactor: officeSvg(svg) === null ? 3 : 2, viewport: { width: Math.ceil(width), height: Math.ceil(height) } });
     try {
       const page = await context.newPage();
       await page.route('**/*', (route) => route.abort());
       await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${fonts()}html,body{margin:0;background:#fff}svg{display:block}</style></head><body>${svg}</body></html>`, { waitUntil: 'load' });
-      const take = () => page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: Math.ceil(width), height: Math.ceil(height) } });
-      // Asked again once, where the browser still gives a picture up.
-      return await take().catch(take);
+      return await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: Math.ceil(width), height: Math.ceil(height) } });
     } finally {
       await context.close();
     }

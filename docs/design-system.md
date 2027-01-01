@@ -543,7 +543,7 @@ The parts are in `apps/app/src/kit/parts`; `contract.ts` there says what each is
 
 | Part | What it is |
 |---|---|
-| `Panel` | One at a time, at the end of the window: 420 wide on a desktop, beside the page, which stays in use; 460 on a tablet, over it. On a phone it is a sheet that can be pulled down to close it and up to the whole screen. It opens on its title and gives the keyboard back to what opened it. Its action stays in sight at its foot, over a fade |
+| `Panel` | One at a time, at the end of the window: 420 wide on a desktop, beside the page, which stays in use; 460 on a tablet, over it. On a phone it is a sheet that can be pulled down to close it and up to the whole screen. It opens on its title, or on a desktop in the field it was opened to write in, and gives the keyboard back to what opened it. Its action stays in sight at its foot, over a fade |
 | `ListPanel` | A drawing as a list: the same names and dates, all of them, in the drawing's order |
 | The task, a person, a party, an entry | Panels or pages of these parts. A person's holds facts only: role and party, email with *Copy it* and *Message*, whether they can sign in, what they owe with what they last said of it, and, for those who plan the work, their next weeks. No score, no ranking, no count of what they have done |
 

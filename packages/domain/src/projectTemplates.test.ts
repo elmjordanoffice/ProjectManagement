@@ -70,6 +70,18 @@ describe('the project’s short code', () => {
     expect(projectCodeFrom('Wadi Ghaim refill app', new Set(['WGR']))).toBe('WGRA');
     expect(projectCodeFrom('Wadi Ghaim refill app', new Set(['WGR', 'WGRA']))).toBe('WGRB');
     expect(projectCodeFrom('Jabal Sahr')).toBe('JS');
-    expect(projectCodeFrom('تطبيق وادي غيم')).toBeNull();
+    expect(projectCodeFrom('Refill')).toBeNull();
+  });
+  it('makes one from an Arabic name too, without its articles and the words that only join others', () => {
+    expect(projectCodeFrom('تطبيق وادي غيم')).toBe('TWG');
+    expect(projectCodeFrom('تطبيق وادي غيم', new Set(['TWG']))).toBe('TWGA');
+    expect(projectCodeFrom('عقد تقديم برنامج تدريبي في إدارة المشاريع')).toBe('ATB');
+    expect(projectCodeFrom('البوّابة الإلكترونية للمرضى')).toBe('BAM');
+    expect(projectCodeFrom('التدريب في المدارس')).toBe('TM');
+    expect(projectCodeFrom('بوابة Qamar للمرضى')).toBe('BQM');
+    // Two words in Latin letters are the project's own name already.
+    expect(projectCodeFrom('تطبيق Wadi Ghaim')).toBe('WG');
+    expect(projectCodeFrom('تدريب')).toBeNull();
+    expect(projectCodeFrom('١٢ ٣٤')).toBeNull();
   });
 });

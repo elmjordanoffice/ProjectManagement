@@ -45,7 +45,7 @@ export function Months({ seen: { page, today, finished, readOnly }, onCost, onIm
       ) : null}
       <View role="list" style={{ marginTop: 4 }}>
         {awaited ? (
-          <View role="listitem" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16, minHeight: 48 }}>
+          <View role="listitem" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', columnGap: 16, minHeight: 48 }}>
             <Words weight="600">{from}</Words>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, maxWidth: '100%' }}>
               <Words as="note" tone="mute">

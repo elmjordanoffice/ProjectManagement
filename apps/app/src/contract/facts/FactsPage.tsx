@@ -21,7 +21,7 @@ import { asItWas, type Changing } from '../byHand/useByHand';
 import { useFindClause } from '../byHand/useFindClause';
 import { ClauseSources } from '../clauses';
 import { deliverableNames } from '../deliverableNames';
-import { isReading, stepWords } from '../reading';
+import { canRead, isReading, stepWords, unwritten, whyStopped } from '../reading';
 import { useContract, useStartReading, type ContractData } from '../useContract';
 import { useSaysDate } from '../OpenDates';
 import { namedIn, waitingOf, type OpenDate, type Written } from '../written';
@@ -87,8 +87,9 @@ function Unread({ name, back, data, adding }: { name: string; back: ReactNode; d
   const now = isReading(data.state);
   const none = data.stage === 'none' && !documents.parsed && !now;
   const stopped = run?.status === 'failed';
-  const said = none ? null : now ? w.reading : stopped ? w.readFailed : run ? factsPageWords(locale).none : ai.available ? w.notRead : m.reading.notConfigured;
-  const why = stopped && !now ? m.reading.errors[(run.errorCode ?? 'other') as keyof typeof m.reading.errors] : null;
+  const reads = canRead(data.state);
+  const said = none ? null : now ? w.reading : stopped ? (unwritten(data.state) ? null : w.readFailed) : run ? factsPageWords(locale).none : ai.available ? w.notRead : m.reading.notConfigured;
+  const why = stopped && !now ? whyStopped(m, run) : null;
   return (
     <Brief
       name={name}
@@ -101,7 +102,7 @@ function Unread({ name, back, data, adding }: { name: string; back: ReactNode; d
               {none ? (
                 <Go href={`${PAGE_HREF.documents}?add=contract`}>{w.add}</Go>
               ) : (
-                <Go {...(ai.available ? { waiting: reading.waiting, onPress: reading.start } : { href: PAGE_HREF.contract })}>{!ai.available ? w.written.through : run ? w.readAgain : w.startReading}</Go>
+                <Go {...(reads ? { waiting: reading.waiting, onPress: reading.start } : { href: PAGE_HREF.contract })}>{!reads ? w.written.through : run ? w.readAgain : w.startReading}</Go>
               )}
               {adding.way}
             </Acts>
@@ -381,7 +382,7 @@ function Group({ of, rowOf, visited, folds = false, busy, onAll }: {
   );
 }
 
-/** When the files were read, and reading them once more: with the answers that were given since. */
+/** When the files were read, or why the last reading stopped, and reading them once more: with the answers that were given since. */
 function Again({ data, run }: { data: ContractData; run: NonNullable<ContractData['state']['run']> }) {
   const { locale, m } = useLook();
   const w = factsPageWords(locale).again;
@@ -390,15 +391,20 @@ function Again({ data, run }: { data: ContractData; run: NonNullable<ContractDat
   const reading = useStartReading();
   const questions = useQuery(trpc.reading.questions.queryOptions({ projectId: project!.id }));
   const answered = questions.data?.some((q) => q.status === 'answered') ?? false;
-  const { ai, stopped } = data.state;
-  const { partly } = contractPageWords(locale);
+  const { stopped } = data.state;
+  const { partly, readFailed } = contractPageWords(locale);
+  const was =
+    run.status === 'failed'
+      ? [unwritten(data.state) ? null : readFailed, whyStopped(m, run)]
+      : [interpolate(w.on, { date: slipDay({ locale, today: data.dates.today }, run.readOn) }), stopped ? (stopped === 'questions' ? partly.questions : partly.issues) : null];
+  const reads = canRead(data.state);
   return (
     <View>
       <Heading>{w.title}</Heading>
       <Words tone="mute" style={{ marginTop: 4, maxWidth: 640 }}>
-        {[interpolate(w.on, { date: slipDay({ locale, today: data.dates.today }, run.readOn) }), stopped ? (stopped === 'questions' ? partly.questions : partly.issues) : null, answered ? w.answers : null, w.keeps].filter(Boolean).join(' ')}
+        {[...was, ...(reads ? [answered ? w.answers : null, w.keeps] : [])].filter(Boolean).join(' ')}
       </Words>
-      {ai.available ? (
+      {reads ? (
         <View style={{ marginTop: 12 }}>
           <Acts>
             <Second waiting={reading.waiting} onPress={reading.start}>
@@ -406,7 +412,7 @@ function Again({ data, run }: { data: ContractData; run: NonNullable<ContractDat
             </Second>
           </Acts>
         </View>
-      ) : (
+      ) : data.state.ai.available ? null : (
         <Words as="note" tone="mute" style={{ marginTop: 8 }}>
           {m.reading.notConfigured}
         </Words>

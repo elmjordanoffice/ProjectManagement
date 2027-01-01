@@ -266,8 +266,9 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
       }
       const words = r.unanswered ? saveErrorText({ m }, r.unanswered) : m.archive.add.errors[r.error];
       goOn(() => setRefused({ words, needsWords: r.error === 'description_needed', again: r.error === 'failed' }), saidOf(locale, file!.name, words), 'error');
-      // The page behind it then shows the newer version, and the way to it; or whether this one is there after all.
-      if (r.error === 'already_replaced' || r.error === 'duplicate' || r.unanswered) await refresh();
+      // The page behind it then shows the newer version, and the way to it; or whether this one is there after all. The button
+      // doesn't wait for that: with the reason said, a second press is heard at once.
+      if (r.error === 'already_replaced' || r.error === 'duplicate' || r.unanswered) void refresh();
       return null;
     },
     onMutate: atPress,

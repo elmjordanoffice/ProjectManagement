@@ -207,7 +207,7 @@ export function WhoDoesWhat({ items, unit, w, voices, onGive }: { items: readonl
     return nobody.length ? [...own, { name: null, list: nobody }] : own;
   }, [items, locale]);
   if (!rows.length) return null;
-  const row = { minHeight: 40, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 } as const;
+  const row = { minHeight: 40, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 8, rowGap: 4 } as const;
   return (
     <View role="group" aria-label={w.planning.who} style={{ marginTop: 16 }}>
       <View role="list" style={{ gap: 4 }}>

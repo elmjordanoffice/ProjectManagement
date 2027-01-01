@@ -199,7 +199,7 @@ function Card({ page, item }: { page: Work; item: BoardItem }) {
           {w.fill(w.board.returned, { reason: w.own(returned) })}
         </Words>
       ) : null}
-      <View style={[LEVEL, { minHeight: 32, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6 }]}>
+      <View style={[LEVEL, { minHeight: 32, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 12, rowGap: 6 }]}>
         {item.owners.length ? <OwnersOf names={item.owners} page={page} /> : <EmptySeat item={item} w={page.w} onGive={page.gives ? () => page.setOpen({ kind: 'give', item }) : undefined} />}
         <View style={{ flexShrink: 1, marginStart: 'auto', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 14 }}>
           <SaidOf item={item} page={page} />

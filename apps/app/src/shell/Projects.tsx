@@ -20,7 +20,8 @@ import { orgName } from './useFrameFacts';
 
 /**
  * Each project with what the person reads of it: its state and where it lands, or for a client or a vendor the contract's date and
- * the day it went live. One that went live is finished, whether or not it has been archived since; one that was archived says when.
+ * the day it went live. One that went live is finished, whether or not it has been archived since. One that was archived says when,
+ * and nothing of its go-live: `status.finishes` leaves it out, and the contract's date alone would read as the day it went live.
  */
 function useProjectChoices(): ProjectChoice[] {
   const { locale, m } = useLook();
@@ -34,7 +35,7 @@ function useProjectChoices(): ProjectChoice[] {
       id: p.id,
       name: p.name,
       state: p.archivedOn ? { stone: 'done', words: archivedOnLine(locale, { on: p.archivedOn, by: null }) } : status ? { stone: stateStone(status), words: m.reporting.status.words[status] } : null,
-      goLive: today && !isLoading ? goLiveOf(finish, live, { today, startsOn: p.startsOn, finishesOn: p.finishesOn }, inContract) : null,
+      goLive: today && !isLoading && !p.archivedOn ? goLiveOf(finish, live, { today, startsOn: p.startsOn, finishesOn: p.finishesOn }, inContract) : null,
       finished: !!p.archivedOn || status === 'finished' || !!live?.done,
     };
   });

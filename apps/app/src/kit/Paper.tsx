@@ -213,14 +213,14 @@ function OnGround({ name, state, steps, version, back, end, outline, language, l
   const over = typeof above === 'function' ? above(outlined) : above;
 
   const line = alone ? (
-    <View {...slides} style={{ width: phone ? '100%' : sheet + taken, alignSelf: 'center', minHeight: phone ? 56 : HEAD.height, paddingTop: phone ? 0 : HEAD.under, paddingHorizontal: phone ? inside : 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', columnGap: 24, direction: dir }}>{end}</View>
+    <View {...slides} style={{ width: phone ? '100%' : sheet + taken, alignSelf: 'center', minHeight: phone ? 56 : HEAD.height, paddingTop: phone ? 0 : HEAD.under, paddingHorizontal: phone ? inside : 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'flex-end', columnGap: 24, direction: dir }}>{end}</View>
   ) : phone ? (
     <TopBar back={back ? <PhoneBack {...back} /> : null} head={<PaperHead name={name} state={state} />} end={end} height={bar} onHeight={setBar} within />
   ) : (
     <View style={web({ position: 'sticky', top: -HEAD.under, zIndex: 12 })}>
       {passes ? <GroundBehind above={HEAD.under} /> : null}
       <View {...slides} style={{ paddingStart: start + sides, paddingEnd: far + sides, direction: dir }}>
-        <View style={{ width: '100%', minHeight: HEAD.height, paddingTop: 17, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: between, rowGap: 4, ...(large ? { paddingBottom: 8 } : null) }}>
+        <View style={{ width: '100%', minHeight: HEAD.height, paddingTop: 17, flexDirection: 'row', alignItems: 'center', alignContent: 'center', flexWrap: 'wrap', columnGap: between, rowGap: 4, ...(large ? { paddingBottom: 8 } : null) }}>
           {back ? <BackTo {...back} /> : null}
           <View style={[narrow ? { flexShrink: 1 } : { flexShrink: 1, flexDirection: 'row', flexWrap: large ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: between }, large ? null : BESIDE_TOOLS]}>
             <Words as={name.length > LONG[layout === 'desktop' ? 'desktop' : 'other'] ? 'title' : 'lead'} heading={1} landing record="longer" style={{ flexShrink: 1 }}>

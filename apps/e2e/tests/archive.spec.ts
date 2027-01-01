@@ -315,12 +315,24 @@ test('H8: a version whose upload was cut off is added with a second press, and o
     await arrived;
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: '01a5f8c2-0000-7000-8000-00000000c0de' }) });
   });
+  // The page behind reads its file again after the upload that broke, slowly here: the second press doesn't wait for that.
+  let slow = false;
+  let read = () => {};
+  const reads = new Promise<void>((done) => (read = done));
+  await page.route(
+    (url) => url.pathname.startsWith('/trpc/') && url.pathname.includes('archive.'),
+    async (route) => {
+      if (slow) await reads;
+      await route.continue();
+    },
+  );
   await page.getByRole('button', { name: 'Add a new version' }).click();
   const sheet = page.getByRole('dialog', { name: 'A new version' });
   const chooser = page.waitForEvent('filechooser');
   await sheet.getByRole('button', { name: /^Choose the file/ }).click();
   await (await chooser).setFiles(`${FIXTURES}qlr-hosting-approval.pdf`);
   const add = sheet.getByRole('button', { name: 'Add this version' });
+  slow = true;
   await add.click();
   // The line broke on the way, so nobody knows whether it arrived. A second press is safe either way: a version that is there is not added twice.
   await expect(sheet.getByRole('alert')).toHaveText('No answer came back. Check your connection, then look whether this was saved.');
@@ -328,6 +340,7 @@ test('H8: a version whose upload was cut off is added with a second press, and o
   cutOff = false;
   await add.click();
   await expect(sheet.getByRole('alert')).toHaveCount(0);
+  read();
   // It is still on its way, and Hana doesn't wait for it.
   await openSpace(page, 'Today');
   // All my projects: Hana is on two, and has chosen neither for Today on this device (docs/one-today.md section 4.2).

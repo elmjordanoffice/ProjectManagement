@@ -603,7 +603,7 @@ A matter is one thing that needs this person. It is counted once, however many r
 - The account menu holds appearance, language, settings and signing out. There is no switch for dark in the sidebar.
 - Who sees which space and page stays as `docs/design-system.md` 8.1 has it.
 
-**The panel** (`parts/panel.mjs`). Deputy, a drafted message and a drawing as a list share one form, one at a time. A panel opens on its heading, not in its first field, and gives focus back to what opened it.
+**The panel** (`parts/panel.mjs`). Deputy, a drafted message and a drawing as a list share one form, one at a time. A panel opens on its heading, not in its first field, and gives focus back to what opened it. One that is opened to write in opens in that field on a desktop; on a phone and a tablet it opens on its heading, so the keys don't come up with it.
 
 **Deputy.** The panel is 420 wide on a desktop, beside the page, which stays bright and in use. On a tablet and a phone it is over a scrim; on a phone it is a sheet of 78% of the height with 28 corners. It opens on what it drafted and is waiting for a person, each with what it is about, then questions that fit the page, then the field. It grows from its button in 250 ms. Every draft shows its source, and a person's press sends or saves it.
 

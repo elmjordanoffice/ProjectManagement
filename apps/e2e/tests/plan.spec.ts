@@ -662,7 +662,8 @@ test('what is typed in the table stands in its cell from the press on, takes alo
     await page.keyboard.press('Control+z');
     await expect(length).toHaveText(was);
     await expect(finish).toHaveText(ended);
-    await expect.poll(async () => (await taskNamed(page.request, UX)).duration).toBe(original.duration);
+    // By its id: the server may still have the name it was given while the page already shows the old one.
+    await expect.poll(async () => (await trpc<{ tasks: Task[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.find((x) => x.id === original.id)).toMatchObject({ name: UX, duration: original.duration });
 
     refuse = true;
     await (await editCell(page, UX, 'Length')).fill(String(original.duration + 5));

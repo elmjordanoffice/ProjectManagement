@@ -139,7 +139,7 @@ export function useRefreshContract(): () => Promise<unknown> {
   const qc = useQueryClient();
   const trpc = useTRPC();
   return async () => {
-    await freshen(qc, [trpc.contractPage.pathFilter(), trpc.dates.pathFilter(), trpc.contract.pathFilter(), trpc.reading.pathFilter(), trpc.matters.questions.pathFilter()]);
+    await freshen(qc, [trpc.contractPage.pathFilter(), trpc.dates.pathFilter(), trpc.contract.pathFilter(), trpc.reading.pathFilter(), trpc.matters.questions.pathFilter(), trpc.newProject.contractMilestones.queryFilter()]);
     void freshen(qc, [trpc.matters.pathFilter(), trpc.plan.pathFilter(), trpc.outgoing.pathFilter(), trpc.acceptance.pathFilter(), trpc.readiness.pathFilter()]);
   };
 }

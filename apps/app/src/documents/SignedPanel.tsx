@@ -53,8 +53,8 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
       }
       const words = r.unanswered ? saveErrorText({ m }, r.unanswered) : m.archive.add.errors[r.error];
       goOn(() => setRefused({ words, again: r.error === 'failed' }), saidOf(locale, w.page.signed, words), 'error');
-      // Whether it is there after all shows in the page behind.
-      if (r.error === 'duplicate' || r.unanswered) await refresh();
+      // Whether it is there after all shows in the page behind. The button doesn't wait for that: a second press is heard at once.
+      if (r.error === 'duplicate' || r.unanswered) void refresh();
       return false;
     },
     onMutate: atPress,

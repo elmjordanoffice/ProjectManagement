@@ -1,6 +1,6 @@
 /** How far the reading of a contract is, from what the server says of it. No screen here, so it is tested alone. */
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { contractPageWords, pluralise, type Locale } from '@almodeer/i18n';
+import { contractPageWords, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 
 export type ReadingState = AppRouterOutputs['reading']['state'];
 
@@ -21,6 +21,16 @@ export const undatedCount = (view: View, dates: Dates): number => view.undated.l
 
 /** Its words are being taken out of the files, or Deputy is reading them. */
 export const isReading = ({ run, documents }: ReadingState): boolean => run?.status === 'queued' || run?.status === 'running' || documents.pending > 0;
+
+/** The copy's answers are written by hand, and none of them is for the files that are here. */
+export const unwritten = ({ run }: Pick<ReadingState, 'run'>): boolean => run?.status === 'failed' && run.errorCode === 'recording_missing' && run.whole;
+
+/** Why the last reading stopped, as a sentence of its own. */
+export const whyStopped = (m: Messages, { errorCode }: Pick<NonNullable<ReadingState['run']>, 'errorCode'>): string =>
+  m.reading.errors[(errorCode && errorCode in m.reading.errors ? errorCode : 'other') as keyof Messages['reading']['errors']];
+
+/** Whether it is any use to have Deputy read the contract. */
+export const canRead = (state: Pick<ReadingState, 'ai' | 'run'>): boolean => state.ai.available && !unwritten(state);
 
 export function stageOf(state: ReadingState, hasContract: boolean): ContractStage {
   const { counts } = state;

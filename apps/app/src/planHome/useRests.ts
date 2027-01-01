@@ -4,7 +4,7 @@
  */
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useArchiveItems } from '../archive/data';
-import { isReading, stageOf, undatedCount } from '../contract/reading';
+import { canRead, isReading, stageOf, undatedCount } from '../contract/reading';
 import { useTRPC } from '../lib/trpc';
 import { useDatesView } from '../living/data';
 import { useChangeLog } from '../money/data';
@@ -37,7 +37,7 @@ export function useRests(pages: readonly PageItem[]): { reads: PlanReads; coming
   const all: readonly UseQueryResult<unknown, unknown>[] = [reading, dates, questions, view, plans, documents, items, plan, gaps, changes, budget, room, entries];
   const files = documents.data;
   const state = reading.data?.canManage ? reading.data : null;
-  const unread = state && files && state.ai.available && !isReading(state) ? files.filter((d) => d.status === 'parsed' && d.access === 'content' && !d.readOn) : [];
+  const unread = state && files && canRead(state) && !isReading(state) ? files.filter((d) => d.status === 'parsed' && d.access === 'content' && !d.readOn) : [];
   const [shared, talk] = [items.data?.items.filter((i) => i.access === 'content').length, items.data?.conversationFiles.length];
   return {
     coming: all.some((query) => query.isLoading) || (!team.read && !team.error),

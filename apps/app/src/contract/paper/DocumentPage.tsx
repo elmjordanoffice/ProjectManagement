@@ -27,6 +27,7 @@ import { useFindClause } from '../byHand/useFindClause';
 import { ChangeFact, LeaveOut } from '../facts/FactPanels';
 import { useFacts } from '../facts/useFacts';
 import { ClauseSources } from '../clauses';
+import { canRead } from '../reading';
 import { useAnswering } from '../Points';
 import { quotedIn } from '../quoted';
 import { useStartReading } from '../useContract';
@@ -478,9 +479,10 @@ function StartReading({ data, readOnly, kind }: { data: ReturnType<typeof useBes
   const w = contractPageWords(locale);
   const reading = useStartReading();
   if (!data || readOnly || kind !== 'contract' || (data.stage !== 'unread' && data.stage !== 'failed')) return null;
+  const reads = canRead(data.state);
   return (
-    <Go wide={layout === 'phone'} {...(data.state.ai.available ? { waiting: reading.waiting, onPress: reading.start } : { href: PAGE_HREF.contract })}>
-      {!data.state.ai.available ? w.written.through : data.stage === 'failed' ? w.readAgain : w.startReading}
+    <Go wide={layout === 'phone'} {...(reads ? { waiting: reading.waiting, onPress: reading.start } : { href: PAGE_HREF.contract })}>
+      {!reads ? w.written.through : data.stage === 'failed' ? w.readAgain : w.startReading}
     </Go>
   );
 }

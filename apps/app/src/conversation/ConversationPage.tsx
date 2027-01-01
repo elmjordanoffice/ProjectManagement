@@ -561,7 +561,7 @@ function ReadBy() {
     );
   }
   return (
-    <View style={beside ? { gap: 0 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 20, minHeight: 44 }}>
+    <View style={beside ? { gap: 0 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', columnGap: 20, minHeight: 44 }}>
       <Words as="small" tone="mute" style={{ flexShrink: 1 }}>
         {long && others.length ? w.readers(others, deputyReads) : deputyReads ? w.readBy.teamAndDeputy : w.readBy.team}
       </Words>

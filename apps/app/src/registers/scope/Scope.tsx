@@ -5,7 +5,7 @@ import { useBenefits } from '../../benefits/data';
 import { benefitHref, BENEFITS_HREF } from '../../benefits/say';
 import { useBenefitsActs, useBenefitsSeen } from '../../benefits/usePages';
 import { useFindClause } from '../../contract/byHand/useFindClause';
-import { stageOf } from '../../contract/reading';
+import { canRead, stageOf } from '../../contract/reading';
 import { AwaitedPanel, useLook } from '../../kit';
 import { together, useLooked } from '../../lib/looked';
 import { useDocuments, useProject, useReadingState } from '../../screens/hooks';
@@ -57,7 +57,7 @@ function Deliverables({ views, table }: GivenProps) {
   if (table && !none) return <ScopeTable seen={seen} acts={acts} find={find} back={HOME} />;
   const contract = !none ? null : documents.data!.some(({ kind }) => kind === 'contract') ? stageOf(state.data!, true) : 'none';
   // The list and the page before it are one, so what was just added or taken off stays said, with its Undo.
-  return <ScopeView seen={seen} acts={acts} views={views} contract={contract} alone={none && !state.data!.ai.available} find={find} tableHref={`${HOME}?table=1`} />;
+  return <ScopeView seen={seen} acts={acts} views={views} contract={contract} alone={none && !canRead(state.data!)} find={find} tableHref={`${HOME}?table=1`} />;
 }
 
 function Changes({ views, table }: GivenProps) {
