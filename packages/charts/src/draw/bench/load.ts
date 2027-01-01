@@ -43,6 +43,8 @@ export interface LoadLook {
   unit: number;
   /** Room over the blocks for what is said of a run, or none where it is said beside the drawing. */
   lift?: number;
+  /** Room over each block that is over the line for that week's own days, where no run is said. */
+  count?: number;
 }
 
 export interface LoadLayout {
@@ -52,6 +54,8 @@ export interface LoadLayout {
   shapes: Shape[];
   /** The words over each run: their middle, their top, and the width they may take before they run into the blocks beside it. */
   runs: { run: LoadRun; x: number; y: number; w: number }[];
+  /** The days of each week that is over the line: their middle and their top. */
+  counts: { days: number; x: number; y: number }[];
 }
 
 const WIDEST = 56;
@@ -94,13 +98,14 @@ function hatch(x: number, y: number, w: number, h: number): Shape | null {
   return d ? { d, line: 'ink', width: 1, opacity: HATCH_INK } : null;
 }
 
-export function layLoad(weeks: readonly LoadWeek[], { width, unit, lift = 0 }: LoadLook): LoadLayout {
+export function layLoad(weeks: readonly LoadWeek[], { width, unit, lift = 0, count = 0 }: LoadLook): LoadLayout {
   const pitch = width / Math.max(1, weeks.length);
   const wide = Math.max(8, Math.min(WIDEST, pitch - (lift ? 22 : 7)));
   const line = Math.max(0, ...weeks.map((week) => week.line));
   const tallest = Math.max(line, ...weeks.map((week) => week.days));
-  const said = lift > 0 && weeks.some((week) => daysOver(week) > 0);
-  const base = (said ? lift + 1 : HEAVY) + tallest * unit;
+  const some = weeks.some((week) => daysOver(week) > 0);
+  const said = lift > 0 && some;
+  const base = (said ? lift + 1 : count && some ? count + 1 : HEAVY) + tallest * unit;
   const blocks: Shape[] = [];
   // Each stretch of the line stands at its weeks' own working days, so a week with a holiday has a lower one.
   const lines: Shape[] = [];
@@ -130,5 +135,6 @@ export function layLoad(weeks: readonly LoadWeek[], { width, unit, lift = 0 }: L
           return { run, x: ((run.from + run.to + 1) / 2) * pitch, y: top - lift, w: (run.to - run.from + 1) * pitch + pitch - wide - APART };
         })
       : [],
+    counts: count ? weeks.flatMap((week, i) => (daysOver(week) ? [{ days: week.days, x: (i + 0.5) * pitch, y: base - week.days * unit - count }] : [])) : [],
   };
 }

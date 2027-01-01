@@ -56,6 +56,14 @@ describe('the weeks as blocks', () => {
     expect(none.height).toBe(2 + 5 * 7 + 1);
   });
 
+  it('make room over a week that is over the line for its own days, and over no other', () => {
+    const laid = layLoad(weeks(5, 9, 10, 6), { ...look, count: 19 });
+    expect(laid.counts.map(({ days, x }) => [days, x])).toEqual([[9, 300], [10, 500], [6, 700]]);
+    expect(Math.min(...laid.counts.map(({ y }) => y))).toBe(1);
+    expect(laid.height).toBe(19 + 1 + 10 * 7 + 1);
+    expect(layLoad(weeks(5, 5), { ...look, count: 19 })).toEqual(layLoad(weeks(5, 5), look));
+  });
+
   it('have a colour only over the line, never red, and never alone: what is over is hatched too', () => {
     const { shapes } = layLoad(weeks(20, 1), look);
     expect(new Set(shapes.flatMap((s) => s.line ?? []))).toEqual(new Set(['hair', 'planned', 'ink']));
