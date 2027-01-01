@@ -61,9 +61,9 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
         { key: figure.key, value: next, version: form.version },
         {
           onError: form.failed,
-          onSuccess: () => {
+          onSuccess: (turn) => {
             const before = figure.edited ? figure.raw : null;
-            const undo = figure.editable ? { label: m.plan.undo, run: did(said, () => steps.later.figure(figure.key, before), () => steps.later.figure(figure.key, next)) } : undefined;
+            const undo = figure.editable ? { label: m.plan.undo, run: did(said, () => turn(before), () => turn(next)) } : undefined;
             say.success(said, undo);
             // They may be back at the list of figures by then, or in another one.
             goOn(onClose);

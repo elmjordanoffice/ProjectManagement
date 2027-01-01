@@ -22,6 +22,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { interpolate, pluralise, type Messages } from '@almodeer/i18n';
+import { asItStood } from '../lib/asItStood';
 import { progress as progressKind } from '../lib/instant/kinds/progress';
 import { taskDates } from '../lib/instant/kinds/taskDates';
 import { taskName } from '../lib/instant/kinds/taskName';
@@ -331,6 +332,15 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       return tasks.map((x) => ({ taskId: x.id, version: own.rebase(x.id, x.version) }));
     };
 
+    /** What puts these tasks back on the page with the Undo, and with what makes it again, at the versions either left them at. */
+    const standing = (ids: readonly string[]) => {
+      const stands = asItStood(qc, ids);
+      return <T extends readonly Versioned[]>(now: T): T => {
+        stands(now.map(({ taskId, version }) => ({ id: taskId, version })));
+        return now;
+      };
+    };
+
     const versionsOf = (list: readonly Versioned[]) => new Map(list.map((v) => [v.taskId, v.version]));
     const say = (message: string, id: number | null) => toast.success(message, { label: t.m.plan.undo, run: saved(id).undo });
 
@@ -569,6 +579,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
 
       updateLink: async (link, change) => {
         let id: number | null = null;
+        const stands = asItStood(qc, [link.id]);
         const result = await attempt(async () => {
           const updated = await client.plan.updateLink.mutate({ linkId: link.id, version: link.version, ...change });
           id = keep({
@@ -576,10 +587,12 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
             after: { id: link.id, version: updated.version },
             revert: async (expected) => {
               const back = await client.plan.updateLink.mutate({ linkId: expected!.id, version: expected!.version, type: link.type, lag: link.lag, lagUnit: link.lagUnit });
+              stands([{ id: link.id, version: back.version }]);
               return { id: expected!.id, version: back.version };
             },
             reapply: async (from) => {
               const again = await client.plan.updateLink.mutate({ linkId: from!.id, version: from!.version, ...change });
+              stands([{ id: link.id, version: again.version }]);
               return { id: from!.id, version: again.version };
             },
           });
@@ -692,17 +705,18 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
 
       moveUnfinished: async (expected) => {
         // Undo puts back what each task held before; redo sets again what the move gave it.
+        const now = standing(expected.map(({ taskId }) => taskId));
         const done = await sent(
           () => client.plan.moveUnfinished.mutate({ projectId, expected }),
           (result) =>
             manyStep(
               result.restore,
               async (restore) => {
-                const v = versionsOf((await client.plan.restoreMovedWork.mutate({ projectId, tasks: restore })).versions);
+                const v = versionsOf(now((await client.plan.restoreMovedWork.mutate({ projectId, tasks: restore })).versions));
                 return result.applied.map((a) => ({ ...a, version: v.get(a.taskId)! }));
               },
               async (again) => {
-                const v = versionsOf((await client.plan.restoreMovedWork.mutate({ projectId, tasks: again })).versions);
+                const v = versionsOf(now((await client.plan.restoreMovedWork.mutate({ projectId, tasks: again })).versions));
                 return result.restore.map((r) => ({ ...r, version: v.get(r.taskId)! }));
               },
             ),
@@ -765,6 +779,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
           toast.success(t.m.plan.bulk.nothingChanged);
           return true;
         }
+        const stands = asItStood(qc, changes.map(({ taskId }) => taskId));
         const send = (list: typeof changes, to: 'before' | 'after') =>
           client.plan.assignMany.mutate({ projectId, tasks: list.map((c) => ({ taskId: c.taskId, assignees: c[to], expected: c[to === 'after' ? 'before' : 'after'] })) });
         const done = await sent(
@@ -774,10 +789,12 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
               changes,
               async (list) => {
                 await send(list, 'before');
+                stands(list.map(({ taskId }) => ({ id: taskId })));
                 return list;
               },
               async (list) => {
                 await send(list, 'after');
+                stands(list.map(({ taskId }) => ({ id: taskId })));
                 return list;
               },
             ),
@@ -793,16 +810,17 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         if (!snap || days === 0) return false;
         const starts = shiftedStarts(tasksIn(snap.tasks, selected), days, calendarOf(snap));
         if (starts.length === 0) return false;
+        const now = standing(starts.map(({ taskId }) => taskId));
         const done = await sent(
           () => client.plan.setStarts.mutate({ projectId, tasks: starts }),
           (result) =>
             manyStep(
               result.restore,
               async (restore) => {
-                const v = versionsOf((await client.plan.restoreMovedWork.mutate({ projectId, tasks: restore })).versions);
+                const v = versionsOf(now((await client.plan.restoreMovedWork.mutate({ projectId, tasks: restore })).versions));
                 return starts.map((s) => ({ ...s, version: v.get(s.taskId)! }));
               },
-              async (again) => (await client.plan.setStarts.mutate({ projectId, tasks: again })).restore,
+              async (again) => now((await client.plan.setStarts.mutate({ projectId, tasks: again })).restore),
             ),
         );
         if (!done) return false;
@@ -817,14 +835,14 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
           return true;
         }
         const before = new Map(tasks.map((x) => [x.id, recordedProgress(x)]));
+        const stands = standing(tasks.map((x) => x.id));
         const done = await sent(
           async () => client.plan.setProgressMany.mutate({ projectId, tasks: (await asTheyAre(tasks)).map((x) => ({ ...x, status })) }),
           (result) =>
             manyStep(
               result.versions,
-              async (now) =>
-                (await client.plan.setProgressMany.mutate({ projectId, tasks: now.map((v) => ({ ...v, ...before.get(v.taskId)! })) })).versions,
-              async (now) => (await client.plan.setProgressMany.mutate({ projectId, tasks: now.map((v) => ({ ...v, status })) })).versions,
+              async (now) => stands((await client.plan.setProgressMany.mutate({ projectId, tasks: now.map((v) => ({ ...v, ...before.get(v.taskId)! })) })).versions),
+              async (now) => stands((await client.plan.setProgressMany.mutate({ projectId, tasks: now.map((v) => ({ ...v, status })) })).versions),
             ),
         );
         if (!done) return false;

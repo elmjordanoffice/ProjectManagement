@@ -2155,7 +2155,7 @@ test.describe('what was just taken back is done again before the page has read e
     await trpc(page.request, 'registers.setAside', { table: 'register_entry', id, version: (await kept()).version, reason: 'Written down by a test.' }, 'mutation');
   });
 
-  test('of an item of the Library, which is then said to be right as it stands, or is retired', async ({ page }) => {
+  test('of an item of the Library, which is then changed again, said to be right as it stands, or retired', async ({ page }) => {
     await signInAs(page, USERS.hana.email, null);
     const TITLE = 'Booking the training rooms';
     const item = { kind: 'guide', title: TITLE, body: 'Ask the clinic manager two weeks ahead.', fields: {}, tags: [], reviewOn: '2027-03-01', links: [] };
@@ -2176,7 +2176,17 @@ test.describe('what was just taken back is done again before the page has read e
       return arrive;
     };
 
-    let arrive = await changedAndBack('Booking rooms for training');
+    let arrive = await changedAndBack('Training rooms, and who books them');
+    await panel.getByRole('button', { name: 'Change it', exact: true }).click();
+    await expect(panel.getByLabel('Title')).toHaveValue(TITLE);
+    await panel.getByLabel('Title').fill('Who books the rooms');
+    await panel.getByRole('button', { name: 'Save', exact: true }).click();
+    arrive();
+    await expect(page.getByRole('dialog', { name: 'Who books the rooms', exact: true })).toBeVisible();
+    await undo(page).click();
+    await expect.poll(async () => (await kept()).title).toBe(TITLE);
+
+    arrive = await changedAndBack('Booking rooms for training');
     await panel.getByRole('button', { name: 'Still right', exact: true }).click();
     arrive();
     await expect(panel.getByText('The next check is on 10 March 2028')).toBeVisible();
