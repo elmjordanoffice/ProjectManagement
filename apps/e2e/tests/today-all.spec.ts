@@ -209,8 +209,9 @@ test('T1: on QPP’s own Today the two who are late are asked for a date, Yousef
   // Each is taken back by itself, the last first, and the question is there again.
   const undo = main.getByRole('button', { name: 'Undo', exact: true });
   await undo.click();
-  await expect(main.getByText('Asked Yousef today', { exact: true })).toBeVisible();
+  // With the question back, the line says once who was asked: as the one changes places with the other, both are there for a moment.
   await expect(write).toBeVisible();
+  await expect(main.getByText('Asked Yousef today', { exact: true })).toBeVisible();
   await undo.click();
   await expect(ask).toBeVisible();
   await page.context().close();
