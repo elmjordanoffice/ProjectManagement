@@ -70,7 +70,7 @@ export const portfolioPageEn = {
         late: plural({ one: '1 late', other: '{count} late' }),
         risk: plural({ one: '1 at risk', other: '{count} at risk' }),
         done: plural({ one: '1 done', other: '{count} done' }),
-        due: plural({ one: '1 not due yet', other: '{count} not due yet' }),
+        due: plural({ one: '1 to come', other: '{count} to come' }),
       },
     },
     decisions: {

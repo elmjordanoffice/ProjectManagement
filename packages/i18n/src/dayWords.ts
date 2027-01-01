@@ -160,11 +160,12 @@ function tiled(locale: Locale, t: typeof en.day.tiles, date: (on: string) => str
     currency: (code: string, figure?: string) => currencyName(locale, code, figure),
     pinContract: (on: string) => interpolate(t.pinContract, { date: formatDate(locale, on, 'short').replaceAll(' ', NB) }),
     /** The commitments by how each stands: the one that leads, the key's words, and all of it in a sentence. */
-    commitmentsAre: ({ done, late, risk, due }: { done: number; late: number; risk: number; due: number }) => {
+    commitmentsAre: (counts: { done: number; late: number; risk: number; due: number }) => {
+      const { done, late, risk, due } = counts;
       const all = done + late + risk + due;
       const [n, forms, tone] = late ? ([late, t.lateOf, 'late'] as const) : risk ? ([risk, t.riskOf, 'risk'] as const) : ([done, t.doneOf, 'ink'] as const);
-      const parts = { done: key(done, t.doneOf), late: key(late, t.lateOf), risk: key(risk, t.riskOf) };
-      const told = [...(['done', 'late', 'risk'] as const).flatMap((is) => ({ done, late, risk })[is] ? [parts[is]] : []), ...(due ? [plural(t.notDue, due)] : [])];
+      const parts = { done: key(done, t.doneOf), late: key(late, t.lateOf), risk: key(risk, t.riskOf), due: plural(t.toCome, due) };
+      const told = (['done', 'late', 'risk', 'due'] as const).flatMap((is) => (counts[is] ? [parts[is]] : []));
       const said = plural(t.counted, all, { parts: joinList(locale, told) });
       // With all of them done there is one thing to say, and one kind of stone, which needs no key.
       if (all && done === all) return { value: formatNumber(locale, all), words: plural(t.allDone, all), tone, note: '', parts: null, said };

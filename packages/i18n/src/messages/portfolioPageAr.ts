@@ -62,7 +62,7 @@ export const portfolioPageAr: typeof portfolioPageEn = {
         late: plural({ one: '1 فات موعده', two: '2 فات موعدهما', other: '{count} فات موعدها' }),
         risk: plural({ one: '1 معرّض للخطر', two: '2 معرّضان للخطر', other: '{count} معرّضة للخطر' }),
         done: plural({ one: '1 منجز', two: '2 منجزان', other: '{count} منجزة' }),
-        due: plural({ one: '1 لم يحن موعده', two: '2 لم يحن موعدهما', other: '{count} لم يحن موعدها' }),
+        due: plural({ one: '1 قادم', two: '2 قادمان', other: '{count} قادمة' }),
       },
     },
     decisions: {

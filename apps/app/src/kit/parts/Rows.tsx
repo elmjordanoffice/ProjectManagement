@@ -287,12 +287,13 @@ export function CountRow({ count, words, open, end, did }: CountRowProps) {
   );
 }
 
-/** What each stone in a list means, once under it. */
-export function StonesKey({ of }: StonesKeyProps) {
+/** What each stone means, once: under a list or a tile's stones, or at the end of a heading for all that stands under it. */
+export function StonesKey({ of, atEnd = false }: StonesKeyProps) {
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 4, marginTop: 14 }}>
+    // At the end of a heading it keeps to the heading's width, and with larger text it takes more lines.
+    <View style={{ flexShrink: 1, maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4, marginTop: atEnd ? 0 : 12 }}>
       {of.map(({ state, words }) => (
-        <View key={state} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7, maxWidth: '100%' }}>
+        <View key={state} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, maxWidth: '100%' }}>
           <Stone state={state} />
           <Words as="small" tone="mute" style={{ flexShrink: 1 }}>
             {words}

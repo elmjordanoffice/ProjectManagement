@@ -168,7 +168,7 @@ test('TA2: late and at risk are counted once: 5 and 3 on every page, and one’s
   await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${DESIGN} .*24 days late$`) })).toBeVisible();
   await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${PROTOTYPE} .*28 days late$`) })).toBeVisible();
-  await expect(tile(page, 'Commitments').getByRole('img', { name: /^28 commitments: 4 done, 5 late, 3 at risk and 16 not due yet\.$/ })).toBeVisible();
+  await expect(tile(page, 'Commitments').getByRole('img', { name: /^28 commitments: 4 done, 5 late, 3 at risk and 16 to come\.$/ })).toBeVisible();
   const counted = (await linesOf(page.getByRole('main'))).join('\n').match(/\d+\s(late|at risk)\b/g) ?? [];
   for (const count of counted) expect(count.replace(/\s/g, ' ')).toMatch(/^(5 late|3 at risk)$/);
   await page.goto('/run');

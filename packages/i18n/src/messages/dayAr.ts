@@ -220,7 +220,7 @@ export const dayAr = {
     allDone: plural({ one: 'التزام منجز', two: 'التزامان منجزان', few: 'التزامات، كلها منجزة', many: 'التزامًا، كلها منجزة', other: 'التزام، كلها منجزة' }),
     of: plural({ one: 'من أصل التزام واحد', two: 'من أصل التزامين', few: 'من أصل {count} التزامات', many: 'من أصل {count} التزامًا', other: 'من أصل {count} التزام' }),
     key: '{count} {is}',
-    notDue: plural({ one: 'واحد لم يحن موعده', two: 'اثنان لم يحن موعدهما', other: '{count} لم يحن موعدها' }),
+    toCome: plural({ one: '1 قادم', two: '2 قادمان', other: '{count} قادمة' }),
     counted: plural({ one: 'التزام واحد: {parts}.', two: 'التزامان: {parts}.', few: '{count} التزامات: {parts}.', many: '{count} التزامًا: {parts}.', other: '{count} التزام: {parts}.' }),
     cost: 'التكلفة النهائية',
     budget: 'الميزانية',

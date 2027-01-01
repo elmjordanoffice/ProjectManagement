@@ -234,7 +234,7 @@ export const dayEn = {
     allDone: plural({ one: 'commitment, done', other: 'commitments, all done' }),
     of: plural({ one: 'of 1 commitment', other: 'of {count} commitments' }),
     key: '{count} {is}',
-    notDue: plural({ one: '1 not due yet', other: '{count} not due yet' }),
+    toCome: plural({ one: '1 to come', other: '{count} to come' }),
     counted: plural({ one: '1 commitment: {parts}.', other: '{count} commitments: {parts}.' }),
     cost: 'Final cost',
     budget: 'Budget',

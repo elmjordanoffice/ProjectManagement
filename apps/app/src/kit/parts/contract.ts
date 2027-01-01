@@ -539,9 +539,10 @@ export interface CountRowProps {
   did?: ReactNode;
 }
 
-/** `StonesKey`: what the stones of a list mean, said once under it. */
+/** `StonesKey`: what the stones mean, said once under a list or a tile's own, or at the end of a heading. */
 export interface StonesKeyProps {
   of: readonly { state: StoneState; words: string }[];
+  atEnd?: boolean;
 }
 
 /** An entry of an open list, with what it lacks. */

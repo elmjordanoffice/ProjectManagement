@@ -3,7 +3,7 @@ export type * from './contract';
 export { Third, TileActs } from './Acts';
 export { AnswerPills, CardStack } from './CardStack';
 export { Coming, PageShape } from './Coming';
-export { CountKey, CountStones, SumBar, TrackBars } from './Counts';
+export { CountStones, STONE_OF, SumBar, TrackBars } from './Counts';
 export { Figure, FigureLine } from './Figure';
 export { BeginTile, LateRows, LeadFoot, LeadLine } from './Lead';
 export { ChosenChip, CountList, FootLinks } from './Lists';

@@ -70,7 +70,7 @@ export function AreaView({ seen, acts, area, opens }: AreaViewProps) {
         </Tile>
       ) : null}
       {rest.length ? (
-        <TileStack size="beside">
+        <TileStack size="beside" fills>
           <Tile name={checked}>{measures}</Tile>
           {rest.map(({ name, shows }) => (
             <Tile key={name} name={name}>

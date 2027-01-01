@@ -247,11 +247,11 @@ export interface AnswerPillsProps {
 }
 
 /** What a stone, or a part of a bar, says of what it stands for. */
-export type PartState = 'done' | 'late' | 'risk' | 'due';
+export type PartState = 'done' | 'late' | 'risk' | 'due' | 'none';
 
 /** `CountStones`: a stone for each thing, by how it stands, and a key. */
 export interface CountStonesProps {
-  /** In the order they are drawn. `words` puts the state in the key: "4 done". What is still to come needs none. */
+  /** In the order they are drawn. `words` puts the state in the key: "4 done". */
   parts: readonly { is: PartState; count: number; words?: string }[];
   /** The whole of it in one sentence. */
   said: string;
@@ -279,8 +279,8 @@ export interface TrackBarsProps {
 /** `PinGrid`: days on a grid of months, the late ones hatched. It takes the tile's foot, from edge to edge. */
 export interface PinGridProps {
   today: Day;
-  /** "31 Aug, contract". One late pin at the most. */
-  pins: readonly { id: string; on: Day; words: string; late?: boolean }[];
+  /** "31 Aug, contract". One late pin at the most. `likely` is a day that is worked out and not promised: in outline, unless it is late. */
+  pins: readonly { id: string; on: Day; words: string; late?: boolean; likely?: boolean }[];
   /** From the day that was promised to the day it lands. */
   late?: Span | null;
   said: string;
