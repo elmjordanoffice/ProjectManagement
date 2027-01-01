@@ -53,7 +53,7 @@ export interface PaperProps {
   name: string;
   /** How far it has come, in a word or two. On a phone it stands under the name. */
   state?: string;
-  /** The same as steps, where a desktop has the room for them. They take the place of `state`. */
+  /** The same as steps, where a desktop's window has the room for them beside the name and what can be done. They take the place of `state`. */
   steps?: ReactNode;
   /** Which version of it this is, and the way to the others: beside its name, in the place of `state`. A phone says `state`. */
   version?: ReactNode;
@@ -93,6 +93,9 @@ export interface PaperProps {
   /** The parts of the sheet (`Part`), or its clauses. */
   children: ReactNode;
 }
+
+/** From this wide a window on, the head has room for the steps of a paper between its name and what can be done. */
+const STEPPED = 1280;
 
 /** The stretch of the column that an open card stands over, from the sheet's top. */
 interface Covered {
@@ -148,6 +151,7 @@ function OnGround({ name, state, steps, version, back, end, outline, language, l
   const { c, columns, lift } = own;
   // With larger letters the page's one line takes two, and nothing in it is cut.
   const large = scale > 1.4;
+  const stepped = !!steps && layout === 'desktop' && (large || window.width >= STEPPED * scale);
   const phone = layout === 'phone';
   const { sides } = useHeadRoom();
   // With more contrast asked for the sheet has a line round it, as a tile has: outside it, since what lies across it would cover one.
@@ -218,7 +222,7 @@ function OnGround({ name, state, steps, version, back, end, outline, language, l
             {name}
           </Words>
           {version}
-          {layout === 'desktop' && steps ? (
+          {stepped ? (
             steps
           ) : state && !version ? (
             <Words as="note" tone="mute">

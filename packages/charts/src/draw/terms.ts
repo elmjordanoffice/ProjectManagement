@@ -41,9 +41,10 @@ export interface TermRoom {
   width: number;
   /** The reader's text size. */
   scale: number;
-  /** How wide a date's words come out on one line, and how tall a share's name does in a column. */
+  /** How wide a date's words come out on one line, how tall a share's name does in a column, and how wide the longest word of that is. */
   name: (i: number) => number;
   foot: (i: number, room: number) => number;
+  word: (i: number) => number;
   /** How wide a month's name is. */
   month: number;
 }
@@ -91,6 +92,39 @@ export function feeBar(facts: TermFacts, width: number, y: number, h: number): {
 export const TERMS_WIDE = 700;
 
 const STEP = 25;
+
+/** Between the names of two shares. */
+const APART = 8;
+
+/**
+ * Where the name of each share stands: under its own box, and as wide. One whose longest word is wider than its box takes
+ * the room it lacks from its neighbours, which keep what their own words need, so that no name lies on another's.
+ */
+function feetOf(boxes: readonly { x: number; w: number }[], width: number, word: (i: number) => number): { from: number; to: number }[] {
+  const feet = boxes.map((b, i) => {
+    const own = Math.min(Math.max(b.w - APART, word(i)), width);
+    const from = Math.min(width - own, Math.max(0, b.x + b.w / 2 - own / 2));
+    return { from, to: from + own };
+  });
+  const over = (i: number) => feet[i]!.to + APART - feet[i + 1]!.from;
+  const spare = (i: number) => Math.max(0, feet[i]!.to - feet[i]!.from - word(i));
+  // From the start each gives what it can to the one before it and is pushed on by the rest; from the end, back again.
+  for (let i = 0; i < feet.length - 1; i++) {
+    if (over(i) <= 0) continue;
+    feet[i + 1]!.from += Math.min(over(i), spare(i + 1));
+    feet[i]!.to -= Math.min(Math.max(0, over(i)), spare(i));
+    const rest = Math.max(0, over(i));
+    feet[i + 1]!.from += rest;
+    feet[i + 1]!.to += rest;
+  }
+  for (let i = feet.length - 1, end = width; i >= 0; end = feet[i]!.from - APART, i--) {
+    const past = Math.max(0, feet[i]!.to - end);
+    const gives = Math.min(past, spare(i));
+    feet[i]!.to -= past;
+    feet[i]!.from -= past - gives;
+  }
+  return feet;
+}
 
 /** The dates over their line, and the fee under it. */
 export function terms(facts: TermFacts, room: TermRoom): TermsDrawn {
@@ -151,10 +185,7 @@ export function terms(facts: TermFacts, room: TermRoom): TermsDrawn {
     under.push({ d: `M${round(x)} ${round(by + 18 * k - 2)}V${round(lane)}H${round(mid)}V${round(B)}`, line: b.late ? 'late' : 'ink', width: 1.5 });
   });
   under.push(...bar.shapes);
-  const feet = bar.boxes.map((b, i) => {
-    const own = Math.max(b.w - 8, 100 * k);
-    return { i, s: Math.min(w - own / 2, Math.max(own / 2, b.x + b.w / 2)), y: B + H + 8, w: own };
-  });
+  const feet = feetOf(bar.boxes, w, room.word).map(({ from, to }, i) => ({ i, s: (from + to) / 2, y: B + H + 8, w: to - from }));
   return {
     height: B + H + 8 + Math.max(...feet.map((f) => room.foot(f.i, f.w))),
     under,
