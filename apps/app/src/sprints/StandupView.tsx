@@ -307,7 +307,7 @@ interface SayRowProps {
 /** One item with the four words, pressed by whoever holds it, or for somebody without an account by whom they told. */
 function SayRow({ page, who, item, today, sprintId, first, lead = null, wide = false, together = false }: SayRowProps) {
   const { w, items, columns, voices, projectId, say } = page;
-  const { c, layout, scale, m } = useLook();
+  const { c, layout, m } = useLook();
   const client = useTRPCClient();
   const refresh = useRefreshRituals();
   const sprints = useRefreshSprints();
