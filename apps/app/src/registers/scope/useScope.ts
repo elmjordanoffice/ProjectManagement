@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { changeLabel } from '@almodeer/domain';
 import { scopePageWords } from '@almodeer/i18n';
 import { useByHand } from '../../contract/byHand/useByHand';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
@@ -176,7 +177,7 @@ export function useChangesActs(): ChangesActs {
     record: async ({ words, receivedOn, origin, fromPersonId }) => {
       const { id, number } = await changes.record.mutate({ projectId, request: words, receivedOn, origin, fromPersonId, language: locale });
       await refresh();
-      return { id, label: `CR${number}` };
+      return { id, label: changeLabel(number) };
     },
     reword: ({ id, version }, { words, receivedOn, fromPersonId }) => after(changes.edit.mutate({ id, version, request: words, receivedOn, fromPersonId })),
     setAssessBy: ({ id, version }, day) => after(changes.setAssessBy.mutate({ id, version, assessBy: day })),

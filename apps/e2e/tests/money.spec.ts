@@ -304,11 +304,11 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   await record.getByRole('button', { name: 'Record the request', exact: true }).click();
 
   // The request stands open in its own words, with the day to weigh it by from clause 10.1: ten working days from 10 March 2027.
-  await expect(page.getByText('Recorded as CR1', { exact: true })).toBeVisible();
+  await expect(page.getByText(drawn('Recorded as CR-1'), { exact: true })).toBeVisible();
   await expect(page.getByText(/^To be weighed by 24\s+March,\s+10\s+working\s+days\s+from\s+today/)).toBeVisible();
   await page.getByRole('link', { name: 'Answer it', exact: true }).click();
   await expect(requested(page, TRAINING)).toBeVisible();
-  await expect(page.getByText(/^Request\s+CR1\.\s+Your\s+answer\s+by\s+24\s+March,\s+10\s+working\s+days\s+left/)).toBeVisible();
+  await expect(page.getByText(/^Request\s+CR-\u2060?1\.\s+Your\s+answer\s+by\s+24\s+March,\s+10\s+working\s+days\s+left/)).toBeVisible();
   // Deputy's hand-written reading: a change, relying on clauses 2.3 and 2.4, marked as written by hand for the demo.
   await expect(page.getByText('Deputy reads this as a change')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'The clauses behind it', exact: true }).click();
@@ -334,7 +334,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   }
   const log = await trpc<{ log: { id: string; label: string; request: string }[] }>(page.request, 'changes.list', { projectId: DEMO.project }, 'query');
   const byText = new Map(log.log.map((r) => [r.request, r]));
-  expect([TRAINING, PHARMACY, RENEWALS].map((x) => byText.get(x)?.label)).toEqual(['CR1', 'CR2', 'CR3']);
+  expect([TRAINING, PHARMACY, RENEWALS].map((x) => byText.get(x)?.label)).toEqual(['CR-1', 'CR-2', 'CR-3']);
 
   // Layla decides the training request as a change, with a reason.
   await switchTo(page, 'layla', `/plan/scope/changes/${trainingId}`);
@@ -397,9 +397,9 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   await expect(heading(page, 'Every request has its answer')).toBeVisible();
   const list = page.getByRole('list', { name: 'What was asked for' });
   for (const [text, ...line] of [
-    [TRAINING, 'CR1', 'Signed'],
-    [PHARMACY, 'CR2', 'Client to say more'],
-    [RENEWALS, 'CR3', 'In the contract'],
+    [TRAINING, drawn('CR-1'), 'Signed'],
+    [PHARMACY, drawn('CR-2'), 'Client to say more'],
+    [RENEWALS, drawn('CR-3'), 'In the contract'],
   ] as const) {
     const row = list.getByRole('listitem').filter({ hasText: drawn(text) });
     for (const part of line) await expect(row).toContainText(part);

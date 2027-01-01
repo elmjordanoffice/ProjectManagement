@@ -1,4 +1,4 @@
-import { deliveredOf, type ContractItemKind, type ItemFields, type QualityStatus } from '@almodeer/domain';
+import { changeLabel, deliveredOf, type ContractItemKind, type ItemFields, type QualityStatus } from '@almodeer/domain';
 import type { DatesView } from '../../../living/data';
 import type { ChangeItem } from '../../../money/data';
 import type { Check, DeliverablesData, GapList } from '../../data';
@@ -232,7 +232,7 @@ export const reads = (more: Partial<ScopeReads> = {}): ScopeReads => ({
 export const request = (number: number, words: string, more: Partial<ChangeItem> = {}): ChangeItem => ({
   id: `request-${number}`,
   number,
-  label: `CR${number}`,
+  label: changeLabel(number),
   origin: 'client',
   request: words,
   from: null,
