@@ -125,7 +125,7 @@ export const moneyAr: typeof moneyEn = {
     noMatch: '«{name}» لا يطابق أي بند',
     giveLine: 'البند لهذا الصف',
     leaveOut: 'استبعاده',
-    problems: { date: 'مستبعد: لا تاريخ مقروء', amount: 'مستبعد: لا مبلغ مقروء', description: 'مستبعد: بلا وصف' },
+    problems: { date: 'مستبعد: لا تاريخ مقروء', future: 'مستبعد: لم يحن تاريخه بعد', amount: 'مستبعد: لا مبلغ مقروء', description: 'مستبعد: بلا وصف' },
     undecided: plural({
       zero: 'كل الصفوف مطابقة لبنود.',
       one: 'صف واحد لا يطابق أي بند. حدّد له بندًا أو استبعده.',
