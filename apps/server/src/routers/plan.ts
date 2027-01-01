@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { expectUpdated, requireManager, requireProjectManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { afterChange } from '../status/afterChange';
-import { addTask, addTaskLink, dropLinksToAncestors, linkGraph, requireOwedParty, slotAfter, taskFacts, type TaskFacts } from '../plan/addTask';
+import { addTask, addTaskLink, dropLinksToAncestors, linkGraph, putBackLinks, requireOwedParty, slotAfter, taskFacts, type TaskFacts } from '../plan/addTask';
 import { busyDuring } from '../plan/workload';
 import { planMoveUnfinished } from '../plan/catchUp';
 import { keepMoves, relinking, type Changing, type DateFields } from '../plan/movedWith';
@@ -122,6 +122,16 @@ export type PredecessorError = 'self' | 'summary' | 'loop';
 /** One link into a task, by the id of the task it waits for. */
 const incomingLink = z.object({ predecessorId: z.uuid(), type: z.enum(LINK_TYPES), lag, lagUnit }).refine(lagFits, { message: 'lag' });
 type IncomingLink = z.infer<typeof incomingLink>;
+
+/** A row that changes its level, and what was taken from it before, which comes back with it (putBackLinks). */
+const outlined = z.object({
+  taskId: z.uuid(),
+  version: z.number().int(),
+  links: z
+    .array(z.object({ predecessorId: z.uuid(), successorId: z.uuid(), type: z.enum(LINK_TYPES), lag, lagUnit }).refine(lagFits, { message: 'lag' }))
+    .max(2000)
+    .default([]),
+});
 
 /** Whether two lists hold the same links, in any order. */
 function sameLinks(a: readonly IncomingLink[], b: readonly IncomingLink[]): boolean {
@@ -304,6 +314,7 @@ export const planRouter = router({
         if (task.has_children) throw new TRPCError({ code: 'BAD_REQUEST', message: 'summaryRollsUp' });
         await requireOwedParty(tx, task.project_id, input.owedToPartyId);
       }
+      if (input.deadline) await requireGoLiveAllowed(tx, task.project_id, { ...input, deadline: input.deadline });
 
       const before = scheduling ? await readPlan(tx, task.project_id, ctx.userId) : null;
       const set = [sql`version = version + 1`, sql`updated_at = now()`];
@@ -314,7 +325,6 @@ export const planRouter = router({
       if (input.deadline === null) set.push(sql`deadline_source = null, alt_deadline = null, alt_deadline_source = null`);
       else {
         if (input.deadlineSource !== undefined) set.push(sql`deadline_source = ${input.deadlineSource || null}`);
-      if (input.deadline) await requireGoLiveAllowed(tx, task.project_id, { ...input, deadline: input.deadline });
         if (input.altDeadline !== undefined)
           set.push(sql`alt_deadline = ${input.altDeadline?.date ?? null}, alt_deadline_source = ${input.altDeadline?.source || null}`);
       }
@@ -353,8 +363,11 @@ export const planRouter = router({
     }),
   ),
 
-  /** Makes the task the last task under the one above it, which becomes a summary task. */
-  indent: orgProcedure.input(z.object({ taskId: z.uuid(), version: z.number().int() })).mutation(({ ctx, input }) =>
+  /**
+   * Makes the task the last task under the one above it, which becomes a summary task. What undoes an outdent sends `links`, those it took
+   * away, and `below`, the rows that went along under the task, which stand after it again.
+   */
+  indent: orgProcedure.input(outlined.extend({ below: z.array(z.uuid()).max(2000).default([]) })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const task = await taskFacts(tx, input.taskId);
       await requireManager(tx, task.project_id);
@@ -369,15 +382,21 @@ export const planRouter = router({
                                                   where id = ${task.id} and version = ${input.version} returning version`)
       ).rows;
       const version = await expectUpdated(tx, rows, 'plan_task', task.id);
-      return { version, removedLinks: await dropLinksToAncestors(tx, task.project_id) };
+      for (const [i, id] of input.below.entries()) {
+        await tx.execute(sql`update plan_task set parent_id = ${above.id}, position = ${position + (i + 1) * POSITION_GAP}, updated_at = now() where id = ${id} and parent_id = ${task.id}`);
+      }
+      const removed = await dropLinksToAncestors(tx, task.project_id);
+      await putBackLinks(tx, ctx.orgId, task.project_id, input.links);
+      return { version, removed, below: [] as string[] };
     }),
   ),
 
   /**
    * Moves the task up a level, right after its summary task. As in MS Project, the tasks below it
-   * at its old level become its tasks, so the rows keep their order on screen.
+   * at its old level become its tasks, so the rows keep their order on screen: they are `below`. What undoes an indent sends the
+   * `links` it took away.
    */
-  outdent: orgProcedure.input(z.object({ taskId: z.uuid(), version: z.number().int() })).mutation(({ ctx, input }) =>
+  outdent: orgProcedure.input(outlined).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const task = await taskFacts(tx, input.taskId);
       await requireManager(tx, task.project_id);
@@ -397,7 +416,9 @@ export const planRouter = router({
         await tx.execute(sql`update plan_task set parent_id = ${task.id}, position = ${next}, updated_at = now() where id = ${b.id}`);
         next += POSITION_GAP;
       }
-      return { version, removedLinks: await dropLinksToAncestors(tx, task.project_id) };
+      const removed = await dropLinksToAncestors(tx, task.project_id);
+      await putBackLinks(tx, ctx.orgId, task.project_id, input.links);
+      return { version, removed, below: below.map((b) => b.id) };
     }),
   ),
 
