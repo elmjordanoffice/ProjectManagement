@@ -118,6 +118,7 @@ export const contractPageAr: typeof contractPageEn = {
     title: 'المواعيد وما يُستحق عندها من الأتعاب',
     alone: 'المواعيد في العقد',
     done: 'أُنجز',
+    met: 'أُنجز في {date}، {late}',
     delivered: 'سُلِّم',
     notRequested: 'لم تُطلب دفعته بعد',
     requested: 'طُلبت دفعته',

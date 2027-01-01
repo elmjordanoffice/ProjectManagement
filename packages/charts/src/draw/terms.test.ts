@@ -67,6 +67,21 @@ describe('the terms of a contract', () => {
     const { shapes } = feeBar({ today: day('2027-04-01'), dates: [delivered], shares: [{ part: 100, date: 0 }] }, 300, 1, 30);
     expect(shapes[0]).toMatchObject({ fill: 'ground', line: 'ink' });
   });
+
+  it('draws a date met on another day where it was met, and the contract’s own mark, open, on its day', () => {
+    const facts = (metOn: string | null) => ({ today: day('2027-03-10'), dates: [{ on: day('2026-09-30'), or: null, met: true, metOn: metOn && day(metOn) }], shares: [] });
+    const marks = (metOn: string | null) => terms(facts(metOn), room(1088)).over.slice(1, -1);
+    const [own] = terms({ ...facts(null), dates: [{ on: day('2026-09-30'), or: null, met: false }] }, room(1088)).over.slice(1, -1);
+    expect(marks(null)).toHaveLength(1);
+    const late = marks('2026-10-28');
+    expect(late).toHaveLength(2);
+    expect(late[0]).toEqual(own);
+    expect(late[1]).toMatchObject({ fill: 'ink' });
+    expect(late[1]!.d).not.toBe(marks(null)[0]!.d);
+    // A day on the line is the line's as well: one met before every other date still stands inside it.
+    expect(terms(facts('2026-06-01'), room(1088)).months[0]!.on).toBeLessThan(day('2026-08-01'));
+  });
+
   it('counts a date given twice as missed only once both have passed', () => {
     const twice = { on: day('2027-06-15'), or: day('2027-06-22'), met: false };
     expect(missed(twice, day('2027-06-18'))).toBe(false);

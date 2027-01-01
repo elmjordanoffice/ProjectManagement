@@ -402,6 +402,8 @@ Schedule draws the six contract dates and where they land. Finance draws what th
 
 **Moved or merged.** Three notices "This relies on…", the banner and six rows that said "Confirm About the contract" are the four points and the four facts, each once. Coming up, Later and Earlier are the line. Keeping a date off the calendar and stopping its reminder are in a date's own sheet. These are the same four questions as on Today; answering one here answers it there.
 
+**The contract's line.** The contract's mark stands on the contract's own day, open once the date was met on another one, and the day it was met has the filled mark: "met 28 Oct, 28 days late".
+
 **States.** `settled`: each question is one line, the question and its answer, with *Change*, and the dates rise to the first screen. Every page then says 22 June, that promise leaves the list and the count is 12, Today's badge falls to 3, and the confirmed fee gives the delay in riyals: SAR 24,000 a week, SAR 480,000 at most. `drafted`: *Read and send*. No contract read yet: *Add the contract* in orange.
 
 **Fed by** `dates.view`, `dates.propose`, `dates.fromClause`, `dates.save`, `dates.keepOff`, `contract.setup`, `contract.confirm`, `reading.items`, `reading.findings`, `reading.setFinding`, `reading.questions`, `reading.answer`. The hosting question needs a finding behind it for its answer to be kept.

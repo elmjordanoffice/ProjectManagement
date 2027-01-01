@@ -112,6 +112,8 @@ export const contractPageEn = {
     title: 'Dates, and the fee they release',
     alone: 'Dates in the contract',
     done: 'done',
+    /** On another day than the contract's: "met 28 October, 28 days late". */
+    met: 'met {date}, {late}',
     /** Delivered, and waiting for whom it is owed to. */
     delivered: 'delivered',
     notRequested: 'payment not requested yet',
