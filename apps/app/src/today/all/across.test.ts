@@ -58,6 +58,8 @@ describe('a matter as a row', () => {
     expect(said(replan)).toEqual(['8 tasks are still planned before today', 'Moving them puts go-live on 26 September']);
     expect(said(apart)).toEqual(['2 contract milestones have no work before them yet', 'Design accepted and Service in use']);
     expect(said(matter('unlinked', { milestones: [stone('Service in use', '2027-08-31', true)] }))).toEqual(['No work leads to go-live yet', 'Due 31 August']);
+    const past = matter('unlinked', { state: 'late', on: '2027-03-07', milestones: [stone('Design accepted', '2027-03-07')] });
+    expect([said(past), said(past, 'ar')]).toEqual([['No work leads to Design accepted yet', '3 days late'], ['لا عمل يوصل إلى Design accepted بعد', 'متأخر 3 أيام']]);
     expect(said(nobodys(free('Test the sign-in'), free('Train the clinics')))).toEqual(['2 tasks need someone on them now', 'Test the sign-in', 'Train the clinics']);
     expect(said(nobodys(...['One', 'Two', 'Three', 'Four', 'Five'].map((name) => free(name)))).slice(1)).toEqual(['One', 'Two', 'Three', 'and 2 more']);
     expect(said(nobodys(free('Test the sign-in')))).toEqual(['One task needs someone on it now', 'Test the sign-in', 'Starts today']);

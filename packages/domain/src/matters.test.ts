@@ -77,11 +77,23 @@ describe('managerMatters', () => {
     expect(chain([])).toEqual([[['document'], 2, ['build', 'release']]]);
   });
 
-  it('names the contract’s milestones that no work leads to as one matter, but for one that is late already', () => {
-    expect(managerMatters(sources({ unlinked: [stone('Design accepted', '2027-03-07'), stone('Integration complete'), stone('Testing complete', '2027-08-03')] }))).toEqual([
+  it('names the contract’s milestones that no work leads to as one matter, but for one that is late and somebody’s: its owner is asked about it', () => {
+    const past = stone('Design accepted', '2027-03-07');
+    const theirs = commitments([task('Design accepted', '2027-03-07', { milestone: true })]);
+    expect(managerMatters(sources({ commitments: theirs, unlinked: [past, stone('Integration complete'), stone('Testing complete', '2027-08-03')] }))).toMatchObject([
+      { kind: 'late', tasks: [{ taskId: 'Design accepted' }] },
       { kind: 'unlinked', key: 'unlinked', state: 'open', on: null, parts: ['unlinked:Integration complete', 'unlinked:Testing complete'], milestones: [stone('Integration complete'), stone('Testing complete', '2027-08-03')] },
     ]);
-    expect(managerMatters(sources({ unlinked: [stone('Design accepted', '2027-03-07')] }))).toEqual([]);
+    expect(managerMatters(sources({ commitments: theirs, unlinked: [past] })).map((m) => m.kind)).toEqual(['late']);
+  });
+
+  it('names one there that is past its date and nobody’s, since nobody can be asked about it', () => {
+    const past = stone('Design accepted', '2027-03-07');
+    expect(managerMatters(sources({ unlinked: [past, stone('Integration complete')] }))).toEqual([
+      { kind: 'unlinked', key: 'unlinked', state: 'late', on: '2027-03-07', parts: ['unlinked:Design accepted:late', 'unlinked:Integration complete'], milestones: [past, stone('Integration complete')] },
+    ]);
+    // On its day it is not late yet.
+    expect(managerMatters(sources({ unlinked: [stone('Design accepted', TODAY)] }))).toMatchObject([{ state: 'open', on: null, parts: ['unlinked:Design accepted'] }]);
   });
 
   it('names the work that is to be done by now and that nobody has, as one matter', () => {
@@ -407,6 +419,8 @@ describe('matterLeft', () => {
     expect(after({ decisions }, { decisions })).toEqual([]);
     expect(after({ decisions }, { decisions, today: '2027-03-13' })).toEqual(['decision:d']);
     expect(after(unassigned([piece('one', { due: '2027-03-12' })]), unassigned([piece('one', { due: '2027-03-12', late: true })], '2027-03-13'))).toEqual(['unassigned']);
+    const unlinked = [stone('one', '2027-03-12')];
+    expect(after({ unlinked }, { unlinked, today: '2027-03-13' })).toEqual(['unlinked']);
     const questions = [question('a', { neededBy: '2027-03-12' })];
     expect(after({ questions }, { questions, today: '2027-03-13' })).toEqual(['questions:qamar']);
   });

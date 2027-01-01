@@ -30,6 +30,7 @@ type Out = AppRouterOutputs;
 type Home = Out['sponsor']['home'];
 type Plan = Out['plan']['get'];
 
+const PAST = 'Solution design accepted';
 const APART = ['Integration complete', 'Release for user acceptance testing', 'User acceptance testing complete'];
 
 /* ---- the sponsor's page ---- */
@@ -128,7 +129,8 @@ const report = served(
 function today(names: readonly string[], kinds: readonly Matter['kind'][] = []) {
   const plan = apart(day['plan.get'], names);
   const milestones = plan.tasks.filter((task) => task.unlinked).map(({ id, name, deadlines: [due, other] }) => ({ taskId: id, name, due: due!.date, otherDue: other?.date ?? null, source: due!.source, goLive: id === plan.keyDate!.taskId }));
-  const unlinked: Matter = { kind: 'unlinked', key: 'unlinked', state: 'open', on: null, parts: milestones.map(({ taskId }) => `unlinked:${taskId}`), milestones };
+  const [late] = milestones.map(({ due }) => due).filter((due) => due < TODAY);
+  const unlinked: Matter = { kind: 'unlinked', key: 'unlinked', state: late ? 'late' : 'open', on: late ?? null, parts: milestones.map(({ taskId, due }) => `unlinked:${taskId}${due < TODAY ? ':late' : ''}`), milestones };
   const { matters } = day['matters.list'];
   return served(
     {
@@ -157,6 +159,10 @@ const stories: Stories = {
   today: today(APART, ['replan']),
   /** One that a task fits by its name. */
   'today-one': today([APART[1]!]),
+  /** Past its date with nobody on it: alone, and before others that are still to come. */
+  'today-late': today([PAST]),
+  'today-late-first': today([PAST, ...APART]),
+  'today-late-behind': today([PAST, APART[1]!], ['questions', 'replan']),
   /** Behind what is in hand. */
   'today-behind': today(APART, ['questions', 'replan']),
   portfolio: card,

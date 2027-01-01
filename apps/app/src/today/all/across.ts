@@ -102,7 +102,8 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
     }
     case 'unlinked': {
       const [one, ...others] = matter.milestones;
-      return said([others.length ? { words: joinList(locale, matter.milestones.map(({ name }) => name)), record: true } : { words: all.dueOf(dueDay(one!)) }]);
+      const late = calendarDaysBetween(one!.due, today);
+      return said([others.length ? { words: joinList(locale, matter.milestones.map(({ name }) => name)), record: true } : late > 0 ? { words: say.late(late, true), late: true } : { words: all.dueOf(dueDay(one!)) }]);
     }
     case 'replan':
       return said(matter.replan.keyDate ? [{ words: all.movesOf(matter.replan.keyDate) }] : []);

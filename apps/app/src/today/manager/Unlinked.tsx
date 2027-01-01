@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { unlinkedDates, unlinkedOfThem } from '@almodeer/i18n';
-import type { Matter } from '@almodeer/domain';
+import { calendarDaysBetween, type Matter, type MilestoneWithoutWork } from '@almodeer/domain';
 import type { TileSize } from '@almodeer/tokens';
 import { DatedRow, Go, LeadFoot, LeadLine, NotSaved, Rows, Second, Third, Tile, TileActs, useLook, Words, type SecondProps } from '../../kit';
 import { useWaits } from '../../plan/waits';
@@ -37,12 +37,20 @@ function useActs(matter: UnlinkedMatter): { first: SecondProps | null; leave: Se
   return { first: first(), leave: leave && { children: leave.words, onPress: () => (busy ? undefined : void visit.act(matter.key, leave.does)) }, error };
 }
 
-/** Which they are and what the contract asks of each, and what the plan can't say meanwhile. */
+/** Which they are and what the contract asks of each, how late one is that nobody has, and what the plan can't say meanwhile. */
 function Which({ matter }: { matter: UnlinkedMatter }) {
   const { locale } = useLook();
-  const { day, today } = useDayPage();
+  const { day, say, today } = useDayPage();
   const said = useWaits(day.plan.data);
   const [one, ...others] = matter.milestones;
+  const late = ({ due }: MilestoneWithoutWork) => {
+    const days = calendarDaysBetween(due, today);
+    return days > 0 ? (
+      <Words as="note" tone="lateInk" weight="600">
+        {say.late(days, true)}
+      </Words>
+    ) : null;
+  };
   const until = (
     <Words tone="mute" balance>
       {unlinkedOfThem(locale, matter.milestones).until}
@@ -53,6 +61,7 @@ function Which({ matter }: { matter: UnlinkedMatter }) {
     return (
       <View style={{ marginTop: 12, gap: 6 }}>
         <Words>{dates}</Words>
+        {late(one!)}
         {until}
       </View>
     );
@@ -62,7 +71,7 @@ function Which({ matter }: { matter: UnlinkedMatter }) {
     <View style={{ marginTop: 12, gap: 10 }}>
       <Rows>
         {shown.map((one) => (
-          <DatedRow key={one.taskId} when={dueDay(one)} today={today} two={shown.some((m) => m.otherDue !== null)} name={one.name} />
+          <DatedRow key={one.taskId} when={dueDay(one)} today={today} two={shown.some((m) => m.otherDue !== null)} name={one.name} note={late(one)} />
         ))}
       </Rows>
       {until}
