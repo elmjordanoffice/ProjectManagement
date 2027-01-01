@@ -119,7 +119,8 @@ export interface LateRow {
   who: Person;
   /** The thing's own name, as it was typed. */
   name: string;
-  days: number;
+  /** A tick is drawn for each. Left out, the words say it alone. */
+  days?: number;
   /** "24 days late". Nothing where it isn't late, or is done. */
   late?: string;
   /** Under its name in the place of whose it is, where that is known: "60% done". */
@@ -322,6 +323,8 @@ export interface CountListProps {
 
 /** `FootLinks`: the quiet ways on at a page's foot. */
 export interface FootLinksProps {
+  /** What they have in common, before them. */
+  name?: string;
   ways: readonly Way[];
   /** One quiet line under them: when the page's numbers were worked out. */
   note?: string | null;

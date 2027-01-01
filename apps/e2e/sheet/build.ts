@@ -70,10 +70,10 @@ const forWeb: Plugin = {
       // A press on a drawing makes this sound on Android.
       '../fabric/NativeSvgSoundModule': 'export default null;',
       // The sheet has no pages to fetch ahead of a press: a story is all there is.
-      './pages': 'export const PAGES = {}; export const pageAt = () => null;',
+      './pages': "export const PAGES = {}; export const pageAt = () => null; export const shapeAt = () => 'plain';",
     };
     b.onResolve({ filter: /^node:async_hooks$|\/NativeSvgSoundModule$/ }, ({ path: name }) => ({ path: name, namespace: 'nothing' }));
-    b.onResolve({ filter: /^\.\/pages$/ }, ({ path: name, importer }) => (importer.endsWith('/shell/ahead.ts') ? { path: name, namespace: 'nothing' } : undefined));
+    b.onResolve({ filter: /^\.\/pages$/ }, ({ path: name, importer }) => (/\/shell\/(ahead\.ts|PageHost\.tsx)$/.test(importer) ? { path: name, namespace: 'nothing' } : undefined));
     b.onLoad({ filter: /.*/, namespace: 'nothing' }, ({ path: name }) => ({ contents: nothing[name] ?? '' }));
     b.onResolve({ filter: /^@react-native\/assets-registry\/registry$/ }, () => ({
       path: path.join(app, 'node_modules/react-native-web/dist/modules/AssetRegistry/index.js'),

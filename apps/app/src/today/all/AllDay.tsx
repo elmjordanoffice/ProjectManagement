@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { allDayWords, dayWords, headlines } from '@almodeer/i18n';
-import { GroupHeading, PageHead, Tile, TilePage, useLook, useInFrame } from '../../kit';
+import { PageHead, Tile, TilePage, useLook, useInFrame } from '../../kit';
 import { useAsk } from '../../shell/useAsk';
 import { useDid } from '../../state/history';
 import { useSession } from '../../state/session';
@@ -75,8 +75,7 @@ function TheDay({ of, today }: { of: ReturnType<typeof useAllDay>; today: string
       >
         {first ? <FirstTile of={first} size={beside ? 'lead' : 'full'} /> : null}
         <OthersTile of={others} size={beside ? 'beside' : 'full'} {...list} />
-        {first ? <GroupHeading>{yours}</GroupHeading> : null}
-        <Tile size="full" name={first ? say.tiles.goLive : yours} under={phone && lost.length ? uncounted : undefined}>
+        <Tile size="full" name={yours} under={phone && lost.length ? uncounted : undefined}>
           <Ends of={of.projects} today={today} label={yours} noteOf={(id) => (news.has(id) ? all.changes : null)} lostOf={(id) => (of.lost.some((p) => p.id === id) ? () => of.again(id) : null)} />
         </Tile>
         <Rest of={of} today={today} at={at} matters={visit.shown} open={setOver} />

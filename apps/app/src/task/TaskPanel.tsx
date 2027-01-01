@@ -68,7 +68,7 @@ export function TaskPanel({ taskId, part, onAnswered, onSee, onClose }: { taskId
         looked={looked}
         reading={reading}
         title={looked === 'unread' ? w.failed : (known ?? w.loading)}
-        named={looked !== 'unread' && known !== null}
+        named={looked !== 'unread' && known !== null ? true : undefined}
         gone={w.gone}
         blocks={[{ kind: 'title' }, { kind: 'drawing', height: 72 }, { kind: 'button' }, { kind: 'rows', count: 3 }]}
         onClose={onClose}

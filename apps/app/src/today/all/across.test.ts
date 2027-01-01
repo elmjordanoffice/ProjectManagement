@@ -9,7 +9,7 @@ const at = (locale: Locale): RowAt => ({ locale, m: locale === 'ar' ? ar : en, t
 const strip = (s: string) => s.replace(/[\u2066-\u2069\u200e\u200f]/g, '').replaceAll('\u00a0', ' ');
 
 const matter = (kind: Matter['kind'], over: object = {}) => ({ kind, key: kind, state: 'open', on: null, parts: [kind], ...over }) as unknown as Matter;
-const late = matter('late', { state: 'late', on: '2027-02-10', tasks: [{ taskId: 'design' }], next: [] });
+const late = matter('late', { state: 'late', on: '2027-02-10', tasks: [{ taskId: 'design', name: 'Design', daysLate: 28, milestone: false, askedOn: null, owners: [{ name: 'Yousef Karim' }] }] });
 const questions = matter('questions', { key: 'questions:qamar', on: '2027-03-15', person: { name: 'Salma Rahman' }, questions: [{ key: 'q1' }, { key: 'q2' }] });
 const review = matter('sprint', { key: 'review', on: '2027-03-11', card: { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' } });
 const replan = matter('replan', { replan: { plannedBeforeToday: 8, keyDate: { name: 'Go-live', before: '2027-09-16', after: '2027-09-26' } } });
@@ -54,8 +54,11 @@ describe('a matter as a row', () => {
   };
 
   it('says the next thing and which record it is about', () => {
-    expect(said(review)).toEqual(['Sprint 4 ends tomorrow', 'Its review is still to record']);
-    expect(said(replan)).toEqual(['8 tasks are still planned before today', 'Moving them puts go-live on 26 September']);
+    expect(said(review)).toEqual(['Record the review of Sprint 4', 'Ends tomorrow']);
+    expect(said(replan)).toEqual(['Move 8 tasks still planned before today', 'Go-live in the plan becomes 26 September']);
+    expect(said(late)).toEqual(['Design', 'Yousef Karim', '28 days late']);
+    const two = (askedOn: string | null) => ({ tasks: [3, 9].map((daysLate) => ({ taskId: `${daysLate}`, daysLate, milestone: false, askedOn })) });
+    expect([said(matter('late', { state: 'late', ...two(null) })), said(matter('late', { state: 'late', ...two(TODAY) }))].map(([, ...notes]) => notes)).toEqual([['9 days late'], ['9 days late', 'Asked today']]);
     expect(said(apart)).toEqual(['2 contract milestones have no work before them yet', 'Design accepted and Service in use']);
     const beyond = (name: string) => ({ ...stone(name, '2027-06-15'), planned: '2027-08-03', daysAfter: 49 });
     expect(said(matter('past_contract', { milestones: [beyond('Beta version')] }))).toEqual(['The plan goes past one contract date', 'Beta version', 'Planned for 3 August, 49 days late']);
@@ -69,10 +72,12 @@ describe('a matter as a row', () => {
     const stands = (locale: Locale) => [{ start: '2027-03-04' }, { begun: true }, { start: '2027-03-04', waits: true }, { daysLate: 3, waits: true }].map((over) => said(nobodys(free('Test', over)), locale).at(-1));
     expect(stands('en')).toEqual(['Should have started 4 Mar', 'In progress', 'Waiting', '3 days late']);
     expect(stands('ar')).toEqual(['كان بدؤها مقررًا في 4 مارس', 'قيد التنفيذ', 'بانتظار غيرها', 'متأخرة 3 أيام']);
-    expect(said(matter('look_back', { decision: { question: 'One workshop, or comments?', decidedOn: '2027-02-24' } }))).toEqual(['How did a decision turn out?', 'One workshop, or comments?', 'Decided 24 February']);
-    expect(said(review, 'ar')[0]).toBe('تنتهي الدورة 4 غدًا');
-    // What may still be changed before the moment comes stands first under it.
-    expect(said(matter('sprint', { card: { kind: 'review_and_retrospective', number: 4, on: '2027-03-11', undone: { amount: 9, unit: 'points' } } }))).toEqual(['Sprint 4 ends tomorrow', '9 points left', 'Its review is still to record']);
+    expect(said(matter('look_back', { decision: { question: 'One workshop, or comments?', decidedOn: '2027-02-24' } }))).toEqual(['How did a decision turn out?', 'One workshop, or comments?']);
+    expect(said(review, 'ar')).toEqual(['تسجيل مراجعة الدورة 4', 'تنتهي غدًا']);
+    // What may still be changed before the moment comes is said in place of its day; once the day has passed, the day is.
+    expect(said(matter('sprint', { card: { kind: 'review_and_retrospective', number: 4, on: '2027-03-11', undone: { amount: 9, unit: 'points' } } }))).toEqual(['Record the review of Sprint 4', '9 points left']);
+    expect(said(matter('sprint', { card: { kind: 'review_and_retrospective', number: 4, on: '2027-03-08', undone: { amount: 9, unit: 'points' } } }))).toEqual(['Record the review of Sprint 4', 'Ended on 8 March']);
+    expect(said(matter('sprint', { card: { kind: 'close_sprint', number: 4 } }))).toEqual(['Close Sprint 4', 'Its days are over']);
     expect(said(matter('sprint', { card: { kind: 'plan_sprint', number: 5, on: '2027-03-14', unestimated: 3 } }))[1]).toBe('3 of the first items have no estimate');
   });
 
@@ -95,7 +100,9 @@ describe('a matter as a row', () => {
     expect(opens(matter('own'))).toEqual([{ panel: true }]);
     // Whoever is asked from outside answers on the project's own page.
     expect(opens(matter('own'), 'client_rep')).toEqual([{ today: '' }]);
-    expect(opens(late)).toEqual([]);
+    // One late task opens itself; several stand on that project's Today, each with its question.
+    expect(opens(late)).toEqual([{ task: 'design' }]);
+    expect(opens(matter('chain', { tasks: [{ taskId: 'a' }, { taskId: 'b' }] }))).toEqual([{ today: '' }]);
   });
 });
 

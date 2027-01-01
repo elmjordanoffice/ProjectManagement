@@ -58,8 +58,8 @@ export interface RowSaid {
 export type RowAt = SaidAt & { all: AllDayWords };
 
 /**
- * A matter as a row: what is to be done, and which record it is about. One's own work, and a decision asked of the reader,
- * go by their own names: they are the thing itself. `open` is how many of its questions still wait.
+ * A matter as a row: what is to be done, and which record it is about. One late task, one's own work, and a decision asked of
+ * the reader go by their own names: they are the thing itself. `open` is how many of its questions still wait.
  */
 export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
   const { locale, m, say, today, all } = row;
@@ -67,11 +67,12 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
   const asked = (by: string | null, on: string | null): RowNote[] => (by && on ? [{ words: all.askedByOf(by, on) }] : []);
   if (matter.kind === 'sprint') {
     const { card } = matter;
+    // What may still be changed is said in the place of its day, which stands at the row's end.
     const warning = sprintCardWarning(locale, card);
-    const warned = warning ? [{ words: warning }] : [];
-    if (card.kind === 'review_and_retrospective') return said([...warned, { words: all.sprint.toRecord }], all.ends(card.number, card.on));
-    if (card.kind === 'plan_sprint') return said(warned, all.starts(card.number, card.on));
-    if (card.kind === 'close_sprint') return said([{ words: all.sprint.toClose }], all.overOf(card.number));
+    const until = (day: string, on: string) => [{ words: warning && on >= today ? warning : day }];
+    if (card.kind === 'review_and_retrospective') return said(until(all.ends(card.on), card.on), all.sprintOf('review', card.number));
+    if (card.kind === 'plan_sprint') return said(until(all.starts(card.on), card.on), all.sprintOf('plan', card.number));
+    if (card.kind === 'close_sprint') return said([{ words: all.sprint.over }], all.sprintOf('close', card.number));
     return said(card.kind === 'standup' ? [] : [{ words: sprintCardText(locale, card) }]);
   }
   if (isAside(matter)) {
@@ -79,6 +80,13 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
     return said([...(record ? [{ words: record, record: true }] : []), ...(words ? [{ words }] : []), ...note]);
   }
   switch (matter.kind) {
+    case 'chain':
+    case 'late': {
+      const { tasks } = matter;
+      const how = [{ words: say.late(Math.max(...tasks.map((t) => t.daysLate)), tasks.every((t) => t.milestone)), late: true }, ...(tasks.every((t) => t.askedOn === today) ? [{ words: say.askedToday(false) }] : [])];
+      if (tasks.length > 1) return said(how);
+      return { name: tasks[0]!.name, record: true, notes: [...tasks[0]!.owners.slice(0, 1).map((who) => ({ words: say.person(who.name) })), ...how] };
+    }
     case 'own': {
       const { name, due, otherDue, off, lateBy, milestone } = matter.commitment;
       const day = matter.state === 'late' ? [{ words: say.late(lateBy, milestone), late: true }] : due ? [{ words: all.dueOf(dueDay({ due, otherDue, off })) }] : [];
@@ -91,10 +99,7 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
     case 'answer':
       return said([{ words: partyDayWords(locale, today).asked(matter.delivery), record: matter.delivery.things.length > 0 }, { words: say.fill(say.matter.delivered, { date: say.date(matter.delivery.deliveredOn) }) }]);
     case 'look_back':
-      return said(
-        [{ words: matter.decision.question, record: true }, ...(matter.decision.decidedOn ? [{ words: say.decidedOn(matter.decision.decidedOn, false) }] : [])],
-        all.look,
-      );
+      return said([{ words: matter.decision.question, record: true }], all.look);
     case 'unassigned': {
       const [one, ...others] = matter.work;
       const more = matter.work.length - NAMED;
@@ -113,7 +118,7 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
       return said([others.length ? { words: joinList(locale, matter.milestones.map(({ name }) => name)), record: true } : late > 0 ? { words: say.late(late, true), late: true } : { words: all.dueOf(dueDay(one!)) }]);
     }
     case 'replan':
-      return said(matter.replan.keyDate ? [{ words: all.movesOf(matter.replan.keyDate) }] : []);
+      return said(matter.replan.keyDate ? [{ words: all.movesOf(matter.replan.keyDate) }] : [], all.moveOf(matter.replan.plannedBeforeToday));
     default:
       return said([]);
   }
@@ -128,7 +133,7 @@ export interface RowAct {
 
 const GUESTS: readonly ProjectRole[] = ['client_rep', 'vendor_rep'];
 
-/** What can be done from a row. Asking for a date is the row's own (`LateRow`), and has nothing here. */
+/** What can be done about a matter, the first of it what its row opens: a late task, or that project's Today where there are several. */
 export function rowActs(matter: Matter, { locale, m, say, today, all }: RowAt, role: ProjectRole | null, words: { late: string; open: string }): RowAct[] {
   const w = all.act;
   // The project's Today, on its own; or with one of its panels open.
@@ -142,6 +147,9 @@ export function rowActs(matter: Matter, { locale, m, say, today, all }: RowAt, r
   // Whoever is asked from outside answers beside what the contract gives them, on the project's own page.
   const guest = role !== null && GUESTS.includes(role);
   switch (matter.kind) {
+    case 'chain':
+    case 'late':
+      return [matter.tasks.length === 1 ? { words: say.openTasks(1), opens: { task: matter.tasks[0]!.taskId } } : project(say.openTasks(matter.tasks.length))];
     case 'own':
     case 'asked':
       return guest ? [project(matter.state === 'late' ? words.late : words.open)] : [{ words: matter.state === 'late' ? words.late : words.open, opens: { panel: true } }];

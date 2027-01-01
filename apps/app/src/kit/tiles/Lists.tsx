@@ -75,11 +75,18 @@ export function ChosenChip({ children }: ChosenChipProps) {
 }
 
 /** The quiet ways on at a page's foot. */
-export function FootLinks({ ways, note }: FootLinksProps) {
+export function FootLinks({ name, ways, note }: FootLinksProps) {
   const { c, layout, rtl } = useLook();
   const phone = layout === 'phone';
   return (
-    <View style={{ width: '100%', flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', columnGap: 26, paddingTop: 6, paddingHorizontal: 6 }}>
+    <View {...(name ? { role: 'group' as const, 'aria-label': name } : null)} style={{ width: '100%', flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', columnGap: 26, paddingTop: 6, paddingHorizontal: 6 }}>
+      {name ? (
+        <View style={{ minHeight: phone ? undefined : 44, justifyContent: 'center' }}>
+          <Words weight="600" hidden>
+            {name}
+          </Words>
+        </View>
+      ) : null}
       {ways.map(({ words, said, icon: _, ...to }) => (
         <Target key={words} to={to as Press} aria-label={said} style={{ minHeight: 44, maxWidth: '100%', justifyContent: 'center', alignSelf: 'flex-start', borderRadius: corners.full }}>
           {({ hovered }) => (

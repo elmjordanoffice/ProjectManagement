@@ -3030,7 +3030,7 @@ const checks: Check[] = [
       const risk = pick(lang, 'Make it a risk', 'تحويله إلى خطر');
       const list = page.getByRole('dialog', { name: all, exact: true });
       const panel = page.getByRole('dialog', { name: risk, exact: true });
-      await page.getByRole('main').getByRole('button', { name: lang === 'ar' ? /^درسان آخران/ : /^Two more/ }).click();
+      await page.getByRole('main').getByRole('button', { name: pick(lang, '3 lessons from earlier projects', '3 دروس من مشاريع سابقة') }).click();
       await list.getByRole('button', { name: risk, exact: true }).first().click();
       await panel.getByRole('textbox').first().waitFor({ timeout: 3000 });
       await panel.getByRole('button', { name: all, exact: true }).click();

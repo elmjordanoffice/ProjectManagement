@@ -64,8 +64,6 @@ export function useAsk({ matter, projectId, acts, visit, say, today, me, onWrite
     toldOf: (t: MatterTask) => (isAsked(t) ? say.askedToday(kept.get(letterOf(t)) === today) : null),
     /** What was said of asking, with the way back where it was done on this visit. */
     said,
-    /** How many pieces of work that is. */
-    saidOf: asked.length,
     /** The one question to those the app can ask. */
     ask: here.length > 0 ? ({ children: say.askFor(askedOf(here)), onPress: () => void send(here, 'here'), waiting: busy && chosen === 'here', landing: matter.key } satisfies SecondProps) : null,
     /** The letter to the first of those it can't, and to the others from there. */
