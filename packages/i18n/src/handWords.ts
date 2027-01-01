@@ -107,6 +107,10 @@ export function handWords(locale: Locale, today: string) {
         today: date(today),
         dates: joinList(locale, dates.map((d) => interpolate(w.calm.dated, { name: isolateName(locale, d.name), date: bothDays(locale, d.on, d.or, { day: date }) }))),
       }),
+    /** What a project that was just started says of itself: its two days, or the last where the first isn't set. */
+    beganRuns: (from: string | null, to: string) => interpolate(from ? w.began.runs : w.began.until, { from: from ? date(from) : '', to: date(to) }),
+    beganSaid: (first: string, last: string) => interpolate(w.began.said, { first: date(first), last: date(last), today: date(today) }),
+    beganOpen: (dates: number) => plural(w.began.open, dates),
     acceptedNamed: (name: string) => interpolate(w.accepted.named, { name }),
     has: (party: string) => interpolate(w.accepted.has, { party: isolateName(locale, party) }),
     acceptedHas: (party: string) => interpolate(w.accepted.acceptedHas, { party: isolateName(locale, party) }),

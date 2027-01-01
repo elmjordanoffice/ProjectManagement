@@ -132,10 +132,18 @@ test('F1: Layla starts Wadi Ghaim refill app from its contract, whose dates come
   await expect(page.getByRole('list', { name: 'Wadi Ghaim Pharmacies' }).getByRole('listitem')).toHaveCount(2);
   await page.getByRole('button', { name: 'Start the project' }).click();
 
-  // It opens on its Contract, which goes on with what the person has just seen.
-  await expect(page).toHaveURL(/\/plan\/contract$/);
+  // It opens on Today, which says on this visit alone how long it runs, and nothing covers what stands under it.
+  await expect(page).toHaveURL(/\/today$/);
   await expect(projectButton(page, 'Wadi Ghaim refill app')).toBeVisible();
-  await expect(page.getByText(/^\u2068?Wadi Ghaim refill app\u2069? has started$/)).toBeVisible();
+  const runs = page.getByRole('heading', { name: /^Your project runs from\s3\sJanuary to\s29\sJuly$/ });
+  await expect(runs).toBeVisible();
+  await expect(page.getByText(/has started$/)).toHaveCount(0);
+  const space = (name: string) => page.getByRole('navigation').getByRole('link', { name, exact: true });
+  await space('Plan').click();
+  await space('Today').click();
+  await expectPage(page, 'Today');
+  await expect(runs).toHaveCount(0);
+  await page.goto('/plan/contract');
   const next = page.getByRole('main').getByRole('list', { name: 'When you are ready' });
   await expect(next.getByRole('link', { name: '2 invitations to hand over' })).toBeVisible();
   await expect(next.getByText('Hana and Reem')).toBeVisible();

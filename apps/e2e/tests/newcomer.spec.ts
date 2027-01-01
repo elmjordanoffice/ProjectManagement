@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { contractPageWords, contractPaperWords, firstContractWords, formatDate, interpolate, newProjectPageWords, pluralise, slipDay, type Locale } from '@almodeer/i18n';
+import { contractPageWords, contractPaperWords, firstContractWords, formatDate, handWords, interpolate, newProjectPageWords, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { drawn, expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
@@ -9,7 +9,8 @@ import { drawn, expectAccessible, presetLook, signInAs, trpc, USERS } from './he
  * The first five minutes with a contract (docs/delivery-and-agile.md section 4.2), in both languages, for somebody who is on no project
  * yet. From Today two presses and the file bring the contract's dates, with no field before them. One date that can be read two ways is
  * answered, which settles the other; one that names no day is left open. The browser is closed, and another one goes on where that one
- * was. The details offer the contract's own words. The project opens on its Contract with the same dates, where the one left open is said.
+ * was. The details have what the contract says plainly and offer the rest in its own words. The project opens on Today, which says once how
+ * long it runs; its Contract has the same dates, and there the one left open is said.
  * Deputy answers from the hand-written fixtures of fixtures/rimal-reading.ts.
  */
 
@@ -102,7 +103,13 @@ for (const look of LOOKS) {
     await button(page, w.details.next).click();
     await button(page, w.people.next).click();
 
-    // It opens on its Contract. What was answered stands, and what was left open is asked there, whatever Deputy has found by then.
+    // It opens on Today, which says how long it runs on this visit alone, and leads to what the contract leaves open.
+    await expect(page).toHaveURL(/\/today$/);
+    const runs = handWords(locale, at.today);
+    await expect(page.getByRole('heading', { name: runs.beganRuns('2027-04-05', '2027-08-30') })).toBeVisible();
+    await expectAccessible(page);
+    await page.getByRole('main').getByRole('link', { name: runs.beganOpen(1) }).click();
+    // What was answered stands on its Contract, and what was left open is asked there, whatever Deputy has found by then.
     await expect(page).toHaveURL(/\/plan\/contract$/);
     await expect(page.getByRole('list', { name: w.ready.when })).toBeVisible();
     await expect(row(page, short('2027-04-05'))).toHaveCount(1);
