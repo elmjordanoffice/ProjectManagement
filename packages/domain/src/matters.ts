@@ -18,13 +18,17 @@ import type { SprintCard, SprintDay } from './sprintMoments';
 import {
   sprintMomentKey,
   waitingRows,
+  type SponsorAskedBack,
   type SponsorQuestion,
   type TodayCommitment,
   type TodayCounts,
   type TodayDelivery,
   type TodayDigest,
+  type TodayGiven,
   type TodayMoments,
   type TodayMoveUnfinished,
+  type TodayPack,
+  type TodayToSign,
   type TodayValueDue,
   type WaitingRow,
   type WaitingRowKind,
@@ -33,9 +37,9 @@ import { addCalendarDays } from './workCalendar';
 
 /** The kinds, in the page's order: one's own and what one is asked first, for those who manage nothing. */
 export const MATTER_KINDS = [
-  'own', 'asked', 'decide', 'answer',
+  'own', 'asked', 'decide', 'answer', 'pack', 'sign', 'given',
   'chain', 'late', 'will_miss', 'unassigned',
-  'questions', 'delivery', 'sponsor',
+  'questions', 'delivery', 'sponsor', 'asked_back', 'exceptions',
   'facts', 'request', 'decision', 'entry', 'past_contract', 'unlinked', 'replan', 'sprint', 'value', 'accepted',
   'look_back',
 ] as const;
@@ -144,6 +148,10 @@ export type Matter =
   | (MatterBase<'delivery'> & { delivery: UnansweredDelivery })
   /** A decision the sponsor was asked for, past its day. */
   | (MatterBase<'sponsor'> & { decision: DecisionToMake })
+  /** What the sponsor asked before answering a decision, and nobody has answered. */
+  | (MatterBase<'asked_back'> & { decision: DecisionToMake; asked: SponsorAskedBack })
+  /** A handover accepted with exceptions, until somebody makes work of them. */
+  | (MatterBase<'exceptions'> & { pack: PackExceptions })
   | (MatterBase<'facts'> & { count: number })
   | (MatterBase<'request'> & { request: RequestToCheck })
   | (MatterBase<'decision'> & { decision: DecisionToMake })
@@ -167,10 +175,18 @@ export type Matter =
   /** A question the project manager put to the sponsor. */
   | (MatterBase<'decide'> & { ask: SponsorQuestion })
   /** A delivery that waits for the client's answer. */
-  | (MatterBase<'answer'> & { delivery: TodayDelivery });
+  | (MatterBase<'answer'> & { delivery: TodayDelivery })
+  /** A closure pack that waits for the answer of the reader's own party. */
+  | (MatterBase<'pack'> & { pack: TodayPack })
+  /** A change request that waits for the signature of the reader's own party. */
+  | (MatterBase<'sign'> & { paper: TodayToSign })
+  /** A report or a payment request that was given to the reader, until they have opened it. */
+  | (MatterBase<'given'> & { paper: TodayGiven });
 
 export interface UnansweredDelivery { id: string; taskId: string; taskName: string; round: number; deliveredOn: string; reviewDue: string | null }
 export interface DecisionToMake { decisionId: string; question: string; decideBy: string | null }
+/** What a party accepted a closure pack with, in its own words. */
+export interface PackExceptions { packId: string; party: string; words: string; acceptedOn: string }
 export interface RequestToCheck { changeId: string; title: string; assessBy: string | null }
 export interface EntryPastItsDay { entryId: string; kind: 'dependency' | 'risk' | 'issue'; label: string | null; title: string; dueOn: string }
 /** What the contract says of a milestone that nothing leads to: its date, and the second while two are open, or its own day where that is a day off. */
@@ -221,7 +237,9 @@ export interface ManagerSources {
   /** Who can answer the questions the contract leaves open: the client. */
   questionsFor: QuestionFor | null;
   deliveries: readonly UnansweredDelivery[];
-  sponsorAsks: readonly DecisionToMake[];
+  /** What the sponsor was asked, each with what they asked back and nobody has answered. */
+  sponsorAsks: readonly (DecisionToMake & { askedBack: SponsorAskedBack | null })[];
+  exceptions: readonly PackExceptions[];
   requests: readonly RequestToCheck[];
   decisions: readonly DecisionToMake[];
   entries: readonly EntryPastItsDay[];
@@ -331,6 +349,9 @@ function momentMatters(moments: TodayMoments | null): Matter[] {
 }
 const valueMatters = (due: readonly TodayValueDue[]): Matter[] => due.map((value) => ({ kind: 'value', ...oneOf(`value:${value.benefitId}`, 'open'), on: value.since, value }));
 
+/** What waits only to be read: it comes after what asks something of them. */
+const givenMatters = (given: readonly TodayGiven[]): Matter[] => given.map((paper) => ({ kind: 'given', ...oneOf(`given:${paper.id}`, 'open'), on: null, paper }));
+
 /** The matters of someone who manages the project. */
 export function managerMatters(s: ManagerSources): Matter[] {
   const byId = new Map(s.commitments.map((c) => [c.taskId, c]));
@@ -398,9 +419,13 @@ export function managerMatters(s: ManagerSources): Matter[] {
     out.push({ kind: 'questions', key: `questions:${s.questionsFor?.partyId ?? ''}`, state: stateOn(on, s.today), on, parts: asks.map((q) => part(q.key, stateOn(q.neededBy, s.today))), for: s.questionsFor, questions: [...asks] });
   }
   if (s.pm) for (const d of s.deliveries) out.push({ kind: 'delivery', ...oneOf(`delivery:${d.id}`, 'late'), on: d.reviewDue, delivery: d });
-  for (const d of s.sponsorAsks) {
-    if (d.decideBy !== null && d.decideBy < s.today) out.push({ kind: 'sponsor', ...oneOf(`sponsor:${d.decisionId}`, 'late'), on: d.decideBy, decision: d });
+  for (const { askedBack, ...d } of s.sponsorAsks) {
+    // The sponsor who asks back waits for us: there is nothing to remind them of.
+    if (askedBack) out.push({ kind: 'asked_back', ...oneOf(`asked_back:${askedBack.commentId}`, stateOn(d.decideBy, s.today)), on: d.decideBy, decision: d, asked: askedBack });
+    else if (d.decideBy !== null && d.decideBy < s.today) out.push({ kind: 'sponsor', ...oneOf(`sponsor:${d.decisionId}`, 'late'), on: d.decideBy, decision: d });
   }
+
+  for (const pack of s.exceptions) out.push({ kind: 'exceptions', ...oneOf(`exceptions:${pack.packId}`, 'open'), on: null, pack });
 
   // What our side has to check, decide or plan again.
   if (s.factsToCheck > 0) out.push({ kind: 'facts', key: 'facts', state: 'open', on: null, parts: [part(`facts:${s.reading ?? ''}`)], count: s.factsToCheck });
@@ -450,17 +475,19 @@ function ownMatters(own: readonly TodayCommitment[], asks: TodayDigest['wordAsks
  * a client's or vendor's side of the project, the sponsor's questions. A manager's need more than a
  * digest holds, and come from `managerMatters`.
  */
-export function mattersOf(d: Pick<TodayDigest, 'role' | 'today' | 'own' | 'wordAsks' | 'moments' | 'due' | 'guest' | 'asks'>): Matter[] {
+export function mattersOf(d: Pick<TodayDigest, 'role' | 'today' | 'own' | 'wordAsks' | 'moments' | 'due' | 'guest' | 'packs' | 'toSign' | 'given' | 'asks'>): Matter[] {
   switch (d.role) {
     case 'manager':
     case 'co_manager':
       throw new Error('A manager’s matters are composed by managerMatters');
     case 'team':
-      return [...ownMatters(d.own, d.wordAsks), ...momentMatters(d.moments), ...valueMatters(d.due)];
+      return [...ownMatters(d.own, d.wordAsks), ...givenMatters(d.given), ...momentMatters(d.moments), ...valueMatters(d.due)];
     case 'client_rep':
     case 'vendor_rep': {
       const answers = (d.guest?.deliveries ?? []).map((delivery): Matter => ({ kind: 'answer', ...oneOf(`answer:${delivery.id}`, stateOn(delivery.reviewDue, d.today)), on: delivery.reviewDue, delivery }));
-      return [...answers, ...ownMatters((d.guest?.owes ?? []).filter((c) => c.overdue), d.wordAsks), ...momentMatters(d.moments), ...valueMatters(d.due)];
+      const packs = d.packs.map((pack): Matter => ({ kind: 'pack', ...oneOf(`pack:${pack.id}`, stateOn(pack.answerBy, d.today)), on: pack.answerBy, pack }));
+      const toSign = d.toSign.map((paper): Matter => ({ kind: 'sign', ...oneOf(`sign:${paper.id}`, 'open'), on: null, paper }));
+      return [...answers, ...packs, ...toSign, ...ownMatters((d.guest?.owes ?? []).filter((c) => c.overdue), d.wordAsks), ...givenMatters(d.given), ...momentMatters(d.moments), ...valueMatters(d.due)];
     }
     case 'sponsor':
       return [
@@ -469,6 +496,7 @@ export function mattersOf(d: Pick<TodayDigest, 'role' | 'today' | 'own' | 'wordA
           // A reminder is asked anew.
           return { kind: 'decide', ...one, parts: [...one.parts, ...(ask.remindedOn ? [part(`reminded:${ask.id}:${ask.remindedOn}`)] : [])], on: ask.decideBy, ask };
         }),
+        ...givenMatters(d.given),
         ...valueMatters(d.due),
       ];
     case 'observer':
@@ -545,7 +573,7 @@ function saidBy(matters: readonly Matter[]): { tasks: Set<string>; records: Set<
   for (const m of matters) {
     if ('tasks' in m) for (const t of m.tasks) tasks.add(t.taskId);
     if (m.kind === 'questions') for (const q of m.questions) for (const e of q.entries) records.add(e.id);
-    if (m.kind === 'decision' || m.kind === 'sponsor' || m.kind === 'look_back') records.add(m.decision.decisionId);
+    if (m.kind === 'decision' || m.kind === 'sponsor' || m.kind === 'asked_back' || m.kind === 'look_back') records.add(m.decision.decisionId);
     if (m.kind === 'delivery') records.add(m.delivery.id);
     if (m.kind === 'sprint' && m.card.kind === 'plan_sprint') records.add(`start:${m.card.number}`);
     if (m.kind === 'sprint' && m.card.kind === 'review_and_retrospective') records.add(`review:${m.card.number}`);

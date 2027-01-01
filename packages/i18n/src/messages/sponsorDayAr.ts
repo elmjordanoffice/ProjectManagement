@@ -26,6 +26,8 @@ export const sponsorDayAr: typeof sponsorDayEn = {
   send: 'إرساله إلى {name}',
   about: '{act}: {question}',
   ask: 'طرح سؤال أولًا',
+  youAsked: 'أُرسل سؤالك في {date}',
+  answeredBy: 'الإجابة من {name} في {date}',
   status: { title: 'الحالة', ended: 'كيف انتهى المشروع', how: 'كيف عرفنا ذلك', report: 'آخر تقرير' },
   know: { why: 'سبب الحالة: {status}', whyNone: 'سبب عدم وجود حالة بعد', nothing: 'لا يُحتسب عليه شيء اليوم', from: 'من مواعيد المشروع وتكاليفه وسجلاته. ولا يظهر هنا ما قاله أي شخص عن عمله.' },
   dates: { title: 'مواعيد العقد الأخرى', all: 'كل المواعيد', plan: 'إذا سار باقي العمل وفق الخطة', pace: 'بالوتيرة الحالية' },

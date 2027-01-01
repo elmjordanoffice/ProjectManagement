@@ -47,7 +47,7 @@ const names = (row: Wait) => [...row.people.map((p) => p.name.split(' ')[0]), ..
 
 describe('the two lists', () => {
   it('lead with the same person as Today, whichever late piece holds the most, and so does Run', () => {
-    const none = { pm: true, factsToCheck: 0, reading: null, people: new Map(), asked: new Map(), slips: [], questions: [], questionsFor: null, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], unassigned: [], pastContract: [], unlinked: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [] };
+    const none = { pm: true, factsToCheck: 0, reading: null, people: new Map(), asked: new Map(), slips: [], questions: [], questionsFor: null, deliveries: [], sponsorAsks: [], exceptions: [], requests: [], decisions: [], entries: [], unassigned: [], pastContract: [], unlinked: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [] };
     // The licence is latest of all and holds the least: a path of its own, after the other two.
     const plan = [...PLAN, task('s', 'Licence', 'rami', '2027-01-10', late), task('t', 'Training', 'tariq', '2027-04-20')];
     for (const by of ['a', 'b']) {

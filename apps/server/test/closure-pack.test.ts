@@ -404,6 +404,9 @@ describe('approval, export and the package (gate items 5 and 6)', () => {
   });
 });
 
+/** The packs among what needs this person on the project, each with the day it is asked for by. */
+const packsWaiting = async (who: 'salma' | 'omar') => (await p.api(who).matters.list.query({ projectId: p.qlr.project })).matters.flatMap((m) => (m.kind === 'pack' ? [[m.pack.id, m.on]] : []));
+
 describe('sending and reading (gate item 8)', () => {
   it('refuses ticking the team, as the pack holds payments, and marks it sent to Salma Rahman with the sponsor ticked', async () => {
     const options = await p.api('hana').closurePack.sendOptions.query({ id: pack });
@@ -428,6 +431,9 @@ describe('sending and reading (gate item 8)', () => {
     // She answers it, so the list says by which day; the sponsor, who only reads it, is asked for nothing.
     expect(sent.others[0]!.answerBy).toBe((await get('salma')).answerBy);
     expect((await p.api('omar').reports.list.query({ projectId: p.qlr.project, view: 'sent' })).others.map((o) => [o.kind, o.answerBy])).toEqual([['closure_pack', null]]);
+    // It is what needs her on the project, with its day, and nothing that needs him.
+    expect(await packsWaiting('salma')).toEqual([[pack, (await get('salma')).answerBy]]);
+    expect(await packsWaiting('omar')).toEqual([]);
     const v = await get('salma');
     if (v.view !== 'shared') throw new Error('Salma reads the sent pack');
     // Her own name and role stand on the certificate before she answers; which files were new to her stays ours.
@@ -459,6 +465,7 @@ describe('the answer (gate item 9, first run)', () => {
   it('records Salma’s acceptance on 15 March 2027 and meets closing’s handover from it', async () => {
     p.day('2027-03-15');
     await p.api('salma').closurePack.answer.mutate({ projectId: p.qlr.project, id: pack, accept: true, reason: 'The Arabic user guide follows in April.' });
+    expect(await packsWaiting('salma')).toEqual([]);
     const v = await managerView();
     const answer = { outcome: 'signed', on: '2027-03-15', by: 'Salma Rahman', role: 'Director of digital health', via: 'app', reason: 'The Arabic user guide follows in April.' };
     expect([v.state, v.answer]).toEqual(['accepted', answer]);
@@ -485,5 +492,29 @@ describe('the answer (gate item 9, first run)', () => {
     const check = await p.api('hana').archive.check.query({ projectId: p.qlr.project });
     const signed = check.lines.find((l) => l.check === 'signed_copy_missing')!;
     expect(signed.items.map((i) => i.label)).not.toContain('Closure pack 1 to Qamar Health Cluster');
+  });
+
+  it('is said to whoever opens the link from then on, as the certificate says it', async () => {
+    const link = await p.api('hana').closurePack.makeLink.mutate({ id: pack });
+    if (!link.ok) throw new Error('every item holds');
+    const opened = await p.api('salma').closurePack.openLink.mutate({ token: link.url.split('/p/')[1]! });
+    if (!opened.available) throw new Error('the link serves');
+    expect(opened.answer).toEqual({ outcome: 'signed', on: '2027-03-15', by: 'Salma Rahman', role: 'Director of digital health', via: 'app', reason: 'The Arabic user guide follows in April.' });
+  });
+
+  it('leaves the managers its exceptions, until one of them makes a task of them, and again once that task is deleted', async () => {
+    const waiting = async (who: 'hana' | 'layla' | 'omar' | 'salma') => (await p.api(who).matters.list.query({ projectId: p.qlr.project })).matters.flatMap((m) => (m.kind === 'exceptions' ? [m.pack] : []));
+    const exceptions = { packId: pack, party: 'Qamar Health Cluster', words: 'The Arabic user guide follows in April.', acceptedOn: '2027-03-15' };
+    for (const who of ['hana', 'layla'] as const) expect([who, await waiting(who)]).toEqual([who, [exceptions]]);
+    for (const who of ['omar', 'salma'] as const) expect([who, await waiting(who)]).toEqual([who, []]);
+    const make = (who: 'hana' | 'omar' | 'salma') => p.api(who).closurePack.exceptionsTask.mutate({ projectId: p.qlr.project, id: pack });
+    for (const who of ['omar', 'salma'] as const) await expect(make(who)).rejects.toThrow();
+    const { id } = await make('hana');
+    const task = async () => (await p.api('hana').plan.get.query({ projectId: p.qlr.project })).tasks.find((t) => t.id === id);
+    expect(await task()).toMatchObject({ name: 'The Arabic user guide follows in April.', start: '2027-03-15', assignees: [] });
+    expect(await waiting('hana')).toEqual([]);
+    expect(message(await make('hana').catch((e: unknown) => e))).toBe('noLongerValid');
+    await p.api('hana').plan.deleteTasks.mutate({ projectId: p.qlr.project, tasks: [{ taskId: id, version: 1 }] });
+    expect(await waiting('hana')).toEqual([exceptions]);
   });
 });

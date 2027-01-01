@@ -5,11 +5,11 @@
  * was chosen and why, what has passed since, and how it turned out. Whose it is decides which of these a reader meets. A
  * client request's decision lives on its request's page.
  */
-import { useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { formatDate, interpolate, pluralise, type DecisionPageWords } from '@almodeer/i18n';
-import { BackTo, Band, Brief, Col, Cols, Heading, Loading, Menu, NotLoaded, NotShared, Row, Rows, Tool, useInFrame, useLook, usePage, usePlace, useTell, Words } from '../kit';
+import { BackTo, Band, Brief, Col, Cols, Heading, Loading, Menu, NotLoaded, NotShared, Row, Rows, Tool, useInFrame, useLanding, useLook, usePage, usePlace, useTell, Words } from '../kit';
 import { httpStatus } from '../lib/trpc';
 import { SaidOf, useSaidOf } from '../conversation/SaidOf';
 import { useRefreshMoney, type DecisionPage as Page } from '../money/data';
@@ -33,7 +33,12 @@ type Way = { words: string; href: string };
 type PanelId = 'look' | 'sponsor' | 'change' | 'risk' | 'settle' | 'drop' | 'remove';
 
 export default function DecisionPage() {
-  const { id = '' } = useLocalSearchParams<{ id: string }>();
+  const { id = '', at } = useLocalSearchParams<{ id: string; at?: string }>();
+  const land = useLanding();
+  // Whoever comes to answer what was asked about it stands where it was asked.
+  useEffect(() => {
+    if (at === 'comments') land('comments');
+  }, [at, id, land]);
   const { read, error, retry } = useDecision(id);
   const w = useDecisionWords(read?.of.today ?? '');
   const back = { words: w.title, href: '/run/decisions' };
@@ -129,7 +134,7 @@ function Open({ read, back, w }: { read: DecisionRead; back: Way; w: DecisionPag
         first={<Body {...at} stage={stage} onPanel={setPanel} onSelf={setSelf} offered={found === 'ready'} />}
       >
         <Band>
-          <Comments of={of} w={w} />
+          <Comments of={of} w={w} asks={stage === 'answer'} />
         </Band>
       </Brief>
       {panel ? panels[panel] : null}
@@ -275,7 +280,7 @@ function Issue({ of, w }: { of: NonNullable<Page['issue']>; w: DecisionPageWords
   );
 }
 
-function Comments({ of, w }: { of: Page; w: DecisionPageWords }) {
+function Comments({ of, w, asks }: { of: Page; w: DecisionPageWords; /** The reader has to decide it. */ asks: boolean }) {
   const { project } = useSession();
   const place = usePlace<ComponentRef<typeof View>>('comments');
   if (!project) return null;
@@ -284,7 +289,7 @@ function Comments({ of, w }: { of: Page; w: DecisionPageWords }) {
       <View ref={place} tabIndex={-1} style={{ marginBottom: 16 }}>
         <Heading size="name">{w.comments}</Heading>
       </View>
-      <Talk target={{ projectId: project.id, subjectType: 'decision', subjectId: of.decision.id, readers: { kind: 'decision' } }} />
+      <Talk target={{ projectId: project.id, subjectType: 'decision', subjectId: of.decision.id, readers: { kind: 'decision' }, asks }} />
     </View>
   );
 }

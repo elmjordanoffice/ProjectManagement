@@ -34,6 +34,8 @@ export const sponsorDayEn = {
   /** What a button is about, for whoever hears two decisions one after the other. */
   about: '{act}: {question}',
   ask: 'Ask a question first',
+  youAsked: 'You asked on {date}',
+  answeredBy: '{name} answered on {date}',
   status: { title: 'Status', ended: 'How it ended', how: 'How we know', report: 'Latest report' },
   /** The panel of the working. The last line is true of every reader: the rule may count a person's own word, and nobody is shown it here. */
   know: { why: 'Why it’s {status}', whyNone: 'Why there is no status yet', nothing: 'Nothing counts against it today', from: 'From the project’s dates, costs and records. What someone said about their own work isn’t shown here.' },

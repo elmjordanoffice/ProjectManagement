@@ -8,7 +8,7 @@ const SOON = 7;
 /** Matters with a tile of their own form, whatever their day. */
 const OWN_TILE: readonly Matter['kind'][] = ['chain', 'late', 'questions', 'facts', 'replan', 'look_back'];
 /** What someone here has to decide or answer by a day. */
-const ANSWERED: readonly Matter['kind'][] = ['decision', 'request'];
+const ANSWERED: readonly Matter['kind'][] = ['decision', 'request', 'asked_back'];
 
 /** What someone here has to decide or answer within the week, or should have by now, the soonest first. */
 const pressing = (matters: readonly Matter[], today: string): Matter[] =>

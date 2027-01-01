@@ -29,7 +29,7 @@ import { signLink, verifyLink } from '../transfer/links';
 import type { ExportFetch } from '../archive/export';
 import { itemPdf, packFileName, packPdf } from './jobs';
 import { packExportDoc, type PackFileWith } from './layout';
-import { ownAnswer, packApprovalMatches, readPack, readSharedPacks, sharedAnswer } from './store';
+import { linkAnswer, ownAnswer, packApprovalMatches, readPack, readSharedPacks, sharedAnswer } from './store';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -211,11 +211,12 @@ export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db
     if (!LANGUAGES.includes(l)) return refuse(c, 404, 'not_found');
     const found = await db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.user_id', '', true), set_config('app.org_id', '', true)`);
-      return (await tx.execute<{ org_id: string; content: unknown; language: PackLanguage; project_code: string }>(sql`select org_id, content, language::text as language, project_code from app.pack_document_by_link(${token})`)).rows[0];
+      const row = (await tx.execute<{ org_id: string; content: unknown; language: PackLanguage; project_code: string }>(sql`select org_id, content, language::text as language, project_code from app.pack_document_by_link(${token})`)).rows[0];
+      return row && { ...row, answered: await linkAnswer(tx, token) };
     });
     if (!found || !languagesFor(found.language).includes(l)) return refuse(c, 404, 'not_found');
     const content = ClosurePackContent.parse(found.content);
-    const bytes = await renderPack(pdf, content, 'pdf', l, { logo: await logoOf(content) });
+    const bytes = await renderPack(pdf, content, 'pdf', l, { answered: found.answered, logo: await logoOf(content) });
     log('info', 'closure.link_file', { language: l });
     return send(c, bytes, 'application/pdf', `${found.project_code} ${packFileName(l).replace(/\.pdf$/, '')} ${content.number}.pdf`);
   });

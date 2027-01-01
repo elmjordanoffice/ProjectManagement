@@ -22,7 +22,7 @@ import type { ManagerPage, OutgoingPage as Served } from '../data';
 import { offersAgain, useDraftNotes, waitingParts } from './DraftNotes';
 import { Given } from './Given';
 import { RequestSheet } from './RequestSheet';
-import { usePaperOut, useProjectManager, useSignedCopy, useSteps, type Steps } from './useOutgoingPage';
+import { useOpenedPaper, usePaperOut, useProjectManager, useSignedCopy, useSteps, type Steps } from './useOutgoingPage';
 
 const useBack = () => ({ words: useLook().m.nav.documents, href: PAGE_HREF.documents });
 
@@ -49,6 +49,7 @@ interface Shown {
 function ToRead({ page, ...shown }: { page: Extract<Served, { view: 'shared' }> } & Shown) {
   const { locale, m } = useLook();
   const w = outgoingPageWords(locale);
+  useOpenedPaper(page.id);
   const signed = useSignedCopy(page.id);
   const from = page.kind === 'word_request' && page.status !== 'sent';
   const talk = useSaidPanel({ type: 'outgoing', id: page.id });

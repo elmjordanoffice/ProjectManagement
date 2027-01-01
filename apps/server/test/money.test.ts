@@ -612,7 +612,11 @@ describe('client requests and change requests', () => {
     expect(copied).toContain('Fee: SAR 48,000.00');
     const sent = await l.api('layla').changes.markSent.mutate({ id: doc.id, version: approved.version, sentOn: TODAY, share: [] });
     expect((await l.api('layla').changes.list.query({ projectId: P })).log.find((x) => x.id === training)!.status).toBe('sent');
+    // It needs Salma on her Today until she has signed it, and nobody else.
+    const toSign = async (who: 'salma' | 'omar') => (await l.api(who).matters.list.query({ projectId: P })).matters.flatMap((m) => (m.kind === 'sign' ? [m.paper] : []));
+    expect([await toSign('salma'), await toSign('omar')]).toEqual([[{ id: doc.id, title: expect.any(String), sentOn: TODAY }], []]);
     await l.api('layla').changes.outcome.mutate({ id: doc.id, version: sent.version, outcome: 'signed', on: TODAY });
+    expect(await toSign('salma')).toEqual([]);
     // Salma, of the party it is addressed to, reads it under Sent with each quote as its clause number only.
     const shared = (await l.api('salma').outgoing.list.query({ projectId: P, view: 'sent' })).find((x) => x.id === doc.id)!;
     expect(shared).toMatchObject({ kind: 'change_request', amount: null });

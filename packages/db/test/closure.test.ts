@@ -9,7 +9,7 @@
  * On the demo's Qamar patient portal, with two files added to its archive for the test: one shared with Qamar
  * Health Cluster, which a pack proposes, and one the client never had, which is flagged.
  */
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Conn, DEMO, OTHER, U, prepareTestDatabase, type Query } from './harness';
 import { OBSERVER, addObserver } from './registers-fixture';
@@ -315,6 +315,22 @@ describe('who reads a pack, and who sends and answers it', () => {
       expect(e.handover).toMatchObject({ owed: 1, answered: [{ party: 'Qamar Health Cluster', via: 'app' }] });
       // Answered once.
       expect(await attempt(q, "select app.record_pack_answer($1, $2, true, current_date, null)", [pack, await version(q, pack)])).toMatch(/alreadyAnswered/);
+    });
+  });
+
+  it('says the answer to whoever holds the link, and lets only a manager make a task of what it was accepted with, once', async () => {
+    const answer = (t: string) => app.as(null, null, (q) => q('select outcome, via, by_name, reason from app.pack_link_answer($1)', [t]));
+    expect(await answer(token)).toEqual([{ outcome: 'signed', via: 'app', by_name: 'Salma Rahman', reason: 'The Arabic user guide follows in April.' }]);
+    expect(await answer(randomBytes(32).toString('base64url'))).toEqual([]);
+    const [{ id: task }] = (await owner.as(null, null, (o) => o('select id from plan_task where project_id = $1 order by id limit 1', [P]))) as [{ id: string }];
+    for (const who of EVERYONE.filter((w) => w !== 'manager' && w !== 'co_manager')) {
+      await app.as(ROLES[who], ORG, async (q) => expect([who, await attempt(q, 'select app.make_exceptions_a_task($1, $2)', [pack, task])]).toEqual([who, expect.stringMatching(/pack not found/)]));
+    }
+    await app.as(U.hana.id, ORG, async (q) => {
+      expect(await attempt(q, 'select app.make_exceptions_a_task($1, $2)', [pack, randomUUID()])).toMatch(/task not found/);
+      await q('select app.make_exceptions_a_task($1, $2)', [pack, task]);
+      expect(await q('select exceptions_task_id from closure_pack where outgoing_id = $1', [pack])).toEqual([{ exceptions_task_id: task }]);
+      expect(await attempt(q, 'select app.make_exceptions_a_task($1, $2)', [pack, task])).toMatch(/noLongerValid/);
     });
   });
 

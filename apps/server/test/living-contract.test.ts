@@ -676,6 +676,12 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect(payment.occurrence).toMatchObject({ on: '2027-04-24', nonWorking: true, remindFrom: '2027-04-15' });
     expect(payment.sourceLabel).toEqual({ kind: 'clause', clause: '8.3' });
 
+    // It is new to the client until somebody there has opened it, each for themselves; the sponsor, who only reads it, has nothing to do.
+    const fresh = async (who: 'salma' | 'omar') => (await l.api(who).matters.list.query({ projectId: P })).matters.flatMap((m) => (m.kind === 'given' ? [[m.paper.kind, m.paper.id]] : []));
+    expect([await fresh('salma'), await fresh('omar')]).toEqual([[['payment_request', requestId]], []]);
+    await l.api('salma').matters.opened.mutate({ projectId: P, id: requestId });
+    expect(await fresh('salma')).toEqual([]);
+
     // A sent document keeps what it had.
     await expect(l.api('layla').outgoing.reopen.mutate({ id: requestId, version })).rejects.toSatisfy((e) => message(e) === 'notApproved');
     await expect(l.api('layla').outgoing.cancel.mutate({ id: requestId, version })).rejects.toSatisfy((e) => message(e) === 'noLongerValid');

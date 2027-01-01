@@ -87,7 +87,7 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
     case 'asked':
       return { name: matter.taskName, record: true, notes: asked(matter.askedBy, matter.askedOn) };
     case 'decide':
-      return { name: matter.ask.question, record: true, notes: [...(matter.ask.why ? [{ words: matter.ask.why, record: true }] : []), ...(matter.ask.remindedOn ? [{ words: sponsorDayWords(locale, today).reminder(matter.ask.remindedOn) }] : [])] };
+      return { name: matter.ask.question, record: true, notes: [...(matter.ask.why ? [{ words: matter.ask.why, record: true }] : []), ...(matter.ask.remindedOn ? [{ words: sponsorDayWords(locale, today).reminder(matter.ask.remindedOn) }] : []), ...(matter.ask.askedBack ? [{ words: sponsorDayWords(locale, today).askedBack(matter.ask.askedBack) }] : [])] };
     case 'answer':
       return said([{ words: partyDayWords(locale, today).asked(matter.delivery), record: matter.delivery.things.length > 0 }, { words: say.fill(say.matter.delivered, { date: say.date(matter.delivery.deliveredOn) }) }]);
     case 'look_back':

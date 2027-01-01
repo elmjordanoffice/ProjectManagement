@@ -10,7 +10,7 @@
  */
 import { TRPCError } from '@trpc/server';
 import { sql, type Tx } from '@almodeer/db';
-import { ClosurePackContent, occurrences, packItemType, packLateBy, packOffer, type PackItem, type PackLetter, type PackOffer, type PackOpenLine, type PackState, packState } from '@almodeer/domain';
+import { ClosurePackContent, occurrences, packItemType, packLateBy, packOffer, type PackExceptions, type PackItem, type PackLetter, type PackOffer, type PackOpenLine, type PackState, packState } from '@almodeer/domain';
 import { codeLetter, packItemName, packLetterLines, type Locale } from '@almodeer/i18n';
 import { createHash } from 'node:crypto';
 import { loadDue } from '../living/load';
@@ -144,6 +144,24 @@ export async function sharedAnswer(tx: Tx, pack: Pick<SharedPack, 'id' | 'outcom
   if (!pack.outcome || !pack.outcome_on) return null;
   const row = (await tx.execute<{ via: 'app' | 'paper'; by_name: string | null; by_role: string | null; reason: string | null }>(sql`select via, by_name, by_role, reason from app.pack_answer(${pack.id})`)).rows[0];
   return { outcome: pack.outcome, on: pack.outcome_on, by: row?.by_name ?? null, role: row?.by_role ?? null, via: row?.via ?? null, reason: row?.reason ?? null };
+}
+
+/** What was accepted with exceptions on a project, for its managers, until a task is made of them: the one answered first before the rest. */
+export async function packExceptions(tx: Tx, projectId: string): Promise<PackExceptions[]> {
+  return (
+    await tx.execute<PackExceptions & Record<string, unknown>>(
+      sql`select o.id as "packId", pa.name as party, c.answer_reason as words, o.outcome_on::text as "acceptedOn"
+          from closure_pack c join outgoing o on o.id = c.outgoing_id join party pa on pa.id = c.party_id
+          where c.project_id = ${projectId} and o.outcome = 'signed' and c.answer_reason is not null and c.exceptions_task_id is null
+          order by o.outcome_on, o.id`,
+    )
+  ).rows.map(({ packId, party, words, acceptedOn }) => ({ packId, party, words, acceptedOn }));
+}
+
+/** What the holder of a live link is told of the answer, once there is one: the same as the certificate says. */
+export async function linkAnswer(tx: Tx, token: string): Promise<PackAnswered | null> {
+  const row = (await tx.execute<{ outcome: PackAnswered['outcome']; answered_on: string; via: 'app' | 'paper'; by_name: string | null; by_role: string | null; reason: string | null }>(sql`select outcome, answered_on::text, via, by_name, by_role, reason from app.pack_link_answer(${token})`)).rows[0];
+  return row ? { outcome: row.outcome, on: row.answered_on, by: row.by_name, role: row.by_role, via: row.via, reason: row.reason } : null;
 }
 
 /** Who approved a pack and on which day, for whoever it is shared with. */

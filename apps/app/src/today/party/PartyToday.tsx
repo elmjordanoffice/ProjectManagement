@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useLocalSearchParams } from 'expo-router';
 import { headlines, ownDay } from '@almodeer/i18n';
 import { useLook, useInFrame } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
@@ -41,12 +42,13 @@ export function PartyToday({ projectId }: { projectId: string }) {
   const reads = useParty(projectId);
   const day: Day = useMemo(() => ({ ...read, calendar: ANY_DAY }), [read]);
   const between = reads.between.data;
+  const { accept } = useLocalSearchParams<{ accept?: string }>();
   const { org } = useSession();
   if (!day.list || !between) return <NoDay name={m.nav.spaces.today} read={!day.list ? day.read : reads.between} />;
   const sides: PartySides = { between, sides: sidesOf(between), reads, manager: managerOf(reads.people.data?.parties ?? []), us: org.name, readsContract: hasContract(reads.papers.data ?? []) };
   return (
-    <DayProvider key={projectId} day={day} asked={null} leaves>
-      <Morning />
+    <DayProvider key={projectId} day={day} asked={accept === 'open' ? 'accept' : null} leaves>
+      <Morning opens={accept === 'open'} />
       <PartyContext value={sides}>
         <ClauseCards>
           <TheDay />

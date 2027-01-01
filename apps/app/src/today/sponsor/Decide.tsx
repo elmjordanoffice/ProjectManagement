@@ -5,7 +5,7 @@ import type { TileSize } from '@almodeer/tokens';
 import { sponsorDayWords } from '@almodeer/i18n';
 import { useSponsorAnswer } from '../../decisions/useSponsorAnswer';
 import { Brought } from '../../drafts/Brought';
-import { Act, Acts, Answers, Choices, Done, Field, Go, LeadFoot, LeadLine, NotSaved, Panel, Second, Third, Tile, Unfolds, useBringUp, useLook, usePlace, Words } from '../../kit';
+import { Act, Acts, Answers, Choices, Done, Facts, Field, Go, LeadFoot, LeadLine, NotSaved, Panel, Second, Third, Tile, Unfolds, useBringUp, useLook, usePlace, Words } from '../../kit';
 import { errorCode } from '../../lib/trpc';
 import { Talk } from '../../status/Talk';
 import { useDayPage } from '../day';
@@ -115,20 +115,23 @@ export function DecideTile({ matter, managerName }: { matter: DecideMatter; mana
   );
 }
 
-/** By when, in red once it has passed, and when they were reminded of it. */
+/** By when, in red once it has passed, when they were reminded of it, and that they asked something first. */
 function When({ matter: { ask } }: { matter: DecideMatter }) {
   const { today } = useDayPage();
   const say = useSponsorWords();
-  if (!ask.decideBy && !ask.remindedOn) return null;
+  if (!ask.decideBy && !ask.remindedOn && !ask.askedBack) return null;
   return (
-    <Words as="note" tone="mute">
-      {ask.decideBy ? (
-        <Words weight="600" tone={ask.decideBy < today ? 'lateInk' : 'ink'} piece>
-          {say.by(ask.decideBy)}
-        </Words>
-      ) : null}
-      {ask.remindedOn ? `${ask.decideBy ? ' · ' : ''}${say.reminder(ask.remindedOn)}` : ''}
-    </Words>
+    <Facts
+      of={[
+        ask.decideBy ? (
+          <Words as="note" weight="600" tone={ask.decideBy < today ? 'lateInk' : 'ink'} piece>
+            {say.by(ask.decideBy)}
+          </Words>
+        ) : null,
+        ask.remindedOn ? say.reminder(ask.remindedOn) : null,
+        ask.askedBack ? say.askedBack(ask.askedBack) : null,
+      ]}
+    />
   );
 }
 
@@ -227,7 +230,7 @@ export function AskFirst({ asks }: { asks: readonly DecideMatter['ask'][] }) {
         <Words as="name" record="whole">
           {ask.question}
         </Words>
-        <Talk target={{ projectId, subjectType: 'decision', subjectId: ask.id, readers: { kind: 'decision' } }} />
+        <Talk target={{ projectId, subjectType: 'decision', subjectId: ask.id, readers: { kind: 'decision' }, asks: true }} />
       </View>
     </Panel>
   ));

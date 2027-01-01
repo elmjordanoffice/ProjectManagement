@@ -173,13 +173,15 @@ const WRITES = new Set([
   'renew_job', 'reopen_outgoing', 'restore_tasks', 'set_entry_status', 'set_invoice_received', 'set_outgoing_outcome', 'set_stage',
   'share_acceptance', 'update_project_details', 'update_task_progress', 'uuidv7',
   // Step 3c: recording the status, clearing "Since you last looked", live links and the logo.
-  'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
+  'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'open_given', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
   // The paper that was given: a manager keeps the first file made of an approval, and whoever holds a link the one made for them; a file's key comes back (reports.test.ts).
   'keep_report_file', 'keep_linked_file',
   // The code review of 24 December 2026: a manager takes back a delivery made again; it returns the row's version and refuses anyone else.
   'take_back_delivery',
   // Contract facts written down by hand: a manager puts another clause behind one, or none; a count comes back, and anyone else is refused (reading.test.ts).
   'take_off_quotes',
+  // What a handover was accepted with becomes a task, by a manager alone; whoever accepted an item takes that back within the hour, and nobody else's is found (closure.test.ts, agile.test.ts).
+  'make_exceptions_a_task', 'take_back_acceptance',
   // The new pages: whoever gave an answer takes it back the same day. It returns the task and its version, and refuses the sponsor another's (commitments.test.ts).
   'take_back_checkin',
   // An answer given without a connection is recorded with the moment it was given: only by whoever gave it, in the act that records it, and nothing comes back.
@@ -492,6 +494,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     pack_item_by_link: one('select * from app.pack_item_by_link($1, $2)', [REPORTS.token, project]),
     pack_document_by_link: one('select * from app.pack_document_by_link($1)', [REPORTS.token]),
     pack_link_holds: one('select * from app.pack_link_holds($1)', [REPORTS.token]),
+    pack_link_answer: one('select * from app.pack_link_answer($1)', [REPORTS.token]),
     pack_approval: each('select * from app.pack_approval($1)', reports),
     // Step 3g-a: the team channel is not the sponsor's: a no each, no name of who reads it, and nothing found in it.
     reads_team_channel: one('select app.reads_team_channel($1) as r', [project]),

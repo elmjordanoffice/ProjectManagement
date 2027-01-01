@@ -130,6 +130,8 @@ export function useDayActs(projectId: string, today: string) {
     ),
   );
   const progress = useMutation(change('progress', (input: { taskId: string; version: number; status: AcceptedMilestone['recorded']['status'] | 'done'; percent?: number }) => client.tasks.updateProgress.mutate(input), () => refreshFromPlan(qc, trpc)));
+  const exceptions = useMutation(change('exceptions', (packId: string) => client.closurePack.exceptionsTask.mutate({ projectId, id: packId }), () => refreshFromPlan(qc, trpc)));
+  const unmake = useMutation(change('unmake', (taskId: string) => client.plan.deleteTasks.mutate({ projectId, tasks: [{ taskId, version: 1 }] }), () => refreshFromPlan(qc, trpc)));
   const offer = useMutation(change('offer', (stands: boolean) => (stands ? client.rehearsal.offerAgain : client.rehearsal.dismissOffer).mutate({ projectId }), () => qc.invalidateQueries(trpc.rehearsal.pathFilter())));
   const rereadRegisters = () => refreshRegisters(qc, trpc);
   const entryStands = useMutation(change('entryStands', (input: Omit<AppRouterInputs['registers']['setStatus'], 'note'>) => client.registers.setStatus.mutate({ ...input, note: null }), rereadRegisters));
@@ -174,6 +176,11 @@ export function useDayActs(projectId: string, today: string) {
         vibrate('met');
         return () => set(recorded);
       };
+    },
+    /** Makes a task of what a handover was accepted with, as often as it is done again, and gives the way back each time: without the task it waits again. */
+    makeTask: async (packId: string) => {
+      const { id } = await exceptions.mutateAsync(packId);
+      return () => unmake.mutateAsync(id);
     },
     /** Stops offering the rehearsal while the stage lasts, and gives the way back. */
     dismissRehearsal: async () => {

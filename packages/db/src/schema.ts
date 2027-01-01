@@ -1412,6 +1412,7 @@ export const lastSeen = pgTable('last_seen', {
   userId: uuid('user_id').notNull(),
   space: text('space').notNull().$type<'today' | 'plan' | 'run' | 'report' | 'sponsor_home' | 'matters'>(),
   seenAt: ts('seen_at').notNull(),
+  /** The lines opened since; on the row of 'matters', the papers given to the person that they have opened. */
   opened: uuid('opened').array().notNull().default(sql`'{}'`),
   /** On the row of 'matters': each matter put off, by its key, with the day it comes back. */
   putOff: jsonb('put_off').notNull().default(sql`'{}'::jsonb`).$type<Record<string, string>>(),

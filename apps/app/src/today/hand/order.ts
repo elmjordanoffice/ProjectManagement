@@ -5,7 +5,7 @@ import { pushing } from '../manager/leading';
 export const inOrder = (matters: readonly Matter[], today: string): Matter[] => [...new Set([...pushing(matters, today), ...matters])];
 
 /** What waits for whoever doesn't run it, by its kind: what only they can answer, then work of their own, then all that can be done any day. */
-const TURN: Partial<Record<Matter['kind'], number>> = { answer: 0, decide: 0, own: 1, asked: 1 };
+const TURN: Partial<Record<Matter['kind'], number>> = { answer: 0, pack: 0, sign: 0, decide: 0, own: 1, asked: 1 };
 
 /** The same for the sponsor, the client and a vendor: kind by kind, and within each in the list's own order. */
 export const inTurn = (matters: readonly Matter[]): Matter[] => [...matters].sort((a, b) => (TURN[a.kind] ?? 2) - (TURN[b.kind] ?? 2));

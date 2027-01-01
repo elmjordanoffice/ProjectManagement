@@ -102,6 +102,7 @@ const words = {
     dayGone: 'No day to look back on it',
     comments: 'Comments',
     askFirst: 'Ask a question first',
+    askedBack: { theirs: '{name} asked a question on {date}. The decision waits for the answer.', yours: 'You asked a question on {date}. The decision waits for the answer.', answer: 'Answer the question' },
     menu: { sponsor: 'Ask the sponsor', change: 'Change the question', risk: 'Raise a risk from it', remove: 'Delete the question', drop: 'Take an option away' },
     removeAsk: { title: 'Delete the question?', body: 'It goes with its options. The audit trail keeps that it was here.', keep: 'Keep it' },
     drop: 'Take it away',
@@ -231,6 +232,7 @@ const words = {
     dayGone: 'بلا موعد لمراجعته',
     comments: 'التعليقات',
     askFirst: 'طرح سؤال أولًا',
+    askedBack: { theirs: 'سؤال من {name} في {date}، والقرار ينتظر الإجابة.', yours: 'أُرسل سؤالك في {date}، والقرار ينتظر الإجابة.', answer: 'الإجابة عن السؤال' },
     menu: { sponsor: 'عرضه على الراعي', change: 'تعديل السؤال', risk: 'تسجيل خطر منه', remove: 'حذف السؤال', drop: 'إزالة خيار' },
     removeAsk: { title: 'حذف السؤال؟', body: 'يُحذف مع خياراته، ويبقى الحذف في سجل التدقيق.', keep: 'الإبقاء عليه' },
     drop: 'إزالته',
@@ -303,6 +305,7 @@ export function decisionPageWords(locale: Locale, today: string) {
     /** Whose question it is, and since when. */
     sinceOf: (by: { me: boolean; name: string | null }, on: string) => (by.me ? interpolate(w.yoursSince, { date: day(on) }) : by.name ? interpolate(w.since, { name: personName(locale, by.name), date: day(on) }) : interpolate(w.sinceAny, { date: day(on) })),
     asksYouOf: (name: string | null, on: string) => (name ? interpolate(w.asksYou, { name: personName(locale, name), date: day(on) }) : interpolate(w.sinceAny, { date: day(on) })),
+    askedBackOf: (by: { me: boolean; name: string }, on: string) => interpolate(w.askedBack[by.me ? 'yours' : 'theirs'], { name: personName(locale, by.name), date: day(on) }),
     remindOf: (name: string) => interpolate(w.remind, { name: called(name) }),
     remindedOf: (on: string) => (on === today ? w.reminded : interpolate(w.remindedOn, { date: day(on) })),
     /** The milestone behind the question where nothing is changed: "Integration complete stays at 30 May, 30 days past its date." */

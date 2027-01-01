@@ -251,7 +251,7 @@ describe('managerMatters', () => {
       deliveries: [{ id: 'del', taskId: 't', taskName: 'Design', round: 1, deliveredOn: '2027-02-01', reviewDue: '2027-02-15' }],
       decisions: [{ decisionId: 'dec', question: 'q', decideBy: null }],
       requests: [{ changeId: 'cr', title: 'A new report', assessBy: null }],
-      sponsorAsks: [{ decisionId: 's', question: 'q', decideBy: '2027-03-01' }],
+      sponsorAsks: [{ decisionId: 's', question: 'q', decideBy: '2027-03-01', askedBack: null }],
     });
     expect(managerMatters(all).map((m) => m.kind)).toEqual(['delivery', 'sponsor', 'request', 'decision']);
     expect(managerMatters({ ...all, pm: false }).map((m) => m.kind)).toEqual(['sponsor', 'request']);
@@ -268,7 +268,16 @@ describe('managerMatters', () => {
   });
 
   it('counts what waits with the sponsor only once its day has passed', () => {
-    expect(managerMatters(sources({ sponsorAsks: [{ decisionId: 's', question: 'q', decideBy: TODAY }, { decisionId: 'n', question: 'q', decideBy: null }] }))).toEqual([]);
+    expect(managerMatters(sources({ sponsorAsks: [{ decisionId: 's', question: 'q', decideBy: TODAY, askedBack: null }, { decisionId: 'n', question: 'q', decideBy: null, askedBack: null }] }))).toEqual([]);
+  });
+
+  it('has what the sponsor asked back to answer, and nothing to remind them of meanwhile', () => {
+    const askedBack = { commentId: 'c', by: 'Omar Saleh', words: 'Who holds the specification?', on: TODAY, answered: null };
+    const list = managerMatters(sources({ sponsorAsks: [{ decisionId: 's', question: 'q', decideBy: '2027-03-01', askedBack }, { decisionId: 'n', question: 'q', decideBy: '2027-03-20', askedBack }] }));
+    expect(list).toMatchObject([
+      { kind: 'asked_back', key: 'asked_back:c', state: 'late', on: '2027-03-01', decision: { decisionId: 's' }, asked: askedBack },
+      { kind: 'asked_back', state: 'open', on: '2027-03-20' },
+    ]);
   });
 
   it('names a path of any number of late tasks shortly, and by the same task from day to day', () => {
@@ -301,7 +310,7 @@ describe('managerMatters', () => {
 function digest(over: Partial<TodayDigest>): TodayDigest {
   return {
     project: { id: 'p', name: 'P', code: 'P', identity: 0, finishesOn: null }, role: 'team', today: TODAY, status: null, personId: 'me', counts: null, warning: null, chooseApproach: false,
-    moments: null, own: [], atRisk: [], guest: null, asks: [], wordAsks: [], notHeard: null, reviews: [], due: [], comingUp: [], briefs: [], offers: null, since: false, ...over,
+    moments: null, own: [], atRisk: [], guest: null, packs: [], toSign: [], given: [], asks: [], wordAsks: [], notHeard: null, reviews: [], due: [], comingUp: [], briefs: [], offers: null, since: false, ...over,
   };
 }
 const mine = (taskId: string, over: object = {}) => ({
@@ -309,6 +318,21 @@ const mine = (taskId: string, over: object = {}) => ({
 });
 
 describe('mattersOf', () => {
+  it('gives a client the pack that waits for their answer and the change that waits for their signature, before their late work, and a report they haven’t opened after it', () => {
+    const pack = { id: 'p1', title: 'Closure pack 1', sentOn: TODAY, answerBy: '2027-03-24' };
+    const paper = { id: 'c1', title: 'Change request CR-1', sentOn: TODAY };
+    const given = { id: 'r1', kind: 'report' as const, title: 'Progress report', sentOn: TODAY };
+    const theirs = { guest: { partyName: 'Qamar', owes: [mine('access')], deliveries: [] }, packs: [pack], toSign: [paper], given: [given] };
+    expect(mattersOf(digest({ role: 'client_rep', ...theirs }))).toMatchObject([
+      { kind: 'pack', key: 'pack:p1', state: 'open', on: '2027-03-24', pack },
+      { kind: 'sign', key: 'sign:c1', state: 'open', on: null, paper },
+      { kind: 'own' },
+      { kind: 'given', key: 'given:r1', state: 'open', on: null, paper: given },
+    ]);
+    expect(mattersOf(digest({ role: 'client_rep', ...theirs, today: '2027-03-25' }))[0]).toMatchObject({ kind: 'pack', state: 'late' });
+    for (const role of ['team', 'sponsor'] as const) expect(mattersOf(digest({ role, given: [given] }))).toMatchObject([{ kind: 'given' }]);
+  });
+
   it('gives a team member their own late work that can move, joined with the ask for word on it', () => {
     const list = mattersOf(digest({ own: [mine('document'), mine('integration', { overdue: false, heldUp: true, reasons: ['held_up'] })], wordAsks: [{ id: 'w', taskId: 'document', taskName: 'document', askedBy: 'Layla', askedOn: TODAY }] }));
     expect(list).toMatchObject([{ kind: 'own', key: 'own:document', state: 'late', on: '2027-02-14', askedBy: 'Layla' }]);
@@ -329,7 +353,7 @@ describe('mattersOf', () => {
   });
 
   it('gives the sponsor the questions put to them, late once their day has passed, and a value of theirs that is due', () => {
-    const ask = (id: string, late: boolean) => ({ id, version: 1, asks: 'approve' as const, question: id, why: null, decideBy: '2027-03-15', late, remindedOn: null, options: [] });
+    const ask = (id: string, late: boolean) => ({ id, version: 1, asks: 'approve' as const, question: id, why: null, decideBy: '2027-03-15', late, remindedOn: null, askedBack: null, options: [] });
     const list = mattersOf(digest({ role: 'sponsor', asks: [ask('a', true), ask('b', false)], due: [{ benefitId: 'b1', since: '2027-03-01' } as never] }));
     expect(list.map((m) => [m.key, m.state])).toEqual([['decide:a', 'late'], ['decide:b', 'open'], ['value:b1', 'open']]);
   });
@@ -472,7 +496,7 @@ describe('matterLeft', () => {
 
   it('holds for everyone else too, and an ask or a reminder that comes after it is asked anew', () => {
     const own = commitments([task('document', '2027-02-14')]).map((c) => ({ ...c, checkedToday: false }));
-    const base = { projectId: 'p', today: TODAY, own: [], wordAsks: [], moments: null, due: [], asks: [], guest: null };
+    const base = { projectId: 'p', today: TODAY, own: [], wordAsks: [], moments: null, due: [], asks: [], guest: null, packs: [], toSign: [], given: [] };
     const team = (over: object) => mattersOf({ ...base, role: 'team', own, ...over } as unknown as TodayDigest);
     const putOff = new Set(team({}).flatMap((m) => m.parts));
     expect(team({}).filter((m) => !matterLeft(m, putOff))).toEqual([]);

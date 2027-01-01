@@ -103,6 +103,14 @@ export const mattersRouter = router({
     return { ok: true as const };
   }),
 
+  /** The reader opened a report that was given to them: it waits for them no longer. */
+  opened: orgProcedure.input(projectInput.extend({ id: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await tx.execute(sql`select app.open_given(${input.projectId}, ${input.id})`);
+      return { ok: true as const };
+    }),
+  ),
+
   /**
    * "Not this week": the matter leaves the list, and the number, until the day given, within the next
    * two weeks; on every device, because it is kept with the person. What is put off is what the matter is
