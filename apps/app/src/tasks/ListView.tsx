@@ -182,7 +182,7 @@ function Phase({ group, page, shape, faces, first }: { group: Group; page: Tasks
 
   const head = shape ? (
     <View role="row">
-      <View role="cell" style={{ minHeight: 48, flexDirection: 'row', flexWrap: scale >= 1.6 ? 'wrap' : 'nowrap', alignItems: 'center', gap: 14 }}>
+      <View role="cell" style={{ minHeight: 48, flexDirection: 'row', flexWrap: scale >= 1.6 ? 'wrap' : 'nowrap', alignItems: 'center', alignContent: 'center', gap: 14 }}>
         <Target {...press} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
           {({ hovered }) => (
             <>

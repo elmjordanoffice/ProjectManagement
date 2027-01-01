@@ -44,7 +44,7 @@ export function Kept({ item, w, flow = false, on }: { item: Pick<Sized, 'kind' |
 export function SizeRow({ item, w, kept = true, flow = false, on }: { item: Sized; w: Work['w']; kept?: boolean; flow?: boolean; on?: number }) {
   if (flow && item.estimate === null && item.kind !== 'bug') return null;
   return (
-    <View style={{ flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 2, minHeight: 20 }}>
+    <View style={{ flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 10, rowGap: 2, minHeight: 20 }}>
       <Bricks points={item.estimate} done={item.status === 'done'} />
       {flow && item.estimate === null ? null : (
         <Words as="small" tone="mute" piece>

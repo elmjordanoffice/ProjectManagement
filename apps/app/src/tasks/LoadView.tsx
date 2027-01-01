@@ -446,7 +446,7 @@ function OneWeek({ load, page, data, week, onWeek }: Weekly & { load: Load; week
       aria-label={w.fill(w.load.week, { date: w.long(start), days: w.count(w.load.days, cell.assignedDays) })}
       style={{ borderRadius: corners.card, backgroundColor: c.quiet, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 8, maxWidth: 640 }}
     >
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, minHeight: 32 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 12, minHeight: 32 }}>
         <Words weight="600" heading={3} balance={false} style={{ flexGrow: 1, flexShrink: 1 }}>
           {w.fill(w.load.week, { date: w.day(start), days: w.count(w.load.days, cell.assignedDays) })}
         </Words>

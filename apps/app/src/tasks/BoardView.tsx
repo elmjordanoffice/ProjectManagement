@@ -294,7 +294,7 @@ function Card({ row, page, body, end }: { row: Row; page: TasksPage; body?: Reac
         </Target>
       </View>
       {body}
-      <View style={[LEVEL, { marginTop: 12, minHeight: 32, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }]}>
+      <View style={[LEVEL, { marginTop: 12, minHeight: 32, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', gap: 10 }]}>
         <View style={[LEVEL, { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }]}>
           <FacesOf row={row} beside />
           <Words as="note" tone={row.owners.length ? 'ink' : 'mute'} style={{ flexShrink: 1 }}>

@@ -39,7 +39,7 @@ export function KindFold({ of, longest, open, onPress, children }: { of: OfKind;
           ring="inside"
           aria-expanded={open}
           {...domProps({ 'aria-controls': open ? id : undefined })}
-          style={({ hovered }) => ({ minHeight: 56, flexDirection: 'row', flexWrap: stacked ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: 16, rowGap: 8, marginHorizontal: -10, paddingHorizontal: 10, paddingVertical: 10, borderRadius: corners.field, backgroundColor: hovered ? c.hover : 'transparent' })}
+          style={({ hovered }) => ({ minHeight: 56, flexDirection: 'row', flexWrap: stacked ? 'wrap' : 'nowrap', alignItems: 'center', alignContent: 'center', columnGap: 16, rowGap: 8, marginHorizontal: -10, paddingHorizontal: 10, paddingVertical: 10, borderRadius: corners.field, backgroundColor: hovered ? c.hover : 'transparent' })}
         >
           <View style={stacked ? { flexGrow: 1 } : { width: NAME * scale }}>
             <Words weight="600">{w.kinds[of.kind]}</Words>

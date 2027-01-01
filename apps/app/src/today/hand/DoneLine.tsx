@@ -36,7 +36,7 @@ export function DoneLine({ first, done }: { first: string; done: readonly DoneTh
                 {last.words}
               </Words>
             </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, minHeight: 22 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 14, minHeight: 22 }}>
               <Back of={last} />
               {several ? <Small onPress={() => setOpen(true)}>{hand.doneMore(done.length - 1)}</Small> : null}
             </View>

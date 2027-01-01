@@ -269,7 +269,7 @@ function Counted({ stones, words, folded }: { stones: readonly StoneState[]; wor
   const id = useId();
   return (
     <View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, minHeight: 44 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 12, minHeight: 44 }}>
         <Stones of={stones} size={1.2} fixed level />
         {folded.length ? (
           <Act small opens={{ id, open }} onPress={() => setOpen(!open)}>

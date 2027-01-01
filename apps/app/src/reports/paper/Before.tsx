@@ -22,7 +22,7 @@ import type { ManagedReport } from '../data';
 function Held({ label, end, tall = false, children }: { label: string; end?: ReactNode; tall?: boolean; children: ReactNode }) {
   const { c, scale } = useLook();
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: tall ? 'baseline' : 'center', columnGap: 14, rowGap: 2, minHeight: 44, paddingVertical: tall ? 12 : 6, borderTopWidth: 1, borderColor: c.hair }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: tall ? 'baseline' : 'center', alignContent: 'center', columnGap: 14, rowGap: 2, minHeight: 44, paddingVertical: tall ? 12 : 6, borderTopWidth: 1, borderColor: c.hair }}>
       <Words as="note" tone="mute" style={{ width: 74 * scale }}>
         {label}
       </Words>
