@@ -92,7 +92,7 @@ export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
           'startsOn',
           day,
           <>
-            <DayField label={w.start} beside={from('startsOn')} landing={fieldOf('startsOn')} example="short" value={dayShown(locale, form, 'startsOn')} onChange={change('startsOn')} help={open('startsOn')} />
+            <DayField label={w.start} beside={from('startsOn')} landing={fieldOf('startsOn')} example={open('startsOn') ? false : 'short'} value={dayShown(locale, form, 'startsOn')} onChange={change('startsOn')} help={open('startsOn')} />
             <DayOffers of="startsOn" />
           </>,
         )}
@@ -147,7 +147,7 @@ function Way() {
         </View>
       ) : suggested && !way && !now ? (
         <>
-          <Words>{d.laterRead}</Words>
+          <Words balance>{d.laterRead}</Words>
           <Act landing="later" onPress={() => rest('ways', () => setNow(true))}>
             {d.now}
           </Act>
