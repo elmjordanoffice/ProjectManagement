@@ -77,6 +77,7 @@ export * from './portfolioPageWords';
 export * from './newProjectPageWords';
 export * from './firstContractWords';
 export * from './settingsPageWords';
+export * from './refusalWords';
 export * from './signInWords';
 export * from './scopePageWords';
 export * from './benefitPageWords';
