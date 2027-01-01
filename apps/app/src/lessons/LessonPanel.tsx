@@ -155,9 +155,8 @@ function Shared({ e, edits, w, acts }: { e: Entry; edits: boolean; w: LessonPage
   if (!edits) return <Said label={s.question}>{s[e.scope === 'organisation' ? 'shared' : 'kept']}</Said>;
   const press = async (next: LessonScope) => {
     if (next === scope || isPending) return;
-    let { version } = e;
     const turn = async (to: LessonScope) => {
-      version = (await share.mutateAsync({ e: { id: e.id, version }, scope: to })).version;
+      await share.mutateAsync({ e, scope: to });
       setScope(to);
     };
     await turn(next).then(
@@ -210,10 +209,7 @@ function Applied({ e, w, acts }: { e: Entry; w: LessonPageWords; acts: LessonAct
     ) : null;
   const press = async () => {
     const was = e.status;
-    let { version } = e;
-    const turn = async (to: string) => {
-      version = (await status.mutateAsync({ e: { id: e.id, version }, status: to })).version;
-    };
+    const turn = (to: string) => status.mutateAsync({ e, status: to });
     await turn('applied').then(
       () => say.success(w.appliedDone, { label: m.plan.undo, run: did(w.appliedDone, () => turn(was), () => turn('applied')) }),
       () => undefined,
