@@ -77,6 +77,13 @@ describe('what needs attention', () => {
     expect(said([row(), row({ id: 'off', status: 'off_track' })])).toBe('2 projects need attention');
     expect(said([onTrack, live])).toBe('Every project is on track');
     expect(said([live, live])).toBe('Every project has finished');
+    // The forecast hasn't held for the days it must, so the status is still On track. The page doesn't say that all is well beside "99 days late".
+    const slips = row({ status: 'on_track' });
+    expect(said([slips, onTrack, live])).toBe('One project may finish late');
+    expect(said([slips, slips, live])).toBe('2 projects may finish late');
+    expect(said([slips], 3)).toBe('One project may finish late');
+    expect(said([slips, row()])).toBe('One project needs attention');
+    expect([1, 2, 3].map((n) => read(portfolioHeadline({ locale: 'ar', today: TODAY }, [onTrack, ...Array<Row>(n).fill(slips)], n + 1).lines))).toEqual(['مشروع واحد قد يتأخر إنجازه', 'مشروعان قد يتأخر إنجازهما', '3 مشاريع قد يتأخر إنجازها']);
     // One has no plan, so nothing is on track there; past its contract date it needs somebody.
     expect(said([onTrack, { ...unplanned, contract: '2027-06-30' }])).toBe('One project has no status yet');
     expect(said([onTrack, unplanned])).toBe('One project needs attention');

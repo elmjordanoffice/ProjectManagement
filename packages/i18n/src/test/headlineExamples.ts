@@ -75,7 +75,7 @@ export const headlineExamples: Examples = {
   benefits: { short: [{ n: 1 }], met: [{ n: 2 }], missed: [{ n: 1 }], awaited: [{ n: 1 }, { n: 2 }], notRealised: [{ n: 1 }], adds: [{ n: 2 }], differs: [{ n: 1 }, { n: 2 }] },
   benefit: { short: [{ left: '850', by: '2027-04-30' }, { left: isolate('12.5%'), by: '2027-04-30' }], no: [{ left: '850' }, { left: isolate('12.5%') }], met: [{ on: '2026-12-31' }], early: [{ n: 2 }, { n: 1 }, { n: 3 }], open: [{ left: '850' }], awaited: [{ left: '850', when: 'in February' }], missed: [{ left: '850', by: '2027-04-30' }], realised: [{ on: '2027-02-08' }], stopped: [{ on: '2027-02-08' }], starts: [{ on: '2027-05-01' }] },
   knowledge: { fit: [{ n: 3 }], toAnswer: [{ n: 1 }, { n: 3 }], used: [{ n: 2 }], clear: [{ n: 42 }], toConfirm: [{ n: 1 }, { n: 3 }], kept: [{ n: 1 }, { n: 4 }], own: [{ n: 3 }] },
-  portfolio: { risk: [{ n: 1 }], unsaid: [{ n: 1 }], shownOn: [{ n: 1 }], shownDone: [{ n: 1 }] },
+  portfolio: { risk: [{ n: 1 }], late: [{ n: 1 }, { n: 2 }, { n: 4 }], unsaid: [{ n: 1 }], shownOn: [{ n: 1 }], shownDone: [{ n: 1 }] },
   all: { needs: [{ n: 6, on: 2 }], partial: [{ n: 4 }], first: [{ n: 2 }] },
   archived: { some: [{ n: 2 }] },
   project: { status: [{ status: 'risk', on: '2027-03-08' }, { status: 'off', on: '2027-03-08' }], track: [{ on: '2027-01-10' }], live: [{ on: '2026-10-28' }], goLive: [{ on: '2027-08-31' }], delivered: [{ on: '2027-08-20' }] },

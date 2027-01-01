@@ -65,7 +65,7 @@ The numbers and dates are examples. The words are fixed.
 | Sponsor's Today | Two decisions wait for you; At risk since 8 March, with its stone | The project is on track | The project is on track | The project began on 10 January; No report yet |
 | Client's Today | One delivery waits for your answer; Your review waits on two late designs | Nothing waits for your answer | the same | Your first date is 28 February |
 | All my projects | 6 things need you on two projects; 4 things need you on what was loaded | Nothing needs you on any project | the same | Two projects began this week |
-| Projects | One project needs attention | Every project is on track | the same | The first project began this week; No projects yet |
+| Projects | One project needs attention; One project may finish late | Every project is on track | the same | The first project began this week; No projects yet |
 | Projects, archived | none | none | 2 projects in the archive | Nothing is archived yet |
 | One project | At risk since 8 March, with its stone | On track since 10 Jan 2027 | Live since 3 Nov 2026 | No status yet |
 | Run | 5 commitments are past their dates; No word yet on 3 commitments | 4 commitments kept this week | Nothing is late | The first commitment is due 17 January; No commitments yet |

@@ -60,7 +60,11 @@ export function portfolioHeadline(at: HeadlineAt, rows: readonly Row[], total: n
   const every = n === total && n > 1;
   const shown = rows.map(portfolioStatus);
   if (shown.every((status) => status === 'finished')) return every ? portfolio.done(at) : portfolio.shownDone(at, { n });
-  if (shown.every((status) => status === 'on_track' || status === 'finished')) return every ? portfolio.all(at) : portfolio.shownOn(at, { n });
+  if (shown.every((status) => status === 'on_track' || status === 'finished')) {
+    const late = rows.filter((row) => daysLate(row) !== null).length;
+    if (late) return portfolio.late(at, { n: late });
+    return every ? portfolio.all(at) : portfolio.shownOn(at, { n });
+  }
   return portfolio.unsaid(at, { n: shown.filter((status) => status === null).length });
 }
 
