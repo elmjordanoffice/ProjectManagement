@@ -14,6 +14,9 @@ import { computePlan, POSITION_GAP, type PlanData, type TaskRow, type TaskStatus
 export const MAX_IMPORT_TASKS = 2000;
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 const MAX_PEOPLE_PER_TASK = 20;
+/** Headings of columns that weren't read, which the preview names. */
+const MAX_UNREAD = 20;
+const MAX_HEADING = 60;
 /** Rows the preview lists; the rest are counted. */
 const PREVIEW_ROWS = 12;
 
@@ -65,6 +68,8 @@ export const importPlanSchema = z.object({
     levelsFixed: count,
     durationsRounded: count,
   }),
+  /** The headings of columns that hold something and weren't read, as the file writes them. */
+  unread: z.array(z.string().max(MAX_HEADING)).max(MAX_UNREAD).default([]),
 });
 export type ImportPlan = z.infer<typeof importPlanSchema>;
 type ImportTask = ImportPlan['tasks'][number];
@@ -252,7 +257,7 @@ const HEADINGS: Record<Column, string[]> = (() => {
     duration: ['Duration', 'Days', 'المدة', ...own('duration')],
     start: ['Start', 'Start Date', 'Begin', 'البداية', 'البدء', 'تاريخ البدء', ...own('start')],
     finish: ['Finish', 'End', 'Finish Date', 'End Date', 'Due', 'النهاية', 'الانتهاء', 'تاريخ الانتهاء', ...own('finish')],
-    predecessors: ['Predecessors', 'Predecessor', 'Depends On', 'Dependencies', 'المهام السابقة', 'السوابق', ...own('predecessors')],
+    predecessors: ['Predecessors', 'Predecessor', 'Depends On', 'Dependencies', 'المهام السابقة', 'المهمة السابقة', 'السابق', 'السابقة', 'السوابق', 'يعتمد على', 'الاعتماديات', ...own('predecessors')],
     people: ['Resource Names', 'Resources', 'Assigned To', 'Assignee', 'Assignees', 'Owner', 'Owners', 'أسماء الموارد', 'الموارد', 'المكلفون', 'المسؤول', ...own('assigned')],
     level: ['Outline Level', 'Level', 'مستوى المخطط التفصيلي', 'المستوى', ...own('level')],
     wbs: ['WBS', 'Outline Number', 'رقم المخطط التفصيلي', ...own('wbs')],
@@ -286,7 +291,7 @@ function findHeading(sheet: ReadSheet): { row: number; columns: Map<Column, numb
   return null;
 }
 
-function draftFromSheets(sheets: ReadSheet[], units: Units, warnings: Warnings): DraftTask[] | 'noTaskColumn' {
+function draftFromSheets(sheets: ReadSheet[], units: Units, warnings: Warnings): { tasks: DraftTask[]; unread: string[] } | 'noTaskColumn' {
   const found = sheets.map((sheet) => ({ sheet, heading: findHeading(sheet) })).find((s) => s.heading !== null);
   if (!found?.heading) return 'noTaskColumn';
   const { sheet, heading } = found;
@@ -295,6 +300,11 @@ function draftFromSheets(sheets: ReadSheet[], units: Units, warnings: Warnings):
     return c === undefined ? null : (row[c]?.value ?? null);
   };
   const rows = sheet.rows.slice(heading.row + 1);
+  const read = new Set(heading.columns.values());
+  const unread = sheet.rows[heading.row]!.flatMap((cell, c) => {
+    const name = cellText(cell).replace(/\s+/g, ' ').slice(0, MAX_HEADING);
+    return name && !read.has(c) && rows.some((row) => cellText(row[c]) !== '') ? [name] : [];
+  }).slice(0, MAX_UNREAD);
   // A share column holds fractions (0.5) when Excel formats it as a percentage, or whole numbers (50) otherwise.
   const shares = rows.map((r) => at(r, 'percent')).filter((v): v is number => typeof v === 'number');
   const fractions = shares.length > 0 && shares.every((v) => v <= 1);
@@ -347,14 +357,14 @@ function draftFromSheets(sheets: ReadSheet[], units: Units, warnings: Warnings):
       links: predecessorLinks(at(row, 'predecessors'), units),
     });
   }
-  return tasks;
+  return { tasks, unread };
 }
 
 // ---------------------------------------------------------------------------------------------
 // From a draft to an import plan: the outline made whole, durations in whole working days, and
 // only links the plan would accept.
 
-function planFromDraft(draft: DraftTask[], calendar: Calendar, warnings: Warnings): ImportPlan {
+function planFromDraft(draft: DraftTask[], calendar: Calendar, warnings: Warnings, unread: string[] = []): ImportPlan {
   const levels: number[] = [];
   for (const task of draft) {
     const before = levels.length === 0 ? 0 : levels[levels.length - 1]!;
@@ -427,7 +437,7 @@ function planFromDraft(draft: DraftTask[], calendar: Calendar, warnings: Warning
       }
     }
   });
-  return { tasks, links, warnings };
+  return { tasks, links, warnings, unread };
 }
 
 /** A person's name as matched against the team: case, spacing, punctuation and the forms of alef aside. */
@@ -448,6 +458,7 @@ export function readPlanFile(bytes: Uint8Array, calendar: Calendar): ImportRead 
   const warnings = noWarnings();
   const zip = bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
   let draft: DraftTask[];
+  let unread: string[] = [];
   let source: 'project' | 'excel';
   if (zip) {
     const read = readXlsx(bytes);
@@ -455,7 +466,7 @@ export function readPlanFile(bytes: Uint8Array, calendar: Calendar): ImportRead 
     const units = { minutesPerDay: 480, daysPerWeek: calendar.workingWeekdays.length || 5, daysPerMonth: 20 };
     const sheets = draftFromSheets(read.sheets, units, warnings);
     if (sheets === 'noTaskColumn') return { ok: false, error: 'noTaskColumn' };
-    draft = sheets;
+    ({ tasks: draft, unread } = sheets);
     source = 'excel';
   } else if (looksLikeMspdi(bytes)) {
     const read = readMspdi(bytes);
@@ -470,7 +481,7 @@ export function readPlanFile(bytes: Uint8Array, calendar: Calendar): ImportRead 
   });
   if (draft.length === 0) return { ok: false, error: 'noTasks' };
   if (draft.length > MAX_IMPORT_TASKS) return { ok: false, error: 'tooMany' };
-  return { ok: true, plan: planFromDraft(draft, calendar, warnings), source };
+  return { ok: true, plan: planFromDraft(draft, calendar, warnings, unread), source };
 }
 
 /** The most text one paste may hold: far more than 2,000 rows of a plan need. */
@@ -570,11 +581,12 @@ export function readPastedPlan(text: string, calendar: Calendar, team: readonly 
   const heading = headed ? [] : [sniffColumns(rows, units, new Set(team.map(nameKey))).map((c) => ({ value: c ? (SNIFFED[c] ?? '') : '', indent: 0 }))];
   if (!headed && !heading[0]!.some((cell) => cell.value === SNIFFED.name)) return { ok: false, error: 'noTaskColumn' };
   const warnings = noWarnings();
-  const draft = draftFromSheets([{ name: '', rows: [...heading, ...rows.map(cells)] }], units, warnings);
-  if (draft === 'noTaskColumn') return { ok: false, error: 'noTaskColumn' };
+  const sheet = draftFromSheets([{ name: '', rows: [...heading, ...rows.map(cells)] }], units, warnings);
+  if (sheet === 'noTaskColumn') return { ok: false, error: 'noTaskColumn' };
+  const { tasks: draft, unread } = sheet;
   if (draft.length === 0) return { ok: false, error: 'noTasks' };
   if (draft.length > MAX_IMPORT_TASKS) return { ok: false, error: 'tooMany' };
-  return { ok: true, plan: planFromDraft(draft, calendar, warnings), source: 'excel' };
+  return { ok: true, plan: planFromDraft(draft, calendar, warnings, unread), source: 'excel' };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -636,12 +648,14 @@ export interface ResolvedImport {
   people: { inTeam: string[]; notInTeam: string[] };
   /** Tasks that wait for nothing and keep the file's later start as "start no earlier than". */
   keptStarts: number;
+  /** Tasks with no date of their own and nothing before them, which start from today because the project is under way. */
+  fromToday: number;
 }
 
 const statusOf = (percent: number): TaskStatus => (percent >= 100 ? 'done' : percent > 0 ? 'in_progress' : 'not_started');
 
 /** What the import would write into this project: the rows in order, with people matched to the team by name. */
-export function resolveImport(plan: ImportPlan, data: PlanData, projectStart: string): ResolvedImport {
+export function resolveImport(plan: ImportPlan, data: PlanData, projectStart: string, today: string): ResolvedImport {
   const team = new Map<string, { id: string; name: string }>();
   for (const p of data.people) if (!team.has(nameKey(p.name))) team.set(nameKey(p.name), { id: p.id, name: p.name });
   const inTeam = new Map<string, string>();
@@ -651,6 +665,7 @@ export function resolveImport(plan: ImportPlan, data: PlanData, projectStart: st
   const stack: number[] = [];
   const orders = new Map<number | null, number>();
   let keptStarts = 0;
+  let fromToday = 0;
   const rows = plan.tasks.map((t, i): ImportRow => {
     stack.length = t.level - 1;
     const parent = t.level > 1 ? stack[t.level - 2]! : null;
@@ -673,6 +688,11 @@ export function resolveImport(plan: ImportPlan, data: PlanData, projectStart: st
       constraint = { type: 'SNET', date: t.start };
       keptStarts++;
     }
+    // Work nobody has begun, with no date and nothing before it, would start with the project too, and come in late. It starts from today, as a task added by hand does.
+    if (!summary[i] && constraint.type === 'ASAP' && !waits.has(i) && !t.start && t.percent === 0 && today > projectStart) {
+      constraint = { type: 'SNET', date: today };
+      fromToday++;
+    }
     if (summary[i]) constraint = { type: 'ASAP', date: null };
     const percent = summary[i] ? 0 : t.percent;
     return {
@@ -692,7 +712,7 @@ export function resolveImport(plan: ImportPlan, data: PlanData, projectStart: st
       assignees,
     };
   });
-  return { rows, links: plan.links, people: { inTeam: [...inTeam.values()], notInTeam: [...notInTeam.values()] }, keptStarts };
+  return { rows, links: plan.links, people: { inTeam: [...inTeam.values()], notInTeam: [...notInTeam.values()] }, keptStarts, fromToday };
 }
 
 /** Where the import's rows go: top-level rows after the plan's last, the rest in order under their summary task. */
@@ -707,11 +727,13 @@ export interface ImportPreview {
   /** Where the plan's own work ends now, and with these rows (`PlanSnapshot.planEnd`); `before` is null while it holds no work, only the contract's milestones. */
   finish: { before: string | null; after: string };
   keptStarts: number;
+  fromToday: number;
   progress: number;
   people: { inTeam: string[]; notInTeam: string[] };
   tasks: { name: string; level: number; summary: boolean; milestone: boolean; duration: number; start: string; finish: string; people: string[] }[];
   more: number;
   warnings: Warnings;
+  unread: string[];
 }
 
 /**
@@ -720,7 +742,7 @@ export interface ImportPreview {
  */
 export function previewImport(plan: ImportPlan, data: PlanData, today: string, afterTaskId: string | null = null): ImportPreview {
   const before = computePlan(data, today).snapshot;
-  const resolved = resolveImport(plan, data, before.projectStart);
+  const resolved = resolveImport(plan, data, before.projectStart, today);
   const anchor = afterTaskId === null ? undefined : data.tasks.find((t) => t.id === afterTaskId);
   const parentId = anchor?.parent_id ?? null;
   const tops = data.tasks.filter((t) => t.parent_id === null).map((t) => t.position);
@@ -783,6 +805,7 @@ export function previewImport(plan: ImportPlan, data: PlanData, today: string, a
     fileDates: starts.length > 0 && finishes.length > 0 ? { start: starts[0]!, finish: finishes[finishes.length - 1]! } : null,
     finish: { before: before.tasks.some((t) => !t.summary && !t.milestone) ? before.planEnd.finish : null, after: after.planEnd.finish },
     keptStarts: resolved.keptStarts,
+    fromToday: resolved.fromToday,
     progress: resolved.rows.filter((r) => !r.summary && r.percent > 0).length,
     people: resolved.people,
     tasks: resolved.rows.slice(0, PREVIEW_ROWS).map((r, i) => {
@@ -800,5 +823,6 @@ export function previewImport(plan: ImportPlan, data: PlanData, today: string, a
     }),
     more: Math.max(0, resolved.rows.length - PREVIEW_ROWS),
     warnings: plan.warnings,
+    unread: plan.unread,
   };
 }

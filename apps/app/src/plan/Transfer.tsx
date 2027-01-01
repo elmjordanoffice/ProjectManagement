@@ -235,10 +235,19 @@ export function PreviewBody({ heading, where, preview }: { heading: string; wher
           {heading}
         </Words>
         <Quiet>{found.join(' · ')}</Quiet>
+        {preview.unread.length ? (
+          <View testID="import-unread" style={{ gap: 4 }}>
+            <Words as="note" weight="600">
+              {interpolate(w.unread, { columns: list(preview.unread.map((name) => interpolate(w.heading, { name }))) })}
+            </Words>
+            <Quiet>{w.excelColumns}</Quiet>
+          </View>
+        ) : null}
         {preview.fileDates ? <Quiet>{interpolate(w.fileDates, { start: d(preview.fileDates.start), finish: d(preview.fileDates.finish) })}</Quiet> : null}
         <Words>{where}</Words>
         <Words weight={later ? '600' : '400'}>{before === null ? interpolate(w.planFinishFirst, { after: d(after) }) : interpolate(later ? w.planFinish : w.planFinishSame, { after: d(after), before: d(before), date: d(before) })}</Words>
         {preview.keptStarts > 0 ? <Quiet>{pluralise(locale, w.keptStarts, preview.keptStarts)}</Quiet> : null}
+        {preview.fromToday > 0 ? <Quiet>{pluralise(locale, w.fromToday, preview.fromToday)}</Quiet> : null}
         {preview.progress > 0 ? <Quiet>{pluralise(locale, w.progressFound, preview.progress)}</Quiet> : null}
       </View>
       <View style={{ gap: 8 }}>

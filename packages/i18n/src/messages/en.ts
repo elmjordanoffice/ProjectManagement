@@ -1562,6 +1562,12 @@ export const en = {
       one: '1 task that waits for nothing keeps its start from the file, as “start no earlier than”.',
       other: '{count} tasks that wait for nothing keep their start from the file, as “start no earlier than”.',
     }),
+    fromToday: plural({
+      one: '1 task with no date, and nothing before it, starts from today.',
+      other: '{count} tasks with no date, and nothing before them, start from today.',
+    }),
+    unread: 'Not read: {columns}.',
+    heading: '“{name}”',
     progressFound: plural({ one: 'Progress comes too: 1 task is under way or done.', other: 'Progress comes too: {count} tasks are under way or done.' }),
     peopleTitle: 'People',
     inTeam: 'In the team: {names}',
