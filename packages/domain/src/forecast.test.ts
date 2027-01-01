@@ -246,8 +246,10 @@ describe('the seeded patient portal on 10 March 2027 (section 6.4)', () => {
     expect(on(['sdd']).likely).toBe('2027-11-01');
     expect(on(['sdd', 'ux']).likely).toBe('2027-09-14');
     expect(on(['sdd', 'ux', 'review']).likely).toBe('2027-09-01');
-    expect(on(['sdd', 'ux', 'review', 'm2']).likely).toBe('2027-08-31');
-    expect(on(['m2']).likely).toBe('2027-12-08');
+    // The acceptance stands on today, the day it was done, so the build is free from tomorrow, as it was while that was still to come.
+    expect(on(['sdd', 'ux', 'review', 'm2']).likely).toBe('2027-09-01');
+    // The acceptance alone frees the build too: what is still open before it no longer holds it back (E192).
+    expect(on(['m2']).likely).toBe('2027-11-07');
     // The build is free from then on. Left alone for two weeks, it makes the date later: 29 November.
     expect(on(['sdd', 'ux', 'review', 'm2'], '2027-03-24')).toMatchObject({ earliest: '2027-09-14', likely: '2027-11-29' });
   });

@@ -208,6 +208,7 @@ export function moveInputOf(evidence: ScheduleEvidence, today: string, calendar:
       status: t.status,
     })),
     links: evidence.links.map((l) => ({ id: l.id, predecessorId: l.predecessorId, successorId: l.successorId, type: l.type, lag: { value: l.lag, unit: l.lagUnit } })),
+      doneOn: t.status === 'done' ? (t.finishedOn ?? null) : null,
   };
 }
 

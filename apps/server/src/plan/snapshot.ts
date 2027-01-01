@@ -738,6 +738,7 @@ export function moveInput(data: PlanData, today: string): MoveInput {
       status: t.status,
     }),
   );
+      doneOn: t.status === 'done' ? (data.doneDays.get(t.id) ?? null) : null,
   const links = data.links.map((l) => ({ id: l.id, predecessorId: l.predecessor_id, successorId: l.successor_id, type: l.type, lag: { value: l.lag, unit: l.lag_unit } }));
   const base = { projectStart: data.project.starts_on ?? today, calendar, today };
   if (!sprinted) return { ...base, tasks, links };

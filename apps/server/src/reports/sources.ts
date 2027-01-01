@@ -236,6 +236,7 @@ export function scheduleEvidenceOf(data: PlanData, today: string): ScheduleEvide
       status: t.status,
       owedToParty: t.owed_to_party_id !== null && outside.has(t.owed_to_party_id),
       ...data.delivered.get(t.id),
+      ...(t.status === 'done' ? { finishedOn: data.doneDays.get(t.id) ?? null } : {}),
     })),
     links: data.links.map((l) => ({ id: l.id, predecessorId: l.predecessor_id, successorId: l.successor_id, type: l.type, lag: l.lag, lagUnit: l.lag_unit })),
     baseline: data.baseline ? { savedOn: projectDayOf(clockIn(data.project.time_zone, today), data.baseline.saved_at), tasks: data.baseline.tasks } : null,
