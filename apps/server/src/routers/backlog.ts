@@ -451,8 +451,8 @@ export const backlogRouter = router({
       const setup = (await tx.execute<{ definition_of_done: string[]; estimates: 'points' | 'items' }>(sql`select definition_of_done, estimates from app.shared_setup(${input.projectId})`)).rows[0] ?? null;
       const requests = f.productOwner
         ? (
-            await tx.execute<{ id: string; number: number; request: string; received_on: string; state: 'looking' | 'added' | 'change' }>(
-              sql`select id, number, request, received_on::text, state from app.my_requests(${input.projectId})`,
+            await tx.execute<{ id: string; number: number; request: string; received_on: string; state: 'looking' | 'in_scope' | 'added' | 'change'; answered_on: string | null }>(
+              sql`select id, number, request, received_on::text, state, answered_on::text from app.my_requests(${input.projectId})`,
             )
           ).rows
         : [];

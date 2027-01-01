@@ -467,6 +467,7 @@ export type AgileSinceLineForWords =
   | { kind: 'release_likely_late'; release: string; likely: string; due: string }
   | { kind: 'client_reordered'; count: number }
   | { kind: 'client_asked'; text: string }
+  | { kind: 'request_answered'; text: string; state: 'in_scope' | 'added' | 'change' }
   | { kind: 'newly_shared'; what: 'item' | 'epic' | 'release'; name: string }
   | { kind: 'item_stuck'; item: string }
   | { kind: 'rule_changed'; on: string; version: number };
@@ -496,6 +497,8 @@ export function agileSinceLineText(locale: Locale, line: AgileSinceLineForWords)
       return pluralise(locale, s.clientReordered, line.count);
     case 'client_asked':
       return interpolate(s.clientAsked, { text: own(locale, line.text) });
+    case 'request_answered':
+      return interpolate(s.requestAnswered[line.state], { text: own(locale, line.text) });
     case 'newly_shared':
       return interpolate(s.newlyShared[line.what], { name: line.what === 'release' ? releaseLabel(locale, line.name) : own(locale, line.name) });
     case 'item_stuck':

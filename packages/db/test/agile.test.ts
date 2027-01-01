@@ -1102,6 +1102,9 @@ describe('the client in agile work (section 13, decision D11)', () => {
         [DEMO.org, WG.project, request, TODAY],
       );
       await q("select app.decide_decision($1, 1, 'in_scope', 'Clause 3.1 covers it.', '{}', null, null, '{}', $2)", [decision!.id, TODAY]);
+      // That it is part of the contract is told at once, with its day, and never why: the reason is in our own log.
+      await actAs(q, U.reem.id);
+      expect(await q('select * from app.my_requests($1)', [WG.project])).toEqual([{ id: request, number: 1, request: ask, received_on: TODAY, state: 'in_scope', answered_on: TODAY, answered_at: expect.any(Date) }]);
       await actAs(q, U.hana.id);
       await expect(q('select app.request_to_backlog($1, $2)', [request, TODAY])).rejects.toThrow(/only the project manager adds/);
       await actAs(q, U.layla.id);

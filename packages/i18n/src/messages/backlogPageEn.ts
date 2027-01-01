@@ -141,7 +141,8 @@ export const backlogPageEn = {
     send: 'Send it',
     sent: 'Sent to the project manager',
     requests: 'What you asked for',
-    states: { looking: 'Being looked at', added: 'In the backlog now', change: 'Treated as a change' },
+    states: { looking: 'Being looked at', in_scope: 'Part of the contract, and comes into the backlog', added: 'In the backlog now', change: 'Treated as a change' },
     asked: 'Asked on {date}',
+    answered: 'Answered on {date}',
   },
 };
