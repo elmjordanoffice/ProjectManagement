@@ -183,12 +183,12 @@ export function ruleFromForm(form: RuleForm, base: { source: DueRuleSource; fact
 }
 
 /**
- * The rule the live preview computes dates for. Its label and who owes it play no part in when the
- * dates fall, so neither holds the preview back while still empty; confirming still asks for both.
+ * The rule the live preview computes dates for. Its label, who owes it and what silence means play no
+ * part in when the dates fall, so none holds the preview back while still empty; confirming still asks for them.
  * The stand-ins (the sheet's own title, and "another party") are never saved.
  */
 export function previewFromForm(form: RuleForm, base: { source: DueRuleSource; factId: string | null }, standIn: string): ReturnType<typeof ruleFromForm> {
-  return ruleFromForm({ ...form, label: form.label.trim() || standIn, owedBy: form.owedBy ?? 'other' }, base);
+  return ruleFromForm({ ...form, label: form.label.trim() || standIn, owedBy: form.owedBy ?? 'other', onSilence: 'nothing' }, base);
 }
 
 /**
