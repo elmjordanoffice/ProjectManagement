@@ -40,17 +40,17 @@ interface OfHome {
 
 /**
  * How the project stands and why, with the project manager's own words beside it. `leads`: how it stands is what the page
- * itself says. The organisation's leaders aren't given the reasons, so it says who reads them, and `ask` is the way to them.
+ * itself says. `told` is what stands there for whoever isn't given the reasons, who isn't offered a "why" either, and `ask` is
+ * the way to someone who can say more.
  */
-export function StatusTile({ home, leads, preview = false, size, ask }: OfHome & { leads: boolean; ask?: ReactNode }) {
+export function StatusTile({ home, leads, preview = false, size, told, ask }: OfHome & { leads: boolean; told?: string; ask?: ReactNode }) {
   const { locale } = useLook();
   const say = useSponsorWords();
   const says = useStanding(home);
-  const { note, reader, reasons, shown } = home.status;
-  const untold = reader === 'leader' && (shown === 'at_risk' || shown === 'off_track');
+  const { note, reasons, shown } = home.status;
   const why = reasonsOf(locale, home.status, say).slice(0, REASONS);
   return (
-    <Tile size={size} name={!leads ? say.status.title : !shown ? say.know.whyNone : reasons.length || untold ? say.why(projectStatusWord(locale, shown)) : say.status.title}>
+    <Tile size={size} name={!leads ? say.status.title : !shown ? say.know.whyNone : reasons.length ? say.why(projectStatusWord(locale, shown)) : say.status.title}>
       {leads ? null : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 }}>
           {says.stone ? <Stone state={says.stone} size={1.25} /> : null}
@@ -71,11 +71,11 @@ export function StatusTile({ home, leads, preview = false, size, ask }: OfHome &
           </Words>
         ))}
         {why.length ? null : (
-          <Words tone={leads ? 'ink' : 'mute'}>{untold ? say.know.theirs : say.know.nothing}</Words>
+          <Words tone={leads ? 'ink' : 'mute'}>{told ?? say.know.nothing}</Words>
         )}
       </View>
       {note ? <TheNote note={note} /> : null}
-      <Behind status={home.status} preview={preview} ask={untold ? ask : null} />
+      <Behind status={home.status} preview={preview} ask={ask} />
     </Tile>
   );
 }

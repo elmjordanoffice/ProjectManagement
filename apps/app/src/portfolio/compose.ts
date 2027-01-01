@@ -7,6 +7,7 @@ import { headlines, interpolate, landsWords, portfolioPageWords, projectStatusWo
 import type { ProjectEnd } from '../drawings/chain/contract';
 import type { Press } from '../kit/hand';
 import type { PartState } from '../kit/tiles/contract';
+import type { GoLive } from '../today/standing';
 import { stateStone } from '../shell/frameFacts';
 import type { PortfolioRow } from './data';
 
@@ -35,6 +36,16 @@ export function daysLate({ contract, likely, doneOn, deliveredOn }: Pick<Row, 'c
   if (doneOn || deliveredOn || !contract || !likely) return null;
   const days = calendarDaysBetween(contract, likely);
   return days > 0 ? days : null;
+}
+
+/**
+ * When it goes live, for the project's own pages as the organisation's leaders read them: the same day the portfolio gave, so
+ * nobody is told one finish there and another here. Null where the portfolio says none.
+ */
+export function goLiveHere(row: Plans & Pick<Row, 'contract' | 'likely' | 'doneOn' | 'deliveredOn'>): GoLive | null {
+  const { contract, likely, doneOn, deliveredOn } = row;
+  if (doneOn || deliveredOn || !likely || !saysFinish(row)) return null;
+  return { is: 'lands', on: likely, days: contract ? calendarDaysBetween(contract, likely) : null, basis: 'pace', contract, plan: null, pace: likely };
 }
 
 /** "8 December instead of 31 August": the day it is likely to finish and the one in its contract. Null while it isn't late. */
