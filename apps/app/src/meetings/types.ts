@@ -37,6 +37,8 @@ export type CalendarProvider = 'microsoft' | 'google';
 export interface MeetingsHome {
   /** The project's day, and the time zone that every time is written in: "Asia/Riyadh". */
   today: string;
+  /** The server's clock, which stands still with the day in the demo. */
+  now: string;
   zone: string;
   /** The organisation's working week, which the days ahead are drawn in. 0 is Sunday. */
   week: { days: number[]; from: string; to: string };

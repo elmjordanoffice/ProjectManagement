@@ -87,22 +87,22 @@ const planPages = (say: Say) => {
 /** What each has a line for in the demo project: the pages of Plan, and of Run and Report. */
 interface Offered {
   plan: (keyof ReturnType<typeof planPages>)[];
-  run: ('tasks' | 'commitments' | 'conversation' | 'decisions')[];
+  run: ('tasks' | 'commitments' | 'conversation' | 'meetings' | 'decisions')[];
   report: ('reports' | 'stages' | 'health')[];
 }
 const MANAGER: Offered = {
   plan: ['schedule', 'contract', 'scope', 'plans', 'budget', 'team', 'risks'],
-  run: ['tasks', 'commitments', 'conversation', 'decisions'],
+  run: ['tasks', 'commitments', 'conversation', 'meetings', 'decisions'],
   report: ['reports', 'stages', 'health'],
 };
-export const TEAM: Offered = { plan: ['schedule', 'documents', 'plans', 'team'], run: ['tasks', 'commitments', 'conversation', 'decisions'], report: ['stages'] };
-export const SPONSOR: Offered = { ...TEAM, run: ['commitments', 'decisions'] };
-export const GUEST: Offered = { plan: ['documents', 'team'], run: ['commitments'], report: ['stages'] };
+export const TEAM: Offered = { plan: ['schedule', 'documents', 'plans', 'team'], run: ['tasks', 'commitments', 'conversation', 'meetings', 'decisions'], report: ['stages'] };
+export const SPONSOR: Offered = { ...TEAM, run: ['commitments', 'meetings', 'decisions'] };
+export const GUEST: Offered = { plan: ['documents', 'team'], run: ['commitments', 'meetings'], report: ['stages'] };
 
 export function factsOf(say: Say, { plan, run, report }: Offered, more: Partial<FrameFacts> = {}): FrameFacts {
   const m = wordsOf(say);
   const pages = planPages(say);
-  const running = { tasks: m.nav.tasks, commitments: m.nav.commitments, conversation: m.conversation.title, decisions: m.money.nav.decisions };
+  const running = { tasks: m.nav.tasks, commitments: m.nav.commitments, conversation: m.conversation.title, meetings: m.nav.meetings, decisions: m.money.nav.decisions };
   const reporting = { stages: m.nav.stages, reports: m.reports.page.title, health: m.sponsor.report.pages.health };
   return {
     around: { kind: 'project', name: 'Qamar patient portal', initials: 'QP', goLive: QAMAR },

@@ -66,6 +66,7 @@ export const en = {
     documents: 'Documents',
     plans: 'Charter and plans',
     commitments: 'Commitments',
+    meetings: 'Meetings',
     team: 'People',
     stages: 'Stages',
     /** Other names that search finds a page by: the one it had, or the one on the button that opens it. */
@@ -87,6 +88,7 @@ export const en = {
     pageLines: {
       tasks: 'Who does what, and what can start now.',
       commitments: 'What each side owes, and who waits on whom.',
+      meetings: 'What is next, what is being arranged, and what has been.',
       contract: 'The dates the contract sets, and what it says about the client and the fee.',
     },
     search: 'Search',

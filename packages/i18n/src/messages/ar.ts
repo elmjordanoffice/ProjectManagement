@@ -68,6 +68,7 @@ export const ar: Messages = {
     documents: 'المستندات',
     plans: 'الميثاق والخطط',
     commitments: 'الالتزامات',
+    meetings: 'الاجتماعات',
     team: 'الأشخاص',
     stages: 'المراحل',
     known: { team: 'الفريق والأدوار', risks: 'المخاطر والمشكلات', decisions: 'القرارات والدروس', rehearsal: 'كيف قد يتعثّر المشروع؟', sponsorView: 'عرضه كما يراه الراعي' },
@@ -83,6 +84,7 @@ export const ar: Messages = {
     pageLines: {
       tasks: 'مَن يقوم بماذا، وما الذي يمكن البدء به الآن.',
       commitments: 'ما يلتزم به كل طرف، ومَن ينتظر مَن.',
+      meetings: 'ما هو قادم، وما يُرتَّب له الآن، وما انعقد.',
       contract: 'المواعيد التي يحددها العقد، وما يقوله عن العميل والأتعاب.',
     },
     search: 'بحث',

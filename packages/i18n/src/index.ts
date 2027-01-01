@@ -120,3 +120,5 @@ export * from './sprintPageWords';
 export * from './copyWords';
 export * from './deputyDoneWords';
 export * from './madeWords';
+export * from './clock';
+export * from './meetingWords';
