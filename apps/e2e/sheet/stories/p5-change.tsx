@@ -58,6 +58,7 @@ const stories: Stories = {
   'edge-unread': show(change({ request: { assessBy: null, assessRule: null } }), { edge: null, askers: [] }),
   'co-manager': show(change({ canDecide: false, isPm: false, reading: reading() })),
   unread: show(change({ scope: [], deputy: { available: true, read: false, running: false, failed: null } }), { edge: composeEdge([], dates(false), [], null) }),
+  demo: show(change({ reading: reading({ handWritten: true }) })),
   waiting: show(change({ status: 'waiting', decisions: [decided('ask_client', 'Which children: under eighteen, or anyone in their care?')], reading: reading() })),
   'in-scope': show(change({ status: 'in_scope', decisions: [decided('ask_client', 'Is it one patient at a time?', { id: 'd-0', decidedOn: '2027-03-08' }), decided('in_scope', 'It is the same booking, with another name on it.')] }), { backlog: { canAdd: true, added: null } }),
   'in-backlog': show(change({ status: 'in_scope', decisions: [decided('in_scope', 'It is the same booking, with another name on it.')] }), { backlog: { canAdd: false, added: { id: 't-1', name: 'Book an appointment for a child' } } }),

@@ -95,6 +95,9 @@ export interface RequestCheck {
   summary: string | null;
   relied: CheckedQuote[];
   procedure: CheckedQuote[];
+  /** The quotes that aren't in the contract word for word. */
+  quotesDropped: number;
+  /** Of everything it gave, its reason and its summary too: for the log of what Deputy did. */
   kept: number;
   dropped: number;
 }
@@ -145,7 +148,8 @@ function checkQuotes(raw: { passage: string; quote: string }[], rendered: Render
 export function checkRequestReading(output: RequestCheckOutput, input: RequestCheckInput, rendered: RenderedDocuments): CheckResult<RequestCheck> {
   const relied = checkQuotes(output.relied, rendered);
   const procedure = checkQuotes(output.procedure, rendered);
-  let dropped = relied.dropped + procedure.dropped;
+  const quotesDropped = relied.dropped + procedure.dropped;
+  let dropped = quotesDropped;
   if (relied.kept.length === 0) return { ok: false, code: 'no_clause', dropped: dropped + 1 };
   const pool = [input.request, ...relied.kept.map((q) => q.quote), ...procedure.kept.map((q) => q.quote), ...[...relied.kept, ...procedure.kept].map((q) => q.clause ?? '')].join('\n');
   const reason = oneLine(output.reason);
@@ -159,7 +163,7 @@ export function checkRequestReading(output: RequestCheckOutput, input: RequestCh
     dropped++;
   }
   const kept = relied.kept.length + procedure.kept.length + 1 + (summary ? 1 : 0);
-  return { ok: true, value: { reading: output.reading, reason, summary, relied: relied.kept, procedure: procedure.kept, kept, dropped } };
+  return { ok: true, value: { reading: output.reading, reason, summary, relied: relied.kept, procedure: procedure.kept, quotesDropped, kept, dropped } };
 }
 
 export interface DecisionResult<T> {
