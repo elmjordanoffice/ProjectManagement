@@ -107,7 +107,8 @@ test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sit
   // QLR sits under Finished, folded until opened.
   await projectButton(hana, 'Qamar lab results app').click();
   await hana.getByRole('menuitem', { name: /^Finished/ }).click();
-  await expect(hana.getByRole('menuitemradio', { name: /^Qamar lab results app, Archived on 10 March 2027/ })).toBeVisible();
+  // And nothing of its go-live: the contract's date alone would read as the day it went live, which was 28 October.
+  await expect(hana.getByRole('menuitemradio', { name: /^Qamar lab results app, Archived on 10 March 2027$/ })).toBeVisible();
 });
 
 test('H10: Hana restores QLR with a reason, Salma unticked, adds a tag, and archives it again', async ({ browser }) => {
