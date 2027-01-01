@@ -9,6 +9,7 @@ import { canRead, stageOf } from '../../contract/reading';
 import { AwaitedPanel, useLook } from '../../kit';
 import { together, useLooked } from '../../lib/looked';
 import { useDocuments, useProject, useReadingState } from '../../screens/hooks';
+import { NothingYours } from '../../shell/NoPage';
 import { useSession } from '../../state/session';
 import { useChecks, useEntries, useReadsRegisters, useRegisterReach } from '../data';
 import { managesRegisters, viewFrom, viewHref, viewsOffered } from '../views';
@@ -26,6 +27,7 @@ const HOME = '/plan/scope';
 export default function Scope() {
   const { view: asked, table, entry } = useLocalSearchParams<{ view?: string; table?: string; entry?: string }>();
   const router = useRouter();
+  const { m } = useLook();
   const { project, projectRole } = useSession();
   const [reads, reach] = [useReadsRegisters(), useRegisterReach()];
   const offered = viewsOffered('scope', projectRole, reach.data?.views ?? null);
@@ -33,7 +35,7 @@ export default function Scope() {
   const views: ScopeViews = { offered, view: view ?? 'deliverables', onView: (next) => router.push(viewHref('scope', next, offered) as Href) };
   // What a role never reads isn't asked for, so there is nothing to wait for.
   if (reads && !reach.data && !managesRegisters(projectRole)) return <Waiting views={views} failed={reach.error} onRetry={() => void reach.refetch()} />;
-  if (!view) return <Redirect href={'/plan' as Href} />;
+  if (!view) return <NothingYours name={m.registerPages.pages.scope} back={{ words: m.nav.spaces.plan, href: '/plan' }} />;
   const given = { views, table: !!table };
   if (view === 'benefits') return <Benefits key={project?.id} {...given} manages={managesRegisters(projectRole)} entry={entry ?? null} />;
   if (view === 'changes') return <Changes key={project?.id} {...given} />;

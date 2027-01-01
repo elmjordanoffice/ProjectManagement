@@ -99,5 +99,5 @@ export const plansPageEn = {
     sent: 'Sent {date}',
   },
   /** For a member of the team, who reads two of the plans as their registers. */
-  registers: { title: 'Kept in their registers', note: 'You see the entries you own or are named in.' },
+  registers: { title: 'Kept in their registers', note: 'You see the entries you own or are named in.', none: 'No entry names you yet' },
 };

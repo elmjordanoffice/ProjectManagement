@@ -13,7 +13,7 @@ import { ExportAll } from '../../documents/ExportAll';
 import { heldOf } from '../../documents/held';
 import { SignedPanel } from '../../documents/SignedPanel';
 import { Stone, Stones } from '../../drawings';
-import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotSaved, NotShared, Pile, Row, Rows, Second, Unfolds, useInFrame, useLanding, useLook, useRest, useTell, Words } from '../../kit';
+import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotSaved, Pile, Row, Rows, Second, Unfolds, useInFrame, useLanding, useLook, useRest, useTell, Words } from '../../kit';
 import { useSpots } from '../../kit/sheet';
 import { useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
@@ -21,6 +21,7 @@ import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
 import { useLetter } from '../../matters/letter';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useProject } from '../../screens/hooks';
+import { ManagersPage } from '../../shell/NoPage';
 import { PAGE_HREF } from '../../shell/nav';
 import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
@@ -50,7 +51,7 @@ export function ArchivePage() {
   const files = useArchiveItems();
   const project = useProject();
   const today = project.data?.today;
-  if (!manages) return <Brief name={name} back={<BackTo {...back} />} waiting top={<NotShared back={back} />} />;
+  if (!manages) return <ManagersPage name={name} back={back} />;
   // The list of files says where each paper is read. Without it the rest of the page still stands.
   if (!check.data || !today || (!files.data && !files.isError)) return <Brief name={name} back={<BackTo {...back} />} waiting top={lostOf(check) ?? lostOf(project) ?? <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
   return <Checked of={check.data} today={today} back={<BackTo {...back} />} />;

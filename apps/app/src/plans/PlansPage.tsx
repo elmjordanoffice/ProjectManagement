@@ -11,6 +11,7 @@ import { Act, Acts, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, No
 import { Cover, coverHeight, Filed, FiledRow, NoCover, type CoverOf } from '../kit/sheet';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
 import { usePlanLive } from '../plan/data';
+import { usePageViews } from '../registers/data';
 import { registerHref } from '../registers/registerHref';
 import { PAGE_HREF } from '../shell/nav';
 import { useShut } from '../state/goOn';
@@ -395,6 +396,7 @@ function ForKickoff({ of, today, rows }: { of: Kickoff; today: string; rows: boo
 function InRegisters() {
   const { locale, m, layout } = useLook();
   const w = plansPageWords(locale).registers;
+  const holds = { risks: usePageViews('risks'), communication: usePageViews('stakeholders') };
   return (
     <View role="region" aria-label={w.title} style={{ maxWidth: layout === 'phone' ? undefined : 560 }}>
       <Heading>{w.title}</Heading>
@@ -402,9 +404,11 @@ function InRegisters() {
         {w.note}
       </Words>
       <Rows label={w.title}>
-        {(['risks', 'communication'] as const).map((kind) => (
-          <Row key={kind} name={m.planKinds[kind]} open={{ href: registerHref(PLAN_REGISTER[kind]) }} caret />
-        ))}
+        {(['risks', 'communication'] as const).map((kind) => {
+          const { offered, waits, failed } = holds[kind];
+          // One that holds nothing of theirs says so here, rather than on a page that won't open.
+          return offered.length || failed ? <Row key={kind} name={m.planKinds[kind]} open={{ href: registerHref(PLAN_REGISTER[kind]) }} caret /> : <Row key={kind} name={m.planKinds[kind]} note={waits ? undefined : w.none} />;
+        })}
       </Rows>
     </View>
   );
