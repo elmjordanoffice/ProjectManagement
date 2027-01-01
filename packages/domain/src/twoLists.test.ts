@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCommitments, type CommitmentLinkInput, type CommitmentTaskInput } from './commitments';
-import { dayIsAsked, twoListsOf, type WaitRow } from './twoLists';
+import { dayIsAsked, twoListsOf, type OwedByNobody, type WaitRow } from './twoLists';
 import { waitingOnOf } from './trouble';
 
 const TODAY = '2027-03-10';
@@ -12,11 +12,11 @@ function task(id: string, over: Partial<CommitmentTaskInput> = {}): CommitmentTa
 type Link = readonly [before: string, after: string, type?: CommitmentLinkInput['type']];
 
 /** The lists of one person, from a plan as the server builds it. `ends`: where the plan has a piece land. */
-function lists(who: string, tasks: CommitmentTaskInput[], between: readonly Link[], ends: Record<string, string> = {}, given: readonly string[] = [], withheld: readonly string[] = []) {
+function lists(who: string, tasks: CommitmentTaskInput[], between: readonly Link[], ends: Record<string, string> = {}, given: readonly string[] = [], withheld: readonly string[] = [], owed: readonly OwedByNobody[] = []) {
   const links = between.map(([predecessorId, successorId, type = 'FS']) => ({ predecessorId, successorId, type }));
   const status = new Map(tasks.map((t) => [t.id, t.status]));
   const all = buildCommitments({ today: TODAY, links, checkins: [], managerPersonId: 'layla', tasks: tasks.map((t) => ({ ...t, waitingOn: waitingOnOf(links.filter((l) => l.successorId === t.id), (id) => status.get(id)) })) });
-  return twoListsOf(all.filter((c) => !withheld.includes(c.taskId)), links, new Map(Object.entries(ends)), who, TODAY, new Set(given));
+  return twoListsOf(all.filter((c) => !withheld.includes(c.taskId)), links, new Map(Object.entries(ends)), who, TODAY, new Set(given), owed);
 }
 const said = (rows: readonly WaitRow[]) => rows.map((r) => `${r.taskId} ${r.stands}`);
 
@@ -164,5 +164,17 @@ describe('who waits for somebody', () => {
   it('tells their work that waits for another piece of theirs with that one', () => {
     const { waitedOn } = lists('yousef', [...PLAN, task('f', { assignees: ['yousef'], finish: '2027-05-01' }), task('g', { assignees: ['lina'], finish: '2027-05-20' })], [...LINKS, ['e', 'f'], ['f', 'g']], { d: '2027-04-04', e: '2027-05-16', f: '2027-06-05' });
     expect(waitedOn).toEqual([{ taskId: 'a', stands: 'late', told: ['f'], behind: ['c', 'd', 'e', 'f', 'g'], waiting: ['salma', 'lina'] }]);
+  });
+
+  it('is said of what a party is owed and nobody has, where they answer for it, among their own by the same order', () => {
+    const nobodys = (id: string, over: Partial<OwedByNobody> = {}): OwedByNobody => ({ taskId: id, name: `Task ${id}`, row: id.charCodeAt(0), due: '2027-03-05', otherDue: null, overdue: false, ...over });
+    // The handover (x) is late and the lab (y) and the ward (z) wait for it, one behind the other; the site (v) lands after its date; the last two keep theirs.
+    const tasks = [...PLAN, task('x', { owedToPartyId: 'client', finish: '2027-03-05', progress: 'late' }), task('y', { assignees: ['lina'], finish: '2027-04-01' }), task('z', { assignees: ['layla'], finish: '2027-04-09' })];
+    const owed = [nobodys('v', { due: '2027-04-30' }), nobodys('t', { due: '2027-05-30' }), nobodys('u', { due: '2027-03-20' }), nobodys('x', { overdue: true })];
+    const { waitsFor, waitedOn } = lists('layla', tasks, [...LINKS, ['x', 'y'], ['y', 'z']], { v: '2027-05-02' }, [], [], owed);
+    expect(said(waitedOn)).toEqual(['x late', 'd late', 'v miss', 'u soon', 't later']);
+    expect(waitedOn[0]).toEqual({ taskId: 'x', stands: 'late', told: [], behind: ['y', 'z'], waiting: ['lina'] });
+    // Nobody has it, so there is nobody to wait for.
+    expect(said(waitsFor)).toEqual(said(lists('layla', tasks, [...LINKS, ['x', 'y'], ['y', 'z']], { v: '2027-05-02' }).waitsFor));
   });
 });

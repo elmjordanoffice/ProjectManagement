@@ -38,6 +38,7 @@ describe('what was done', () => {
     expect(en.putOff({ of: 'questions', who: 'Salma Nasser' }, false)).toBe('Not this week: questions for Salma');
     expect(en.putOff({ of: 'questions', who: null }, false)).toBe('Not this week: questions for the client');
     expect(en.putOff({ of: 'unlinked' }, false)).toBe('Not this week: milestones with no work before them');
+    expect(en.putOff({ of: 'unassigned' }, false)).toBe('Not this week: tasks with nobody on them');
     expect(en.putOff({ of: 'named', name: 'Your stand-up for today' }, true)).toBe('Not today: Your stand-up for today');
     expect(plain(ar.putOff({ of: 'questions', who: 'سلمى ناصر' }, false))).toBe('ليس هذا الأسبوع: أسئلة سلمى');
     // A Latin name would tear the sentence apart, so the client is «العميل».

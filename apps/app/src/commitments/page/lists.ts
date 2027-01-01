@@ -38,15 +38,17 @@ export interface WaitLink {
 }
 
 export function waitsOf(data: CommitmentsData, pieces: Pieces, links: readonly WaitLink[], who: string): Waits {
-  const ends = new Map(pieces.all.flatMap((c) => (c.lands ? [[c.id, c.lands] as [string, Day]] : [])));
+  // What an outside party is owed and nobody has is the project manager's to answer for, so there the party waits for them.
+  const nobodys = new Map(who === data.managerPersonId ? pieces.unowned.filter((c) => c.state !== 'done' && !c.delivered).map((c) => [c.id, c]) : []);
+  const ends = new Map([...pieces.all, ...nobodys.values()].flatMap((c) => (c.lands ? [[c.id, c.lands] as [string, Day]] : [])));
   // A day is given to the reader alone, so nobody else's list shows that it was.
   const given = new Set(who === data.myPersonId ? data.told.map((d) => d.taskId) : []);
-  const { waitsFor, waitedOn } = twoListsOf(data.commitments, links, ends, who, data.today, given);
+  const { waitsFor, waitedOn } = twoListsOf(data.commitments, links, ends, who, data.today, given, [...nobodys.values()].map((c) => ({ ...c, taskId: c.id, overdue: c.state === 'late' })));
   const partyOf = new Map(data.parties.map((p) => [p.id, p]));
   const people = (ids: readonly string[]) => ids.flatMap((id) => pieces.people.get(id) ?? []);
   const parties = (ids: readonly (string | null)[]): WaitParty[] => [...new Set(ids)].flatMap((id) => (id && partyOf.get(id)) || []);
   const row = ({ taskId, stands, told, behind, waiting }: WaitRow, mine: boolean): Wait => {
-    const piece = pieces.byId.get(taskId)!;
+    const piece = pieces.byId.get(taskId) ?? nobodys.get(taskId)!;
     const of = (ids: readonly string[]) => ids.map((id) => pieces.byId.get(id)!);
     // Their own work that is told with this has no row of its own, so whoever waits for that waits here.
     const all = [piece, ...of(told)];

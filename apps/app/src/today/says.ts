@@ -28,6 +28,8 @@ export function matterSays(matter: Matter, { locale, m, say, today }: SaidAt, op
       return open ? headlines.matters.questions(at, { n: open, who: matter.for?.person ? firstName(matter.for.person.name) : null }) : headlines.matters.answered(at);
     case 'facts':
       return headlines.today.facts(at, { n: matter.count });
+    case 'unassigned':
+      return headlines.matters.nobody(at, { n: matter.work.length });
     case 'unlinked':
       return { lines: [unlinkedOfThem(locale, matter.milestones).title] };
     case 'replan':

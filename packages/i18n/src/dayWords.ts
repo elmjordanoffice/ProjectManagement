@@ -73,6 +73,8 @@ export function dayWords(locale: Locale, today: string) {
     /** That it was asked about today; `wrote` where it went in a letter. */
     askedToday: (wrote: boolean) => askedBefore(null, wrote),
     openTasks: (n: number) => plural(w.ask.open, n),
+    /** The way to give work that nobody has to somebody: the first of it, where there is more. */
+    giveOne: (n: number) => plural(w.nobody.give, n),
     /** What was last recorded from another company. It follows the answers given on the page. */
     heard: ({ on, party: who, client, short }: { on: string | null; party: string; client: boolean; short?: boolean }) =>
       on === today ? w.questions.today : on === null ? interpolate(short ? w.questions.neverShort : w.questions.never, { party: party(who, client) }) : interpolate(short ? w.questions.sinceShort : w.questions.since, { party: party(who, client), date: date(on) }),

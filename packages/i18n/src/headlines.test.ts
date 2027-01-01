@@ -165,6 +165,11 @@ describe('the large thing’s fixed forms', () => {
     expect(shown(headlines.matters.questions(ar, { n: 4, who: 'Salma' }))).toEqual(['أربعة أسئلة', 'للعميل']);
   });
 
+  it('say how much work nobody has, one and two in words of their own', () => {
+    expect([1, 2].map((n) => shown(headlines.matters.nobody(en, { n })).join(' '))).toEqual(['One task needs someone on it now', '2 tasks need someone on them now']);
+    expect([1, 2, 3, 11].map((n) => shown(headlines.matters.nobody(ar, { n })).join(' '))).toEqual(['مهمة واحدة بحاجة إلى من يعمل عليها الآن', 'مهمتان بحاجة إلى من يعمل عليهما الآن', '3 مهام بحاجة إلى من يعمل عليها الآن', '11 مهمة بحاجة إلى من يعمل عليها الآن']);
+  });
+
   it('count what is due by the person who owes it, whichever side that is', () => {
     expect(shown(headlines.party.theirs(en, { theirs: 2 }))).toEqual(['They owe us two', 'and we owe nothing']);
     expect(shown(headlines.party.ours(ar, { ours: 11 }))).toEqual(['علينا 11 التزامًا', 'ولا شيء لنا']);

@@ -39,6 +39,7 @@ export const dayAr = {
     expected: 'المتوقع {date}',
     open: plural({ one: 'فتح المهمة', two: 'فتح المهمتين', other: 'فتح المهام' }),
   },
+  nobody: { give: plural({ one: 'إسنادها إلى شخص', other: 'إسناد الأولى إلى شخص' }) },
   questions: {
     since: 'لا شيء مسجّل من {party} منذ {date}.',
     sinceShort: 'لا شيء مسجّل منذ {date}.',

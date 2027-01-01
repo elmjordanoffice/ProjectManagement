@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCommitments, type CheckinInput, type Commitment, type CommitmentTaskInput } from './commitments';
-import { acrossMatters, comingUpDays, laterRows, managerMatters, matterLeft, mattersOf, MATTER_KINDS, type ComingUp, type ManagerSources, type OpenQuestion } from './matters';
+import { acrossMatters, comingUpDays, laterRows, managerMatters, matterLeft, mattersOf, MATTER_KINDS, withNobody, type ComingUp, type ManagerSources, type OpenQuestion } from './matters';
 import type { TodayCounts, TodayDigest } from './today';
 
 const TODAY = '2027-03-10';
@@ -35,10 +35,17 @@ const salma = { partyId: 'qamar', partyName: 'Qamar Health Cluster', side: 'clie
 
 const stone = (name: string, due = '2027-04-30') => ({ taskId: name, name, due, otherDue: null, source: 'Annex B, M3', goLive: false });
 
+type Piece = Parameters<typeof withNobody>[0][number];
+/** A piece of the plan that nobody has, and that starts today. */
+const piece = (id: string, over: Partial<Piece> = {}): Piece => ({
+  id, name: id, summary: false, milestone: false, inSprints: false, sprintDated: false, status: 'not_started', percentComplete: 0, delivered: null, start: TODAY, due: '2027-03-18', late: false, waiting: false, assignees: [], ...over,
+});
+const unassigned = (pieces: Piece[], today = TODAY) => ({ today, unassigned: withNobody(pieces, today) });
+
 function sources(over: Partial<ManagerSources> = {}): ManagerSources {
   return {
     pm: true, today: TODAY, factsToCheck: 0, reading: 'first', commitments: [], people: new Map([['yousef', { name: 'Yousef', side: 'internal', account: true }], ['dana', { name: 'Dana', side: 'internal', account: false }], ['faris', { name: 'Faris', side: 'vendor', account: true }]]), asked: new Map(), slips: [],
-    questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], unlinked: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [], ...over,
+    questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], unassigned: [], unlinked: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [], ...over,
   };
 }
 
@@ -59,6 +66,31 @@ describe('managerMatters', () => {
       { kind: 'unlinked', key: 'unlinked', state: 'open', on: null, parts: ['unlinked:Integration complete', 'unlinked:Testing complete'], milestones: [stone('Integration complete'), stone('Testing complete', '2027-08-03')] },
     ]);
     expect(managerMatters(sources({ unlinked: [stone('Design accepted', '2027-03-07')] }))).toEqual([]);
+  });
+
+  it('names the work that is to be done by now and that nobody has, as one matter', () => {
+    expect(managerMatters(sources(unassigned([piece('Test the sign-in'), piece('Write the guide', { start: '2027-03-04' }), piece('Train the clinics', { start: '2027-03-11' })])))).toEqual([
+      {
+        kind: 'unassigned', key: 'unassigned', state: 'open', on: TODAY, parts: ['unassigned:Write the guide', 'unassigned:Test the sign-in'],
+        work: [
+          { taskId: 'Write the guide', name: 'Write the guide', start: '2027-03-04', begun: false, waits: false, daysLate: 0 },
+          { taskId: 'Test the sign-in', name: 'Test the sign-in', start: TODAY, begun: false, waits: false, daysLate: 0 },
+        ],
+      },
+    ]);
+    expect(managerMatters(sources(unassigned([piece('Train the clinics', { start: '2027-03-11' })])))).toEqual([]);
+  });
+
+  it('counts there no phase, no milestone, nothing that is done, delivered or somebody’s, and no item of a sprint', () => {
+    const not: Partial<Piece>[] = [{ summary: true }, { milestone: true }, { status: 'done' }, { delivered: { on: TODAY } }, { assignees: [{ personId: 'yousef' }] }, { sprintDated: true }, { inSprints: true }];
+    expect(withNobody(not.map((over, i) => piece(`${i}`, over)), TODAY)).toEqual([]);
+    // Begun before its day, it is under way all the same.
+    expect(withNobody([piece('early', { start: '2027-03-20', status: 'in_progress' }), piece('share', { start: '2027-03-20', percentComplete: 20 })], TODAY).map((w) => [w.taskId, w.begun])).toEqual([['early', true], ['share', true]]);
+  });
+
+  it('names late work that nobody has there, the longest late first, since no owner can be asked about it', () => {
+    const list = managerMatters(sources(unassigned([piece('today'), piece('late', { start: '2027-03-01', due: '2027-03-08', late: true }), piece('later', { start: '2027-03-02', due: '2027-03-05', late: true })])));
+    expect(list).toMatchObject([{ kind: 'unassigned', state: 'late', on: '2027-03-05', parts: ['unassigned:later:late', 'unassigned:late:late', 'unassigned:today'], work: [{ name: 'later', daysLate: 5 }, { name: 'late', daysLate: 2 }, { name: 'today', daysLate: 0 }] }]);
   });
 
   it('says both dates of late work the contract dates twice, and is late by the earlier', () => {
@@ -343,6 +375,8 @@ describe('matterLeft', () => {
     expect(after(late('one'), late('one', 'two'))).toEqual(['late']);
     expect(after({ unlinked: [stone('one'), stone('two')] }, { unlinked: [stone('two')] })).toEqual([]);
     expect(after({ unlinked: [stone('one')] }, { unlinked: [stone('one'), stone('two')] })).toEqual(['unlinked']);
+    expect(after(unassigned([piece('one'), piece('two')]), unassigned([piece('two')]))).toEqual([]);
+    expect(after(unassigned([piece('one')]), unassigned([piece('one'), piece('two')]))).toEqual(['unassigned']);
     expect(after({ questions: [question('a')] }, { questions: [question('a'), question('b')] })).toEqual(['questions:qamar']);
     expect(after({ factsToCheck: 30 }, { factsToCheck: 12 })).toEqual([]);
     expect(after({ factsToCheck: 30 }, { factsToCheck: 12, reading: 'second' })).toEqual(['facts']);
@@ -356,6 +390,7 @@ describe('matterLeft', () => {
     const decisions = [{ decisionId: 'd', question: 'q', decideBy: '2027-03-12' }];
     expect(after({ decisions }, { decisions })).toEqual([]);
     expect(after({ decisions }, { decisions, today: '2027-03-13' })).toEqual(['decision:d']);
+    expect(after(unassigned([piece('one', { due: '2027-03-12' })]), unassigned([piece('one', { due: '2027-03-12', late: true })], '2027-03-13'))).toEqual(['unassigned']);
     const questions = [question('a', { neededBy: '2027-03-12' })];
     expect(after({ questions }, { questions, today: '2027-03-13' })).toEqual(['questions:qamar']);
   });

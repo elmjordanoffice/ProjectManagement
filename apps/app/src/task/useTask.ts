@@ -47,8 +47,8 @@ export type Step =
 
 /** What is said in the panel, with when it was asked for: null where that wasn't noted, and nothing where it is the plan's word on the last change. */
 export type TaskSaid = PlanSaid & { askedAt?: number | null };
-/** Where a task can be opened at from elsewhere: `order`, to choose what comes before it; the party's answer to its delivery, or its silence counted as one. */
-export type TaskPart = 'order' | 'record' | 'count';
+/** Where a task can be opened at from elsewhere: `who`, to give it to somebody; `order`, to choose what comes before it; the party's answer to its delivery, or its silence counted as one. */
+export type TaskPart = 'who' | 'order' | 'record' | 'count';
 /** What a party answered to a delivery, as it was written down, with the delivery's version since. */
 export interface PartyAnswer {
   id: string;
@@ -129,7 +129,7 @@ export function useTaskPage(): TaskPage {
 
 const NONE: ReadonlySet<FoldId> = new Set();
 /** What stands open at each part: the way back from choosing leads to the order it is part of. */
-const AT: Record<TaskPart, { step: Step; open: ReadonlySet<FoldId> }> = { order: { step: { at: 'addLink' }, open: new Set(['order']) }, record: { step: { at: 'record' }, open: NONE }, count: { step: { at: 'count' }, open: NONE } };
+const AT: Record<TaskPart, { step: Step; open: ReadonlySet<FoldId> }> = { who: { step: { at: 'who' }, open: NONE }, order: { step: { at: 'addLink' }, open: new Set(['order']) }, record: { step: { at: 'record' }, open: NONE }, count: { step: { at: 'count' }, open: NONE } };
 /** What was said by the panel itself, and in which part of it. */
 type Own = TaskSaid & { at: string };
 const QUIET: readonly Own[] = [];

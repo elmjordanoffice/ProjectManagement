@@ -3,12 +3,13 @@
  * may prepare it, and refuses what isn't theirs; a decision, a question that was sent and how it turned out stand once
  * they are kept, so none of them has a way back.
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { DecisionOutcome, SponsorAsk, WorkCalendar } from '@almodeer/domain';
 import type { AppRouterInputs } from '@almodeer/server/router';
 import { WORKING_POLL_MS } from '../commitments/data';
 import { calendarOf } from '../commitments/page/useSayWhen';
+import { ownVersions } from '../lib/ownVersions';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useRefreshMoney, type DecisionPage } from '../money/data';
 import { usePlan, type PlanSnapshot } from '../plan/data';
@@ -67,6 +68,7 @@ export function useDecisionActs({ id, version }: { id: string; version: number }
   const qc = useQueryClient();
   const refresh = useRefreshMoney();
   const of = { id, version };
+  const [own] = useState(ownVersions);
   const change = <I, O>(kind: string, run: (input: I) => Promise<O>, reread: () => Promise<unknown> = refresh) => ({
     mutationKey: [['decisions', kind]],
     mutationFn: run,
@@ -89,8 +91,15 @@ export function useDecisionActs({ id, version }: { id: string; version: number }
     addOption: useMutation(change('addOption', (input: { label: string; consequence: string | null }) => client.decisions.addOption.mutate({ ...of, ...input }))),
     removeOption: useMutation(change('removeOption', (optionId: string) => client.decisions.removeOption.mutate({ ...of, optionId }))),
     askDeputy: useMutation(change('askDeputy', () => client.decisions.askDeputy.mutate({ id, language }))),
-    outcome: useMutation(change('outcome', (input: { outcome: DecisionOutcome; note: string | null }) => client.decisions.recordOutcome.mutate({ ...of, ...input }))),
-    lookBack: useMutation(change('lookBack', (input: { on: string | null; version: number }) => client.decisions.setLookBack.mutate({ id, version: input.version, lookBackOn: input.on }))),
+    outcome: useMutation(change('outcome', (input: { outcome: DecisionOutcome; note: string | null }) => client.decisions.recordOutcome.mutate({ id, version: own.of(id, version), ...input }))),
+    /** `version`: as the page read it at the press. */
+    lookBack: useMutation(
+      change('lookBack', async (input: { on: string | null; version: number }) => {
+        const now = await client.decisions.setLookBack.mutate({ id, version: own.of(id, input.version), lookBackOn: input.on });
+        own.keep(id, now);
+        return now;
+      }),
+    ),
     raise: useMutation(change('raise', (input: { optionId: string; title: string }) => client.decisions.raiseRisk.mutate({ id, language, ...input }))),
     settle: useMutation(change('settle', (input: { findingId: string; version: number; note: string }) => client.reading.setFinding.mutate({ ...input, status: 'resolved' }))),
     confirm: useMutation(change('confirm', (input: { id: string; version: number }) => client.registers.confirm.mutate({ table: 'register_entry', ...input }))),

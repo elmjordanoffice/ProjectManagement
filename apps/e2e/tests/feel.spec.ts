@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { en, interpolate, isolate, scheduleWords } from '@almodeer/i18n';
-import { DEMO, USERS, drawn, expectAccessible, heading, openFromSidebar, plansPages, projectButton, setLanguage, signInAs, trpc, viewOf } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, heading, holdReads, openFromSidebar, plansPages, projectButton, setLanguage, signInAs, trpc, viewOf } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
 
@@ -2082,6 +2082,75 @@ test.describe('a part of the app that the browser doesn’t have', () => {
     // The frame asks for the project's plans whoever reads it, and is told that they aren't for them. Nothing else of the plan is asked for.
     const ofThePlan = new Set(asked.filter((name) => /^(plan|tasks|money|budget|risks|registers|stakeholders|commitments\.list)/.test(name)));
     for (const name of ofThePlan) expect(await trpc(page.request, name, { projectId: DEMO.project }, 'query'), name).toMatchObject({ visible: false });
+  });
+});
+
+test.describe('what was just taken back is done again before the page has read either', () => {
+  const REVIEW = 'How do we run the client’s design review?';
+  const undo = (page: Page) => page.getByRole('button', { name: 'Undo', exact: true }).last();
+
+  test('on the day to look back on a decision, and its Undo gives back the day it had first', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, null);
+    type Decision = { id: string; question: string; lookBackOn: string | null };
+    const kept = async () => (await trpc<{ decisions: Decision[] }>(page.request, 'decisions.list', { projectId: DEMO.project }, 'query')).decisions.find((d) => d.question === REVIEW)!;
+    const { id, lookBackOn: first } = await kept();
+    await page.goto(`/run/decisions/${id}`);
+    const inAWeek = async () => {
+      await page.getByRole('button', { name: 'Look back on another day', exact: true }).click();
+      const panel = page.getByRole('dialog', { name: 'Look back on it' });
+      await panel.getByRole('button', { name: /^In a week/ }).click();
+      await panel.getByRole('button', { name: 'Look back on it on 17 March', exact: true }).click();
+    };
+    const moved = page.getByText('Look back on it on 17 March', { exact: true });
+    await inAWeek();
+    await expect(undo(page)).toBeVisible();
+    expect((await kept()).lookBackOn).toBe('2027-03-17');
+
+    const arrive = await holdReads(page);
+    await undo(page).click();
+    await expect(page.getByText('Undone: Look back on it on 17 March').first()).toBeVisible();
+    await inAWeek();
+    arrive();
+    await expect(page.getByRole('dialog', { name: 'Look back on it' })).toHaveCount(0);
+    await expect(moved.first()).toBeVisible();
+    expect((await kept()).lookBackOn).toBe('2027-03-17');
+    await undo(page).click();
+    await expect.poll(async () => (await kept()).lookBackOn).toBe(first);
+  });
+
+  test('on who may learn from a lesson', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, null);
+    const TITLE = 'Ask the clinics for their opening hours first.';
+    const { id } = await trpc<{ id: string }>(
+      page.request,
+      'registers.create',
+      {
+        projectId: DEMO.project,
+        kind: 'lesson',
+        entry: { title: TITLE, description: null, ownerPersonId: null, namedPersonIds: [], reviewOn: null, sharing: 'internal' },
+        fields: { whatHappened: 'The hours came after the calendar was built.', learned: null, nextTime: TITLE, costOrSaving: null },
+        tags: [],
+        scope: 'project',
+      },
+      'mutation',
+    );
+    const kept = async () => (await trpc<{ entry: { scope: string; version: number } }>(page.request, 'registers.entry', { entryId: id }, 'query')).entry;
+    await page.goto(`/run/lessons?entry=${id}`);
+    const panel = page.getByRole('dialog', { name: TITLE });
+    const all = panel.getByRole('button', { name: 'The whole organisation', exact: true });
+    await all.click();
+    await expect(undo(page)).toBeVisible();
+    expect((await kept()).scope).toBe('organisation');
+
+    const arrive = await holdReads(page);
+    await undo(page).click();
+    await expect(all).toHaveAttribute('aria-pressed', 'false');
+    await all.click();
+    arrive();
+    await expect(all).toHaveAttribute('aria-pressed', 'true');
+    await expect(panel.getByRole('alert')).toHaveCount(0);
+    expect((await kept()).scope).toBe('organisation');
+    await trpc(page.request, 'registers.setAside', { table: 'register_entry', id, version: (await kept()).version, reason: 'Written down by a test.' }, 'mutation');
   });
 });
 

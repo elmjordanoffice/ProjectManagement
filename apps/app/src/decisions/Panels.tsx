@@ -35,15 +35,14 @@ export function LookBackPanel({ read, acts, w, onClose }: Props) {
   const say = useSaid();
   const did = useDid();
   const { decision, today } = read.of;
-  const was = decision.lookBackOn;
-  const look = useNearDay(today, was && was > today ? was : null);
   const { lookBack } = acts;
+  // The day that was just put back, until the page has read it.
+  const was = lookBack.data && lookBack.data.version > decision.version ? lookBack.variables.on : decision.lookBackOn;
+  const look = useNearDay(today, was && was > today ? was : null);
   const save = async () => {
     const on = look.on;
-    let { version } = decision;
-    const turn = async (day: string | null) => {
-      version = (await lookBack.mutateAsync({ on: day, version })).version;
-    };
+    const { version } = decision;
+    const turn = (day: string | null) => lookBack.mutateAsync({ on: day, version });
     await turn(on).then(
       () => {
         const undo = did(w.movedTo(on), () => turn(was), () => turn(on));
