@@ -442,6 +442,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     archive_items: one('select * from app.archive_items($1)', [project]),
     project_archived: one('select app.project_archived($1) as r', [project]),
     stage_at: one('select app.stage_at($1, now()) as r', [project]),
+    // The day a moment was where a project they read is.
+    day_in_project: one('select app.day_in_project($1, now()) as r', [project]),
     file_versions: each('select * from app.file_versions($1)', docs),
     // Phase 4b: whether a rehearsal is held and whether work has started, a yes or no each, about no person.
     rehearsal_held: one('select app.rehearsal_held($1) as r', [project]),
