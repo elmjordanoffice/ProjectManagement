@@ -107,7 +107,7 @@ function answerText(locale: Locale, line: Extract<SinceLineForWords, { kind: 'an
   return line.reason ? `${said} ${interpolate(l.why, { reason: own(locale, line.reason) })}` : said;
 }
 
-/** What a line says changed. A risk, a decision or a benefit is often written as a sentence: named inside one, it has that one's full stop and not its own. */
+/** What a line says changed. A risk or a decision is often written as a sentence: named inside one, it has that one's full stop and not its own. */
 export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
   const l = words(locale).lines;
   switch (line.kind) {
@@ -152,7 +152,7 @@ export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
       return line.reviewDue ? interpolate(l.deliveryDue, { ...params, due: longDate(locale, line.reviewDue) }) : interpolate(l.delivery, params);
     }
     case 'benefit':
-      return interpolate((locale === 'ar' ? ar : en).benefits.since[line.verdict], { benefit: own(locale, asHeading(line.benefit)) });
+      return interpolate((locale === 'ar' ? ar : en).benefits.since[line.verdict], { benefit: own(locale, line.benefit) });
     case 'pack_answer':
       return interpolate((locale === 'ar' ? ar : en).closure.since[line.answer], { title: own(locale, line.title) });
     default:
