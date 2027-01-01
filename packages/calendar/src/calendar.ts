@@ -23,12 +23,15 @@ export interface BusyBlock {
 /** One address's busy times. Where the calendar can't be read, as for somebody in another organisation, `read` is false and nothing is known. */
 export type FreeBusy = { address: string; read: true; busy: BusyBlock[] } | { address: string; read: false };
 
-/** The person's own working hours as their calendar keeps them. A provider may know the time zone alone. */
+/** The person's own working hours as their calendar keeps them. */
 export interface OwnHours {
   /** An IANA name, such as `Asia/Riyadh`. */
   timeZone: string;
-  /** 0 is Sunday. Times are `HH:MM` in that zone. Null where the provider keeps none. */
-  hours: { days: number[]; from: string; to: string } | null;
+  /** 0 is Sunday. */
+  days: number[];
+  /** `HH:MM` in that zone. */
+  from: string;
+  to: string;
 }
 
 export interface EventPerson {
@@ -61,7 +64,10 @@ export interface EventState {
   starts: Date;
   ends: Date;
   cancelled: boolean;
-  /** Null in person. Also null for the moment a provider still takes to make the meeting: reading the event again gives it. */
+  /**
+   * Null in person. Also null while the provider still makes the meeting, where reading the event again gives it, and where
+   * it made the event and no meeting, which the calendar itself can add.
+   */
   joinUrl: string | null;
   answers: { address: string; answer: InvitationAnswer }[];
 }
@@ -123,13 +129,13 @@ export interface Calendar {
    */
   freeBusy(ask: { addresses: string[]; from: Date; to: Date }): Promise<FreeBusy[]>;
 
-  /** The person's own working hours, to compare with Almodeer's. Nobody else's are ever asked for. */
-  ownHours(): Promise<OwnHours>;
+  /** The person's own working hours, to compare with Almodeer's. Nobody else's are ever asked for. Null where they can't be read: Google gives them to no app. */
+  ownHours(): Promise<OwnHours | null>;
 
   /**
    * Creates the event in the person's own calendar, which sends the invitations at once. Call it only after the person has
    * confirmed. `key` names this one booking: asked again with the same key, as after an answer that never came, it returns the
-   * event already made and invites nobody twice. Letters, digits and dashes, 8 to 64 of them; a UUID will do.
+   * event already made and invites nobody twice. A UUID will do.
    */
   createEvent(event: NewEvent, key: string): Promise<EventState>;
 

@@ -12,7 +12,8 @@ import { CalendarError, type CalendarErrorCode } from './errors';
 /** A calendar as it is written by hand: days and hours on the clock of its own zone. */
 export interface WrittenCalendar {
   timeZone: string;
-  hours?: OwnHours['hours'];
+  /** The hours its person works, on that clock. */
+  hours?: Omit<OwnHours, 'timeZone'>;
   busy?: { on: string; from: string; to: string; status?: BusyStatus }[];
   /** True for one that can't be read, as somebody's in another organisation. */
   closed?: boolean;
@@ -150,10 +151,10 @@ export class StandInCalendar implements Calendar {
     });
   }
 
-  async ownHours(): Promise<OwnHours> {
+  async ownHours(): Promise<OwnHours | null> {
     this.called('ownHours');
     const own = this.all.data.calendars?.[this.address.toLowerCase()];
-    return { timeZone: own?.timeZone ?? 'Asia/Riyadh', hours: own?.hours ?? null };
+    return own?.hours ? { timeZone: own.timeZone, ...own.hours } : null;
   }
 
   async createEvent(event: NewEvent, key: string): Promise<EventState> {

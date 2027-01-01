@@ -13,9 +13,7 @@ export const CALENDAR_ERRORS = [
   'online_not_allowed',
   /** The organisation's settings keep apps from reading transcripts. */
   'transcripts_blocked',
-  /** The provider no longer keeps this meeting's transcript or recording. */
-  'meeting_expired',
-  /** The event, the meeting, the transcript or the recording is not there. */
+  /** The event, the meeting, the transcript or the recording is not there, or no longer: Teams keeps an online meeting for 60 days, and Meet its records for 30. */
   'not_found',
   /** Too much was asked at once. `retryAfterSeconds` says when to ask again. */
   'throttled',
