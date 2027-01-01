@@ -108,7 +108,7 @@ function KindsSaid() {
             <Words weight="600" tone="ink" figures>
               {String(count)}
             </Words>{' '}
-            {say.facts.kinds[kind]}
+            {say.kindOf(kind, count)}
           </Words>
         ))}
       />
@@ -128,7 +128,7 @@ function Kinds() {
   return (
     <View role="list" style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 18, rowGap: 4 }}>
       {factsByKind(read.data).map(({ kind, count }) => {
-        const heard = heardAs(say.toCheck(say.facts.kinds[kind], count));
+        const heard = heardAs(say.toCheck(say.kindOf(kind, count), count));
         return (
           <View key={kind} role="listitem" style={{ width: `${100 / beside}%`, paddingEnd: 12 }}>
             <Target to={go({ href: `${PAGE_HREF.documents}/review` })} aria-label={heard.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
@@ -137,7 +137,7 @@ function Kinds() {
                 {String(count)}
               </Words>
               <Words as="note" tone="mute" hidden={heard.hidden} style={{ flexShrink: 1 }}>
-                {say.facts.kinds[kind]}
+                {say.kindOf(kind, count)}
               </Words>
             </Target>
           </View>

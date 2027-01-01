@@ -99,6 +99,8 @@ export function dayWords(locale: Locale, today: string) {
     fill: (text: string, values: Record<string, string>) => interpolate(text, values),
     person: (name: string) => personName(locale, name),
     unread: (n: number) => plural(w.foot.unread, n),
+    /** A kind of fact, after its own number. */
+    kindOf: (kind: keyof typeof w.facts.kinds, n: number) => plural(w.facts.kinds[kind], n),
     toCheck: (kind: string, n: number) => interpolate(w.facts.toCheck, { kind, count: String(n) }),
     /** Undated work, after its own number: of a plan, or for a milestone or a stage, where it is one's own. */
     laterOf: (kind: keyof typeof w.later, n: number, { plan, milestone, stage }: { plan?: string | undefined; milestone?: string | undefined; stage?: string | undefined } = {}) =>
