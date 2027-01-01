@@ -151,6 +151,8 @@ test('F4a: What if changes nothing until it is moved: the hosting approval seven
   await expect(main(page).getByText(/^All\s24\scommitments\sland\safter\stheir\sdates/)).toBeVisible();
   // Every date the contract sets on open work, each with how far it lands from its day: the six that Health counts.
   const dates = page.getByRole('list', { name: 'Contract date' }).getByRole('listitem');
+  await expect(dates).toHaveCount(0);
+  await act(page, /^6\scontract\sdates\swould\sbe\smissed/).click();
   await expect(dates).toHaveCount(6);
   await expect(dates.first()).toContainText('Solution design accepted');
   await expect(dates.filter({ hasText: new RegExp(GO_LIVE) })).toContainText(/26\sSep.*26\sdays\slate/);
@@ -166,7 +168,7 @@ test('F4a: What if changes nothing until it is moved: the hosting approval seven
   await page.getByRole('button', { name: 'If the rest goes to plan', exact: true }).click();
 
   // Three of the five instalments have no milestone or no share of the fee to compare, so the page doesn't say that none moves.
-  await act(page, 'See the money').click();
+  await act(page, 'Money').click();
   const money = panel(page, 'Money');
   await expect(money.getByText('No payment that could be compared moves.')).toBeVisible();
   await expect(money).toContainText(words('3 instalments could not be compared'));
@@ -190,7 +192,7 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   await page.getByRole('menuitemradio', { name: /^50%/ }).click();
   expect(await rested(page)).toMatch(words('Go-live moves to 31 August, its contract date instead of 26 September'));
   await expect(main(page).getByText(/^21\sof\s24\scommitments\sland\safter\stheir\sdates.*was\sall\s24/)).toBeVisible();
-  await act(page, 'See the money').click();
+  await act(page, 'Money').click();
   const payments = panel(page, 'Money').getByRole('list').first().locator(':scope > *');
   await expect(payments).toHaveCount(2);
   await expect(payments.last()).toContainText(words('Go-live (Clause 8.2): SAR 1,440,000'));
@@ -205,7 +207,7 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   expect(await rested(page)).toMatch(words('Go-live moves to 3 October, 33 days late instead of 26 September'));
   // Go-live moves, so the question is asked, once.
   await expect(main(page).getByText(/the penalty needs the date it counts from/)).toBeVisible();
-  await act(page, 'See the money').click();
+  await act(page, 'Money').click();
   const money = panel(page, 'Money');
   await expect(money.getByText('Which date does the delay penalty count from?', { exact: true })).toBeVisible();
   await expectAccessible(page);

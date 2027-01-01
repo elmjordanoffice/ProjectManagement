@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { workOutScenario, type WhatIfChange, type WhatIfPlan } from './whatIf';
-import { brings, changeDates, changeFacts, whyStays } from './whatIfDates';
+import { changeDates, changeFacts, whyStays } from './whatIfDates';
 import { finishOf } from './finish';
 import { finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 
@@ -85,15 +85,6 @@ describe('why the key date stays', () => {
     expect(why(held, [{ kind: 'duration', taskId: T.build, days: 5 }])).toBeNull();
     expect(why(held, [{ kind: 'duration', taskId: T.build, days: 11 }])).toMatchObject({ why: 'room' });
     expect(why(held, [{ kind: 'duration', taskId: T.build, days: 9 }, { kind: 'duration', taskId: T.extra, days: 8 }])).toBeNull();
-  });
-});
-
-describe('whether a change brings anything nearer to its day', () => {
-  it('is so where the key date comes sooner or something is back on its day, and not where all stays or slips', () => {
-    expect(brings(datesOf(plan(), []), 'plan')).toBe(false);
-    expect(brings(datesOf(plan(), [{ kind: 'duration', taskId: T.extra, days: 6 }]), 'plan')).toBe(false);
-    expect(brings(datesOf(plan(), [{ kind: 'duration', taskId: T.build, days: 15 }]), 'plan')).toBe(false);
-    expect(brings(datesOf(plan(), [{ kind: 'duration', taskId: T.build, days: 5 }]), 'plan')).toBe(true);
   });
 });
 

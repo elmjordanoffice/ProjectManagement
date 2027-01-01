@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { brings } from '@almodeer/domain';
 import { corners } from '@almodeer/tokens';
 import { Ground } from '../kit/Ground';
 import { useLook } from '../kit/look';
@@ -17,7 +16,7 @@ export const UNDO = 'what-if-undo';
  * there. Once it is in, how many tasks moved, and the way back.
  */
 export function Foot({ page, option, named = false, onDelete }: { page: WhatIf; option: Option; /** Side by side, it says which one it moves. */ named?: boolean; onDelete: (option: Option) => void }) {
-  const { w, base, busy, problem, keep, move, undo, putBack, letGo, request, moved, full, oldest } = page;
+  const { w, busy, problem, keep, move, undo, request, moved, full, oldest } = page;
   const { layout, locale } = useLook();
   const phone = layout === 'phone';
   const does = doesWhat(option);
@@ -56,10 +55,11 @@ export function Foot({ page, option, named = false, onDelete }: { page: WhatIf; 
   const stale = option.state === 'kept' && kept?.stale ? w.fill(w.bar.stale, { date: w.long(kept.workedOutOn) }) : null;
   const undone = option.state === 'kept' && kept?.undone ? (kept.undone.by ? w.fill(w.bar.takenBack, { date: w.long(kept.undone.on), name: personName(locale, kept.undone.by) }) : w.fill(w.bar.takenBackOn, { date: w.long(kept.undone.on) })) : null;
   const other = does.applies ? (does.scope ? w.bar.scopeToo : null) : does.scope ? w.bar.scope : does.cost ? w.bar.cost : null;
-  const state = fresh ? w.bar.fresh : edited ? w.bar.edited : (stale ?? undone);
+  // That it isn't saved is what its button says, and the line has room for what stays.
+  const state = fresh ? (phone ? w.bar.fresh : null) : edited ? w.bar.edited : (stale ?? undone);
   const note = [named ? w.bar.not : null, state, other ?? (phone ? null : w.bar.stays)].filter(Boolean).join(named ? '. ' : ' ');
-  // The page's one loud action is for a change that brings something nearer to its day. One that brings nothing can still be moved, by a quieter button.
-  const Move = option.dates && brings(option.dates, base) ? Go : Second;
+  // The page's one loud action. A change that moves nothing yet, as one is when it is opened, can be put in by a quieter button.
+  const Move = tasks ? Go : Second;
   const act = stale ? (
     // What it showed was worked out on another plan, so it is worked out again before it can be moved.
     <Go landing={MOVE} wide={across} waiting={busy === 'keep'} onPress={() => void keep(option)}>
@@ -70,29 +70,21 @@ export function Foot({ page, option, named = false, onDelete }: { page: WhatIf; 
       {tasks ? w.count(w.bar.move, tasks) : w.bar.put}
     </Move>
   ) : does.scope ? (
-    <Move landing={MOVE} wide={across} waiting={busy === 'request'} onPress={() => void request(option)}>
+    <Go landing={MOVE} wide={across} waiting={busy === 'request'} onPress={() => void request(option)}>
       {w.bar.request}
-    </Move>
+    </Go>
   ) : (
-    <Move landing={MOVE} wide={across} href="/plan/budget">
+    <Go landing={MOVE} wide={across} href="/plan/budget">
       {w.bar.budget}
-    </Move>
+    </Go>
   );
-  const small = fresh ? (
-    <>
-      {phone ? null : <Act small onPress={() => letGo(option)}>{w.bar.drop}</Act>}
+  // Letting it go, or putting it back as it was saved, is in the menu over the page.
+  const small =
+    fresh || edited ? (
       <Second waiting={busy === 'keep'} onPress={() => void keep(option)}>
         {w.bar.keep}
       </Second>
-    </>
-  ) : edited ? (
-    <>
-      {phone ? null : <Act small onPress={() => putBack(option)}>{w.bar.back}</Act>}
-      <Second waiting={busy === 'keep'} onPress={() => void keep(option)}>
-        {w.bar.keep}
-      </Second>
-    </>
-  ) : null;
+    ) : null;
   return (
     <Bar
       note={note}
