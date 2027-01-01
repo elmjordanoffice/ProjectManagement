@@ -98,6 +98,7 @@ export function Foot({ page, option, named = false, onDelete }: { page: WhatIf; 
       note={note}
       problem={problem}
       across={across}
+      several={small !== null}
       acts={
         <>
           {small}
@@ -111,7 +112,7 @@ export function Foot({ page, option, named = false, onDelete }: { page: WhatIf; 
 }
 
 /** The bar itself. On a phone its actions have the tab bar's place, under one small line that says where the change stands. */
-function Bar({ children, note, problem, across = false, acts }: { children: string; note: string | null; problem: string | null; across?: boolean; acts: ReactNode }) {
+function Bar({ children, note, problem, across = false, several = false, acts }: { children: string; note: string | null; problem: string | null; across?: boolean; several?: boolean; acts: ReactNode }) {
   const { layout, float } = useLook();
   if (layout === 'phone')
     return (
@@ -136,7 +137,7 @@ function Bar({ children, note, problem, across = false, acts }: { children: stri
       </View>
     );
   return (
-    <FootBar acts={acts}>
+    <FootBar acts={acts} wordy={several}>
       <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, paddingVertical: 4 }}>
         <Words weight="600" record={1}>
           {children}
