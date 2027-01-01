@@ -1,4 +1,4 @@
-import { MutationCache, QueryCache, QueryClient, onlineManager, type InvalidateOptions, type InvalidateQueryFilters, type Query, type QueryKey } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, notifyManager, onlineManager, type InvalidateOptions, type InvalidateQueryFilters, type Query, type QueryKey } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import type { PersistedClient, Persister } from '@tanstack/react-query-persist-client';
 import { useSyncExternalStore } from 'react';
@@ -15,6 +15,10 @@ import { faultOf } from './readErrorText';
 import { isAccount, refused, rereadAfterConflict, rereadMatters, staysRead } from './reread';
 import { tab } from './tab';
 import { httpStatus, setRequestOrg } from './trpc';
+
+// What a press sends is on its way for the page as soon as the press is over, so a second one at its heels finds the button
+// waiting. Left to a timer, as the library leaves it, both presses would be sent: the same person added twice.
+notifyManager.setScheduler((tell) => queueMicrotask(tell));
 
 /** Told when a save got no answer: the toasts say so, whatever the page that made it says itself. */
 const unanswered = new Set<(error: unknown) => void>();

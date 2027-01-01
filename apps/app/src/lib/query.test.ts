@@ -1,4 +1,4 @@
-import { QueryObserver } from '@tanstack/react-query';
+import { MutationObserver, notifyManager, QueryObserver } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
 import { asksForFile, onSaveUnanswered, queryClient, shouldPersist } from './query';
 
@@ -65,4 +65,20 @@ it('leaves a read that has just failed alone when another part of the page is dr
   expect(ask).toHaveBeenCalledTimes(2);
   stops.forEach((stop) => stop());
   vi.useRealTimers();
+});
+
+it('lets a page know that a press is being answered before another press can come', async () => {
+  let waiting = false;
+  const add = new MutationObserver(queryClient, { mutationFn: () => new Promise<void>(() => undefined) });
+  // As the library's own hook tells the page.
+  const stop = add.subscribe(
+    notifyManager.batchCalls(() => {
+      waiting = add.getCurrentResult().isPending;
+    }),
+  );
+  void add.mutate();
+  // The next press is a task of its own, and everything this one started in its own has run by then.
+  await Promise.resolve();
+  expect(waiting).toBe(true);
+  stop();
 });
