@@ -316,7 +316,12 @@ describe('reading the documents', () => {
     await built.worker.drain();
     expect(provider.calls).toEqual(['extract_contract', 'find_issues', 'ask_questions']);
     const state = await api(layla).reading.state.query({ projectId: DEMO.project });
-    expect(state.run).toMatchObject({ status: 'succeeded', step: 'done', documentCount: 2, errorCode: null });
+    expect(state.run).toMatchObject({ status: 'succeeded', step: 'done', documentCount: 2, whole: true, errorCode: null });
+    // A file that came after it isn't in it.
+    const [all] = (await owner.query<{ document_ids: string[] }>('select document_ids from extraction_run where id = $1', [state.run!.id])).rows;
+    await owner.query('update extraction_run set document_ids = $2 where id = $1', [state.run!.id, all!.document_ids.slice(0, 1)]);
+    expect((await api(layla).reading.state.query({ projectId: DEMO.project })).run).toMatchObject({ documentCount: 1, whole: false });
+    await owner.query('update extraction_run set document_ids = $2 where id = $1', [state.run!.id, all!.document_ids]);
     expect(state.counts).toEqual({ proposed: 4, confirmed: 0, corrected: 0, rejected: 0, needsConfirmation: 1, findingsOpen: 1, questionsOpen: 1 });
 
     const items = await api(layla).reading.items.query({ projectId: DEMO.project });

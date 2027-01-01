@@ -22,6 +22,12 @@ export const undatedCount = (view: View, dates: Dates): number => view.undated.l
 /** Its words are being taken out of the files, or Deputy is reading them. */
 export const isReading = ({ run, documents }: ReadingState): boolean => run?.status === 'queued' || run?.status === 'running' || documents.pending > 0;
 
+/** The copy's answers are written by hand, and none of them is for the files that are here. */
+export const unwritten = ({ run }: Pick<ReadingState, 'run'>): boolean => run?.status === 'failed' && run.errorCode === 'recording_missing' && run.whole;
+
+/** Whether it is any use to have Deputy read the contract. */
+export const canRead = (state: Pick<ReadingState, 'ai' | 'run'>): boolean => state.ai.available && !unwritten(state);
+
 export function stageOf(state: ReadingState, hasContract: boolean): ContractStage {
   const { counts } = state;
   const checked = (counts?.confirmed ?? 0) + (counts?.corrected ?? 0);

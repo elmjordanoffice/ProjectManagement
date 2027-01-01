@@ -36,6 +36,7 @@ export const readingEn = {
       truncated: 'The files were too long to be read in one go. Try once more.',
       invalid_output: 'What came back couldn’t be checked, so it wasn’t kept. Try again.',
       document_not_ready: 'A file changed while it was being read. Try again.',
+      recording_missing: 'Deputy’s answers on this copy are samples written by hand, and there are none for this contract.',
       other: 'Something went wrong while reading. Try again.',
     },
   },

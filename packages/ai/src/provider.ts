@@ -56,7 +56,7 @@ export type AiErrorCode =
   | 'not_configured'
   /** Rate limits, overload or the network: try again later. */
   | 'unavailable'
-  /** Replay mode, and no recording matches the request. */
+  /** Recorded or written answers, and none of them is for this request. */
   | 'recording_missing';
 
 export class AiError extends Error {

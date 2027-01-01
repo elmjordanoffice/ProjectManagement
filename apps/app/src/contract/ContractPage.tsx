@@ -38,7 +38,7 @@ import { useSaysDate } from './OpenDates';
 import { KeepDates, LeftOpen, nextWords, useWritten, WrittenDates } from './WrittenDates';
 import { WrittenLine } from './WrittenLine';
 import { namedIn, provenBy, type Written } from './written';
-import { contractAsks, isReading, stepWords, undatedCount, undatedRules, type ContractStage } from './reading';
+import { canRead, contractAsks, isReading, stepWords, undatedCount, undatedRules, unwritten, type ContractStage } from './reading';
 import { useContract, useRefreshContract, useSettledPoints, useStartReading, type ContractData, type FactClauses } from './useContract';
 
 type Open =
@@ -110,7 +110,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
   const days = written?.days ?? [];
   const named = written ? namedIn(written) : 0;
   const saysDate = useSaysDate();
-  const alone = !state.ai.available;
+  const alone = !canRead(state);
   // Its own dates lead until there are facts to check. A contract that writes none is told in words alone.
   const dated = named > 0 && (stage === 'unread' || stage === 'failed' || (stage === 'reading' && !waits));
   const answered = useAnswering(useAsked(data));
@@ -132,7 +132,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
     none: [],
     unread: [alone ? (dated ? w.written.alone : m.reading.notConfigured) : w.notRead],
     reading: [step ?? (dated ? null : w.reading), step ? w.written.leave : null],
-    failed: [w.readFailed, why],
+    failed: [unwritten(state) ? null : w.readFailed, why],
     partly: [state.stopped === 'questions' ? w.partly.questions : w.partly.issues, why],
     facts: [step, leads && waits ? pluralise(locale, w.factsFirst, waits) : null, w.waitFacts],
   };

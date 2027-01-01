@@ -9,6 +9,7 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import { readingOf } from '@almodeer/i18n';
 import { fileUrl, useArchiveCheck, useArchiveItems, useThumbnails } from '../archive/data';
 import { useClosureList } from '../closure/data';
+import { canRead, unwritten } from '../contract/reading';
 import { useLook } from '../kit';
 import type { CoverOf } from '../kit/sheet';
 import { useTRPC } from '../lib/trpc';
@@ -46,6 +47,8 @@ export interface Shelved {
   missing: readonly MissingFile[];
   reading: boolean;
   canRead: boolean;
+  /** Its answers are written by hand, and none is for the files that are here. */
+  unwritten: boolean;
   today: string;
   archived: boolean;
   parties: { id: string; name: string }[];
@@ -98,7 +101,7 @@ export function useShelf() {
       .sort((a, b) => Number(b.of.kind === 'contract') - Number(a.of.kind === 'contract') || a.file.on.localeCompare(b.file.on) || a.file.name.localeCompare(b.file.name));
     const running = state.data?.run?.status === 'queued' || state.data?.run?.status === 'running';
     const waiting = documents.data.some((d) => d.status === 'uploaded' || d.status === 'parsing');
-    const reads = state.data?.ai.available ?? false;
+    const reads = !!state.data && canRead(state.data);
     // Where Deputy isn't set up, a person goes through the dates, and nothing is left to read once something was kept from them.
     const byHand = !reads && documents.data.some((d) => d.facts.total > 0);
     const unread = byHand ? [] : sources.filter(({ of }) => of.status === 'parsed' && of.access === 'content' && !of.readOn).map(({ file }) => file);
@@ -138,6 +141,7 @@ export function useShelf() {
       missing: named,
       reading: running || waiting,
       canRead: reads,
+      unwritten: !!state.data && unwritten(state.data),
       today: covers.data.today,
       archived,
       parties: items.data.parties,

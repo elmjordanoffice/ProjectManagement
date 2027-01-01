@@ -331,6 +331,7 @@ export const plansEn = {
       refused: 'Deputy declined to write this. What was there is unchanged. Try again, or write it by hand.',
       truncated: 'Deputy’s answer was too long and was cut off, so nothing was kept. Try again.',
       invalid_output: 'Deputy’s answer couldn’t be checked, so nothing of it was kept. Try again.',
+      recording_missing: 'Deputy’s answers on this copy are samples written by hand, and there is none for this. What was there is unchanged, and it can be written by hand.',
       other: 'Something went wrong. What was there is unchanged. Try again, or write it by hand.',
     },
   },

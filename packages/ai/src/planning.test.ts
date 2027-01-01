@@ -417,6 +417,15 @@ describe('the fixture provider', () => {
     ).rejects.toMatchObject({ code: 'recording_missing' });
   });
 
+  it('says at once that nothing was written for a request its answer doesn’t know, which trying again won’t change', async () => {
+    const unknown = provider({
+      challenge_plan: () => {
+        throw new Error('No passage contains "30 November 2026"');
+      },
+    });
+    await expect(challengePlan(unknown, rendered, 'scope', composePlan('scope', brief, words, newId), [], settings)).rejects.toMatchObject({ code: 'recording_missing', detail: 'challenge_plan', retryable: false });
+  });
+
   it('is chosen by AI_PROVIDER=fixture with fixtures in development and tests, and refused anywhere else', () => {
     const fixtures: FixtureSet = {};
     expect(aiFromEnv({ AI_PROVIDER: 'fixture', NODE_ENV: 'test' }, fixtures)).toMatchObject({ available: true, provider: { name: 'fixture', model: FIXTURE_MODEL } });

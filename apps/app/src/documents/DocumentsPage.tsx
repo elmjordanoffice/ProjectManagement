@@ -93,7 +93,7 @@ function Kept({ name, views, data, lost, manages, sees, list }: { name: string; 
     return { onPress: () => (manages ? setOpen({ is: 'keep', file: f }) : task.open(taskId)) };
   };
 
-  const panel = open?.is === 'add' ? <AddPanel key={open.adding.is === 'named' ? open.adding.file : open.adding.is} adding={open.adding} first={open.first ?? null} parties={data.parties} tags={data.tags} hasContract={hasContract} deputy={data.canRead} onAdded={(a) => (setAdded(a), shut())} onClose={shut} /> : null;
+  const panel = open?.is === 'add' ? <AddPanel key={open.adding.is === 'named' ? open.adding.file : open.adding.is} adding={open.adding} first={open.first ?? null} parties={data.parties} tags={data.tags} hasContract={hasContract} deputy={data.canRead || data.unwritten} onAdded={(a) => (setAdded(a), shut())} onClose={shut} /> : null;
 
   if (asks.is === 'none') {
     return (
@@ -201,7 +201,7 @@ function Says({ data, added }: { data: Shelved; added: Added | null }) {
     open: asks.is !== 'open' ? null : asks.sent === 'all' ? pluralise(locale, w.line.openSent, asks.n) : [theirs ? null : w.line.open, asks.sent ? pluralise(locale, w.line.openMore, asks.sent) : null].filter(Boolean).join(' '),
     contract: w.line.noContract,
     missing: asks.is === 'missing' ? missingLine(locale, asks.files.map((f) => f.name)) : null,
-    unread: data.canRead ? w.line.unread : m.reading.notConfigured,
+    unread: data.canRead ? w.line.unread : data.unwritten ? m.reading.errors.recording_missing : m.reading.notConfigured,
     unsigned: asks.is === 'unsigned' ? interpolate(w.line.unsigned, { name: isolate(asks.code) }) : null,
     full: null,
     reading: w.line.reading,

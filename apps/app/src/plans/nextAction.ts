@@ -55,15 +55,17 @@ export function nextOf<T extends { action: PlanAction }>(plans: readonly T[]): T
 
 /**
  * What a project with no confirmed fact waits for before a plan can be written, since the server writes none until then: the
- * contract, its reading, a look at what was read, or, without Deputy, a date confirmed by hand and then a fact written down.
+ * contract, its reading, a look at what was read, or, without Deputy or an answer of its own, a date confirmed by hand and then
+ * a fact written down.
  */
-export type FirstFact = 'contract' | 'read' | 'reading' | 'failed' | 'empty' | 'check' | 'dates' | 'byHand';
+export type FirstFact = 'contract' | 'read' | 'reading' | 'failed' | 'empty' | 'check' | 'dates' | 'byHand' | 'unwritten';
 
 /** `toCheck` and `leftOut` count what was read; `dates` the contract's own that nobody has gone through, null while they aren't known. */
-export function firstFact(of: { stage: ContractStage; deputy: boolean; toCheck: number; leftOut: number; dates: number | null }): FirstFact {
+export function firstFact(of: { stage: ContractStage; deputy: boolean; unwritten?: boolean; toCheck: number; leftOut: number; dates: number | null }): FirstFact {
   if (of.stage === 'none') return 'contract';
   if (of.toCheck > 0) return 'check';
   if (!of.deputy) return of.dates === 0 ? 'byHand' : 'dates';
+  if (of.unwritten) return 'unwritten';
   if (of.stage === 'reading') return 'reading';
   if (of.stage === 'unread') return 'read';
   // What was left out can still be taken back, so there is something to look at.

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { stageOf, stepWords, type ReadingState } from './reading';
+import { canRead, stageOf, stepWords, unwritten, type ReadingState } from './reading';
 
 const none: ReadingState = { documents: { parsed: 2, pending: 0 }, ai: { available: true, reason: null }, contextDocuments: 0, run: null, stands: false, stopped: null, counts: null } as unknown as ReadingState;
-const run = (over: Partial<NonNullable<ReadingState['run']>> = {}) => ({ id: 'r', status: 'running', step: 'extract', errorCode: null, ...over }) as NonNullable<ReadingState['run']>;
+const run = (over: Partial<NonNullable<ReadingState['run']>> = {}) => ({ id: 'r', status: 'running', step: 'extract', errorCode: null, whole: true, ...over }) as NonNullable<ReadingState['run']>;
 const counts = (over: Partial<NonNullable<ReadingState['counts']>> = {}) => ({ proposed: 0, confirmed: 0, corrected: 0, rejected: 0, findingsOpen: 0, questionsOpen: 0, ...over }) as NonNullable<ReadingState['counts']>;
 const at = (over: Partial<ReadingState>) => stageOf({ ...none, ...over }, true);
 
@@ -31,6 +31,17 @@ describe('where a contract stands', () => {
     expect(at({ stands: true, run: run(), counts: counts({ confirmed: 30 }) })).toBe('read');
     expect(at({ stands: true, run: run({ status: 'failed' }), counts: counts({ confirmed: 30 }) })).toBe('read');
     expect(at({ stands: true, run: run(), counts: counts({ proposed: 3, confirmed: 30 }) })).toBe('facts');
+  });
+
+  it('is read again only where that can come to something', () => {
+    const stopped = (errorCode: string) => ({ ...none, run: run({ status: 'failed', errorCode }) });
+    expect(canRead(stopped('unavailable'))).toBe(true);
+    expect(canRead({ ...none, ai: { available: false, reason: 'no_key' } } as ReadingState)).toBe(false);
+    // The answers are written by hand, and none is for this contract.
+    expect(canRead(stopped('recording_missing'))).toBe(false);
+    expect([stopped('recording_missing'), stopped('unavailable'), { ...none, run: run() }].map(unwritten)).toEqual([true, false, false]);
+    // Another file came since: it may be one of those that there are answers for.
+    expect(canRead({ ...none, run: run({ status: 'failed', errorCode: 'recording_missing', whole: false }) })).toBe(true);
   });
 
   it('stands on dates that a person kept without any reading', () => {

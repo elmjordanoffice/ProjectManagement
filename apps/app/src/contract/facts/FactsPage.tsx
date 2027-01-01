@@ -21,7 +21,7 @@ import { asItWas, type Changing } from '../byHand/useByHand';
 import { useFindClause } from '../byHand/useFindClause';
 import { ClauseSources } from '../clauses';
 import { deliverableNames } from '../deliverableNames';
-import { isReading, stepWords } from '../reading';
+import { canRead, isReading, stepWords } from '../reading';
 import { useContract, useStartReading, type ContractData } from '../useContract';
 import { useSaysDate } from '../OpenDates';
 import { namedIn, waitingOf, type OpenDate, type Written } from '../written';
@@ -87,6 +87,7 @@ function Unread({ name, back, data, adding }: { name: string; back: ReactNode; d
   const now = isReading(data.state);
   const none = data.stage === 'none' && !documents.parsed && !now;
   const stopped = run?.status === 'failed';
+  const reads = canRead(data.state);
   const said = none ? null : now ? w.reading : stopped ? w.readFailed : run ? factsPageWords(locale).none : ai.available ? w.notRead : m.reading.notConfigured;
   const why = stopped && !now ? m.reading.errors[(run.errorCode ?? 'other') as keyof typeof m.reading.errors] : null;
   return (
@@ -101,7 +102,7 @@ function Unread({ name, back, data, adding }: { name: string; back: ReactNode; d
               {none ? (
                 <Go href={`${PAGE_HREF.documents}?add=contract`}>{w.add}</Go>
               ) : (
-                <Go {...(ai.available ? { waiting: reading.waiting, onPress: reading.start } : { href: PAGE_HREF.contract })}>{!ai.available ? w.written.through : run ? w.readAgain : w.startReading}</Go>
+                <Go {...(reads ? { waiting: reading.waiting, onPress: reading.start } : { href: PAGE_HREF.contract })}>{!reads ? w.written.through : run ? w.readAgain : w.startReading}</Go>
               )}
               {adding.way}
             </Acts>

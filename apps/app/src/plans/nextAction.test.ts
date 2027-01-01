@@ -86,6 +86,10 @@ describe('what comes before the first plan', () => {
     expect(firstFact({ ...from, deputy: false })).toBe('dates');
     expect(firstFact({ ...from, deputy: false, dates: 4, toCheck: 2 })).toBe('check');
   });
+  it('is the contract’s own dates, too, where no answer was written for it', () => {
+    expect(firstFact({ ...from, stage: 'failed', unwritten: true })).toBe('unwritten');
+    expect(firstFact({ ...from, stage: 'failed', unwritten: true, toCheck: 1 })).toBe('check');
+  });
   it('is a fact written down by hand where the contract has no date left either', () => {
     expect(firstFact({ ...from, deputy: false, dates: 0 })).toBe('byHand');
   });
