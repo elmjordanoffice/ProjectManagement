@@ -31,6 +31,22 @@ export const inOrder = (people: readonly Member[]): Member[] => people.map((p, i
 /** Who speaks for a party: whoever signs in for it, else the first it names, of those on the project. */
 export const speaksFor = (party: Party): Member | null => stillOn(party).find((p) => p.projectRole === 'client_rep' || p.projectRole === 'vendor_rep') ?? stillOn(party)[0] ?? null;
 
+/** A name as it is compared with another: its case, marks, spaces and the forms of alef aside. */
+const nameOf = (name: string) =>
+  name
+    .normalize('NFKD')
+    .replace(/[\p{M}ـ\p{P}]/gu, '')
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, ' ');
+/** Somebody on the project who has this name already, and where they come from. */
+export function namesakeOf(name: string, parties: readonly Party[]): { name: string; from: string } | null {
+  const of = nameOf(name);
+  if (!of) return null;
+  for (const party of parties) for (const person of stillOn(party)) if (nameOf(person.name) === of) return { name: person.name, from: party.name };
+  return null;
+}
+
 const sameEmail = (a: string | null, b: string) => a?.trim().toLowerCase() === b.trim().toLowerCase();
 /** Somebody's open invitation: `null` where they have none, `undefined` where the invitations aren't there, so nobody knows whether they have one. */
 export const invitationOf = (person: Pick<Member, 'email'>, open: readonly Invitation[] | null): Invitation | null | undefined => (open ? (open.find((i) => sameEmail(person.email, i.email)) ?? null) : undefined);
