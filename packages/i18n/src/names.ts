@@ -55,9 +55,12 @@ export function isolateName(locale: Locale, text: string): string {
   return (locale === 'ar' ? LTR_LETTER : RTL_LETTER).test(text) ? `${FSI}${text}${PDI}` : text;
 }
 
+/** The most letters of a name that no line breaks inside. A longer one is wider than a card of the board, and takes two lines there. */
+const WHOLE_NAME = 24;
+
 /** A person's name in a sentence. On an Arabic page it also stays on one line, so "Rami Aoun" never splits. */
 export function personName(locale: Locale, name: string): string {
-  return isolateName(locale, locale === 'ar' ? name.replace(/ +/g, NBSP) : name);
+  return isolateName(locale, locale === 'ar' && name.length <= WHOLE_NAME ? name.replace(/ +/g, NBSP) : name);
 }
 
 /**

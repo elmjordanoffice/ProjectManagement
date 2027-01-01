@@ -64,16 +64,21 @@ export const HATCH_INK = 0.55;
 /** Between the words of a run and what stands beside them. */
 const APART = 8;
 
-/** Where words over a run begin and end: in the middle of its weeks, but never past the ends of the row. */
+/** How far the words of the first and the last week may reach past the row, into the space kept free beside it. */
+const PAST = 12;
+
+/** Where words over a run begin and end: in the middle of its weeks, and hardly past the ends of the row. */
 export function runWordsAt(x: number, long: number, width: number): { from: number; to: number } {
-  const from = Math.max(0, Math.min(width - long, x - long / 2));
+  const from = Math.max(-PAST, Math.min(width - long + PAST, x - long / 2));
   return { from, to: from + long };
 }
 
 /** Which runs can be said in full, each `long` wide: those that keep clear of the blocks beside them and of each other's words. */
 export function saidInFull(runs: LoadLayout['runs'], long: readonly number[], width: number): boolean[] {
   const at = runs.map((run, i) => runWordsAt(run.x, long[i]!, width));
-  return runs.map((run, i) => long[i]! <= run.w && (i === 0 || at[i - 1]!.to + APART <= at[i]!.from) && (i === runs.length - 1 || at[i]!.to + APART <= at[i + 1]!.from));
+  // At an end of the row the words are moved inwards, towards the block beside them.
+  const clear = runs.map(({ x, w }, i) => at[i]!.from >= x - w / 2 && at[i]!.to <= x + w / 2);
+  return runs.map((_, i) => clear[i]! && (i === 0 || at[i - 1]!.to + APART <= at[i]!.from) && (i === runs.length - 1 || at[i]!.to + APART <= at[i + 1]!.from));
 }
 
 /** An outline whose line lies within the box it is given. */

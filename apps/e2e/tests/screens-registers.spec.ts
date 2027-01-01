@@ -796,10 +796,12 @@ test('S2 and R11: each role is offered only the register pages and views that ho
     await expect(main.getByText('This isn’t here, or it isn’t shared with you.'), who).toBeVisible();
     await expect(main.getByRole('link', { name: 'Plan', exact: true }), who).toHaveAttribute('href', '/plan');
     await expect(main.getByRole('list'), who).toHaveCount(0);
-    for (const at of ['/plan/scope', '/plan/scope?view=benefits', '/plan/scope/benefits/import']) {
+    for (const at of ['/plan/scope', '/plan/scope?view=benefits', '/plan/scope/benefits/import', '/plan/stakeholders']) {
       await page.goto(at);
       await expect(heading(page, 'Plan'), `${who} at ${at}`).toBeVisible();
     }
+    await page.goto('/plan/stakeholders/table');
+    await expect(main.getByText('This isn’t here, or it isn’t shared with you.'), `${who} at the table`).toBeVisible();
     expect(await entriesOf(page.request, 'raid'), who).toEqual([]);
   }
 });

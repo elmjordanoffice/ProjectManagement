@@ -9,3 +9,10 @@ export function roleUrl(role: 'owner' | 'app' | 'auth', database = env.database)
   const name = `almodeer_${role}`;
   return `postgres://${name}:${name}@${env.host}/${database}`;
 }
+
+/** The superuser's address of one database. */
+export function superuserUrl(database = env.database): string {
+  const url = new URL(env.superuserUrl);
+  url.pathname = `/${database}`;
+  return url.toString();
+}

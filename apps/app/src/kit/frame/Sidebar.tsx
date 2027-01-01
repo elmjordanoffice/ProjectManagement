@@ -47,7 +47,7 @@ const FEWEST = 3;
 const NOTHING = 6;
 
 /** The sidebar in a window 1200 high, with the same 12 over and under it. In a higher one Deputy would stand far from everything else. */
-const TALLEST = 1200 - 2 * 12;
+export const TALLEST = 1200 - 2 * 12;
 
 /**
  * The floating sidebar of a desktop: the project with its dates, search, the four spaces with the open one's pages, Knowledge,

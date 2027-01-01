@@ -19,7 +19,7 @@
  */
 import { DEMO } from '@almodeer/db';
 import { ORG_HEADER, type createApp } from '../src/app';
-import { qlrFile } from './qamar-lab';
+import { sampleFile } from './sample-files';
 import { clientOf, signInDev } from './wadi-ghaim';
 
 type App = ReturnType<typeof createApp>['app'];
@@ -165,7 +165,7 @@ export async function playBenefits(o: BenefitsOptions): Promise<BenefitIds> {
   // 4 March 2027: February's values of B1 and B3, imported from the spreadsheet Qamar sends.
   on(QLR_IMPORT_ON);
   const form = new FormData();
-  form.set('file', new Blob([new Uint8Array(qlrFile(QLR_BENEFIT_VALUES))]), QLR_BENEFIT_VALUES);
+  form.set('file', new Blob([new Uint8Array(sampleFile(QLR_BENEFIT_VALUES))]), QLR_BENEFIT_VALUES);
   const res = await o.app.fetch(new Request(`http://localhost/api/projects/${project}/benefits/import`, { method: 'POST', headers: { cookie: hanaCookie, [ORG_HEADER]: DEMO.org, origin: o.env.APP_ORIGIN }, body: form }));
   if (res.status !== 200) throw new Error(`Reading the values file failed: ${res.status}`);
   const { file } = (await res.json()) as { file: { key: string; sha256: string; name: string } };

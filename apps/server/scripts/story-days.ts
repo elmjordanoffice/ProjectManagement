@@ -7,7 +7,7 @@
  * the document was sent. Development and CI only.
  */
 import pg from 'pg';
-import { env } from '../../../packages/db/scripts/env';
+import { clientConfig, type Connection } from '@almodeer/db';
 
 /** The days as they were played: each with the real time it began. */
 export type StoryMarks = { at: Date; day: string }[];
@@ -21,16 +21,37 @@ const NOT_RECORDS = ['portfolio_figures', 'project_tombstone'];
 /** No page shows when a project was made: it only sets the order a person's projects are listed in, and a new device opens on the first, which stays the running one. */
 const SETS_THE_ORDER = { table: 'project', column: 'created_at' };
 
-/** Rewrites kept times, in one transaction, as the database's superuser: approvals, events and snapshots refuse every change, their own times included. */
-export async function rewriteTimes(database: string, write: (db: pg.Client) => Promise<unknown>): Promise<void> {
-  const url = new URL(env.superuserUrl);
-  url.pathname = `/${database}`;
-  const db = new pg.Client({ connectionString: url.toString() });
+/**
+ * Rewrites kept times in one transaction with the database's own checks set aside: approvals, events and
+ * snapshots refuse every change, their own times included. A superuser sets them aside for its own session,
+ * so a server may be running. The database's owner, who may not, sets them aside on the tables themselves
+ * until the transaction ends, so nothing else should be using the database.
+ */
+export async function rewriteTimes(to: Connection, write: (db: pg.Client) => Promise<unknown>): Promise<void> {
+  const db = new pg.Client(clientConfig(to));
   await db.connect();
   try {
     await db.query('begin');
-    await db.query("set local session_replication_role = 'replica'");
-    await write(db);
+    const { superuser } = (await db.query<{ superuser: boolean }>('select rolsuper as superuser from pg_roles where rolname = current_user')).rows[0]!;
+    if (superuser) {
+      await db.query("set local session_replication_role = 'replica'");
+      await write(db);
+    } else {
+      const checks = (
+        await db.query<{ table: string; trigger: string }>(
+          `select t.tgrelid::regclass::text as "table", quote_ident(t.tgname) as trigger
+           from pg_trigger t join pg_class c on c.oid = t.tgrelid
+           where c.relnamespace = 'public'::regnamespace and not t.tgisinternal and t.tgenabled = 'O'
+           order by 1, 2`,
+        )
+      ).rows;
+      const set = async (how: 'enable' | 'disable') => {
+        for (const c of checks) await db.query(`alter table ${c.table} ${how} trigger ${c.trigger}`);
+      };
+      await set('disable');
+      await write(db);
+      await set('enable');
+    }
     await db.query('commit');
   } catch (error) {
     await db.query('rollback');
@@ -44,8 +65,8 @@ export async function rewriteTimes(database: string, write: (db: pg.Client) => P
  * Places the times written on a project while it was played on the days of its story, as they read on
  * `readOn`. Times outside the play, such as the day a link ends, stay as they are.
  */
-export async function placeInStory(database: string, projectId: string, marks: StoryMarks, readOn: string): Promise<void> {
-  await rewriteTimes(database, async (db) => {
+export async function placeInStory(to: Connection, projectId: string, marks: StoryMarks, readOn: string): Promise<void> {
+  await rewriteTimes(to, async (db) => {
     await db.query('create temp table story_day (starts timestamptz not null, ends timestamptz not null, days integer not null) on commit drop');
     const end = new Date();
     for (const [i, mark] of marks.entries()) {

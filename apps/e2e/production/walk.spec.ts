@@ -11,9 +11,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { readDocx, readDocxLayout, readPdf } from '../../../packages/documents/src/index';
 import { ObjectStandIn } from '../../server/test/objectStandIn';
 import { OidcStandIn, type Person } from '../../server/test/oidcStandIn';
-import { inside, makeVolume, postgres, removeAll, runOnce, Running, type Settings } from './containers';
+import { giveVolume, inside, makeVolume, postgres, removeAll, runOnce, Running, type Settings } from './containers';
 import { certificate, Front } from './front';
-import { CONTRACT, FIRST, GUEST, HELPER, OWNER, SECOND, sha256, STRANGER, Visitor, type Report } from './people';
+import { CONTRACT, GUIDE, FIRST, GUEST, HELPER, OWNER, SECOND, sha256, STRANGER, Visitor, type Report } from './people';
 
 const ORGANISATION = 'Home Projects';
 const PROJECT = 'Clinic portal';
@@ -26,7 +26,7 @@ test.afterAll(removeAll);
 
 test('the image holds the app and nothing of its tests or its demo', async () => {
   const files = (await inside('find /app /home /var/data /etc/almodeer -type f 2>/dev/null | grep -v node_modules || true')).split('\n');
-  expect(files.filter((f) => /fixture|stand-?ins?\b|\.test\.|\.spec\.|\.env|recording|\.ts$/i.test(f))).toEqual([]);
+  expect(files.filter((f) => /add-samples|fixture|sample-|stand-?ins?\b|\.test\.|\.spec\.|\.env|recording|\.ts$/i.test(f))).toEqual([]);
   expect(files.some((f) => f.endsWith('/dist/start.js'))).toBe(true);
   expect(await inside('grep -lE "OidcStandIn|ObjectStandIn|demo-fixtures" -r /app/apps || true')).toBe('');
 });
@@ -186,6 +186,8 @@ for (const { name, managed } of [
       Object.assign(made, { first, project, document, report: await first.approvedReport(project) });
       expect(sha256(await first.original(document))).toBe(sha256(contract));
       await checkExports(first, made.report);
+      // A document's pages are drawn by a browser of their own, which the image has to hold.
+      expect((await first.firstPageOf(project, GUIDE)).subarray(1, 4).toString()).toBe('PNG');
       if (managed) {
         // What the object store holds is encrypted, and each server had its part of the requests.
         expect(store.objects.size).toBeGreaterThan(0);
@@ -269,10 +271,14 @@ for (const { name, managed } of [
 
     test('after everything stops and starts again, everyone is still signed in and nothing is gone', async () => {
       await stopAll();
+      // The files are another user's, as they are where a copy was started from an image that numbered its own differently.
+      if (!managed) await giveVolume(volume, '999:999');
       servers = await Promise.all(managed ? [server(), server()] : [server()]);
       if (managed) worker = await Running.start(`${tag}-worker-3`, { settings, command: ['worker'], ...options() });
       await front.serves(...servers.map((s) => s.port));
       await stillThere();
+      // A file can be added beside those that are there.
+      await made.first.addContract(await made.first.newProject('Third portal', 'TP'));
     });
 
     /** Both people's sessions, the project, the contract as it was uploaded, and the report's files. */

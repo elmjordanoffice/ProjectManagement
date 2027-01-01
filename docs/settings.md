@@ -90,7 +90,7 @@ They belong to the demo (`render.yaml`), to development and to the tests. In pro
 | Setting | What it does |
 |---|---|
 | `ALMODEER_DEV_SIGNIN` | Lets anyone sign in as anyone, with no password. |
-| `ALMODEER_DEMO_SEED` | Fills an empty database with the fictional company. |
+| `ALMODEER_DEMO_SEED` | Fills an empty database with the fictional company, and adds the samples it does not hold yet. |
 | `ALMODEER_TODAY` | Stands still on one day. |
 | `ALMODEER_DEV_CLOCK` | Lets a signed-in person move that day. |
 | `AI_FIXTURES`, and `AI_PROVIDER` set to `fixture` or `replay` | Puts written answers in Deputy's place. |

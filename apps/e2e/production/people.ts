@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, request, type APIRequestContext } from '@playwright/test';
 import type { OidcStandIn, Person } from '../../server/test/oidcStandIn';
 
+export const GUIDE = fileURLToPath(new URL('../fixtures/archive/qlr-user-guide.pdf', import.meta.url));
 export const CONTRACT = fileURLToPath(new URL('../fixtures/contracts/qamar-lab-contract.docx', import.meta.url));
 
 const someone = (name: string, email: string): Person => ({ sub: email, email, email_verified: true, name });
@@ -97,6 +98,19 @@ export class Visitor {
     type Documents = { id: string; status: string }[];
     await expect.poll(async () => (await this.ask<Documents>('projects.documents', { projectId })).map((d) => d.status), { timeout: 90_000 }).toEqual(['parsed']);
     return (await this.ask<Documents>('projects.documents', { projectId }))[0]!.id;
+  }
+
+  /** Adds a PDF to the project's documents, and gives the first page of its preview, once the worker has drawn it. */
+  async firstPageOf(projectId: string, pdf: string): Promise<Buffer> {
+    const res = await this.request.post(`${this.origin}/api/projects/${projectId}/archive`, {
+      headers: this.headers(),
+      multipart: { file: { name: 'guide.pdf', mimeType: 'application/pdf', buffer: readFileSync(pdf) }, kind: 'deliverable', lifecycle: 'approved' },
+    });
+    expect(res.status(), await res.text()).toBe(201);
+    const { id } = (await res.json()) as { id: string };
+    const pages = async () => (await this.ask<{ links: { pages: string[] } }>('archive.file', { id })).links.pages;
+    await expect.poll(async () => (await pages()).length, { timeout: 90_000 }).toBeGreaterThan(0);
+    return this.follow((await pages())[0]!);
   }
 
   /** The uploaded file as it comes back, by a link signed for this person. */

@@ -4,6 +4,7 @@
  *   node sheet/words.ts                 every drawing of dates, people and work, and every part of a tile
  *   node sheet/words.ts slip/line       the stories named, or every story of a track with `slip/`
  *   node sheet/words.ts --large         every page there is, or the stories named, at twice the text alone
+ *   node sheet/words.ts --pages         every page there is, or the stories named, at the usual text alone
  *   node sheet/words.ts --part=1/4      one part of what it would read, for machines that share it
  *
  * No word may lie on another, none may be cut by the box it stands in, and none of a heading may be broken inside itself. And a window that was pulled wide and narrow in quick steps must show what one opened at that
@@ -27,6 +28,8 @@ const PULLS: readonly (readonly number[])[] = [
   [390, 720, 1000, 1240],
   [820, 1240, 640, 820],
 ];
+/** And one pulled wide by a hand that rests on the way, so that all it had at a narrower width was drawn there: what was cut must come back. */
+const WIDENED: readonly number[] = [390, 820, 1240];
 /** How many views are read at a time. */
 const AT_ONCE = 4;
 /** How long a pulled window has to end as the fresh one: a drawing of two hundred dates takes a second to measure on a busy machine. */
@@ -34,6 +37,15 @@ const ENDS_WITHIN = 8000;
 const HEIGHT = 900;
 /** Every page is read at twice the text at the widths where its form changes: a wide window, a tablet, a phone and a narrow one. */
 const LARGE_WIDTHS = [1240, 820, 390, 320] as const;
+/** And at the usual text at the narrowest desktop, a tablet, the narrowest tablet and a phone: where columns have the least room beside each other. */
+const PAGE_WIDTHS = [1100, 820, 700, 390] as const;
+/** What is read of a story: the drawings in every way, a page standing still at one size of text. */
+type Reads = 'drawings' | 'large' | 'pages';
+const STILL: Record<Reads, { texts: readonly number[]; widths: readonly number[] }> = {
+  drawings: { texts: TEXTS, widths: WIDTHS },
+  large: { texts: [200], widths: LARGE_WIDTHS },
+  pages: { texts: [100], widths: PAGE_WIDTHS },
+};
 
 /** One line of one piece of text, by its letters and not by the room its line is given. */
 interface Line {
@@ -184,11 +196,11 @@ interface Job {
   read: () => Promise<string[]>;
 }
 
-function jobsFor(browser: Browser, sheet: string, story: string, large: boolean): Job[] {
+function jobsFor(browser: Browser, sheet: string, story: string, reads: Reads): Job[] {
   return (['en', 'ar'] as const).flatMap((lang) => {
     const open = (width: number, text: number, touch?: boolean) => openStory(browser, sheet, { story, lang, look: 'light' as View['look'], text, width, height: HEIGHT, still: true, sharp: false, touch });
-    const still = (large ? [200] : TEXTS).flatMap((text) =>
-      (large ? LARGE_WIDTHS : WIDTHS).map((width): Job => ({
+    const still = STILL[reads].texts.flatMap((text) =>
+      STILL[reads].widths.map((width): Job => ({
         view: `${story} ${width} ${lang} ${text}%`,
         read: async () => {
           const page = await open(width, text);
@@ -199,12 +211,15 @@ function jobsFor(browser: Browser, sheet: string, story: string, large: boolean)
         },
       })),
     );
-    if (large) return still;
-    const pulled = PULLS.map((steps): Job => ({
-      view: `${story} ${lang}, pulled ${steps.join(' to ')}`,
+    if (reads !== 'drawings') return still;
+    const pulled = [...PULLS, WIDENED].map((steps): Job => ({
+      view: `${story} ${lang}, ${steps === WIDENED ? 'widened' : 'pulled'} ${steps.join(' to ')}`,
       read: async () => {
         const [page, fresh] = await Promise.all([open(steps[0]!, 100, true), open(steps.at(-1)!, 100, true)]);
-        for (const width of steps.slice(1)) await page.setViewportSize({ width, height: HEIGHT });
+        for (const width of steps.slice(1)) {
+          await page.setViewportSize({ width, height: HEIGHT });
+          if (steps === WIDENED) await atRest(page);
+        }
         await atRest(page);
         const should = await lines(fresh);
         const until = Date.now() + ENDS_WITHIN;
@@ -232,9 +247,9 @@ async function inTime<T>(reading: Promise<T>): Promise<T> {
 }
 
 async function main() {
-  const large = process.argv.includes('--large');
+  const reads: Reads = process.argv.includes('--large') ? 'large' : process.argv.includes('--pages') ? 'pages' : 'drawings';
   const { named, mine } = shareOf(process.argv.slice(2));
-  const asked = named.length ? named : large ? [''] : TRACKS;
+  const asked = named.length ? named : reads === 'drawings' ? TRACKS : [''];
   const sheet = await buildSheet();
   const browser = await chromium.launch(steady);
   const faults: string[] = [];
@@ -245,7 +260,7 @@ async function main() {
     const known = await storyNames(browser, sheet);
     const stories = known.filter((name) => asked.some((one) => (one === '' || one.endsWith('/') ? name.startsWith(one) : name === one)));
     if (stories.length === 0) throw new Error(`No story called ${asked.join(', ')}. There are: ${known.join(', ')}`);
-    const jobs = stories.filter((_, at) => mine(at)).flatMap((story) => jobsFor(browser, sheet, story, large));
+    const jobs = stories.filter((_, at) => mine(at)).flatMap((story) => jobsFor(browser, sheet, story, reads));
     count = jobs.length;
     await Promise.all(
       Array.from({ length: AT_ONCE }, async () => {

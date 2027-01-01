@@ -114,11 +114,16 @@ describe('the weeks as blocks', () => {
     const near = layLoad(weeks(7, 9, 5, 5), { ...look, width: 400, lift: 21 }).runs;
     expect(saidInFull(near, [80, 80], 400)).toEqual([true, true]);
     expect(saidInFull(near, [104, 104], 400)).toEqual([false, false]);
+    // The first week's words can reach only so far past the row, and the rest goes towards the block beside them.
+    const first = layLoad(weeks(7, 5, 9, 5, 5, 5, 5, 1), { ...look, width: 400, lift: 21 }).runs;
+    expect(first[0]!.w).toBeGreaterThan(62);
+    expect(saidInFull([{ ...first[0]!, x: 15 }, first[1]!], [62, 62], 400)).toEqual([false, true]);
+    expect(saidInFull(first, [62, 62], 400)).toEqual([true, true]);
   });
 
-  it('keep the words of a run within the row', () => {
+  it('keep the words of a run hardly past the ends of the row', () => {
     expect(runWordsAt(50, 80, 400)).toEqual({ from: 10, to: 90 });
-    expect(runWordsAt(20, 80, 400)).toEqual({ from: 0, to: 80 });
-    expect(runWordsAt(390, 80, 400)).toEqual({ from: 320, to: 400 });
+    expect(runWordsAt(20, 80, 400)).toEqual({ from: -12, to: 68 });
+    expect(runWordsAt(390, 80, 400)).toEqual({ from: 332, to: 412 });
   });
 });

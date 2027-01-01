@@ -5,11 +5,9 @@
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import type { Server } from 'node:http';
-import { pathToFileURL } from 'node:url';
-import path from 'node:path';
 import pg from 'pg';
 import { createPool } from '@almodeer/db';
-import { aiFromEnv, type FixtureSet } from '@almodeer/ai';
+import { aiFromEnv } from '@almodeer/ai';
 import { createApp } from './app';
 import { checkUser, connectionFor, missingMigrations, reach } from './database';
 import { loadEnv, requireSignIn, SettingError, type Env } from './env';
@@ -17,6 +15,7 @@ import { healthRoutes } from './health';
 import { log } from './logger';
 import { checkProvider } from './oidc';
 import { endOn } from './plain';
+import { writtenAnswers } from './writtenAnswers';
 
 /** The connections of one server. PostgreSQL holds about a hundred in all by default, so a second server and a worker fit beside it. */
 const POOL = { app: 10, auth: 5 };
@@ -72,9 +71,7 @@ export async function run(): Promise<void> {
   for (const [name, pool] of Object.entries(pools) as [string, pg.Pool][]) {
     pool.on('error', (error: Error & { code?: string }) => log('warn', 'db.idle_connection_lost', { pool: name, code: error.code }));
   }
-  // Tests only: hand-written answers for AI_PROVIDER=fixture, loaded from the module AI_FIXTURES names.
-  const fixtures = env.AI_FIXTURES ? ((await import(pathToFileURL(path.resolve(env.AI_FIXTURES)).href)) as { fixtures: FixtureSet }).fixtures : undefined;
-  const ai = aiFromEnv(process.env, fixtures);
+  const ai = aiFromEnv(process.env, await writtenAnswers(env.AI_FIXTURES));
   const { app, worker, events, pdf, files, health } = createApp(env, pools, { ai: () => ai });
   if (env.NODE_ENV === 'production') await files.check();
   if (env.ALMODEER_WORKER !== '0') worker.start();

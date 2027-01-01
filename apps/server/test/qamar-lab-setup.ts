@@ -14,7 +14,8 @@ import { roleUrl } from '../../../packages/db/scripts/env';
 import { fixtures } from '../../e2e/fixtures';
 import { ORG_HEADER, createApp } from '../src/app';
 import { loadEnv } from '../src/env';
-import { playQamarLab, qlrFile, QLR_TODAY, type QamarLabIds } from '../scripts/qamar-lab';
+import { playQamarLab, QLR_TODAY, type QamarLabIds } from '../scripts/qamar-lab';
+import { sampleFile } from '../scripts/sample-files';
 import { playKnowledge } from '../scripts/knowledge';
 import { baseEnv, client, signIn } from './helpers';
 
@@ -48,7 +49,7 @@ export async function playedQamarLab(): Promise<PlayedQlr> {
   const qlr = await playQamarLab({
     app: built.app,
     env,
-    database: TEST_DB,
+    database: roleUrl('owner', TEST_DB),
     drain: () => built.worker.drain(),
     deputy: (yes) => {
       ai = yes ? on : off;
@@ -66,7 +67,7 @@ export async function playedQamarLab(): Promise<PlayedQlr> {
     api: (who) => client(built.app, cookies.get(who)!),
     addFile: async (who, file, name, fields) => {
       const form = new FormData();
-      form.set('file', new Blob([new Uint8Array(qlrFile(file))]), name);
+      form.set('file', new Blob([new Uint8Array(sampleFile(file))]), name);
       for (const [k, v] of Object.entries(fields)) form.set(k, v);
       return built.app.fetch(
         new Request(`http://localhost:8787/api/projects/${qlr.project}/archive`, {

@@ -52,14 +52,12 @@ export interface Isolation {
   sandbox: boolean;
 }
 
-const resolveModule = createRequire(import.meta.url);
-let pdfjsDir: string | null = null;
+/** pdf.js for the page: beside the bundle, where scripts/build.ts puts it, for an image holds no workspace packages to find it by; else in the package that reads PDFs. */
 function pdfjsSource(file: 'pdf.min.mjs' | 'pdf.worker.min.mjs'): string {
-  if (!pdfjsDir) {
-    const documents = resolveModule.resolve('@almodeer/documents');
-    pdfjsDir = path.dirname(createRequire(documents).resolve('pdfjs-dist/package.json'));
-  }
-  return readFileSync(path.join(pdfjsDir, 'build', file), 'utf8');
+  const beside = new URL(`./${file}`, import.meta.url);
+  if (existsSync(beside)) return readFileSync(beside, 'utf8');
+  const documents = createRequire(import.meta.url).resolve('@almodeer/documents');
+  return readFileSync(createRequire(documents).resolve(`pdfjs-dist/build/${file}`), 'utf8');
 }
 
 /** Run in the page: pdf.js with no eval and no WebAssembly, each page drawn within the pixel bound. */
@@ -153,14 +151,15 @@ export class PreviewDrawer {
   }
 
   private async launch(profile: string, js: boolean): Promise<BrowserContext> {
-    const chrome = this.options.executablePath ?? chromium.executablePath();
+    // Playwright starts the browser it holds, which in the image is Chromium's headless shell alone. Only a launcher has to be told a path.
+    const given = this.options.executablePath;
     const root = process.getuid?.() === 0;
     const asNobody = root && SETPRIV !== null;
     if (asNobody) await chown(profile, NOBODY, NOBODY);
     const base = {
-      executablePath: asNobody ? await rootWrapper() : chrome,
+      executablePath: asNobody ? await rootWrapper() : given,
       // Nothing of the server's environment: its secrets stay out of the browser.
-      env: { HOME: profile, TMPDIR: profile, ALMODEER_PREVIEW_CHROME: chrome, PATH: '/usr/bin:/bin' },
+      env: { HOME: profile, TMPDIR: profile, ALMODEER_PREVIEW_CHROME: given ?? chromium.executablePath(), PATH: '/usr/bin:/bin' },
       offline: true,
       javaScriptEnabled: js,
       acceptDownloads: false,

@@ -146,7 +146,7 @@ export function SaidOf({ item, page }: { item: Pick<Item, 'id' | 'stuck' | 'stat
 export function NameOf({ item, page, large = false }: { item: Pick<Item, 'id' | 'name'>; page: Pick<Work, 'openItem'>; large?: boolean }) {
   const place = usePlace<TargetNode>(`item:${item.id}`);
   return (
-    <Target ref={place} to={{ onPress: () => page.openItem(item.id) }} style={[LEVEL, { minWidth: 0, minHeight: 24, justifyContent: 'center' }]}>
+    <Target ref={place} to={{ onPress: () => page.openItem(item.id) }} style={[LEVEL, { minWidth: 0, maxWidth: '100%', minHeight: 24, justifyContent: 'center' }]}>
       {({ hovered }) => (
         <>
           <Words as={large ? 'body' : 'note'} record="whole" weight="500" tight style={hovered ? { textDecorationLine: 'underline' } : null}>

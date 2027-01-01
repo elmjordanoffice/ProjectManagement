@@ -15,7 +15,8 @@
  */
 import { DEMO } from '@almodeer/db';
 import { ORG_HEADER, type createApp } from '../src/app';
-import { QLR_LESSONS, qlrFile } from './qamar-lab';
+import { QLR_LESSONS } from './qamar-lab';
+import { sampleFile } from './sample-files';
 import { clientOf, signInDev } from './wadi-ghaim';
 
 type App = ReturnType<typeof createApp>['app'];
@@ -152,7 +153,7 @@ export async function playKnowledge(o: KnowledgeOptions): Promise<KnowledgeIds> 
     item: { kind: 'client_question', title: q.title, body: q.answer, fields: { client: q.client }, tags: ['results'], reviewOn: null, links: guidePassages.slice(0, 1).map((p) => ({ type: 'passage' as const, id: p.id })) },
   });
   const form = new FormData();
-  form.set('file', new Blob([new Uint8Array(qlrFile(QLR_LIBRARY.template.file))]), 'Handover certificate.docx');
+  form.set('file', new Blob([new Uint8Array(sampleFile(QLR_LIBRARY.template.file))]), 'Handover certificate.docx');
   const res = await o.app.fetch(new Request('http://localhost/api/knowledge/files', { method: 'POST', headers: { cookie, [ORG_HEADER]: DEMO.org, origin: o.env.APP_ORIGIN }, body: form }));
   if (res.status !== 201) throw new Error(`Adding the template file failed: ${res.status}`);
   const stored = (await res.json()) as { fileKey: string; sha256: string; fileName: string; contentType: string; sizeBytes: number };

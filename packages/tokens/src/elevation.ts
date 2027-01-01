@@ -1,8 +1,8 @@
 import type { Appearance } from './color';
 
 /**
- * docs/design-system.md section 6.1: content sits at level 0 or 1, controls that float on glass at
- * 2 or 3, the command palette at 4. Nothing else casts a shadow.
+ * The older set of shadows, which a message at the window's foot still has. What the pages lift or float has `heights`
+ * of `page.ts` (docs/design-system.md section 6).
  */
 export type ElevationLevel = 0 | 1 | 2 | 3 | 4;
 

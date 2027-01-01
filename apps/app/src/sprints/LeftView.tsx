@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useLook } from '../kit/look';
+import { usePage } from '../kit/Page';
 import { Row, Rows } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { LEVEL } from '../tasks/pieces';
@@ -21,7 +22,7 @@ export function barsOf(page: Pick<SprintPage, 'velocity' | 'count' | 'sprint' | 
 
 export function LeftView({ page, data }: { page: Work; data: SprintPage & { retrospective: boolean; records: boolean } & { sprint: NonNullable<SprintPage['sprint']>; burndown: NonNullable<SprintPage['burndown']> } }) {
   const { w, items, today, phone } = page;
-  const { layout, scale } = useLook();
+  const { wide: beside } = usePage();
   const { burndown, sprint, velocity } = data;
   const bars = useMemo(() => barsOf(data, w.sprint), [data, w]);
   const height = useTall();
@@ -35,7 +36,6 @@ export function LeftView({ page, data }: { page: Work; data: SprintPage & { retr
   const most = reached(same ? bars : []);
   const other = Math.max(1, ...bars.flatMap((b) => [b.planned ?? 0, b.done]));
   const open = items.filter((i) => i.status !== 'done').sort((a, b) => (b.estimate ?? 0) - (a.estimate ?? 0));
-  const beside = layout === 'desktop' && scale < 1.6;
   return (
     <View style={{ gap: phone ? 34 : 26, paddingTop: phone ? 8 : 0 }}>
       <View style={beside ? { flexDirection: 'row', alignItems: 'flex-start', gap: 40 } : { gap: 34 }}>
@@ -60,11 +60,17 @@ export function LeftView({ page, data }: { page: Work; data: SprintPage & { retr
   );
 }
 
+/** From these widths of the page a line of items has its points, its name and one more column, and then a column for who has it and one for where it stands. Under the first it all stands under the points. */
+const COLUMNS = { three: 628, four: 880 };
+
 /** Items one under the other: points, the whole name, who has it, and where it stands: its column, or on a past sprint's page where it went. */
 export function ItemRows({ items, page, label, column = false, went, on }: { items: readonly Item[]; page: Pick<Work, 'w' | 'voices' | 'openItem' | 'columns'>; label: string; column?: boolean; went?: (item: Item) => string; /** The past sprint whose page this is, by number. */ on?: number }) {
-  const { c, layout, scale } = useLook();
+  const { c, scale } = useLook();
+  const room = usePage().width / scale;
   const { w, columns } = page;
-  const wide = layout !== 'phone' && scale < 1.5;
+  const wide = room >= COLUMNS.three;
+  // Without room for four columns, who has it and where it stands share the last one, and the name keeps its own.
+  const shares = wide && room < COLUMNS.four;
   return (
     <View role="list" aria-label={label}>
       {items.map((item, i) => {
@@ -84,12 +90,13 @@ export function ItemRows({ items, page, label, column = false, went, on }: { ite
               <NameOf item={item} page={page} large />
               {wide ? <Kept item={item} w={w} on={on} /> : null}
             </View>
-            <View style={wide ? { width: 190 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <View style={shares ? { width: 216, gap: 4, alignItems: 'flex-start' } : wide ? { width: 190 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <OwnersOf names={item.owners} page={page} />
-              {wide ? null : where}
+              {wide && !shares ? null : where}
+              {column && shares ? <SaidOf item={item} page={page} /> : null}
             </View>
             {/* Where it stands, and under it what its owner last said, in the words and whose they are. A past sprint's lists keep one line of columns. */}
-            {wide && (column || on !== undefined) ? (
+            {wide && !shares && (column || on !== undefined) ? (
               <View style={{ width: 216, alignItems: 'flex-end' }}>
                 {where}
                 {column ? <SaidOf item={item} page={page} /> : null}

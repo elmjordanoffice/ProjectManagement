@@ -3,6 +3,7 @@ import { useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { countedInItemsText, type SprintPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
+import { usePage } from '../kit/Page';
 import { Empty, Field, Go, NotSaved, Panel, Unfolds } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTRPCClient } from '../lib/trpc';
@@ -17,14 +18,15 @@ import { useSave } from './useWork';
 import { releaseLabel } from './words';
 
 export function EpicsView({ page, w, area, onOpen, onAdd }: { page: BacklogPage; w: SprintPageWords; area: ComponentRef<typeof View> | null; onOpen: (id: string) => void; onAdd: (() => void) | undefined }) {
-  const { c, locale, layout, scale } = useLook();
+  const { c, locale, scale } = useLook();
   const { epics } = page;
   const b = w.backlog.epics;
   const [open, setOpen] = useState<Record<string, boolean>>({});
   useLineKeys(area);
   if (!epics.length) return <Empty title={b.none.title} words={b.none.words} start={onAdd ? { words: w.backlog.addEpic, onPress: onAdd } : undefined} />;
   const counted = allCounted(epics);
-  const beside = layout !== 'phone' && scale < 1.5;
+  const { wide } = usePage();
+  const beside = wide && scale < 1.5;
   return (
     <View style={{ gap: 18, paddingTop: 8 }}>
       <RowStyle hover={c.hover} />
@@ -36,7 +38,7 @@ export function EpicsView({ page, w, area, onOpen, onAdd }: { page: BacklogPage;
           const note = [e.scope ? w.doneOf(w.tally, e.unit, e.done, e.scope) : null, e.release ? w.fill(e.wholeInRelease ? b.all : b.most, { release: releaseLabel(locale, e.release) }) : null].filter(Boolean).join(' · ') || b.empty;
           return (
             <View key={e.id} role="group" aria-label={e.name}>
-              <GroupHead id={e.id} name={e.name} record note={note} folded={!shown} onFold={() => setOpen({ ...open, [e.id]: !shown })} {...(!e.scope ? {} : beside ? { end: <View style={{ width: layout === 'desktop' ? 320 : 220 }}>{strip}</View> } : { under: strip })} />
+              <GroupHead id={e.id} name={e.name} record note={note} folded={!shown} onFold={() => setOpen({ ...open, [e.id]: !shown })} {...(!e.scope ? {} : beside ? { end: <View style={{ width: 320 }}>{strip}</View> } : { under: strip })} />
               <Unfolds open={shown} style={{ paddingBottom: 18 }}>
                 {unsized ? (
                   <Words as="note" tone="mute" style={{ paddingVertical: 8 }}>

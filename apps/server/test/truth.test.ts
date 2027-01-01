@@ -6,6 +6,7 @@
 import { decisionCounts, waitingRows, type TodayDigest } from '@almodeer/domain';
 import { columnCount, contractDateText, expectedText, finishedSentence, finishLine, registerLines, sinceLineText } from '@almodeer/i18n';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { roleUrl } from '../../../packages/db/scripts/env';
 import { TEST_DB } from '../../../packages/db/test/harness';
 import { rewriteTimes } from '../scripts/story-days';
 import { playedToday, type Person, type PlayedToday } from './today-all-setup';
@@ -56,7 +57,7 @@ describe('a finished project', () => {
     await hana.since.list.query({ projectId: p.ids.qlr, space: 'today' });
     // The list reaches back 30 days and the project finished four months before the demo's day, so its own snapshots
     // are read as if it had closed today.
-    await rewriteTimes(TEST_DB, (db) =>
+    await rewriteTimes(roleUrl('owner', TEST_DB), (db) =>
       db.query(
         `update status_snapshot set computed_at = computed_at + (now() - (select max(computed_at) from status_snapshot where project_id = $1 and computed_at < now() - interval '60 days'))
          where project_id = $1 and computed_at < now() - interval '60 days'`,

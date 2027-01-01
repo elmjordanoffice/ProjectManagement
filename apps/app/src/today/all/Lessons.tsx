@@ -104,7 +104,8 @@ function Lesson({ of, told, onTold, onRisk, at: { all }, folded = false }: { of:
   const refresh = useRefreshKnowledge();
   const did = useDid();
   const opens = useOpens()(of.project.id);
-  const [asked, setAsked] = useState(!folded);
+  const [pressed, setPressed] = useState(false);
+  const asked = !folded || pressed;
   const at = { projectId: of.project.id, lessonId: of.lessonId };
   const key = landingOf(of);
   const land = useLanding();
@@ -162,7 +163,7 @@ function Lesson({ of, told, onTold, onRisk, at: { all }, folded = false }: { of:
         ) : asked ? (
           <Answers label={all.lesson.label} answers={(['useful', 'risk', 'not_relevant'] as const).filter((id) => id !== 'risk' || !of.saved).map((id) => ({ id, words: all.lesson.answers[id] }))} chosen={answer.isPending ? answer.variables : null} onAnswer={(said) => (answer.isPending ? undefined : said === 'risk' ? onRisk() : answer.mutate(said))} />
         ) : (
-          <Act small onPress={() => setAsked(true)}>
+          <Act small onPress={() => setPressed(true)}>
             {all.lesson.fits}
           </Act>
         )}
