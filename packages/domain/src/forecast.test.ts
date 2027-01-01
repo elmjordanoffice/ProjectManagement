@@ -50,6 +50,13 @@ function project(build: Partial<ScheduleTaskEvidence> = {}, over: Partial<Schedu
 const FEB_1 = '2027-02-01';
 
 describe('the finish forecast', () => {
+  it('knows go-live by the milestone it is, and not by a date that is the same', () => {
+    const both = project(progress(40));
+    const same = { ...both, tasks: [...both.tasks, task('papers', 0, { name: 'Papers', deadline: '2027-03-31', deadlineSource: 'Clause 9', constraintType: 'SNET', constraintDate: '2027-03-20' })] };
+    expect(finishForecast(same, FEB_1).key?.taskId).toBe('papers');
+    expect(finishForecast({ ...same, goLiveId: 'live' }, FEB_1)).toMatchObject({ key: { taskId: 'live' }, contract: { date: '2027-03-31', source: 'Clause 3' }, earliest: '2027-02-11' });
+  });
+
   it('gives the earliest date from the moved Schedule and the likely date at the pace so far', () => {
     // 21 days planned by today; 12 of the 30 done, a pace of 12/21. The build still finishes on
     // 11 February in the plan, so nothing moves and 8 working days are left.

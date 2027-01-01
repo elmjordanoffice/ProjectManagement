@@ -70,6 +70,8 @@ export interface TaskPatch {
   deadlineSource?: string | null;
   /** A second date the contract gives for the deadline, open with the client; null settles it. */
   altDeadline?: { date: string; source: string | null } | null;
+  /** The day go-live had was copied wrongly. What both sides agreed is said where the project's own date is changed. */
+  correction?: boolean;
   notes?: string | null;
   /** A party outside the team that is owed this commitment, or null for the team. */
   owedToPartyId?: string | null;
@@ -261,6 +263,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       if (patch.deadline !== undefined) back.deadline = task.deadline;
       // A deadline taken away takes its source and second date with it, so undoing puts them back.
       if (patch.deadline !== undefined || patch.deadlineSource !== undefined || patch.altDeadline !== undefined) {
+      if (patch.correction) back.correction = true;
         if (task.deadline) {
           back.deadline = task.deadline;
           back.deadlineSource = task.deadlineSource;

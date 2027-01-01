@@ -217,6 +217,7 @@ export function scheduleEvidenceOf(data: PlanData, today: string): ScheduleEvide
   return {
     startsOn: data.project.starts_on,
     finishesOn: data.project.finishes_on,
+    goLiveId: data.project.go_live_id,
     calendar: { workingWeekdays: data.project.working_weekdays, holidays: data.project.holidays },
     tasks: data.tasks.map((t) => ({
       id: t.id,
@@ -235,8 +236,8 @@ export function scheduleEvidenceOf(data: PlanData, today: string): ScheduleEvide
       percentComplete: t.percent_complete,
       status: t.status,
       owedToParty: t.owed_to_party_id !== null && outside.has(t.owed_to_party_id),
-      ...data.delivered.get(t.id),
       ...(t.status === 'done' ? { finishedOn: data.doneDays.get(t.id) ?? null } : {}),
+      ...data.delivered.get(t.id),
     })),
     links: data.links.map((l) => ({ id: l.id, predecessorId: l.predecessor_id, successorId: l.successor_id, type: l.type, lag: l.lag, lagUnit: l.lag_unit })),
     baseline: data.baseline ? { savedOn: projectDayOf(clockIn(data.project.time_zone, today), data.baseline.saved_at), tasks: data.baseline.tasks } : null,
@@ -497,7 +498,7 @@ export async function loadSources(
     schedule,
     dates: contractDates({ schedule, accepted: acceptances.filter((a) => a.status === 'accepted' || a.status === 'deemed').map((a) => a.taskId) }, { key: null }, moved).map((d) => ({
       ...d,
-      key: d.due === project.finishes_on,
+      key: d.taskId === due.snapshot.keyDate?.taskId,
     })),
     budget,
     entries,

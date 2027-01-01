@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { interpolate, isolateName, settingsPageWords } from '@almodeer/i18n';
-import { Act, Done, Field, Go, Loading, NotLoaded, NotSaved, Panel, useLook, Words } from '../../kit';
+import { Act, Done, Field, Go, Loading, NotLoaded, NotSaved, Panel, useLanding, useLook, Words } from '../../kit';
 import { WayOfWorking } from '../../approach/WayOfWorking';
 import { Brought } from '../../drafts/Brought';
 import { useForm } from '../../drafts/useDraft';
+import { parseDay } from '../../lib/dates';
 import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useSaving } from '../../lib/useSaving';
 import { usePlan } from '../../plan/data';
@@ -26,14 +27,27 @@ import { Week } from './Week';
 export function ProjectView() {
   const project = useProject();
   const plan = usePlan();
-  const one = useOne();
+  const { agreed } = useLocalSearchParams<{ agreed?: string }>();
+  const asked = agreed ? parseDay(agreed) : null;
+  const one = useOne(asked && 'agreed');
+  // Asked for again from a task that was opened over this page.
+  const [last, setLast] = useState(asked);
+  if (asked !== last) {
+    setLast(asked);
+    if (asked) one.open('agreed');
+  }
+  const land = useLanding();
+  const ready = !!project.data;
+  useEffect(() => {
+    if (ready && asked) land('agreed');
+  }, [ready, asked, land]);
   const { locale } = useLook();
   if (!project.data) return project.error ? <NotLoaded error={project.error} onRetry={() => void project.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 6 }]} />;
   const p = project.data;
   return (
     <Sections>
       <Details project={p} />
-      <Dates project={p} snapshot={plan.data ?? undefined} one={one} />
+      <Dates project={p} snapshot={plan.data ?? undefined} one={one} asked={asked} />
       {plan.data ? <Week snapshot={plan.data} one={one} /> : plan.isLoading || plan.isError ? <Section name={settingsPageWords(locale).week.title}>{untilHere(plan, 3)}</Section> : null}
       <WayOfWorking />
       <DeputyMay project={p} />

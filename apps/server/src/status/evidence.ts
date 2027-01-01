@@ -44,7 +44,7 @@ export interface EvidenceDuty {
 /** The evidence exactly as `app.status_evidence` writes it (migration 0026). */
 export interface RawEvidence {
   day: string;
-  project: { startsOn: string | null; finishesOn: string | null; timeZone: string; workingWeekdays: number[]; holidays: string[]; currency: string };
+  project: { startsOn: string | null; finishesOn: string | null; goLiveId: string | null; timeZone: string; workingWeekdays: number[]; holidays: string[]; currency: string };
   parties: { id: string; kind: string }[];
   tasks: {
     id: string;
@@ -203,6 +203,7 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
   const schedule: ScheduleEvidence = {
     startsOn: raw.project.startsOn,
     finishesOn: raw.project.finishesOn,
+    goLiveId: raw.project.goLiveId,
     calendar: { workingWeekdays: raw.project.workingWeekdays, holidays: raw.project.holidays },
     // The order the plan reads them in: parents first, then by position, so the engine numbers them as the Schedule does.
     tasks: [...raw.tasks]

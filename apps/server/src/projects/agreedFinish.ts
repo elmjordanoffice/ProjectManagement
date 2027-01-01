@@ -11,7 +11,6 @@ import { requireProjectManager } from '../access';
 import { optionsOf } from '../decisions/load';
 import { decide, type Acting } from '../decisions/record';
 import { todayOf } from '../living/load';
-import { computePlan, readPlan } from '../plan/snapshot';
 
 export interface AgreedFinish {
   decisionId: string;
@@ -67,13 +66,9 @@ export async function agreeFinish(tx: Tx, who: Acting, input: AgreeingFinish): P
   if (project.starts_on && input.finishesOn < project.starts_on) throw bad('finishBeforeStart');
   const today = await todayOf(tx, input.projectId, who.pinned);
   if ((await tx.execute<{ done: boolean }>(sql`select done from app.key_date_done(${input.projectId})`)).rows[0]?.done) throw bad('finished');
-  // The key milestone, as the forecast picks it (keyTaskOf): the last planned of those due on the project's finish date.
-  const plan = await readPlan(tx, input.projectId, who.userId);
-  const key = plan
-    ? computePlan(plan, today)
-        .snapshot.tasks.filter((t) => t.milestone && !t.summary && t.deadline === was)
-        .sort((a, b) => b.finish.localeCompare(a.finish))[0]
-    : undefined;
+  const key = (
+    await tx.execute<{ id: string; name: string; deadline_source: string | null }>(sql`select id, name, deadline_source from plan_task where id = app.benefit_start_milestone(${input.projectId})`)
+  ).rows[0];
   const person =
     'personId' in input.agreedBy
       ? (await tx.execute<{ id: string; name: string }>(sql`select id, name from person where id = ${input.agreedBy.personId} and project_id = ${input.projectId}`)).rows[0]
@@ -82,7 +77,7 @@ export async function agreeFinish(tx: Tx, who: Acting, input: AgreeingFinish): P
   const agreed = person?.name ?? (input.agreedBy as { name: string }).name;
 
   const before = await agreedFinishOf(tx, input.projectId, was);
-  const contract = before?.contract ?? { on: was, source: key?.deadlineSource ?? null };
+  const contract = before?.contract ?? { on: was, source: key?.deadline_source ?? null };
   const options: DecisionOption[] = [
     { id: 'agreed_date', label: 'agreed_date', origin: 'code', consequence: null, words: { date: input.finishesOn, who: agreed, client: project.client } },
     { id: 'contract_date', label: 'contract_date', origin: 'code', consequence: null, words: { date: contract.on, ...(contract.source ? { source: contract.source } : null) } },
@@ -97,17 +92,13 @@ export async function agreeFinish(tx: Tx, who: Acting, input: AgreeingFinish): P
     )
   ).rows[0]!;
   await decide(tx, who, { ...made, optionId: 'agreed_date', reason: input.said, agreedWith: person ? [person.id] : [], lookBackOn: null, language: input.language });
-  if (key) {
-    await tx.execute(
-      sql`update plan_task set deadline = ${input.finishesOn}, deadline_source = ${interpolate(w.source, { date: formatDate(input.language, `${today}T00:00:00Z`) })}, alt_deadline = null, alt_deadline_source = null, version = version + 1, updated_at = now()
-          where id = ${key.id}`,
-    );
-  }
+  // Go-live takes the day with it (migration 0221).
   const { version } = (
     await tx.execute<{ version: number }>(
       sql`select app.update_project_details(${input.projectId}, ${project.name}, ${project.client}, ${project.starts_on}::date, ${input.finishesOn}::date,
                                             ${project.approach}::delivery_approach, ${input.version}) as version`,
     )
   ).rows[0]!;
+  if (key) await tx.execute(sql`update plan_task set deadline_source = ${interpolate(w.source, { date: formatDate(input.language, `${today}T00:00:00Z`) })}, version = version + 1, updated_at = now() where id = ${key.id}`);
   return { version, decisionId: made.id };
 }
