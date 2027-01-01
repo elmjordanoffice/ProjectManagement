@@ -40,8 +40,9 @@ function useSide() {
 export function Voices({ first = false }: { first?: boolean }) {
   const { w, activity } = useTaskPage();
   const items = activity.data?.items ?? [];
-  const last = items.findLast((i) => i.kind !== 'change') ?? items.at(-1);
-  const who = !last ? null : last.kind === 'comment' ? last.authorName : last.kind === 'checkin' ? last.personName : last.actorName;
+  // What was changed, or that it was added, is among them but was said by nobody.
+  const last = items.findLast((i) => i.kind !== 'change');
+  const who = !last ? null : last.kind === 'comment' ? last.authorName : last.personName;
   const note = !activity.data ? (activity.error ? w.unread : '') : last ? (who ? w.person(w.said.last, who, { date: w.long(last.on) }) : w.long(last.on)) : w.said.none;
   return (
     <Fold id="said" title={w.said.title} note={note} first={first}>
