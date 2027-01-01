@@ -8,7 +8,7 @@
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
-import { STATUS_RULE, type ReportPapers } from '@almodeer/domain';
+import { datedCommitments, STATUS_RULE, type ReportPapers } from '@almodeer/domain';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp } from '../src/app';
@@ -168,6 +168,15 @@ describe('while no work leads to go-live', () => {
       const row = (await api('faris').portfolio.list.query()).rows.find(({ id }) => id === P[key].id)!;
       expect(row, key).toMatchObject({ status: null, unlinked: true, likely: null, contract: DUE });
     }
+  });
+
+  it('the organisation’s leaders read it apart from the commitments that are on time, and with them once work leads to it', async () => {
+    for (const key of ['beforeAlone', 'pastAlone', 'bare'] as const) {
+      const { row } = await api('faris').portfolio.project.query({ projectId: P[key].id });
+      expect(datedCommitments(row.counts!), key).toMatchObject({ onTime: 0, late: 0, atRisk: 0, unlinked: 1, open: 1 });
+    }
+    const { row } = await api('faris').portfolio.project.query({ projectId: P.beforeLinked.id });
+    expect(datedCommitments(row.counts!)).toMatchObject({ onTime: 1, unlinked: 0, open: 1 });
   });
 
   it('work brought in from a file says when the work would end, and no day of go-live’s', async () => {
