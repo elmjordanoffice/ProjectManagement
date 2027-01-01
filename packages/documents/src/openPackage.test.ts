@@ -61,6 +61,23 @@ it('reads no more letters than 600 full pages hold, whatever number of pages a f
   expect(await parseDocument(pages(610))).toEqual({ ok: false, refused: 'too_many_pages' });
 });
 
+it('has every word of a paragraph that never ends, in passages of a length that can be looked through', async () => {
+  const read = async (words: string) => {
+    const parsed = await parseDocument(zipSync({ 'word/document.xml': strToU8(`<w:document xmlns:w="w"><w:body><w:p><w:r><w:t>${words}</w:t></w:r></w:p></w:body></w:document>`) }));
+    if (!parsed.ok) throw new Error(parsed.refused);
+    return parsed.passages.map((p) => p.text);
+  };
+  for (const [word, times] of [['The Contractor delivers number ', 4000], ['\u{1F4C4}', 30_001], ['a', 50_000]] as const) {
+    const words = word.repeat(times).trim();
+    const passages = await read(words);
+    expect(passages.length).toBeGreaterThan(1);
+    expect(Math.max(...passages.map((p) => p.length))).toBeLessThanOrEqual(20_000);
+    // Half a letter is no letter: it would be written as a sign for one that is missing.
+    expect(passages.every((p) => new TextDecoder().decode(new TextEncoder().encode(p)) === p)).toBe(true);
+    expect(passages.join(word.endsWith(' ') ? ' ' : '')).toBe(words);
+  }
+});
+
 it('opens a file as large as a contract of several hundred pages', { timeout: 30_000 }, () => {
   const size = MAX_UNPACKED - MB;
   expect(openPackage(swollen('word/document.xml', size))['word/document.xml']).toHaveLength(size);

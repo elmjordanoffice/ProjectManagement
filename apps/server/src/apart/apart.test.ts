@@ -76,23 +76,20 @@ describe('a file read apart', () => {
 
   it('is ended alone when it takes more time or memory than any true file, and the next one is read', async () => {
     const said = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-    for (const less of [{ ms: 200 }, { growsMb: 40 }]) {
+    for (const less of [{ ms: 200 }, { growsMb: 40 }, { mostMb: 60 }]) {
       Object.assign(READING, usual, less);
       expect(await readApart('document', empty(18))).toEqual({ ok: false, refused: 'unreadable' });
       Object.assign(READING, usual);
       expect(await readApart('document', contract)).toMatchObject({ ok: true });
     }
     const told = said.mock.calls.map(([line]) => String(line)).filter((line) => line.includes('file.not_read'));
-    expect(told.map((line) => (JSON.parse(line) as { code: string }).code)).toEqual(['time', 'memory']);
+    expect(told.map((line) => (JSON.parse(line) as { code: string }).code)).toEqual(['time', 'memory', 'memory']);
   }, 60_000);
 
   // A limit given to the whole process stands above a thread's own, and the watch on what the server grows by is what ends it then.
   it.skipIf(process.env.NODE_OPTIONS?.includes('max-old-space-size'))('is ended alone when it fills the memory its thread has', async () => {
     const said = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-    // The thread open now is ended, and the next has less room than one file needs.
-    Object.assign(READING, { ms: 0, heapMb: 48 });
-    await readApart('document', empty(18));
-    Object.assign(READING, { ms: usual.ms });
+    Object.assign(READING, { heapMb: 48 });
     expect(await readApart('document', empty(18))).toEqual({ ok: false, refused: 'unreadable' });
     Object.assign(READING, usual);
     expect(await readApart('document', contract)).toMatchObject({ ok: true });

@@ -23,70 +23,50 @@ export const READING = {
   /** What the thread may hold of its own, and what the server may grow by meanwhile, which counts the files unpacked too. */
   heapMb: between(160, ROOM / 3, 768),
   growsMb: between(256, ROOM / 2, 1536),
+  /** And what the server may hold altogether, wherever it began: a little less than what its host ends it for. */
+  mostMb: Math.round(ROOM * 0.9),
 };
-/** How often a reading under way is looked at, and how long the thread is kept for the next file. */
-const LOOK_MS = 100;
-const IDLE_MS = 30_000;
+/** How often a reading under way is looked at. */
+const LOOK_MS = 50;
 
-let thread: Worker | null = null;
-let idle: NodeJS.Timeout | undefined;
-
-function opened(): Worker {
-  clearTimeout(idle);
-  if (thread) return thread;
-  // From its source in development and in tests, and beside the server's own bundle in the image (scripts/build.ts).
+/** From its source in development and in tests, and beside the server's own bundle in the image (scripts/build.ts). */
+function thread(): Worker {
   const source = import.meta.url.endsWith('.ts');
-  const made = new Worker(new URL(source ? './thread.ts' : './apart.js', import.meta.url), {
-    resourceLimits: { maxOldGenerationSizeMb: READING.heapMb },
+  return new Worker(new URL(source ? './thread.ts' : './apart.js', import.meta.url), {
+    resourceLimits: { maxOldGenerationSizeMb: READING.heapMb, maxYoungGenerationSizeMb: 24 },
     ...(source ? { execArgv: ['--import', pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href] } : {}),
   });
-  made.once('exit', () => {
-    if (thread === made) thread = null;
-  });
-  return (thread = made);
 }
 
+type Said<K extends keyof Readers> = { answer: Answer<K> } | { failed: { error: string; code?: string } };
 const oneAtATime = inTurns(1);
 
 /** Reads a file with one of the readers. One that had to be stopped is answered as one that can't be read. */
 export function readApart<K extends keyof Readers>(reader: K, ...given: Parameters<Readers[K]>): Promise<Answer<K>> {
-  return oneAtATime(async () => {
-    const at = opened();
-    at.ref();
+  return oneAtATime(async (): Promise<Answer<K>> => {
     const began = performance.now();
     const held = process.memoryUsage.rss();
+    // A thread for each file: what reading it took is given back at once, and nothing of one is there for the next.
+    const at = thread();
     let look: NodeJS.Timeout | undefined;
-    let done: (said: { answer: Answer<K> } | { failed: { error: string; code?: string } }) => void = () => undefined;
-    const broke = (error: Error) => done({ failed: { error: error.name, code: (error as { code?: string }).code } });
-    const left = () => done({ failed: { error: 'Ended' } });
     try {
-      const said = await new Promise<Parameters<typeof done>[0]>((resolve) => {
-        done = resolve;
-        at.once('message', done);
-        at.once('error', broke);
-        at.once('exit', left);
+      const said = await new Promise<Said<K>>((done) => {
+        at.once('message', (answered: { answer: Answer<K> }) => done(answered));
+        at.once('error', (error: Error & { code?: string }) => done({ failed: { error: error.name, code: error.code } }));
+        at.once('exit', () => done({ failed: { error: 'Ended' } }));
         look = setInterval(() => {
-          const over = performance.now() - began > READING.ms ? 'time' : process.memoryUsage.rss() - held > READING.growsMb * MB ? 'memory' : null;
+          const holds = process.memoryUsage.rss();
+          const over = performance.now() - began > READING.ms ? 'time' : holds - held > READING.growsMb * MB || holds > READING.mostMb * MB ? 'memory' : null;
           if (over) done({ failed: { error: 'Stopped', code: over } });
         }, LOOK_MS);
         at.postMessage({ reader, given });
       });
       if ('answer' in said) return said.answer;
       log('warn', 'file.not_read', { reader, size: given[0].byteLength, ms: Math.round(performance.now() - began), ...said.failed });
-      // Whatever it was doing ends with it, and the next file gets a new thread.
-      if (thread === at) thread = null;
-      await at.terminate();
       return UNREAD[reader];
     } finally {
       clearInterval(look);
-      at.off('message', done);
-      at.off('error', broke);
-      at.off('exit', left);
-      at.unref();
-      if (thread === at) {
-        idle = setTimeout(() => void at.terminate(), IDLE_MS);
-        idle.unref();
-      }
+      await at.terminate();
     }
   });
 }
