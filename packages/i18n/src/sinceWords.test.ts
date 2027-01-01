@@ -62,6 +62,15 @@ describe('each line of "Since you last looked", in both languages', () => {
     ]);
   });
 
+  it('ends with one full stop where the risk it names is written as a sentence', () => {
+    const risk = 'Scope disputes because Annex A is missing.';
+    expect(both((l) => sinceLineText(l, { kind: 'risk', risk, change: 'added' }))).toEqual(['Risk added: Scope disputes because Annex A is missing.', 'أُضيف خطر: «Scope disputes because Annex A is missing».']);
+    expect(both((l) => sinceLineText(l, { kind: 'comment', on: 'risk', name: risk, reply: false }))).toEqual([
+      'New comment on the risk Scope disputes because Annex A is missing.',
+      'تعليق جديد على الخطر «Scope disputes because Annex A is missing».',
+    ]);
+  });
+
   it('says the new day of work that moved because other work did, and never who moved it', () => {
     const [materials, cause] = [{ task: 'Prepare the training materials', says: 'starts', to: '2027-07-26' } as const, 'User acceptance testing'];
     const said = (moved: readonly SinceMovedWord[], by: string | null = cause, today = '2027-07-11') => both((l) => sinceLineText(l, { kind: 'task_moved', moved, cause: by, today }));

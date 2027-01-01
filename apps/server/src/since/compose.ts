@@ -95,6 +95,8 @@ export interface SinceView {
   firstVisit: boolean;
   /** The project's day of the last clearing, for "since you last looked, on {date}". */
   lastLookDay: string;
+  /** The project's own, whose clock each line's time is told by. */
+  timeZone: string;
   lines: SinceViewLine[];
   /** Lines newer than the last clearing that the list, full at 200, does not hold; they clear with the rest. */
   earlier: number;
@@ -639,7 +641,7 @@ export async function composeSince(
   const seenAt = new Date(visit.seen_at);
   const clock: ProjectClock = { today: todayIn(head.time_zone, input.pinned), timeZone: head.time_zone, now };
   const lastLookDay = projectDayOf(clock, seenAt);
-  if (visit.first_visit) return { firstVisit: true, lastLookDay, lines: [], earlier: 0, olderCut: false, newest: null, window: [] };
+  if (visit.first_visit) return { firstVisit: true, lastLookDay, timeZone: clock.timeZone, lines: [], earlier: 0, olderCut: false, newest: null, window: [] };
 
   const reader = sinceReader(head.role);
   const kinds = new Set(SINCE_KINDS_FOR[reader]);
@@ -704,5 +706,5 @@ export async function composeSince(
   );
   // Each line is dated on the project's calendar, as its other days are, so a pinned day dates the list too.
   const dated = list.lines.map((l): SinceViewLine => Object.assign({}, l, { day: l.day ?? projectDayOf(clock, new Date(l.at)) }));
-  return { firstVisit: false, lastLookDay, ...list, lines: dated, earlier: list.earlier + r.unreturned };
+  return { firstVisit: false, lastLookDay, timeZone: clock.timeZone, ...list, lines: dated, earlier: list.earlier + r.unreturned };
 }

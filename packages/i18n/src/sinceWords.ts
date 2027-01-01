@@ -5,7 +5,7 @@
  * parts of a line the words read. In an Arabic sentence, names, titles and the people's own words
  * keep their own direction.
  */
-import { detailLine, formatDate, interpolate, isolate, pluralise, type Locale } from './format';
+import { asHeading, detailLine, formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { finishedText } from './finishWords';
@@ -107,7 +107,7 @@ function answerText(locale: Locale, line: Extract<SinceLineForWords, { kind: 'an
   return line.reason ? `${said} ${interpolate(l.why, { reason: own(locale, line.reason) })}` : said;
 }
 
-/** What a line says changed. */
+/** What a line says changed. A risk, a decision or a benefit is often written as a sentence: named inside one, it has that one's full stop and not its own. */
 export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
   const l = words(locale).lines;
   switch (line.kind) {
@@ -115,7 +115,7 @@ export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
       return interpolate(l.taskComment, { task: line.task });
     case 'comment': {
       const forms = line.reply ? l.reply : l.comment;
-      return line.on === 'status' ? forms.status : interpolate(forms[line.on], { name: line.name });
+      return line.on === 'status' ? forms.status : interpolate(forms[line.on], { name: asHeading(line.name) });
     }
     case 'checkin':
       return interpolate(l.checkin, { task: line.task });
@@ -134,7 +134,7 @@ export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
     case 'note':
       return interpolate(l.note, { body: own(locale, line.body) });
     case 'risk':
-      return interpolate(l.risk[line.change], { risk: line.risk });
+      return interpolate(l.risk[line.change], { risk: asHeading(line.risk) });
     case 'question':
       return interpolate(l.question[line.asks], { question: own(locale, line.question) });
     case 'answer':
@@ -152,7 +152,7 @@ export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
       return line.reviewDue ? interpolate(l.deliveryDue, { ...params, due: longDate(locale, line.reviewDue) }) : interpolate(l.delivery, params);
     }
     case 'benefit':
-      return interpolate((locale === 'ar' ? ar : en).benefits.since[line.verdict], { benefit: own(locale, line.benefit) });
+      return interpolate((locale === 'ar' ? ar : en).benefits.since[line.verdict], { benefit: own(locale, asHeading(line.benefit)) });
     case 'pack_answer':
       return interpolate((locale === 'ar' ? ar : en).closure.since[line.answer], { title: own(locale, line.title) });
     default:
