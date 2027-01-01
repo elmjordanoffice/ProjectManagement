@@ -1198,7 +1198,7 @@ Claude's built-in citation feature cannot be combined with structured outputs, a
 4. Code checks that each quote appears word for word in that passage, after Unicode normalisation (NFC), whitespace folding and removal of Arabic tatweel. Matching records exact offsets.
 5. An item whose quote cannot be found is **rejected**, logged with the run, and counted against citation accuracy in evaluation. It is never shown as a fact.
 
-Numbers (amounts, percentages, dates, day counts) must also appear in the quoted text, or the item is marked "needs confirmation" with the reason shown.
+Numbers (amounts, percentages, dates, day counts) must also appear in the quoted text, or the item is marked "needs confirmation" with the reason shown. A quote that stops short of a value its own sentence gives, with no other date or figure beside it, is taken on to it first ("M4 Release for testing" to "M4 Release for testing: 22 June 2027"), and days written in words alone ("within thirty days") count as written.
 
 ### 5.3 Evaluation
 

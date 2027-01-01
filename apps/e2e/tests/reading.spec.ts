@@ -72,7 +72,7 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   // The contract's own dates come first, on their line, with what each was read to be beside the words it was read from.
   await expectPage(page, 'Facts');
   await expect(heading(page, 'The contract names 10 dates')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('button', { name: 'Confirm these 7 dates' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: 'Confirm these 8 dates' })).toBeVisible();
   // The rest waits folded, by kind, each with how much of it waits.
   const kinds = page.getByRole('main').getByRole('region').getByRole('heading').getByRole('button');
   await expect(kinds).toHaveText([/^Deliverables.*4 to check$/s, /^Payments.*6 to check$/s, /^Penalties.*1 to check$/s, /^Promises.*8 to check$/s, /^Scope.*4 to check$/s, /^Acceptance.*2 to check$/s]);
@@ -98,11 +98,12 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await expect(leave).toBeHidden();
   await expect(inScope.getByRole('button', { name: /^Scope.*2 to check/ })).toBeVisible();
 
-  // The milestone whose date isn't in its quote says to look at both, and confirming the dates at once leaves it out.
+  // Deputy quoted this milestone short of its date, which its sentence gives: the quote is taken on to it, and the fact is confirmed with the others.
   const dated = page.getByRole('region', { name: 'Dates' });
   const release = dated.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^More for this fact: .*M4 Release for user acceptance testing/ }) });
   await expect(release).toContainText('M4 Release for user acceptance testing');
-  await expect(release).toContainText('Its date isn’t in these words. Look at both before you confirm it.');
+  await expect(release).toContainText('M4 Release for user acceptance testing: 22 June 2027');
+  await expect(release).not.toContainText('Look at both before you confirm it.');
   await expect(dated.getByRole('listitem')).toHaveCount(8);
   await expect(dated.getByRole('listitem').first()).toContainText('Start Date');
   await expect(dated.getByRole('listitem').last()).toContainText(drawn('Go-live'));

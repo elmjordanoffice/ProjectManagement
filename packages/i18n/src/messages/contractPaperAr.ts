@@ -74,7 +74,7 @@ export const contractPaperAr: typeof contractPaperEn = {
     was: 'قرأ النائب: {values}',
     answer: 'مصدرها إجابة عن سؤال.',
     owes: { client: 'على العميل', supplier: 'علينا', both: 'على الطرفين', other: 'على طرف آخر' },
-    look: { date_not_in_quote: 'لا يرد تاريخها في هذا النص. تلزم المقارنة بينهما قبل التأكيد.', number_not_in_quote: 'لا يرد رقمها في هذا النص. تلزم المقارنة بينهما قبل التأكيد.', date_two_ways: 'يحتمل تاريخها قراءتين.' },
+    look: { date_not_in_quote: 'لا يرد تاريخها في الجزء المعلَّم من النص. تلزم المقارنة بينهما قبل التأكيد.', number_not_in_quote: 'لا يرد رقمها في الجزء المعلَّم من النص. تلزم المقارنة بينهما قبل التأكيد.', date_two_ways: 'يحتمل تاريخها قراءتين.' },
     confirm: 'تأكيد',
     confirmAll: plural({ one: 'تأكيدها', two: 'تأكيد الاثنتين', few: 'تأكيد هذه الـ{count}', many: 'تأكيد هذه الـ{count}', other: 'تأكيد هذه الـ{count}' }),
     change: 'تعديلها',

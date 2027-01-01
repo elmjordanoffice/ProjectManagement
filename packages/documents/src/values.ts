@@ -207,6 +207,9 @@ export function numbersOutsideDates(text: string): Set<string> {
   return numbersIn(out);
 }
 
+/** The numbers a text gives on their own, without those in its dates and those in a clause's or a milestone's name ("M4", "clause 8.2"). */
+export const numbersGiven = (text: string): Set<string> => numbersOutsideDates(text.replace(/(?<![\p{L}\p{N}])(?:\p{Lu}-?\d+(?:\.\d+)*|(?:clauses?|sections?|annex|البند|بند|المادة|الفقرة)\s+[\d٠-٩]+(?:[.-][\d٠-٩]+)*)/giu, ' '));
+
 /**
  * Whether an ISO date appears in any of the texts. A date before 1900 never does: it is a Hijri date
  * put where a Gregorian one belongs, whether or not the text marks it as Hijri.
