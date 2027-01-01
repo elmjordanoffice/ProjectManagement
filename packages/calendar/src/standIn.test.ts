@@ -91,16 +91,16 @@ describe('the stand-in for a calendar', () => {
     const calendars = stands();
     await expect(calendars.of({ ...LAYLA, userId: 'yousef' })).rejects.toMatchObject({ code: 'not_connected' });
     calendars.connect('yousef', 'yousef@sarab.example', 'meetings');
-    await expect(calendars.of({ ...LAYLA, userId: 'yousef' }, 'transcripts')).rejects.toMatchObject({ code: 'permission_needed' });
+    await expect(calendars.of({ ...LAYLA, userId: 'yousef' }, 'transcripts')).rejects.toMatchObject({ code: 'consent_needed' });
     calendars.disconnect('layla');
     await expect(calendars.of(LAYLA)).rejects.toMatchObject({ code: 'not_connected' });
   });
 
   it('fails as it is told to, once, with a code and no words of a provider', async () => {
     const calendars = stands();
-    calendars.failures.push({ call: 'createEvent', error: 'busy', retryAfterSeconds: 30 });
+    calendars.failures.push({ call: 'createEvent', error: 'throttled', retryAfterSeconds: 30 });
     const calendar = await calendars.of(LAYLA);
-    await expect(calendar.createEvent(event, KEY)).rejects.toMatchObject({ name: 'CalendarError', code: 'busy', message: 'busy', retryAfterSeconds: 30 });
+    await expect(calendar.createEvent(event, KEY)).rejects.toMatchObject({ name: 'CalendarError', code: 'throttled', message: 'throttled', retryAfterSeconds: 30 });
     expect((await calendar.createEvent(event, KEY)).cancelled).toBe(false);
   });
 });

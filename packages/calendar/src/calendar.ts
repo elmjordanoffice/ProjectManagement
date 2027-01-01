@@ -169,7 +169,7 @@ export interface Whose {
 export interface Calendars {
   /**
    * The calendar this person connected, for a request or a job that runs as them. Throws `not_connected` where there is none,
-   * and `permission_needed` where the person hasn't agreed to this use yet. It reads the connection and asks the provider nothing.
+   * and `consent_needed` where the person hasn't agreed to this use yet. It reads the connection and asks the provider nothing.
    */
   of(whose: Whose, use?: ConnectionUse): Promise<Calendar>;
 }

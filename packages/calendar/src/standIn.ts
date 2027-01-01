@@ -78,7 +78,7 @@ export class StandInCalendars implements Calendars {
   async of({ userId }: Whose, use: ConnectionUse = 'meetings'): Promise<StandInCalendar> {
     const connection = this.connected.get(userId);
     if (!connection) throw new CalendarError('not_connected');
-    if (CONNECTION_USES.indexOf(connection.use) < CONNECTION_USES.indexOf(use)) throw new CalendarError('permission_needed');
+    if (CONNECTION_USES.indexOf(connection.use) < CONNECTION_USES.indexOf(use)) throw new CalendarError('consent_needed');
     return this.calendarOf(connection.address);
   }
 
