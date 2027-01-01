@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Matter, NotHeardLine, TodayDigest } from '@almodeer/domain';
 import { allDayWords, ar, dayWords, en, type Locale } from '@almodeer/i18n';
 import type { Visit } from '../visit';
-import { beganThisWeek, placeOf, rowActs, rowSaid, silences, silenceSaid, together, visitOf, waitedOn, type RowAt } from './across';
+import { beganThisWeek, placeOf, rowActs, rowFact, rowSaid, silences, silenceSaid, together, visitOf, waitedOn, type RowAt } from './across';
 
 const TODAY = '2027-03-10';
 const at = (locale: Locale): RowAt => ({ locale, m: locale === 'ar' ? ar : en, today: TODAY, say: dayWords(locale, TODAY), all: allDayWords(locale, TODAY) });
@@ -55,7 +55,7 @@ describe('a matter as a row', () => {
 
   it('says the next thing and which record it is about', () => {
     expect(said(review)).toEqual(['Record the review of Sprint 4', 'Ends tomorrow']);
-    expect(said(replan)).toEqual(['Move 8 tasks still planned before today', 'Go-live in the plan becomes 26 September']);
+    expect(said(replan)).toEqual(['Move 8 tasks still planned before today', 'Planned go-live: 26 September']);
     expect(said(late)).toEqual(['Design', 'Yousef Karim', '28 days late']);
     const two = (askedOn: string | null) => ({ tasks: [3, 9].map((daysLate) => ({ taskId: `${daysLate}`, daysLate, milestone: false, askedOn })) });
     expect([said(matter('late', { state: 'late', ...two(null) })), said(matter('late', { state: 'late', ...two(TODAY) }))].map(([, ...notes]) => notes)).toEqual([['9 days late'], ['9 days late', 'Asked today']]);
@@ -79,6 +79,23 @@ describe('a matter as a row', () => {
     expect(said(matter('sprint', { card: { kind: 'review_and_retrospective', number: 4, on: '2027-03-08', undone: { amount: 9, unit: 'points' } } }))).toEqual(['Record the review of Sprint 4', 'Ended on 8 March']);
     expect(said(matter('sprint', { card: { kind: 'close_sprint', number: 4 } }))).toEqual(['Close Sprint 4', 'Its days are over']);
     expect(said(matter('sprint', { card: { kind: 'plan_sprint', number: 5, on: '2027-03-14', unestimated: 3 } }))[1]).toBe('3 of the first items have no estimate');
+  });
+
+  it('has one fact under its name in the list, and never what its day at the end says already', () => {
+    const fact = (m: Matter, locale: Locale = 'en') => {
+      const of = rowFact(m, at(locale));
+      return of && strip(of.words);
+    };
+    expect([fact(matter('look_back', { decision: { question: 'One workshop, or comments?', decidedOn: '2027-02-24' } })), fact(matter('look_back', { decision: { question: 'One workshop?', decidedOn: null } }))]).toEqual(['Decided 24 February', null]);
+    expect([fact(questions), fact(questions, 'ar')]).toEqual(['First needed in 5 days', 'أولها مطلوب بعد 5 أيام']);
+    expect(rowFact(questions, at('en'), false)).toBeNull();
+    const sprint = (on: string, over: object = {}) => fact(matter('sprint', { on, card: { kind: 'review_and_retrospective', number: 4, on, ...over } }));
+    expect([sprint('2027-03-11'), sprint(TODAY), sprint('2027-03-14'), sprint('2027-03-08'), sprint('2027-03-11', { undone: { amount: 9, unit: 'points' } })]).toEqual([null, null, 'Ends on Sunday', 'Ended on 8 March', '9 points left']);
+    expect([fact(late), fact(replan)]).toEqual(['Yousef Karim', 'Planned go-live: 26 September']);
+    const own = { state: 'late', commitment: { taskId: 't', name: 'Write the solution design', due: '2027-02-14', otherDue: null, lateBy: 24 }, askedBy: null, askedOn: null };
+    expect([fact(matter('own', own)), fact(matter('own', { ...own, askedBy: 'Layla Haddad', askedOn: TODAY }))]).toEqual([null, 'Layla Haddad asked today']);
+    const decide = (remindedOn: string | null) => fact(matter('decide', { ask: { question: 'Add a second developer', why: 'It needs 40 days.', remindedOn } }));
+    expect([decide(null), decide('2027-03-08')]).toEqual([null, 'Reminded 8 March']);
   });
 
   it('calls one’s own work and a decision asked of the reader by their own names', () => {

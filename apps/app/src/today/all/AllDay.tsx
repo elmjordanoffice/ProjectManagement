@@ -56,7 +56,6 @@ function TheDay({ of, today }: { of: ReturnType<typeof useAllDay>; today: string
         ? headlines.all.first(words, { n: of.projects.length })
         : headlines.all.clear(words);
   const yours = all.projectsOf(of.projects.length);
-  const news = new Set(of.digests.filter((d) => d.since).map((d) => d.project.id));
   const date = say.day(today);
   const uncounted = all.lostOf(lost).join('\n');
   const phone = layout === 'phone';
@@ -76,7 +75,7 @@ function TheDay({ of, today }: { of: ReturnType<typeof useAllDay>; today: string
         {first ? <FirstTile of={first} size={beside ? 'lead' : 'full'} /> : null}
         <OthersTile of={others} size={beside ? 'beside' : 'full'} {...list} />
         <Tile size="full" name={yours} under={phone && lost.length ? uncounted : undefined}>
-          <Ends of={of.projects} today={today} label={yours} noteOf={(id) => (news.has(id) ? all.changes : null)} lostOf={(id) => (of.lost.some((p) => p.id === id) ? () => of.again(id) : null)} />
+          <Ends of={of.projects} today={today} label={yours} uncounted lostOf={(id) => (of.lost.some((p) => p.id === id) ? () => of.again(id) : null)} />
         </Tile>
         <Rest of={of} today={today} at={at} matters={visit.shown} open={setOver} />
       </TilePage>

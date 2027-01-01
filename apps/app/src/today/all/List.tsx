@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { GUEST_PROJECT_ROLES, type Matter, type MatterPerson, type OpenQuestion, type ProjectRole } from '@almodeer/domain';
 import { interpolate, mineDayWords } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
-import { Act, Acts, Done, Facts, Go, LateRows, LeadFoot, LeadLine, Lines, NotSaved, Row, Rows, Second, SourceLink, Third, Tile, useLook, useRest, Words, type LateRow as LateLine, type LeadLineProps, type Press, type SecondProps } from '../../kit';
+import { Act, Acts, Done, FactOf, Facts, Go, LateRows, LeadFoot, LeadLine, Lines, NotSaved, Row, Rows, Second, SourceLink, Third, Tile, useLook, useRest, Words, type LateRow as LateLine, type LeadLineProps, type Press, type SecondProps } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import type { Over } from '../day';
 import { useDayActs } from '../dayData';
@@ -14,7 +14,7 @@ import { questionTitle, sourcesOf } from '../manager/asking';
 import { leaving } from '../leave';
 import { matterSays, spoken } from '../says';
 import type { Visit } from '../visit';
-import { rowActs, rowSaid, type RowAt, type RowNote, type RowOpens } from './across';
+import { rowActs, rowFact, rowSaid, type RowAt, type RowNote, type RowOpens } from './across';
 import { useOpens } from './useOpens';
 
 /** What a row opens over the list, for its own project. `leaves`: the matter can be left for this week there, where the way in doesn't offer it. */
@@ -170,7 +170,7 @@ export function OthersTile({ of, size, whole, onWhole }: { of: readonly MatterOf
   const name = say.othersNeed(of.length);
   return (
     <Tile size={size} name={name}>
-      <Rows label={name}>
+      <Rows label={name} shares>
         {shown.map((one) => (
           <MatterRow key={rowKey(one)} {...one} />
         ))}
@@ -188,23 +188,20 @@ export function OthersTile({ of, size, whole, onWhole }: { of: readonly MatterOf
 
 const rowKey = ({ matter, project }: Pick<MatterOf, 'matter' | 'project'>) => `matter:${project.id}/${matter.key}`;
 
-/** One thing that needs the reader: what is to be done, quieter why and on whose project, and its day. The whole row opens it. What was done about it stands under it, with its way back. */
+/** One thing that needs the reader, in two lines: what is to be done, one fact of it with whose project it is on, and its day. The whole row opens it. What was done about it stands under it, with its way back. */
 function MatterRow(of: MatterOf) {
   const { matter, project, at } = of;
-  const { rtl } = useLook();
   const { said, waiting, ways, did, error } = useMatter(of, { leaves: true });
   const landing = rowKey(of);
-  const [question] = waiting;
-  const notes = question ? [{ words: interpolate(at.all.first, { question: questionTitle(at.locale, at.say, question) }) }] : said.notes;
   // How late it is stands in the place of its day.
-  const late = matter.state === 'late' ? notes.find((note) => note.late) : undefined;
+  const late = matter.state === 'late' ? said.notes.find((note) => note.late) : undefined;
+  const day = late?.words ?? at.all.day(matter);
+  const fact = rowFact(matter, at, waiting.length > 0);
   return (
     <Row
       landing={did ? undefined : landing}
       name={said.record ? said.name : <Words weight="600">{said.name}</Words>}
-      // A decision they have to make is asked in its own words, all of them.
-      whole={matter.kind === 'decide'}
-      note={notesOf([...notes.filter((note) => note !== late), { words: project.name, record: true }], rtl)}
+      note={<FactOf fact={fact && <Words as="note" tone="mute" record={fact.record ? 1 : undefined} balance={false}>{fact.words}</Words>} name={project.name} />}
       acts={
         did || error ? (
           <>
@@ -214,9 +211,11 @@ function MatterRow(of: MatterOf) {
         ) : undefined
       }
       end={
-        <Words as="note" weight={matter.state === 'late' ? '600' : undefined} tone={matter.state === 'late' ? 'lateInk' : 'mute'} align="end" piece>
-          {late?.words ?? at.all.day(matter)}
-        </Words>
+        day && (
+          <Words as="note" weight={matter.state === 'late' ? '600' : undefined} tone={matter.state === 'late' ? 'lateInk' : 'mute'} align="end" piece>
+            {day}
+          </Words>
+        )
       }
       open={did ? undefined : ways[0]?.to}
       caret={!did}

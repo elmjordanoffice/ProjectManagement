@@ -326,6 +326,8 @@ export interface FootLinksProps {
   /** What they have in common, before them. */
   name?: string;
   ways: readonly Way[];
+  /** Ways of another kind, at the line's other end where `ways` has any. */
+  end?: readonly Way[];
   /** One quiet line under them: when the page's numbers were worked out. */
   note?: string | null;
 }

@@ -8,7 +8,7 @@ const plural = (p: Plural): Plural => p;
  * that marks one.
  */
 export const allDayAr = {
-  when: { late: 'فات موعده', today: 'اليوم', tomorrow: 'غدًا', byDay: 'بحلول {date}', any: 'أي يوم' },
+  when: { late: 'فات موعده', today: 'اليوم', tomorrow: 'غدًا', byDay: 'بحلول {date}' },
   /** The names have a line of their own. */
   lost: plural({
     one: '{names}\nتعذّر تحميله، وما يحتاج إليك فيه غير محسوب هنا.',
@@ -21,6 +21,7 @@ export const allDayAr = {
   more: plural({ one: 'ومهمة أخرى', two: 'ومهمتان أخريان', few: 'و{count} مهام أخرى', many: 'و{count} مهمة أخرى', other: 'و{count} مهمة أخرى' }),
   moreThings: plural({ one: 'أمر آخر', two: 'أمران آخران', few: '{count} أمور أخرى', many: '{count} أمرًا آخر', other: '{count} أمر آخر' }),
   first: 'أولها: {question}',
+  firstNeeded: plural({ one: 'أولها مطلوب بعد يوم واحد', two: 'أولها مطلوب بعد يومين', few: 'أولها مطلوب بعد {count} أيام', many: 'أولها مطلوب بعد {count} يومًا', other: 'أولها مطلوب بعد {count} يوم' }),
   askedBy: { today: 'وصلك السؤال اليوم من {name}', on: 'وصلك السؤال في {date} من {name}' },
   moves: {
     act: plural({
@@ -30,8 +31,8 @@ export const allDayAr = {
       many: 'نقل {count} مهمة ما زالت مخططة قبل اليوم',
       other: 'نقل {count} مهمة ما زالت مخططة قبل اليوم',
     }),
-    to: 'يصبح موعد التشغيل في الخطة {date}',
-    stays: 'يبقى موعد التشغيل في الخطة {date}',
+    to: 'التشغيل في الخطة: {date}',
+    stays: 'يبقى التشغيل في الخطة {date}',
   },
   look: 'كيف كانت نتيجة أحد القرارات؟',
   sprint: {
@@ -69,7 +70,7 @@ export const allDayAr = {
   },
   lesson: {
     all: 'من مشاريع سابقة',
-    offered: plural({ one: 'درس من مشروع سابق', two: 'درسان من مشاريع سابقة', few: '{count} دروس من مشاريع سابقة', many: '{count} درسًا من مشاريع سابقة', other: '{count} درس من مشاريع سابقة' }),
+    offered: plural({ one: 'درس سابق', two: 'درسان سابقان', few: '{count} دروس سابقة', many: '{count} درسًا سابقًا', other: '{count} درس سابق' }),
     from: 'من {from}، ويفيد {to}',
     label: 'هل يناسب هذا الدرس المشروع؟',
     answers: { useful: 'حفظه', risk: 'تحويله إلى خطر', not_relevant: 'لا يناسب المشروع' },
@@ -79,5 +80,6 @@ export const allDayAr = {
   archived: 'مطلوب من مشروع مؤرشف',
   review: 'مراجعتك الخاصة جاهزة',
   nothingPrivate: 'لا شيء هنا اليوم',
-  changes: 'تغييرات منذ زيارتك الأخيرة',
+  changed: 'ما تغيّر',
+  changes: plural({ one: 'تغييرات في مشروع واحد', two: 'تغييرات في مشروعين', few: 'تغييرات في {count} مشاريع', many: 'تغييرات في {count} مشروعًا', other: 'تغييرات في {count} مشروع' }),
 };

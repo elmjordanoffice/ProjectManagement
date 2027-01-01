@@ -470,12 +470,22 @@ export interface UnfoldsProps extends Pick<ViewProps, 'style' | 'role' | 'aria-l
 export interface RowsProps {
   /** What they are, where no heading right over them says it. */
   label?: string;
+  /** Beside a taller tile the rows stand a little further apart, so that both end together. */
+  shares?: boolean;
   children: ReactNode;
 }
 
 /** `Facts`: what is said about a thing, with a dot between two facts only while they share a line. */
 export interface FactsProps {
   of: readonly ReactNode[];
+}
+
+/** `FactOf`: one fact and the project or person it is of, on one line. */
+export interface FactOfProps {
+  /** Words in the note's letters. */
+  fact?: ReactNode;
+  /** A name a person typed. */
+  name: string;
 }
 
 /** `Row`: one record. The whole of it is pressed; a source in its note keeps its own press. */

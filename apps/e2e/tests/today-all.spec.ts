@@ -124,7 +124,7 @@ test('T1: Layla lands on All my projects on a fresh browser and reads what needs
   await expect(projectRows(page).nth(1)).toHaveAccessibleName('Wadi Ghaim refill app: On track, 15 July 14 days before its contract date at the pace so far, In the contract: 29 July');
   await expectAccessible(page);
   // The lessons of earlier projects are one link, and answered in its panel.
-  await spare(page).getByRole('button', { name: /lessons? from (an )?earlier projects?$/ }).click();
+  await spare(page).getByRole('button', { name: /past lessons?$/ }).click();
   await expect(page.getByRole('dialog', { name: 'From earlier projects' }).getByText('Training clinic staff in groups of eight worked.')).toBeVisible();
   await page.context().close();
 });
@@ -133,7 +133,7 @@ test('T1: a row is answered over the list or opens its page in its own project, 
   const page = await open(browser, 'layla', '/today/all');
   const rows = await allReady(page);
   // A decision to look back on opens over the list, with what was decided and why, and leaves the list where it is.
-  await rows.filter({ hasText: 'How do we run the client’s design review?' }).getByRole('button', { name: 'How did a decision turn out?', exact: true }).click();
+  await rows.filter({ hasText: 'Decided 24 February' }).getByRole('button', { name: 'How did a decision turn out?', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'How did a decision turn out?' });
   await expect(panel.getByRole('group', { name: 'How did it turn out?' }).getByRole('button')).toHaveCount(4);
   await panel.getByRole('button', { name: 'Close', exact: true }).click();

@@ -33,9 +33,9 @@ export function allDayWords(locale: Locale, today: string) {
   };
   return {
     ...w,
-    /** The column of days: what is late, what is for today or was before it, and the rest by its date. */
-    day: ({ state, on }: { state: 'late' | 'open'; on: string | null }): string =>
-      state === 'late' ? w.when.late : on === null ? w.when.any : on <= today ? w.when.today : daysTo(today, on) === 1 ? w.when.tomorrow : date(on),
+    /** The column of days: what is late, what is for today or was before it, and the rest by its date. What has no day says none. */
+    day: ({ state, on }: { state: 'late' | 'open'; on: string | null }): string | null =>
+      state === 'late' ? w.when.late : on === null ? null : on <= today ? w.when.today : daysTo(today, on) === 1 ? w.when.tomorrow : date(on),
     /** The same behind the project's name, on a line of its own: "Qamar patient portal, by 15 March". */
     byDay: (on: string): string => (on <= today ? w.when.today : interpolate(w.when.byDay, { date: date(on) })),
     /** Which couldn't be loaded, where there is room for no more. */
@@ -43,6 +43,10 @@ export function allDayWords(locale: Locale, today: string) {
     /** What couldn't be read, and what follows from it, a line each. */
     lostOf: (list: readonly string[]): string[] => plural(w.lost, list.length, { names: names(locale, list) }).split('\n'),
     projectsOf: (n: number) => plural(w.projects, n, { count: secondCount(locale, n) }),
+    /** The way to what changed: on how many projects, where it did on any. */
+    changesOn: (projects: number) => (projects ? plural(w.changes, projects, { count: secondCount(locale, projects) }) : w.changed),
+    /** How soon the first of several questions is needed. Tomorrow and today stand at the row's end as they are. */
+    firstNeeded: (on: string): string | null => (daysTo(today, on) > 1 ? plural(w.firstNeeded, daysTo(today, on)) : null),
     dueOf: (of: DueDay) => interpolate(w.due, { date: dueDays(locale, of, date) }),
     moreOf: (n: number) => plural(w.more, n),
     askedByOf: (name: string, on: string) => interpolate(on >= today ? w.askedBy.today : w.askedBy.on, { name: personName(locale, name), date: date(on) }),

@@ -124,6 +124,31 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
   }
 }
 
+/**
+ * The one fact that stands under a matter's name in the list. What its day at the row's end says already isn't said again, and
+ * what belongs to a decision or a question is read where the row opens it. `waits` is whether any of its questions still does.
+ */
+export function rowFact(matter: Matter, row: RowAt, waits = true): RowNote | null {
+  const { locale, say, today, all } = row;
+  const soon = (on: string) => on >= today && calendarDaysBetween(today, on) < 2;
+  const words = (of: string | null): RowNote | null => (of ? { words: of } : null);
+  switch (matter.kind) {
+    case 'questions':
+      return waits && matter.on ? words(all.firstNeeded(matter.on)) : null;
+    case 'look_back':
+      return words(matter.decision.decidedOn && say.decidedOn(matter.decision.decidedOn, false));
+    case 'decide':
+      return words(matter.ask.remindedOn && sponsorDayWords(locale, today).reminder(matter.ask.remindedOn));
+    case 'answer':
+      return words(say.fill(say.matter.delivered, { date: say.date(matter.delivery.deliveredOn) }));
+    case 'own':
+      return words(matter.askedBy && matter.askedOn && all.askedByOf(matter.askedBy, matter.askedOn));
+    case 'sprint':
+      if ('on' in matter.card && matter.card.on && soon(matter.card.on) && !sprintCardWarning(locale, matter.card)) return null;
+  }
+  return rowSaid(matter, row).notes.find((note) => !note.late) ?? null;
+}
+
 /** What a row's button opens: its project's Today, one of its pages, a task, a form, or the matter itself in a panel. */
 export type RowOpens = { today: string } | { panel: true } | AsideOpens;
 export interface RowAct {

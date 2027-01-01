@@ -1,4 +1,4 @@
-import { Children, isValidElement, useContext, useId, useState, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, useContext, useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { columnDate, formatNumber, opening, ownDay, partsWords, rowPeople, slipSoBy } from '@almodeer/i18n';
 import { marks } from '@almodeer/tokens';
@@ -11,24 +11,34 @@ import { useLook } from '../look';
 import { useFaded } from '../pictured';
 import { Target, type TargetNode } from '../Target';
 import { Words, type TextNode, type WordsProps } from '../Words';
-import type { CountRowProps, DatedRowProps, FactsProps, LockedProps, RowProps, RowsProps, StonesKeyProps } from './contract';
+import type { CountRowProps, DatedRowProps, FactOfProps, FactsProps, LockedProps, RowProps, RowsProps, StonesKeyProps } from './contract';
 import { Acts, AtEnd, LEVEL } from './Buttons';
 import { usePlace } from './landing';
 import { Unfolds } from './Unfolds';
 
 /** Rows under each other. Only a line parts them. */
-export function Rows({ label, children }: RowsProps) {
-  const { c } = useLook();
+export function Rows({ label, shares = false, children }: RowsProps) {
+  const { c, scale } = useLook();
+  const room = shares ? <View aria-hidden style={{ flexGrow: 1, maxHeight: SHARE * scale }} /> : null;
   return (
-    <View role="list" aria-label={label} style={{ alignSelf: 'stretch' }}>
+    <View role="list" aria-label={label} style={{ alignSelf: 'stretch', flexGrow: shares ? 1 : undefined }}>
       {Children.toArray(children).map((row, i) => (
-        <View key={i} role="listitem" style={i ? { borderTopWidth: 1, borderColor: c.hair } : null}>
-          {row}
-        </View>
+        <Fragment key={i}>
+          {i ? (
+            <>
+              {room}
+              <View aria-hidden style={{ height: 1, flexShrink: 0, backgroundColor: c.hair }} />
+              {room}
+            </>
+          ) : null}
+          <View role="listitem">{row}</View>
+        </Fragment>
       ))}
     </View>
   );
 }
+/** The most room that a row takes over and under it, where it shares in what a taller tile beside it leaves. */
+const SHARE = 12;
 
 /** Between two facts: the dot in the middle of it. Two spaces and a dot of the note's own letters. */
 const DOT = 12;
@@ -58,6 +68,38 @@ export function Facts({ of }: FactsProps) {
     </View>
   );
 }
+
+/**
+ * One fact and whose it is, on one line: "Decided 24 February · Qamar patient portal". The fact stands whole and the name
+ * takes what is left, cut at a word's end; where hardly anything is left, as with large letters, it has a line of its own.
+ */
+export function FactOf({ fact, name }: FactOfProps) {
+  const { scale } = useLook();
+  const dot = DOT * scale;
+  const part = (words: ReactNode, grows: boolean) => (
+    <View style={[LEVEL, { flexDirection: 'row', maxWidth: '100%' }, grows ? { flexGrow: 1, flexShrink: 1, flexBasis: NAME_FROM * scale } : null]}>
+      <Words as="note" tone="mute" align="center" hidden style={{ width: dot, flexShrink: 0 }}>
+        ·
+      </Words>
+      <View style={[LEVEL, { flexGrow: grows ? 1 : 0, flexShrink: 1, minWidth: 0 }]}>{words}</View>
+    </View>
+  );
+  return (
+    <View style={[LEVEL, { overflow: 'hidden', alignSelf: 'stretch' }]}>
+      <View style={[LEVEL, { flexDirection: 'row', flexWrap: 'wrap', marginStart: -dot }]}>
+        {fact ? part(fact, false) : null}
+        {part(
+          <Words as="note" tone="mute" record={1} balance={false}>
+            {name}
+          </Words>,
+          true,
+        )}
+      </View>
+    </View>
+  );
+}
+/** Less of a name than this says nothing. */
+const NAME_FROM = 100;
 
 /** Several things said of a record, each on a line of its own. */
 export function Lines({ of }: FactsProps) {
@@ -104,7 +146,7 @@ export function Under({ note }: { note: ReactNode }) {
   if (note === null || note === undefined || note === false || note === '') return null;
   // What somebody wrote is a line in its own language, not a run inside the reader's.
   if (isValidElement<WordsProps>(note) && note.type === Words && note.props.record) return <Words as="note" tone="mute" balance={false} {...note.props} />;
-  return typeof note === 'object' && 'type' in note && (note.type === Facts || note.type === Lines) ? (
+  return typeof note === 'object' && 'type' in note && (note.type === Facts || note.type === FactOf || note.type === Lines) ? (
     note
   ) : (
     // No line of it is left with one short word.

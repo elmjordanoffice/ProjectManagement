@@ -7,7 +7,6 @@ import { PAGE_HREF } from '../../shell/navOrder';
 import { InProject } from '../../state/session';
 import { SinceLines } from '../Panels';
 import { dueDay } from '../due';
-import { FootWays } from '../Parts';
 import { useToCheckWay } from '../toCheck';
 import { useSince } from '../useSince';
 import { silences, silenceSaid, waitedOn, type RowAt } from './across';
@@ -28,7 +27,7 @@ interface Listed<T> extends Pick<RestOf, 'today' | 'at'> {
   of: readonly T[];
 }
 
-/** What is quieter than the list, in one line of links, and the page's ways out. */
+/** What is quieter than the list, in one line of links: what can wait until there is time, and at its end the page's ways out. */
 export function Rest(rest: RestOf) {
   const { quiet } = rest.of;
   if (quiet.loading) return null;
@@ -39,7 +38,6 @@ export function Rest(rest: RestOf) {
           <NotLoaded error={quiet.error} onRetry={quiet.again} />
         </Tile>
       ) : null}
-      <Spare {...rest} />
       <Foot {...rest} />
     </>
   );
@@ -49,8 +47,8 @@ export function Rest(rest: RestOf) {
  * What can wait until there is time: whom the reader keeps waiting, who hasn't been heard from, a value due on an archived
  * project, and the lessons that fit. One of a kind is named and opens itself; of several, their number opens them all.
  */
-function Spare({ of, today, at, matters, open }: RestOf) {
-  const { all, locale, m, say } = at;
+function useSpare({ of, today, at, matters, open }: RestOf) {
+  const { all, locale, m } = at;
   const opens = useOpens();
   const [over, setOver] = useState<'waits' | 'unheard' | 'archived' | null>(null);
   const shut = () => setOver(null);
@@ -69,10 +67,8 @@ function Spare({ of, today, at, matters, open }: RestOf) {
     value ? (values.length > 1 ? { words: all.aboutOf(all.archived, String(values.length)), onPress: () => setOver('archived') } : { words: valueSaid(locale, value.value), onPress: () => open({ projectId: value.project.id, form: { value: value.value.benefitId } }) }) : null,
     lessons.way,
   ];
-  const there = ways.flatMap((way) => way ?? []);
-  return (
+  const panels = (
     <>
-      {there.length ? <FootLinks name={say.parts.spare} ways={there} /> : null}
       <Panel open={over === 'waits'} onClose={shut} title={all.waits.title}>
         <Waits of={waits} today={today} at={at} />
       </Panel>
@@ -89,6 +85,7 @@ function Spare({ of, today, at, matters, open }: RestOf) {
       {lessons.panels}
     </>
   );
+  return { ways: ways.flatMap((way) => way ?? []), panels };
 }
 
 const valueSaid = (locale: Locale, { title, every, period }: AllDay['archived'][number]['due'][number]) => benefitDueLine(locale, title, every, period);
@@ -158,15 +155,19 @@ function Unheard({ of, today, at: { all } }: Listed<ReturnType<typeof silences>[
 
 const MANAGES = ['manager', 'co_manager'];
 
-/** What only the reader may see, for a screen that is shared; and what changed. */
-function Foot({ of, at }: RestOf) {
-  const { say } = at;
+/** At its end stand what only the reader may see, for a screen that is shared, and what changed. */
+function Foot(rest: RestOf) {
+  const { of, at } = rest;
+  const { all, say } = at;
+  const spare = useSpare(rest);
   const [over, setOver] = useState<'private' | 'news' | null>(null);
   const shut = () => setOver(null);
   const manages = of.projects.some((p) => p.myRole !== null && MANAGES.includes(p.myRole));
+  const end: Way[] = [...(manages ? [{ words: say.tiles.private, onPress: () => setOver('private') }] : []), { words: all.changesOn(of.digests.filter((d) => d.since).length), onPress: () => setOver('news') }];
   return (
     <>
-      <FootWays ways={[manages ? { words: say.tiles.private, onPress: () => setOver('private') } : null, { words: say.foot.since, onPress: () => setOver('news') }]} />
+      <FootLinks name={say.parts.spare} ways={spare.ways} end={end} />
+      {spare.panels}
       <Private of={of} open={over === 'private'} onClose={shut} at={at} />
       <News of={of} open={over === 'news'} onClose={shut} at={at} />
     </>
