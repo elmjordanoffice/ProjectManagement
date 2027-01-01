@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, over, parseColor, rolesFor } from '@almodeer/tokens';
-import { daysOver, HATCH_INK, layLoad, OVER_TINT, overRuns, saidInFull, runWordsAt, worstRun, type LoadWeek } from './load';
+import { daysOver, HATCH_INK, layLoad, OVER_TINT, overRuns, PAST_ROW, saidInFull, runWordsAt, worstRun, type LoadWeek } from './load';
 
 const faded = (colour: string, share: number) => `rgba(${parseColor(colour).slice(0, 3).join(',')},${share})`;
 
@@ -107,23 +107,24 @@ describe('the weeks as blocks', () => {
 
   it('say a run in full where its words keep clear of what stands beside them', () => {
     const { runs } = layLoad(weeks(5, 9, 10, 10, 10, 6, 5, 1), { ...look, lift: 21 });
-    expect(saidInFull(runs, [90, 90, 110], 800)).toEqual([true, true, true]);
+    expect(saidInFull(runs, [90, 90, 110], 800, PAST_ROW)).toEqual([true, true, true]);
     // Wider than the space between the blocks beside it.
-    expect(saidInFull(runs, [90, 90, 140], 800)).toEqual([true, true, false]);
+    expect(saidInFull(runs, [90, 90, 140], 800, PAST_ROW)).toEqual([true, true, false]);
     // Two weeks side by side, each with words of its own.
     const near = layLoad(weeks(7, 9, 5, 5), { ...look, width: 400, lift: 21 }).runs;
-    expect(saidInFull(near, [80, 80], 400)).toEqual([true, true]);
-    expect(saidInFull(near, [104, 104], 400)).toEqual([false, false]);
+    expect(saidInFull(near, [80, 80], 400, PAST_ROW)).toEqual([true, true]);
+    expect(saidInFull(near, [104, 104], 400, PAST_ROW)).toEqual([false, false]);
     // The first week's words can reach only so far past the row, and the rest goes towards the block beside them.
     const first = layLoad(weeks(7, 5, 9, 5, 5, 5, 5, 1), { ...look, width: 400, lift: 21 }).runs;
     expect(first[0]!.w).toBeGreaterThan(62);
-    expect(saidInFull([{ ...first[0]!, x: 15 }, first[1]!], [62, 62], 400)).toEqual([false, true]);
-    expect(saidInFull(first, [62, 62], 400)).toEqual([true, true]);
+    expect(saidInFull([{ ...first[0]!, x: 15 }, first[1]!], [62, 62], 400, PAST_ROW)).toEqual([false, true]);
+    expect(saidInFull(first, [62, 62], 400, PAST_ROW)).toEqual([true, true]);
   });
 
   it('keep the words of a run hardly past the ends of the row', () => {
-    expect(runWordsAt(50, 80, 400)).toEqual({ from: 10, to: 90 });
-    expect(runWordsAt(20, 80, 400)).toEqual({ from: -12, to: 68 });
-    expect(runWordsAt(390, 80, 400)).toEqual({ from: 332, to: 412 });
+    expect(runWordsAt(50, 80, 400, PAST_ROW)).toEqual({ from: 10, to: 90 });
+    expect(runWordsAt(20, 80, 400, PAST_ROW)).toEqual({ from: -12, to: 68 });
+    expect(runWordsAt(390, 80, 400, PAST_ROW)).toEqual({ from: 332, to: 412 });
+    expect([runWordsAt(20, 80, 400, 0), runWordsAt(390, 80, 400, 0)]).toEqual([{ from: 0, to: 80 }, { from: 320, to: 400 }]);
   });
 });

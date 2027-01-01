@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
-import { layLoad, overRuns, saidInFull, runWordsAt, type LoadRun } from '@almodeer/charts';
+import { layLoad, overRuns, PAST_ROW, saidInFull, runWordsAt, type LoadRun } from '@almodeer/charts';
 import { corners } from '@almodeer/tokens';
 import { Drawing } from '../drawings/Drawing';
 import { Face } from '../drawings/marks';
@@ -357,7 +357,10 @@ function Strip({ load, page, data, week, onWeek }: Weekly & { load: Load; week: 
     (row.current as unknown as HTMLElement).querySelectorAll<HTMLElement>('[role="button"], button')[to]?.focus();
   };
   const unit = phone ? UNIT.phone : UNIT.wide;
-  const lift = useSet(phone).told ? 0 : LIFT[locale] * scale;
+  const { told, side } = useSet(phone);
+  const lift = told ? 0 : LIFT[locale] * scale;
+  // A tablet's row that has its name over it begins and ends at the edge that the tool is cut at.
+  const past = side || phone ? PAST_ROW : 0;
   return (
     <Drawing
       said={w.person(w.load.weeksOf, person.name)}
@@ -366,7 +369,7 @@ function Strip({ load, page, data, week, onWeek }: Weekly & { load: Load; week: 
         const tall = Math.max(44, laid.height);
         const long = (words: string) => Math.ceil(faces.wide(words, 'small', '600')) + 6;
         const over = laid.runs.map(({ run }) => w.count(w.load.over, run.over));
-        const full = saidInFull(laid.runs, over.map(long), width);
+        const full = saidInFull(laid.runs, over.map(long), width, past);
         return {
           height: laid.height,
           over: <Shapes of={laid.shapes} />,
@@ -375,7 +378,7 @@ function Strip({ load, page, data, week, onWeek }: Weekly & { load: Load; week: 
             const wide = long(words);
             return {
               key: `run:${run.from}`,
-              s: runWordsAt(x, wide, width).from,
+              s: runWordsAt(x, wide, width, past).from,
               y,
               w: wide,
               silent: true,

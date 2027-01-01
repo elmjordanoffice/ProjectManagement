@@ -9,6 +9,7 @@ import { Shapes } from '../drawings/Shapes';
 import { monthOf, placed, useWorkRoom } from '../drawings/chain/shared';
 import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
+import { usePage } from '../kit/Page';
 import { Act, Drop, Either, Menu, Nothing } from '../kit/parts';
 import { moveTo } from '../kit/parts/keys';
 import { Target } from '../kit/Target';
@@ -52,13 +53,17 @@ function useLanes(page: WhatIf): Lane[] {
 
 const keyOf = (lane: Lane) => lane.option?.key ?? 'plan';
 
+/** From this wide a page on, the lanes have room beside the names and the counts. */
+const BESIDE = 600;
+
 /** Up to three options beside the plan as it is: the end date of each on one scale, what each would miss, and where the contract's dates land. */
 export function SideBySide({ page, picked, onPick }: { page: WhatIf; picked: Option | null; onPick: (option: Option) => void }) {
   const { w, base } = page;
   const { layout, scale } = useLook();
+  const { width } = usePage();
   const lanes = useLanes(page);
   if (!page.comparable.length && !page.shown.length) return <Nothing words={w.side.empty} />;
-  const stacked = layout === 'phone' || scale >= 1.6;
+  const stacked = layout === 'phone' || scale >= 1.6 || width < BESIDE * scale;
   const lateIn = (lane: Lane) => (lane.result.commitments.dates ?? []).filter((c) => landsOn(c.dates, base) > c.due).length;
   const all = { missed: lanes[0]!.dates.milestones.length, late: lanes[0]!.result.commitments.dates?.length ?? 0 };
   return (
@@ -83,6 +88,7 @@ const ends = ({ dates }: Lane): LaneData['ends'] => ({ plan: dayNumber(dates.key
 function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: WhatIf; lanes: readonly Lane[]; picked: Option | null; onPick: (option: Option) => void; stacked: boolean; lateIn: (lane: Lane) => number; all: { missed: number; late: number } }) {
   const { w, base } = page;
   const { c, locale, layout, rtl, scale } = useLook();
+  const { wide: ample } = usePage();
   const roomOf = useWorkRoom();
   const month = monthOf(locale);
   const wide = (day: number) => month(day).length * styleOf('small', locale, layout).size * scale * 0.6 + 8;
@@ -93,6 +99,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
   const room = Math.max(14, Math.round((high - low) * 0.12));
   const axis = { from: low - (stacked ? room : Math.round(room / 3)), to: high + room * 2, contract };
   const desktop = layout === 'desktop';
+  const roomy = desktop && ample;
   const head = (
     <Drawing
       said={contract === null ? w.keyed(w.side.lanesPlain, key.name) : w.keyed(w.side.lanes, key.name, { date: w.long(key.contract!) })}
@@ -178,7 +185,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
         </View>
       </View>
     );
-  const [pick, name, count, open] = [30, desktop ? 298 : 190, desktop ? 124 : 92, 64];
+  const [pick, name, count, open] = [30, roomy ? 298 : 190, roomy ? 124 : 92, 64];
   const strong = (now: number | null, was: number | null, says: (count: number) => string) => (
     <View style={{ width: count, alignItems: 'flex-end' }}>
       <Figure now={now} was={was} says={now === null ? w.list.noPace : says(now)} />
@@ -203,7 +210,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
           </Words>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>{head}</View>
-        {[desktop ? w.count(w.side.missed, all.missed) : w.fill(w.side.missedShort, { count: all.missed }), w.fill(desktop ? w.side.late : w.side.lateShort, { count: all.late })].map((words) => (
+        {[roomy ? w.count(w.side.missed, all.missed) : w.fill(w.side.missedShort, { count: all.missed }), w.fill(roomy ? w.side.late : w.side.lateShort, { count: all.late })].map((words) => (
           <View key={words} style={{ width: count, paddingStart: 10 }}>
             <Words as="small" tone="mute" align="end">
               {words}

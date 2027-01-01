@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { calendarDaysBetween, type BriefSection } from '@almodeer/domain';
 import { callDayWords, dayWords, deliveryWords, headlines, howFarText, isolate, madeWords, names, pluralise, slipLateness, type HeadlineSaid } from '@almodeer/i18n';
-import { Act, Acts, BackTo, Coming, DatedRow, Facts, GroupHeading, Heading, Lines, NotSaved, PageHead, Row, Rows, Second, Tile, TilePage, TileStack, useLook, useInFrame, Views, Words } from '../../kit';
+import { Act, Acts, BackTo, Coming, DatedRow, Facts, GroupHeading, Heading, Lines, NotSaved, PageHead, Row, Rows, Second, Tile, TilePage, TileStack, useLook, useInFrame, usePage, Views, Words } from '../../kit';
 import { briefTitle, itemName } from '../../commitments/briefWords';
 import { isManagerRole, type Brief as Meeting, type BriefItem } from '../../commitments/data';
 import { estimateStatus, reasonText } from '../../commitments/estimateWords';
@@ -192,9 +192,13 @@ function Asks({ title, of }: { title: string; of: readonly Asked[] }) {
   );
 }
 
+/** From this wide a page on, half of it has room for a day and a person's name beside each other. */
+const HALVES = 600;
+
 /** Whose each piece is, how far it is and what holds it up: ours beside theirs, then what is still open and isn't among the answers to bring back. */
 function Stands({ brief }: { brief: Meeting }) {
-  const { locale } = useLook();
+  const { locale, scale } = useLook();
+  const size = usePage().width < HALVES * scale ? 'full' : 'half';
   const w = callDayWords(locale, brief.today).meeting;
   const asked = new Set(brief.bringBack.questions.flatMap((q) => q.findings.map((f) => f.id)));
   const parts = [
@@ -205,14 +209,14 @@ function Stands({ brief }: { brief: Meeting }) {
   const [first, ...rest] = parts
     .filter(({ items }) => items.length)
     .map(({ title, of, items }) => (
-      <Tile key={title} fits>
+      <Tile key={title} size={size} fits>
         <Section brief={brief} title={title} of={of} items={items} />
       </Tile>
     ));
   return (
     <>
       {first}
-      {rest.length ? <TileStack size="half">{rest}</TileStack> : null}
+      {rest.length ? <TileStack size={size}>{rest}</TileStack> : null}
     </>
   );
 }
