@@ -179,7 +179,7 @@ const WRITES = new Set([
   // The same for what isn't a report, by whoever may take it along (migration 0216, living.test.ts).
   'keep_paper',
   // The code review of 24 December 2026: a manager takes back a delivery made again; it returns the row's version and refuses anyone else.
-  'take_back_delivery',
+  'take_back_delivery', 'correct_payment_day',
   // Contract facts written down by hand: a manager puts another clause behind one, or none; a count comes back, and anyone else is refused (reading.test.ts).
   'take_off_quotes',
   // The new pages: whoever gave an answer takes it back the same day. It returns the task and its version, and refuses the sponsor another's (commitments.test.ts).

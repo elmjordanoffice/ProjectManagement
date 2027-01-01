@@ -83,6 +83,8 @@ function actionsFor(row: OutgoingRow, pm: boolean) {
     markSent: pm && row.status === 'approved' && matches,
     invoiceReceived: pm && row.status === 'sent' && row.invoice_received_on === null,
     outcome: pm && row.status === 'sent' && row.outcome === null,
+    /** The days recorded since, which whoever records them may correct. */
+    correct: { invoice: pm && row.status === 'sent' && row.invoice_received_on !== null, paid: pm && row.outcome === 'paid' },
     export: matches,
   };
 }
@@ -484,7 +486,7 @@ export const outgoingRouter = router({
       }),
     ),
 
-  /** The client received the invoice: code computes the due date from it. Recorded once. */
+  /** The client received the invoice: code computes the due date from it. Recorded once; `correctDay` gives another day. */
   invoiceReceived: orgProcedure.input(rowInput.extend({ on: isoDate })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const row = await mustRead(tx, input.id);
@@ -498,7 +500,7 @@ export const outgoingRouter = router({
     }),
   ),
 
-  /** Paid on a date (a change request's outcomes come with gate 3b). Recorded once. */
+  /** Paid on a date (a change request's outcomes come with gate 3b). Recorded once; `correctDay` gives another day. */
   outcome: orgProcedure.input(rowInput.extend({ outcome: z.enum(OUTGOING_OUTCOMES), on: isoDate })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const row = await mustRead(tx, input.id);
@@ -510,6 +512,24 @@ export const outgoingRouter = router({
         await tx.execute<{ v: number }>(sql`select app.set_outgoing_outcome(${row.id}, ${input.version}, ${input.outcome}::outgoing_outcome, ${input.on}::date) as v`)
       ).rows[0]!.v;
       return { version };
+    }),
+  ),
+
+  /**
+   * Another day for the invoice or for the payment, or none where nothing had come after all. The request stays sent, and the
+   * audit log keeps both days. What was given since (a report, a closure pack) keeps what it said.
+   */
+  correctDay: orgProcedure.input(rowInput.extend({ which: z.enum(['invoice', 'paid']), on: isoDate.nullable() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = await mustRead(tx, input.id);
+      await requireProjectManager(tx, row.project_id);
+      if (input.on && input.on > (await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY))) throw bad('dateInFuture');
+      if (input.on && input.which === 'paid' && row.sent_on !== null && input.on < row.sent_on) throw bad('beforeSent');
+      const due = input.on && input.which === 'invoice' ? await dueFrom(tx, row, input.on) : null;
+      const version = (
+        await tx.execute<{ v: number }>(sql`select app.correct_payment_day(${row.id}, ${input.version}, ${input.which}, ${input.on}::date, ${due?.on ?? null}::date) as v`)
+      ).rows[0]!.v;
+      return { version, dueOn: due?.on ?? null };
     }),
   ),
 

@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { dayNumber } from '@almodeer/charts';
 import { addCalendarDays } from '@almodeer/domain';
-import { interpolate, outgoingPageWords, personName, pluralise, slipDay, whoReads, type Locale } from '@almodeer/i18n';
+import { interpolate, outgoingPageWords, partsWords, personName, pluralise, slipDay, whoReads, type Locale } from '@almodeer/i18n';
 import { Act, Acts, Go, NotSaved, Second, useCopy, useLanding, useLook, useTell, Words, type TextNode } from '../../kit';
 import { EventPanel } from '../../contract/EventPanel';
 import { PayTerm } from '../../drawings';
@@ -19,7 +19,7 @@ import type { ManagerPage } from '../data';
 import { DayPanel, SentPanel, type HowSent } from './DayPanels';
 import { ForClient } from './ForClient';
 import { Unrequested } from './Unrequested';
-import type { SignedCopy, Steps } from './useOutgoingPage';
+import type { RecordedDay, SignedCopy, Steps } from './useOutgoingPage';
 
 interface GivenProps {
   page: ManagerPage;
@@ -229,9 +229,11 @@ function Has({ page, steps, signed, readOnly, taken: _taken, manager: _manager, 
   const { locale } = useLook();
   const w = outgoingPageWords(locale);
   const sentOn = page.sentOn ?? page.today;
+  // What was pressed here just now, with its way back. After that a day is corrected from the page's menu.
+  const [did, setDid] = useState<RecordedDay | null>(null);
   return (
     <View>
-      <Payment page={page} steps={steps} readOnly={readOnly} />
+      <Payment page={page} steps={steps} readOnly={readOnly} did={did} onDid={setDid} />
       <Block first={!followed(page)} size={followed(page) ? 'body' : 'name'} title={w.has.title} place="has">
         <Note>{sentOn === page.today ? w.has.sentToday : interpolate(w.has.sent, { date: slipDay({ locale, today: page.today }, sentOn) })}</Note>
         <ForClient />
@@ -247,7 +249,7 @@ function Has({ page, steps, signed, readOnly, taken: _taken, manager: _manager, 
           signed.lost
         )}
       </Block>
-      {followed(page) ? null : <Awaits page={page} steps={steps} readOnly={readOnly} />}
+      {followed(page) ? null : <Awaits page={page} steps={steps} readOnly={readOnly} onDid={setDid} />}
     </View>
   );
 }
@@ -255,8 +257,13 @@ function Has({ page, steps, signed, readOnly, taken: _taken, manager: _manager, 
 /** The invoice came, or it was paid: that now leads the column. */
 const followed = (page: ManagerPage) => page.invoiceReceivedOn !== null || page.outcome === 'paid';
 
+interface Pressed {
+  /** What was recorded just now, or nothing once that was taken back. */
+  onDid: (day: RecordedDay | null) => void;
+}
+
 /** Before the invoice came: the days that the client has to pay in, which wait for it. */
-function Awaits({ page, steps, readOnly }: Pick<GivenProps, 'page' | 'steps' | 'readOnly'>) {
+function Awaits({ page, steps, readOnly, onDid }: Pick<GivenProps, 'page' | 'steps' | 'readOnly'> & Pressed) {
   const { locale } = useLook();
   const w = outgoingPageWords(locale);
   const asks = !readOnly && (page.actions.invoiceReceived || page.actions.outcome);
@@ -266,8 +273,8 @@ function Awaits({ page, steps, readOnly }: Pick<GivenProps, 'page' | 'steps' | '
       {asks ? (
         <View style={{ marginTop: 12 }}>
           <Acts>
-            {page.actions.invoiceReceived ? <Invoice page={page} steps={steps} /> : null}
-            {page.actions.outcome ? <Paid page={page} steps={steps} as="act" /> : null}
+            {page.actions.invoiceReceived ? <Invoice page={page} steps={steps} onDid={onDid} /> : null}
+            {page.actions.outcome ? <Paid page={page} steps={steps} as="act" onDid={onDid} /> : null}
           </Acts>
         </View>
       ) : null}
@@ -276,7 +283,7 @@ function Awaits({ page, steps, readOnly }: Pick<GivenProps, 'page' | 'steps' | '
 }
 
 /** From the invoice to the day it is due, and to the day it was paid. */
-function Payment({ page, steps, readOnly }: Pick<GivenProps, 'page' | 'steps' | 'readOnly'>) {
+function Payment({ page, steps, readOnly, did, onDid }: Pick<GivenProps, 'page' | 'steps' | 'readOnly'> & Pressed & { did: RecordedDay | null }) {
   const { locale } = useLook();
   const w = outgoingPageWords(locale);
   if (!followed(page)) return null;
@@ -310,15 +317,44 @@ function Payment({ page, steps, readOnly }: Pick<GivenProps, 'page' | 'steps' | 
       {page.actions.outcome && !readOnly ? (
         <View style={{ marginTop: 14 }}>
           <Acts>
-            <Paid page={page} steps={steps} as={late ? 'go' : 'second'} />
+            <Paid page={page} steps={steps} as={late ? 'go' : 'second'} onDid={onDid} />
           </Acts>
         </View>
       ) : null}
+      {did && page.actions.correct[did] && !readOnly ? <TakeBack which={did} steps={steps} onDid={onDid} /> : null}
     </Block>
   );
 }
 
-function Invoice({ page, steps: { invoice, why } }: Pick<GivenProps, 'page' | 'steps'>) {
+/** Takes back what was pressed just now: nothing had come after all. */
+function TakeBack({ which, steps: { correct, why }, onDid }: Pick<GivenProps, 'steps'> & Pressed & { which: RecordedDay }) {
+  const { locale } = useLook();
+  const tell = useTell();
+  const land = useLanding();
+  const undo = () =>
+    correct.mutate(
+      { which, on: null },
+      {
+        onSuccess: () => {
+          onDid(null);
+          tell(outgoingPageWords(locale).told.undone);
+          land(which);
+        },
+      },
+    );
+  return (
+    <View style={{ marginTop: 6 }}>
+      <Acts>
+        <Act small waiting={correct.isPending} onPress={undo}>
+          {partsWords(locale).undo}
+        </Act>
+      </Acts>
+      {correct.error ? <NotSaved error={correct.error} why={why(correct.error)} /> : null}
+    </View>
+  );
+}
+
+function Invoice({ page, steps: { invoice, why }, onDid }: Pick<GivenProps, 'page' | 'steps'> & Pressed) {
   const { locale } = useLook();
   const w = outgoingPageWords(locale);
   const tell = useTell();
@@ -344,6 +380,7 @@ function Invoice({ page, steps: { invoice, why } }: Pick<GivenProps, 'page' | 's
               onSuccess: ({ dueOn }) => {
                 tell(interpolate(w.told.due, { date: slipDay({ locale, today: page.today }, dueOn) }));
                 setOpen(false);
+                onDid('invoice');
                 land('paid');
               },
             })
@@ -354,7 +391,7 @@ function Invoice({ page, steps: { invoice, why } }: Pick<GivenProps, 'page' | 's
   );
 }
 
-function Paid({ page, steps: { paid, why }, as }: Pick<GivenProps, 'page' | 'steps'> & { as: 'go' | 'second' | 'act' }) {
+function Paid({ page, steps: { paid, why }, as, onDid }: Pick<GivenProps, 'page' | 'steps'> & Pressed & { as: 'go' | 'second' | 'act' }) {
   const { locale } = useLook();
   const w = outgoingPageWords(locale);
   const tell = useTell();
@@ -381,6 +418,7 @@ function Paid({ page, steps: { paid, why }, as }: Pick<GivenProps, 'page' | 'ste
               onSuccess: () => {
                 tell(w.told.paid);
                 setOpen(false);
+                onDid('paid');
               },
             })
           }

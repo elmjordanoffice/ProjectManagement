@@ -742,6 +742,42 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect(Object.values(await view()).flat().find((r) => r.source === 'payment')!.occurrence).toMatchObject({ state: 'marked' });
   });
 
+  it('a day recorded of a payment is corrected, or taken back where nothing had come, and the request stays sent', async () => {
+    const at = async () => {
+      const page = await managerDoc('layla', requestId);
+      return { id: requestId, version: page.version, page };
+    };
+    const correct = async (which: 'invoice' | 'paid', on: string | null, who: 'layla' | 'hana' = 'layla') => {
+      const { id, version } = await at();
+      return l.api(who).outgoing.correctDay.mutate({ id, version, which, on });
+    };
+    await expect(correct('paid', '2027-03-09', 'hana')).rejects.toSatisfy((e) => message(e) === 'notAllowed');
+    await expect(correct('paid', '2027-03-09')).rejects.toSatisfy(because('beforeSent'));
+    await expect(correct('paid', '2027-03-11')).rejects.toSatisfy(because('dateInFuture'));
+    await expect(correct('invoice', '2027-03-11')).rejects.toSatisfy(because('dateInFuture'));
+
+    // Another day for the invoice moves the day it is due, by the contract's own count.
+    expect(await correct('invoice', '2027-03-08')).toMatchObject({ dueOn: '2027-04-22' });
+    expect((await at()).page).toMatchObject({ status: 'sent', invoiceReceivedOn: '2027-03-08', dueOn: '2027-04-22', outcome: 'paid' });
+
+    // Not paid after all: it is owed again, and can be recorded again.
+    await correct('paid', null);
+    expect((await at()).page).toMatchObject({ status: 'sent', sentOn: '2027-03-10', outcome: null, outcomeOn: null, actions: { outcome: true, correct: { invoice: true, paid: false } } });
+    expect(Object.values(await view()).flat().find((r) => r.source === 'payment')!.occurrence).toMatchObject({ on: '2027-04-22', state: 'upcoming' });
+    await expect(correct('paid', '2027-03-10')).rejects.toSatisfy((e) => message(e) === 'noLongerValid');
+    const again = await at();
+    await l.api('layla').outgoing.outcome.mutate({ id: again.id, version: again.version, outcome: 'paid', on: '2027-03-10' });
+    await correct('invoice', '2027-03-10');
+    expect((await at()).page).toMatchObject({ dueOn: '2027-04-24', outcome: 'paid', outcomeOn: '2027-03-10' });
+    const said = (await l.owner.query("select action, actor_user_id, details from audit_event where subject_id = $1 and action like 'outgoing.correct%' order by (details->>'version')::int", [requestId])).rows as { action: string; actor_user_id: string; details: { was: string; now?: string } }[];
+    expect(said.map(({ action, details }) => [action, details.was, details.now ?? null])).toEqual([
+      ['outgoing.correct_invoice', '2027-03-10', '2027-03-08'],
+      ['outgoing.correct_paid', '2027-03-10', null],
+      ['outgoing.correct_invoice', '2027-03-08', '2027-03-10'],
+    ]);
+    expect(new Set(said.map((r) => r.actor_user_id)).size).toBe(1);
+  });
+
   it('downloaded again, it is the very paper that was sent, whatever it, the project and the client are called by then', async () => {
     const names = (await l.owner.query('select (select name from project where id = $1) as project, (select name from party where id = $2) as client', [P, DEMO.partyClient])).rows[0] as { project: string; client: string };
     const call = async (project: string, client: string) => {
@@ -954,6 +990,7 @@ describe('who sees what, and other organisations', () => {
         'outgoing.markSent': () => api.outgoing.markSent.mutate({ ...sent, sentOn: '2027-03-10', share: [] }),
         'outgoing.invoiceReceived': () => api.outgoing.invoiceReceived.mutate({ ...sent, on: '2027-03-10' }),
         'outgoing.outcome': () => api.outgoing.outcome.mutate({ ...sent, outcome: 'paid', on: '2027-03-10' }),
+        'outgoing.correctDay': () => api.outgoing.correctDay.mutate({ ...sent, which: 'paid', on: null }),
         'outgoing.exportLink': () => api.outgoing.exportLink.mutate({ id: requestId, format: 'pdf', language: 'en' }),
         'outgoing.text': () => api.outgoing.text.mutate({ id: requestId, language: 'en' }),
         'payments.fromAcceptance': () => api.payments.fromAcceptance.mutate({ acceptanceId: delivery.id }),
