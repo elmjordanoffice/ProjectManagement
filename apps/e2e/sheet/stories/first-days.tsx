@@ -104,7 +104,7 @@ const alone: Answers = {
 /** Today on the visit that starts a project, which says once how long it runs. */
 const Began = ({ late = false }: { /** It was started before its first day. */ late?: boolean }) => {
   const { id } = people['projects.get'] as { id: string };
-  useState(() => keepBegan({ id, name: 'Rimal clinic, second floor', start: late ? '2027-04-05' : '2027-03-01', finish: '2027-08-30', on: ['2027-04-21', '2027-07-18'], open: late ? 0 : 3 }));
+  useState(() => keepBegan({ id, name: 'Rimal clinic, second floor', start: late ? '2027-04-05' : '2027-03-01', finish: '2027-08-30', between: [{ on: '2027-04-21', name: 'Submission of the design drawings' }, { on: '2027-07-18', name: 'The furniture' }], open: late ? 0 : 3 }));
   return <Today />;
 };
 
@@ -117,7 +117,7 @@ const stories: Stories = {
   /** Today, once the contract is here and before anything is planned from it. */
   today: served({ at: '/today', answers: unplanned }, Today),
   /** The same on the visit that started it, and where it was started before its first day. */
-  began: served({ at: '/today', answers: { ...unplanned, 'projects.get': begun['projects.get'] } }, Began),
+  began: served({ at: '/today', answers: { ...unplanned, 'projects.get': begun['projects.get'] } }, () => <Began />),
   'began-ahead': served({ at: '/today', answers: { ...unplanned, 'projects.get': begun['projects.get'] } }, () => <Began late />),
   /** What we deliver, on a copy that has no Deputy to find it in the contract. */
   scope: whole({

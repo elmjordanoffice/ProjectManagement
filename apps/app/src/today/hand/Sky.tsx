@@ -15,6 +15,8 @@ export interface SkyDay {
   id: string;
   on: string;
   words: string;
+  /** What is due on it, quieter than the day. The two are said together or not at all. */
+  name?: string | undefined;
   tone: Extract<Tone, 'ink' | 'mute' | 'lateInk'>;
 }
 
@@ -75,7 +77,7 @@ export function Sky({ line, said, days, large, ours = false, high: { over, under
   // A page can hold a sky of each kind, and each has its own light.
   const own = (part: string) => `${begins ? 'begins' : 'calm'}-${part}`;
   const of = (part: string) => `url(#${own(part)})`;
-  const labels = labelsUnder(days.map(({ id, on, words }) => ({ id, words, x: at(on) })), { width, edge: pad, rtl, widthOf: (words) => estimateTextWidth(words, LABEL * scale) });
+  const labels = labelsUnder(days.map(({ id, on, words, name }) => ({ id, words: name ? `${words} ${name}` : words, x: at(on) })), { width, edge: pad, rtl, widthOf: (words) => estimateTextWidth(words, LABEL * scale) });
   return (
     <View style={{ marginTop: -pad, marginHorizontal: -pad, paddingHorizontal: pad, paddingTop: pad, minHeight: over + foot, paddingBottom: foot + clear, marginBottom: closes ? -pad : 0 }}>
       <View
@@ -125,11 +127,16 @@ export function Sky({ line, said, days, large, ours = false, high: { over, under
               ))}
               {late ? <Circle cx={at(ends)} cy={y} r={6} fill={c.late} /> : null}
             </Svg>
-            {labels.map(({ id, words, align, edge, width: wide }) => {
-              const { tone } = days.find((day) => day.id === id)!;
+            {labels.map(({ id, align, edge, width: wide }) => {
+              const { words, name, tone } = days.find((day) => day.id === id)!;
               return (
                 <Words key={id} as="note" hidden align={align} tone={tone} weight={tone === 'mute' ? undefined : '600'} style={[{ position: 'absolute', top: y + (phone ? 14 : 16), width: wide, start: rtl ? width - edge - wide : edge }, web({ whiteSpace: 'nowrap' })]}>
                   {words}
+                  {name ? (
+                    <Words tone="mute" weight="400">
+                      {` ${name}`}
+                    </Words>
+                  ) : null}
                 </Words>
               );
             })}

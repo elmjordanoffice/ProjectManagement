@@ -88,6 +88,7 @@ describe('the day when nothing needs the reader', () => {
     expect([en.beganRuns('2027-03-01', '2027-08-30'), en.beganRuns(null, '2027-08-30'), en.beganRuns('2027-04-05', '2028-01-15')].map(plain)).toEqual(['Your project runs from 1 March to 30 August', 'Your project runs until 30 August', 'Your project runs from 5 April to 15 January 2028']);
     expect(plain(ar.beganRuns('2027-03-01', '2027-08-30'))).toBe('يمتد مشروعك من 1 مارس إلى 30 أغسطس');
     expect(plain(en.beganSaid('2027-03-01', '2027-08-30'))).toBe('From 1 March to 30 August, today on 10 March.');
+    expect(plain(en.beganSaid('2027-03-01', '2027-08-30', [{ name: 'Design drawings', on: '2027-04-21' }]))).toBe('From 1 March to 30 August, today on 10 March: Design drawings, 21 April.');
     expect([plain(en.beganOpen(1)), plain(ar.beganOpen(2))]).toEqual(['1 date in the contract is still open', 'موعدان في العقد ما زالا معلّقين']);
   });
 

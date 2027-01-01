@@ -12,22 +12,24 @@ import { Sky, type SkyDay } from '../hand/Sky';
 const HIGH = { phone: { over: 196, under: 52 }, wide: { over: 208, under: 60 } } as const;
 
 /** Once, as the project opens for whoever has just started it: how long it runs, over its line from its first day to its last. */
-export function BeganTile({ of: { name, start, finish, on, open } }: { of: Began }) {
+export function BeganTile({ of: { name, start, finish, between, open } }: { of: Began }) {
   const { layout, locale } = useLook();
   const { hand, today } = useDayPage();
   const howLong = useHowLong();
   const phone = layout === 'phone';
-  const dates = [...(start ? [start] : []), ...on, finish].map((day) => ({ id: day, on: day, or: null, name: '', done: day === start && day <= today }));
+  const dates = [...(start ? [start] : []), ...between.map(({ on }) => on), finish].map((day) => ({ id: day, on: day, or: null, name: '', done: day === start && day <= today }));
   const line = horizonOf(dates, { is: 'asked', contract: finish }, today, start);
   if (!line) return null;
-  const said = (day: string, tone: SkyDay['tone']): SkyDay => ({ id: day, on: day, words: formatDate(locale, day, 'short'), tone });
+  const day = (on: string, name?: string): SkyDay => ({ id: on, on, words: formatDate(locale, on, 'short'), name, tone: 'ink' });
+  // A day says nothing without what is due on it, so its mark stands alone then, as all of those between do on a phone.
+  const named = between.flatMap(({ on, name }) => (name ? [{ on, name }] : []));
   return (
     <Tile size="full">
       <Sky
         begins
         line={line}
-        said={hand.beganSaid(line.first, line.last)}
-        days={[said(finish, 'ink'), ...(start ? [said(start, 'ink')] : []), ...on.map((day) => said(day, 'mute'))]}
+        said={hand.beganSaid(line.first, line.last, named)}
+        days={[day(finish), ...(start ? [day(start)] : []), ...(phone ? [] : named.map(({ on, name }) => day(on, isolate(name))))]}
         large={[finish, ...(start ? [start] : [])]}
         high={HIGH[phone ? 'phone' : 'wide']}
       >
