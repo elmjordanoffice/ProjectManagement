@@ -55,7 +55,7 @@ export function FirstDay({ page, w, onAdd }: { page: LogPage; w: RiskPageWords; 
                 <Acts>
                   <Act onPress={onAdd}>{w.first.one}</Act>
                 </Acts>
-              ) : page.started ? (
+              ) : page.started && !page.offered ? (
                 <Go wide={phone} onPress={onAdd}>
                   {w.first.one}
                 </Go>

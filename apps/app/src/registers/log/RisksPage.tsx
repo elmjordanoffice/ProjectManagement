@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { calendarDaysBetween, entryLabel, RAID_KINDS, type RaidKind } from '@almodeer/domain';
 import { interpolate, riskPageWords, type RiskPageWords } from '@almodeer/i18n';
 import { usePathname } from '../../lib/here';
-import { Act, Acts, Awaited, Brief, Facts, Filter, Loading, Nothing, NotLoaded, NotShared, OpenList, Showing, StonesKey, useInFrame, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, Awaited, Brief, Facts, Filter, Loading, Nothing, NotLoaded, NotSaved, NotShared, OpenList, Showing, StonesKey, useInFrame, useLook, useTell, Words } from '../../kit';
 import { Round } from '../../kit/parts/Choosing';
 import { land } from '../../kit/parts/landing';
 import { Bits } from '../../health/Bits';
@@ -14,7 +14,7 @@ import { useTaskSheet } from '../../plan/TaskSheet';
 import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { ExportOf, REGISTER_OF } from './ExportOf';
-import { useEntries, useGaps, usePageViews } from '../data';
+import { useEntries, useGaps, usePageViews, useStartRegisters } from '../data';
 import { EntryPanel, type EntryAsked } from './EntryPanel';
 import { FirstDay } from './FirstDay';
 import { OpenEntry, type Beside } from './OpenEntry';
@@ -101,10 +101,14 @@ interface Added {
 const latest: { added: Added | null } = { added: null };
 
 function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
-  const { m, layout } = useLook();
+  const { locale, m, layout } = useLook();
   const { project } = useSession();
   const router = useRouter();
   const tell = useTell();
+  const start = useStartRegisters(
+    () => tell(w.first.drafting),
+    () => undefined,
+  );
   const params = useLocalSearchParams<{ show?: string; view?: string; filter?: string; entry?: string; add?: string; task?: string }>();
   const show = showFrom(params);
   const changes = useEntryChanges();
@@ -239,7 +243,9 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
               <Act small href={tableHref(show)}>{w.table}</Act>
               <Act small onPress={() => setAll('export')}>{w.export}</Act>
               {lacking ? <Act small onPress={() => setAll('gaps')}>{w.gapsOf(lacking)}</Act> : null}
+              {page.edits && page.offered && !start.isPending ? <Act small onPress={() => project && start.mutate({ projectId: project.id, language: locale })}>{m.drafting.offer.yes}</Act> : null}
             </Acts>
+            {start.error ? <NotSaved error={start.error} /> : null}
           </View>
         }
       >

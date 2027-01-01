@@ -33,7 +33,7 @@ import {
 import type { CalendarRowView, DatesView } from '../living/data';
 import { rowTitle, sourceWords } from '../living/words';
 import type { PlanSnapshot } from '../plan/data';
-import { useStartRegisters } from '../registers/data';
+import { useRefuseDrafts, useStartRegisters } from '../registers/data';
 import type { PageItem } from '../shell/nav';
 import { useSession } from '../state/session';
 import { useManages } from '../status/data';
@@ -62,8 +62,8 @@ export interface PlanViewProps {
   /** The changes tried couldn't come. */
   failed: { error: unknown; retry: () => void } | null;
   dates: { view: DatesView | undefined; error: unknown; retry: () => void } | null;
-  /** No register is started yet, and whether Deputy would draft them. */
-  start: { deputy: boolean } | null;
+  /** No register is started yet, or they were begun by hand and Deputy hasn't drafted them; and whether Deputy would. */
+  start: { deputy: boolean; begun: boolean } | null;
   /** What waits in the whole of what the plan rests on: the gaps, the drafts and the changes proposed. */
   waits: readonly Way[];
   /** What of that couldn't come. */
@@ -337,8 +337,8 @@ function DateRows({ label, today, rows }: { label: string; today: string; rows: 
   );
 }
 
-/** No register is started yet: what starting them does, and the press that does it. */
-function Start({ deputy }: { deputy: boolean }) {
+/** What starting the registers does, and the press that does it. Where they were begun by hand Deputy's drafts can be turned down too. */
+function Start({ deputy, begun }: { deputy: boolean; begun: boolean }) {
   const { locale, m } = useLook();
   const { project } = useSession();
   const tell = useTell();
@@ -348,15 +348,17 @@ function Start({ deputy }: { deputy: boolean }) {
     (result) => tell(result.deputy ? d.startedDeputy : d.started),
     () => setFailed(true),
   );
+  const refuse = useRefuseDrafts();
   return (
-    <Tile size="full" name={d.startTitle}>
-      <Words style={{ maxWidth: 640 }}>{deputy ? d.startBody : d.startBodyNoDeputy}</Words>
+    <Tile size="full" name={begun ? d.offer.title : d.startTitle}>
+      <Words style={{ maxWidth: 640 }}>{begun ? d.offer.body : deputy ? d.startBody : d.startBodyNoDeputy}</Words>
       <TileActs>
         <Second waiting={start.isPending} onPress={() => project && (setFailed(false), start.mutate({ projectId: project.id, language: locale }))}>
-          {d.start}
+          {begun ? d.offer.yes : d.start}
         </Second>
+        {begun ? <Act onPress={() => project && refuse.mutate(project.id)}>{d.offer.no}</Act> : null}
       </TileActs>
-      {failed ? <NotSaved why={d.startFailed} /> : null}
+      {failed ? <NotSaved why={d.startFailed} /> : refuse.error ? <NotSaved error={refuse.error} /> : null}
     </Tile>
   );
 }

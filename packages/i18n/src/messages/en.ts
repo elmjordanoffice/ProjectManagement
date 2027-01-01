@@ -667,6 +667,14 @@ export const en = {
     started: 'The registers are started. The drafts composed from the contract and the team list are ready to confirm.',
     startedDeputy: 'The registers are started. Deputy is drafting the rest.',
     startFailed: 'The registers didn’t start. Try again.',
+    /** They hold what a person wrote by hand, and Deputy hasn't drafted any of it. */
+    offer: {
+      title: 'Deputy hasn’t drafted the registers yet',
+      body: 'What is in them stays as it is. Almodeer adds what comes straight from the contract and the team list, and Deputy drafts the rest. Nothing counts until a manager confirms it.',
+      yes: 'Have Deputy draft them',
+      no: 'No, thanks',
+      refused: 'Deputy won’t draft the registers',
+    },
     drafting: 'Deputy is drafting the registers',
     failed: 'Deputy stopped before it finished drafting. What Almodeer composed is kept.',
     waitingTitle: 'Drafts to confirm',

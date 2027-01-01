@@ -646,6 +646,8 @@ async function insertKnowledge(c: pg.Client): Promise<void> {
     OTHER.project,
     by,
   ]);
+  // Deputy's first drafts of the registers, turned down (migration 0215).
+  await c.query('insert into register_draft_refusal (project_id, org_id, refused_by) values ($1, $2, $3)', [OTHER.project, OTHER.org, by]);
 }
 
 /**
@@ -871,6 +873,7 @@ export const TENANT_TABLES = [
   'rehearsal_way',
   'rehearsal_answer',
   'rehearsal_dismissal',
+  'register_draft_refusal',
   // Phase 4b: Not heard yet's answers and the private review.
   'not_heard_answer',
   'private_review',

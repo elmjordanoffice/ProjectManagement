@@ -11,8 +11,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { EntryView } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useDrawn } from '../lib/instant/Provider';
-import { httpStatus, useTRPC } from '../lib/trpc';
+import { httpStatus, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useDecisionLog } from '../money/data';
+import { useSaid } from '../plan/said';
+import { useDid } from '../state/history';
 import { useSession } from '../state/session';
 import { stepRan } from '../today/prepared';
 import { useTheme } from '../theme/ThemeProvider';
@@ -263,6 +265,21 @@ export function useStartRegisters(onDone: (result: { deputy: boolean }) => void,
       onError,
     }),
   );
+}
+
+/** "No, thanks" to Deputy's first drafts, with its Undo beside what it says. */
+export function useRefuseDrafts() {
+  const client = useTRPCClient();
+  const refresh = useRefreshRegisters();
+  const { m } = useTheme();
+  const say = useSaid();
+  const did = useDid();
+  const says = m.drafting.offer.refused;
+  const turn = (projectId: string, offered: boolean) => (offered ? client.drafting.offerAgain : client.drafting.refuse).mutate({ projectId }).then(refresh);
+  return useMutation({
+    mutationFn: (projectId: string) => turn(projectId, false),
+    onSuccess: (_, projectId) => say.success(says, { label: m.plan.undo, run: did(says, () => turn(projectId, true), () => turn(projectId, false)) }),
+  });
 }
 
 export function useDismissGaps(onDone: (dismissed: number) => void, onError: () => void) {
