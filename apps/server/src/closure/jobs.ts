@@ -20,6 +20,7 @@ import { REMOVAL_GRACE_MS, type FileStore } from '../files';
 import { deputyAtWork, recordAction, type Sent } from '../living/actions';
 import { logUnwritten, runEnds, type Came, type RunEnd, type Standing } from '../living/wording';
 import { log } from '../logger';
+import { keptPaper, paperFile, storeTaken, type Paper } from '../keptFile';
 import { takeOut } from '../takeOut';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import type { ArchiveTools } from '../worker';
@@ -268,8 +269,11 @@ export async function buildPackPackage(
     if (problem === 'approvalStale') throw new PackApprovalStale();
     if (problem === 'itemChanged') throw new PackItemMissing();
     if (problem !== null) return null;
+    const paper: Paper = { id: ex.pack_id, format: 'pdf', language: ex.language };
+    const kept = await keptPaper(tx, paper);
     const pack = await readPack(tx, ex.pack_id);
     if (!pack) return null;
+    if (!kept) throw new PackApprovalStale();
     const stored = new Map(
       (
         await tx.execute<{ id: string; file_key: string; file_size: string | number | null }>(
@@ -278,10 +282,10 @@ export async function buildPackPackage(
         )
       ).rows.map((r) => [r.id, r] as const),
     );
-    return { ex, pack, stored };
+    return { ex, pack, stored, paper, kept };
   });
   if (!loaded) return null;
-  const { ex, pack, stored } = loaded;
+  const { ex, pack, stored, paper, kept } = loaded;
   const language = ex.language;
   const locale: Locale = language === 'ar' ? 'ar' : 'en';
   const content = pack.content;
@@ -293,7 +297,11 @@ export async function buildPackPackage(
     if (total > maxBytes) throw new ExportTooLarge();
   };
 
-  const own = await packPdf(pdf, content, language, { logo: await frozenLogo(files, content.logo, content.organisation) });
+  // The pack as it was given: the same file as its own download.
+  const { bytes: own, stands } = await paperFile(db, files, job.org_id, (fn) => withContext(db, grant, fn), paper, kept, async () =>
+    packPdf(pdf, content, language, { logo: await frozenLogo(files, content.logo, content.organisation) }),
+  );
+  if (!stands) throw new PackApprovalStale();
   count(own);
   const ownName = packFileName(language);
   zip[ownName] = own;

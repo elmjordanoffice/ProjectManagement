@@ -628,6 +628,33 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect(copied).toContain('Approved by Layla Haddad on 10 March 2027');
   });
 
+  const taken = async (format: 'docx' | 'pdf') => {
+    const res = await download((await l.api('layla').outgoing.exportLink.mutate({ id: requestId, format, language: 'en' })).url);
+    return { status: res.status, bytes: Buffer.from(await res.arrayBuffer()) };
+  };
+  const filesKept = async () => (await l.owner.query('select format, file_key from paper_file where outgoing_id = $1 order by format', [requestId])).rows as { format: string; file_key: string }[];
+  const before: { docx?: Buffer; pdf?: Buffer } = {};
+
+  it('a file that is being made as the request is opened again is given to nobody, and leaves storage', async () => {
+    const print = l.built.pdf.render.bind(l.built.pdf);
+    let opened = 0;
+    const printing = vi.spyOn(l.built.pdf, 'render').mockImplementationOnce(async (...args) => {
+      const bytes = await print(...args);
+      opened = (await l.api('layla').outgoing.reopen.mutate({ id: requestId, version: (await managerDoc('layla', requestId)).version })).version;
+      return bytes;
+    });
+    try {
+      expect((await taken('pdf')).status).toBe(409);
+    } finally {
+      printing.mockRestore();
+    }
+    expect((await filesKept()).map((f) => f.format)).not.toContain('pdf');
+    expect((await l.owner.query("select count(*)::int as n from conversation_file_removed where removed_at > now() - interval '1 minute'")).rows[0].n).toBeGreaterThan(0);
+    await l.api('layla').outgoing.approve.mutate({ id: requestId, version: opened });
+    before.docx = (await taken('docx')).bytes;
+    before.pdf = (await taken('pdf')).bytes;
+  });
+
   it('the project manager marks it sent; code computes the due date; readers it is shared with see it without the quotes', async () => {
     let doc = await managerDoc('layla', requestId);
     // The form's bounds: no later than today, and not before the day of the approval in the project's time zone.
@@ -713,6 +740,24 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect(await managerDoc('layla', requestId)).toMatchObject({ outcome: 'paid', outcomeOn: '2027-03-10' });
     await expect(l.api('layla').outgoing.outcome.mutate({ id: requestId, version, outcome: 'paid', on: '2027-03-10' })).rejects.toSatisfy((e) => message(e) === 'noLongerValid');
     expect(Object.values(await view()).flat().find((r) => r.source === 'payment')!.occurrence).toMatchObject({ state: 'marked' });
+  });
+
+  it('downloaded again, it is the very paper that was sent, whatever it, the project and the client are called by then', async () => {
+    const names = (await l.owner.query('select (select name from project where id = $1) as project, (select name from party where id = $2) as client', [P, DEMO.partyClient])).rows[0] as { project: string; client: string };
+    const call = async (project: string, client: string) => {
+      await l.owner.query('update project set name = $2 where id = $1', [P, project]);
+      await l.owner.query('update party set name = $2 where id = $1', [DEMO.partyClient, client]);
+    };
+    await call('Qamar portal, second phase', 'Qamar Health Holding');
+    try {
+      for (const format of ['docx', 'pdf'] as const) expect([format, (await taken(format)).bytes.equals(before[format]!)]).toEqual([format, true]);
+      // In a language it wasn't taken in before, it is made once, of what stands now.
+      const arabic = async () => Buffer.from(await (await download((await l.api('hana').outgoing.exportLink.mutate({ id: requestId, format: 'pdf', language: 'ar' })).url)).arrayBuffer());
+      expect((await arabic()).equals(await arabic())).toBe(true);
+    } finally {
+      await call(names.project, names.client);
+    }
+    expect((await filesKept()).map((f) => f.format)).toEqual(['docx', 'pdf', 'pdf']);
   });
 
   it('records answers received outside the app, a new delivery after defects, and removes a delivery recorded in error', async () => {
