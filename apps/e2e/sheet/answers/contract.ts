@@ -28,7 +28,7 @@ const reading = {
   'dates.preview': rules['dates.preview'],
   'dates.fromClause': ({ quote }: { quote: string }) => ({ quote, reading: { proposal: { mode: 'on_event', event: 'change_request', offset: { n: 10, unit: 'working_days', direction: 'after' } }, unread: [], conflict: null } }),
 };
-export const said = { ...captured, ...reading, 'reading.written': { ...written, open: [] }, 'reading.state': { ...captured['reading.state'], stands: true, stopped: null } } as unknown as Said & Answers;
+export const said = { ...captured, ...reading, 'reading.written': { ...written, open: [] }, 'reading.state': { ...captured['reading.state'], stands: true, stopped: null }, 'newProject.contractMilestones': { client: null, offered: [], needsRule: [] } } as unknown as Said & Answers;
 
 export const project = said['projects.list'][0]!;
 export const as = (over: Partial<typeof project>) => ({ 'projects.list': [{ ...project, ...over }] });

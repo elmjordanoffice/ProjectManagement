@@ -92,9 +92,8 @@ async function contractMilestones(tx: Tx, projectId: string) {
   const made = (await tx.execute<{ made: boolean }>(sql`select created_by is not null as made from project where id = ${projectId}`)).rows[0]?.made === true;
   const facts = made ? (await currentFacts(tx, projectId)).filter((f) => f.item.kind === 'milestone') : [];
   const tasks = (
-    await tx.execute<{ name: string; deadline: string | null }>(sql`select name, deadline::text from plan_task where project_id = ${projectId} and duration = 0`)
+    await tx.execute<{ name: string; deadline: string | null; source: string | null }>(sql`select name, deadline::text, deadline_source as source from plan_task where project_id = ${projectId} and duration = 0`)
   ).rows;
-  const onSchedule = new Set(tasks.map((t) => `${t.name.trim().toLowerCase()}|${t.deadline}`));
   const client = (
     await tx.execute<{ id: string; name: string }>(sql`select id, name from party where project_id = ${projectId} and kind = 'client' order by created_at limit 1`)
   ).rows[0];
@@ -102,9 +101,18 @@ async function contractMilestones(tx: Tx, projectId: string) {
     .filter((f) => f.date)
     .map((f) => ({ factId: f.id, name: itemTitle(f.item).trim().slice(0, 300), date: f.date!, clause: clauseOf(f) }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+  const called = (name: string, date: string | null) => `${name.trim().toLowerCase()}|${date}`;
+  const named = new Set(tasks.map((t) => called(t.name, t.deadline)));
+  const kept = new Set(offered.map((m) => called(m.name, m.date)));
+  // One that was given another name there still stands for the date of its clause, each for one.
+  const renamed = tasks.filter((t) => !kept.has(called(t.name, t.deadline)));
+  const standsFor = (m: (typeof offered)[number]) => {
+    const at = m.clause ? renamed.findIndex((t) => t.deadline === m.date && t.source === `Clause ${m.clause}`) : -1;
+    return at >= 0 && renamed.splice(at, 1).length > 0;
+  };
   return {
     client: client ?? null,
-    offered: offered.map((m) => ({ ...m, added: onSchedule.has(`${m.name.toLowerCase()}|${m.date}`) })),
+    offered: offered.map((m) => ({ ...m, added: named.has(called(m.name, m.date)) || standsFor(m) })),
     // A date the contract gives as a rule, such as "30 days after the start", is added once its rule is confirmed and dated.
     needsRule: facts.filter((f) => !f.date).map((f) => ({ factId: f.id, name: itemTitle(f.item).trim() })),
   };

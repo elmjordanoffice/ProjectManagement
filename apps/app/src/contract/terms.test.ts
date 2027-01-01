@@ -33,4 +33,14 @@ describe('the contract’s line', () => {
     expect(shown).toHaveLength(ON_THE_LINE);
     expect(milestoneOf(shown.at(-1)!)).toEqual({ id: 'last', name: 'Last' });
   });
+
+  it('has the dates that were kept from the contract before the Schedule has them, and as many as there is room for', () => {
+    const kept = (date: string) => ({ factId: `f ${date}`, name: 'Practical completion', date });
+    const { dates, rest } = termsOf(view(inPlan('m3', '2027-04-30')), contract(), said, [kept('2027-05-31'), kept('2027-02-01')]);
+    expect(dates.map((d) => [d.id, d.due.on, d.met])).toEqual([['f 2027-02-01', '2027-02-01', false], ['m3', '2027-04-30', false], ['f 2027-05-31', '2027-05-31', false]]);
+    expect(rest).toBe(0);
+    const full = termsOf(view(...Array.from({ length: ON_THE_LINE - 1 }, (_, i) => inPlan(`m${i}`, `2027-04-${10 + i}`))), contract(), said, [kept('2027-02-01'), kept('2027-05-31')]);
+    expect(full.dates.at(-1)!.id).toBe('f 2027-05-31');
+    expect([full.dates.length, full.rest]).toEqual([ON_THE_LINE, 1]);
+  });
 });

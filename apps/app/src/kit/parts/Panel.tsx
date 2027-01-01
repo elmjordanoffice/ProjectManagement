@@ -88,6 +88,8 @@ export function Opened({ onClose: leave, title, named = false, about = title, on
   const over = layout !== 'desktop';
   const here = inFrame && !over;
   const moved = useContext(MovedContext);
+  // As it opened: a window that changes its size later moves nothing.
+  const writes = useRef(!over);
   // Very large letters would leave a held foot most of the panel, so there it follows what is over it.
   const held = foot && scale < VERY_LARGE ? foot : null;
   const last = foot && !held ? foot : null;
@@ -117,8 +119,8 @@ export function Opened({ onClose: leave, title, named = false, about = title, on
     };
   }, []);
   useEffect(() => {
-    // It opens on what it is, not in its first field.
-    if (heading.current && (!here || moved.current)) putOn(heading.current);
+    // It opens on what it is, not in its first field. Opened to write in, on a desktop, it opens in the field that asked for the keyboard.
+    if (heading.current && (!here || moved.current) && !(writes.current && holds(body.current))) putOn(heading.current);
   }, [here, moved]);
 
   const shown = useRef(step);
@@ -312,7 +314,7 @@ export function Listed({ note, groups }: Pick<ListPanelProps, 'note' | 'groups'>
       {found.map((group, i) => (
         <ListGroup key={group.id} {...group} first={i === 0} all={asked !== ''} />
       ))}
-      {found.length ? null : (
+      {found.length || !asked ? null : (
         <Words tone="mute" style={{ marginTop: 12 }}>
           {w.nothingFound(query.trim())}
         </Words>

@@ -14,6 +14,7 @@ import { useTRPC } from '../lib/trpc';
 import { usePrepareOnOpen } from '../living/data';
 import { useLetter } from '../matters/letter';
 import { askQuestion, type AskedQuestion } from '../matters/questions';
+import { useNotInSchedule } from '../plan/ContractMilestones';
 import { usePlan, usePlanLive } from '../plan/data';
 import { useWaits } from '../plan/waits';
 import { WaitsLine } from '../plan/WaitsList';
@@ -38,7 +39,7 @@ import { useSaysDate } from './OpenDates';
 import { KeepDates, LeftOpen, nextWords, useWritten, WrittenDates } from './WrittenDates';
 import { WrittenLine } from './WrittenLine';
 import { namedIn, provenBy, type Written } from './written';
-import { canRead, contractAsks, isReading, stepWords, undatedCount, undatedRules, unwritten, type ContractStage } from './reading';
+import { canRead, contractAsks, isReading, stepWords, undatedCount, undatedRules, unwritten, whyStopped, type ContractStage } from './reading';
 import { useContract, useRefreshContract, useSettledPoints, useStartReading, type ContractData, type FactClauses } from './useContract';
 
 type Open =
@@ -125,7 +126,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
     : waits ? headlines.contract.facts(at, { n: waits })
     : dated ? headlines.contract.names(at, { n: named })
     : null;
-  const why = run?.errorCode ? m.reading.errors[(run.errorCode in m.reading.errors ? run.errorCode : 'other') as keyof typeof m.reading.errors] : null;
+  const why = run?.errorCode ? whyStopped(m, run) : null;
   // Deputy is at work only once it has begun: until then the file's words are being taken out of it.
   const step = run && isReading(state) ? stepWords(locale, state) : null;
   const said: Record<typeof stage, readonly (string | null)[]> = {
@@ -357,21 +358,25 @@ function ReadContract({ name, data, clauses, checked, written, adding, onThrough
   const settledBefore = useSettledPoints();
   const plan = usePlan().data;
   const waits = useWaits(plan);
-  const drawn = termsOf(dates, view, w.dates);
+  const unplaced = useNotInSchedule();
+  // A date that was kept is one of the contract's, whether the Schedule has it yet or not.
+  const kept = unplaced.dates ?? [];
+  const drawn = termsOf(dates, view, w.dates, kept);
   const rowOf = (id: string) => rows.find((r) => r.occurrence?.on && milestoneOf(r)?.id === id);
   const proofsOf = (id: string) => {
     const row = rowOf(id);
     return row ? provenBy(days, row) : [];
   };
-  const terms = { ...drawn, dates: drawn.dates.map((d) => ({ ...d, proven: proofsOf(d.id).length > 0 })) };
+  const keptAt = (id: string) => (kept.some((k) => k.factId === id) ? clauseSource(locale, clauses(id)) : null);
+  const terms = { ...drawn, dates: drawn.dates.map((d) => ({ ...d, proven: proofsOf(d.id).length > 0 || keptAt(d.id) !== null })) };
   // A date opens the contract's own words, and one that the contract gives twice its panel, with both. One it never writes opens nothing.
   const onDate: OnDate = (date, place) => {
     const row = rowOf(date.id);
     const proofs = proofsOf(date.id);
-    if (!row || !proofs.length) return null;
-    const source = proofs.length === 1 ? clauseSource(locale, proofs[0]!.at) : null;
+    const source = keptAt(date.id) ?? (row && proofs.length === 1 ? clauseSource(locale, proofs[0]!.at) : null);
     const says = interpolate(w.dates.said, { date: slipDue(at, date.due, true), name: date.name });
     if (source) return <SourceSpot key={date.id} source={source} said={`${says}. ${source.label}`} style={place} />;
+    if (!row || !proofs.length) return null;
     return (
       <Target key={date.id} to={{ onPress: () => setOpen({ is: 'date', key: rowKey(row), back: false }) }} aria-label={says} style={[{ borderRadius: 6 }, place]}>
         {null}
@@ -401,10 +406,18 @@ function ReadContract({ name, data, clauses, checked, written, adding, onThrough
   const ask = asked.length && !readOnly ? <AskClient asked={asked} data={data} /> : null;
   const reading = useStartReading();
   const rest = state.stands ? 0 : days.filter((d) => !d.said).length;
-  const onward: (Press & { words: string; waiting?: boolean }) | null = readOnly || isReading(state) || !unlooked ? null : !contractId ? { words: w.add, href: `${PAGE_HREF.documents}?add=contract` } : state.ai.available ? { words: state.stopped ? w.partly.goOn : w.startReading, onPress: reading.start, waiting: reading.waiting } : rest ? { words: pluralise(locale, w.written.rest, rest), onPress: onThrough } : null;
+  const place = { words: pluralise(locale, w.dates.place, kept.length), onPress: unplaced.add };
+  const onward: (Press & { words: string; waiting?: boolean }) | null =
+    readOnly || isReading(state) ? null
+    : unlooked && !contractId ? { words: w.add, href: `${PAGE_HREF.documents}?add=contract` }
+    : unlooked && canRead(state) ? { words: state.stopped ? w.partly.goOn : w.startReading, onPress: reading.start, waiting: reading.waiting }
+    : unlooked && rest ? { words: pluralise(locale, w.written.rest, rest), onPress: onThrough }
+    : kept.length ? place
+    : null;
   // What the page asks for first is the one orange action; the rest of the reading leads only where nothing waits for an answer.
   const goOn = onward ? goesOn(onward, !ask, phone) : null;
   const byHand = readOnly ? null : adding.way;
+  const listed = rows.length + kept.length + view.shares.length + dates.offCalendar.length > 0;
   const above = answered.points.length + settledBefore.length > 0;
   const actions = (
     <View style={{ marginTop: (phone && asked.length) || !above ? 0 : phone ? 20 : 24 }}>
@@ -473,8 +486,18 @@ function ReadContract({ name, data, clauses, checked, written, adding, onThrough
     >
       {written ? <LeftOpen written={written} today={today} says={readOnly ? null : saysDate} band /> : null}
       <Band>
-        <Heading end={<Act onPress={() => setOpen({ is: 'dates' })}>{partsWords(locale).asList}</Act>}>{terms.shares.length ? w.dates.title : w.dates.alone}</Heading>
-        <View style={{ marginTop: phone ? 18 : 28 }}>{terms.dates.length + terms.shares.length ? <Terms today={today} dates={terms.dates} shares={terms.shares} onDate={onDate} /> : <Words tone="mute">{w.dates.empty}</Words>}</View>
+        <Heading end={listed ? <Act onPress={() => setOpen({ is: 'dates' })}>{partsWords(locale).asList}</Act> : undefined}>{terms.shares.length ? w.dates.title : w.dates.alone}</Heading>
+        <View style={{ marginTop: phone ? 18 : 28 }}>{terms.dates.length + terms.shares.length ? <Terms today={today} dates={terms.dates} shares={terms.shares} onDate={onDate} /> : unplaced.dates ? <Words tone="mute">{w.dates.empty}</Words> : <Loading blocks={[{ kind: 'rows', count: 2 }]} />}</View>
+        {kept.length && !readOnly ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, marginTop: phone ? 14 : 12 }}>
+            <Words as="note">{pluralise(locale, w.dates.notPlaced, kept.length)}</Words>
+            {onward?.onPress === unplaced.add ? null : (
+              <Act small onPress={unplaced.add}>
+                {place.words}
+              </Act>
+            )}
+          </View>
+        ) : null}
         {terms.rest > 0 ? (
           <View style={{ marginTop: 12 }}>
             <Act small onPress={() => setOpen({ is: 'dates' })}>
@@ -545,10 +568,12 @@ function ReadContract({ name, data, clauses, checked, written, adding, onThrough
       </Band>
       <AfterStart />
 
+      {unplaced.panel}
       {open?.is === 'dates' ? (
         <DatesList
           waits={waits}
           view={dates}
+          kept={kept}
           shares={view.shares}
           readOnly={readOnly}
           onRow={(key) => setOpen({ is: 'date', key, back: true })}

@@ -127,6 +127,8 @@ export const contractPageAr: typeof contractPageEn = {
     saidLate: '{date} {name}، {late}',
     share: '{percent} من الأتعاب: {trigger}',
     empty: 'لا موعد في الجدول الزمني أو في العقد بعد.',
+    notPlaced: plural({ one: 'موعد واحد ليس في الجدول الزمني بعد.', two: 'موعدان ليسا في الجدول الزمني بعد.', few: '{count} مواعيد ليست في الجدول الزمني بعد.', many: '{count} موعدًا ليس في الجدول الزمني بعد.', other: '{count} موعد ليس في الجدول الزمني بعد.' }),
+    place: plural({ one: 'إضافة الموعد إلى الجدول الزمني', two: 'إضافة الموعدين إلى الجدول الزمني', few: 'إضافة {count} مواعيد إلى الجدول الزمني', many: 'إضافة {count} موعدًا إلى الجدول الزمني', other: 'إضافة {count} موعد إلى الجدول الزمني' }),
     more: plural({ one: 'موعد آخر في القائمة', two: 'موعدان آخران في القائمة', few: '{count} مواعيد أخرى في القائمة', many: '{count} موعدًا آخر في القائمة', other: '{count} موعد آخر في القائمة' }),
   },
   list: {
@@ -137,6 +139,7 @@ export const contractPageAr: typeof contractPageEn = {
     from: 'التذكير من {date}',
     began: 'بدأ التذكير',
     fee: 'الأتعاب بحسب أجزائها',
+    notPlaced: 'ليست في الجدول الزمني بعد',
     events: 'عند وقوع أمر ما',
     always: 'سارٍ دائمًا',
     past: 'مضى قبل تأكيد قاعدته',

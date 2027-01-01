@@ -22,7 +22,7 @@ import { PAGE_HREF } from '../shell/nav';
 import { Clause } from './clauses';
 import { Pairs } from './Pairs';
 import { useRefusal } from './RulePanel';
-import { milestoneOf } from './terms';
+import { milestoneOf, type KeptDate } from './terms';
 import { useRefreshContract, type ContractShare, type FactClauses } from './useContract';
 import type { provenBy } from './written';
 
@@ -45,7 +45,7 @@ function dueWords(locale: 'en' | 'ar', today: string, row: CalendarRowView, brie
 /** How many days ago a date passed that nothing is recorded against. The server gives the state; this only words it. */
 const daysPast = (row: CalendarRowView, today: string): number => (row.occurrence?.state === 'passed' && row.occurrence.on ? Math.round((Date.parse(today) - Date.parse(row.occurrence.on)) / 86_400_000) : 0);
 
-export function DatesList({ view, waits, shares, readOnly, onRow, onShare, onPut, onClose }: { view: DatesView; /** The milestones that no work leads to yet. */ waits: readonly Waits[]; readOnly: boolean; shares: readonly ContractShare[]; onRow: (key: string) => void; onShare: (id: string) => void; onPut: (rule: DatesView['offCalendar'][number]) => void; onClose: () => void }) {
+export function DatesList({ view, waits, kept, shares, readOnly, onRow, onShare, onPut, onClose }: { view: DatesView; /** Those that no milestone of the Schedule stands for yet. */ kept: readonly KeptDate[]; /** The milestones that no work leads to yet. */ waits: readonly Waits[]; readOnly: boolean; shares: readonly ContractShare[]; onRow: (key: string) => void; onShare: (id: string) => void; onPut: (rule: DatesView['offCalendar'][number]) => void; onClose: () => void }) {
   const { m, locale } = useLook();
   const words = contractPageWords(locale);
   const w = words.list;
@@ -93,6 +93,11 @@ export function DatesList({ view, waits, shares, readOnly, onRow, onShare, onPut
       ? months.map((month) => ({ id: `later:${month}`, title: monthWords(locale, month), counted: true, items: view.groups.later.filter((r) => (r.month ?? '') === month).map(row) }))
       : [{ id: 'later', title: m.dates.groups.later, items: view.groups.later.map(row) }]),
     { id: 'earlier', title: m.dates.groups.earlier, items: view.groups.earlier.map(row) },
+    {
+      id: 'kept',
+      title: w.notPlaced,
+      items: kept.filter((k) => !rowsOf(view).some((r) => r.fact?.id === k.factId)).map((k) => ({ id: k.factId, name: k.name, end: slipDay({ locale, today: view.today }, k.date) })),
+    },
     {
       id: 'fee',
       title: w.fee,

@@ -8,7 +8,7 @@
  * it, in one press, or any other. It is never linked by itself. What was added is said there, with its undo, since the page behind
  * is out of reach; and by the page once the panel closes.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatDate, interpolate, pluralise, unlinkedWords, type ScheduleWords } from '@almodeer/i18n';
@@ -28,10 +28,10 @@ function useContractMilestones() {
   const trpc = useTRPC();
   const { project, projectRole } = useSession();
   const manages = projectRole === 'manager' || projectRole === 'co_manager';
-  return useQuery(trpc.newProject.contractMilestones.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages })).data;
+  return useQuery(trpc.newProject.contractMilestones.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
 }
 
-type Offered = NonNullable<ReturnType<typeof useContractMilestones>>;
+type Offered = NonNullable<ReturnType<typeof useContractMilestones>['data']>;
 
 function AddPanel({ data, onClose }: { data: Offered; onClose: () => void }) {
   const { locale, m } = useLook();
@@ -45,7 +45,7 @@ function AddPanel({ data, onClose }: { data: Offered; onClose: () => void }) {
   const waits = useGoLiveWaits(usePlan().data);
   const [added, setAdded] = useState<{ words: string; undo: () => void } | null>(null);
   const toAdd = data.offered.filter((x) => !x.added);
-  const refresh = () => Promise.all([qc.invalidateQueries(trpc.plan.pathFilter()), qc.invalidateQueries(trpc.newProject.contractMilestones.queryFilter())]);
+  const refresh = () => Promise.all([trpc.plan.pathFilter(), trpc.dates.pathFilter(), trpc.newProject.contractMilestones.queryFilter()].map((of) => qc.invalidateQueries(of)));
   const why = (e: unknown) => (errorCode(e) === 'changedElsewhere' ? m.projects.settings.changedElsewhere : saveErrorText({ m }, e));
   const undo = useMutation({
     mutationFn: (tasks: { taskId: string; version: number }[]) => client.transfer.undoImport.mutate({ projectId, tasks }),
@@ -168,21 +168,27 @@ function AddPanel({ data, onClose }: { data: Offered; onClose: () => void }) {
   );
 }
 
-/** One line over the Schedule, while a confirmed milestone of the contract with a date isn't on it yet. */
-export function ContractMilestonesOffer({ w }: { w: ScheduleWords }) {
-  const data = useContractMilestones();
+/** The confirmed milestones of the contract with a date that the Schedule doesn't have yet, and the panel that adds them. Null until they come; whoever can't add them has none. */
+export function useNotInSchedule(): { dates: Offered['offered'] | null; add: () => void; panel: ReactNode } {
+  const { data, isLoading } = useContractMilestones();
   const [open, setOpen] = useState(false);
-  const missing = data?.offered.filter((x) => !x.added).length ?? 0;
-  if (!data || (!missing && !open)) return null;
+  return { dates: data?.offered.filter((x) => !x.added) ?? (isLoading ? null : []), add: () => setOpen(true), panel: open && data ? <AddPanel data={data} onClose={() => setOpen(false)} /> : null };
+}
+
+/** One line over the Schedule, while one of them isn't on it yet. */
+export function ContractMilestonesOffer({ w }: { w: ScheduleWords }) {
+  const { dates, add, panel } = useNotInSchedule();
+  const missing = dates?.length ?? 0;
+  if (!missing && !panel) return null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
       {missing ? <Words as="note">{w.count(w.offer.say, missing)}</Words> : null}
       {missing ? (
-        <Act small onPress={() => setOpen(true)}>
+        <Act small onPress={add}>
           {w.count(w.offer.go, missing)}
         </Act>
       ) : null}
-      {open ? <AddPanel data={data} onClose={() => setOpen(false)} /> : null}
+      {panel}
     </View>
   );
 }

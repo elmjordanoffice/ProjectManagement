@@ -151,7 +151,8 @@ function On({ owner: o, first, peak, onShare }: { owner: Owner; first: boolean; 
 const About = ({ person }: { person: PlanPerson }) => {
   const { m } = useLook();
   const { w } = useTaskPage();
-  const about = [person.roleTitle, person.partyName].filter((x): x is string => !!x);
+  // A company of one person may have that person's name.
+  const about = [person.roleTitle, person.partyName].filter((x): x is string => !!x && x !== person.name);
   return (
     <Words as="note" tone="mute">
       {[about.map((x) => w.record(x)).join(w.comma), person.hasAccount ? null : person.onProject ? w.who.noAccount : m.registerPages.notOnProject].filter(Boolean).join('. ')}

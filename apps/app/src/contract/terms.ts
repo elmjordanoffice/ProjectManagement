@@ -31,9 +31,20 @@ export interface ShareSaid {
   paid: string;
 }
 
-/** The line and the bar, for the drawing. A share whose day a manager gave, such as the signature, stands on that day. */
-export function termsOf(view: DatesView, contract: ContractView, w: ShareSaid): { today: string; dates: TermsDate[]; shares: TermsShare[]; rest: number } {
+/** A date kept from the contract that no milestone of the Schedule stands for yet. */
+export interface KeptDate {
+  factId: string;
+  name: string;
+  date: string;
+}
+
+/**
+ * The line and the bar, for the drawing. A share whose day a manager gave, such as the signature, stands on that day, and a date
+ * that was only kept on the contract's: the line has room for those that the Schedule leaves it, the next of them first.
+ */
+export function termsOf(view: DatesView, contract: ContractView, w: ShareSaid, kept: readonly KeptDate[] = []): { today: string; dates: TermsDate[]; shares: TermsShare[]; rest: number } {
   const { shown, rest } = datesOnTheLine(view, contract.shares);
+  const ahead = [...kept].sort((a, b) => Number(a.date < view.today) - Number(b.date < view.today) || a.date.localeCompare(b.date)).slice(0, ON_THE_LINE - shown.length);
   const after = (s: ContractShare | undefined, met: boolean) => (!s ? null : s.request?.paid ? w.paid : s.request?.status === 'sent' ? w.requested : met ? w.notRequested : null);
   const dates = shown.map((row): TermsDate => {
     const { on, candidates, delivered, off } = row.occurrence!;
@@ -47,8 +58,8 @@ export function termsOf(view: DatesView, contract: ContractView, w: ShareSaid): 
   const own = contract.shares.flatMap((s): TermsDate[] => (s.taskId === null && s.happenedOn ? [{ id: s.id, name: s.trigger, due: { on: s.happenedOn }, met: true, after: after(s, true) }] : []));
   return {
     today: view.today,
-    rest,
-    dates: [...own, ...dates].sort((a, b) => a.due.on.localeCompare(b.due.on)),
+    rest: rest + kept.length - ahead.length,
+    dates: [...own, ...dates, ...ahead.map((k): TermsDate => ({ id: k.factId, name: k.name, due: { on: k.date }, met: false }))].sort((a, b) => a.due.on.localeCompare(b.due.on)),
     shares: contract.shares
       .filter((s) => s.percentage !== null)
       .map((s) => ({ id: s.id, percent: s.percentage!, trigger: s.trigger, date: s.taskId ?? (s.happenedOn ? s.id : null), after: after(s, false) })),

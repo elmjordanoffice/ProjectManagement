@@ -247,6 +247,10 @@ describe('the contract’s milestones', () => {
     expect(plan.keyDate).toMatchObject({ name: 'Rollout complete' });
     // Nothing leads to them yet, so each stands on the date the contract gives it.
     expect(plan.tasks.map((t) => [t.name, t.start, t.finish])).toEqual(rows.rows.map((r) => [r.name, r.deadline, r.deadline]));
+    // One that is called something else there is still the date of its clause.
+    await h.owner.query(`update plan_task set name = 'Opening day' where project_id = $1 and name = 'Rollout complete'`, [p]);
+    expect((await h.api('layla').newProject.contractMilestones.query({ projectId: p })).offered.every((m) => m.added)).toBe(true);
+    await h.owner.query(`update plan_task set name = 'Rollout complete' where project_id = $1 and name = 'Opening day'`, [p]);
     // Adding them again while they are there is refused: the screen was out of date.
     expect((await refusal(h.api('layla').newProject.addContractMilestones.mutate({ projectId: p, factIds: [offer.offered[0]!.factId] }))).code).toBe('CONFLICT');
     await h.api('layla').transfer.undoImport.mutate({ projectId: p, tasks: added.tasks });

@@ -123,6 +123,9 @@ export const contractPageEn = {
     saidLate: '{date} {name}, {late}',
     share: '{percent} of the fee: {trigger}',
     empty: 'No date in the Schedule or the contract yet.',
+    /** Kept from the contract, and no milestone of the Schedule stands for them. */
+    notPlaced: plural({ one: '1 date isn’t in the Schedule yet.', other: '{count} dates aren’t in the Schedule yet.' }),
+    place: plural({ one: 'Add the date to the Schedule', other: 'Add the {count} dates to the Schedule' }),
     more: plural({ one: '1 more date in the list', other: '{count} more dates in the list' }),
   },
   list: {
@@ -133,6 +136,7 @@ export const contractPageEn = {
     from: 'Reminder from {date}',
     began: 'Reminders began',
     fee: 'The fee, share by share',
+    notPlaced: 'Not in the Schedule yet',
     events: 'When something happens',
     always: 'Holds always',
     past: 'Passed before its rule was confirmed',
