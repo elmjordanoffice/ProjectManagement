@@ -82,3 +82,5 @@ export * from './deliverableTerms';
 export * from './conversation';
 export * from './saidDates';
 export * from './messageRecords';
+export * from './meetings';
+export * from './prayer';

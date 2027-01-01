@@ -16,6 +16,7 @@ import {
   primaryKey,
   smallint,
   text,
+  time,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -73,16 +74,19 @@ import type {
   Level,
   LinkEnd,
   LinkRelation,
+  MeetingWhere,
   MessageFileKind,
   MessageOrigin,
   MessageRecord,
   OfferAnswer,
+  OfferReason,
   PlanContent,
   PlanRef,
   PlanSummary,
   ProposalAction,
   ProposalOrigin,
   ProposalState,
+  ProposalStatus,
   QualityStatus,
   QualitySubjectKind,
   RaciLetter,
@@ -96,6 +100,7 @@ import type {
   RemovedHow,
   SaidWhere,
   Sharing,
+  Stuck,
 } from '@almodeer/domain';
 
 export const orgKind = pgEnum('org_kind', ['company', 'personal']);
@@ -2088,4 +2093,161 @@ export const messageProposal = pgTable('message_proposal', {
   waitedAs: text('waited_as').$type<RecordKind>(),
   changed: boolean('changed').notNull().default(false),
   pressId: uuid('press_id'),
+});
+
+/**
+ * The hours somebody works (docs/meetings-and-minutes.md section 5.2): an organisation's, a party's on one project, or a person's own. Read by
+ * whom they belong to, and by nobody else. Every write of the tables of meetings is a definer function (migrations 0214 to 0216).
+ */
+export const workingPattern = pgTable('working_pattern', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id'),
+  partyId: uuid('party_id'),
+  userId: uuid('user_id'),
+  timeZone: text('time_zone').notNull(),
+  days: smallint('days').array().notNull(),
+  startsAt: time('starts_at').notNull(),
+  endsAt: time('ends_at').notNull(),
+  /** `usual`, on a person's own: as their party or organisation does, without being told what that is. */
+  prayer: text('prayer').notNull().default('off').$type<'off' | 'avoid' | 'usual'>(),
+  prayerCity: text('prayer_city'),
+  prayerMethod: text('prayer_method'),
+  prayerBufferMinutes: smallint('prayer_buffer_minutes'),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+  version: integer('version').notNull().default(1),
+});
+
+/** A meeting being arranged. Who stood in the way (`stuck`) is read through app.proposal_stuck alone. */
+export const meetingProposal = pgTable('meeting_proposal', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  proposedBy: uuid('proposed_by').notNull(),
+  purpose: text('purpose').notNull(),
+  lengthMinutes: smallint('length_minutes').notNull(),
+  earliest: date('earliest', { mode: 'string' }).notNull(),
+  latest: date('latest', { mode: 'string' }).notNull(),
+  placeKind: text('place_kind').notNull().$type<MeetingWhere>(),
+  place: text('place'),
+  round: smallint('round').notNull().default(0),
+  status: text('status').notNull().default('collecting').$type<ProposalStatus>(),
+  agreedOffer: uuid('agreed_offer'),
+  finding: boolean('finding').notNull().default(true),
+  findFailed: boolean('find_failed').notNull().default(false),
+  noMore: boolean('no_more').notNull().default(false),
+  stuck: jsonb('stuck').$type<Stuck>(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+  cancelledAt: ts('cancelled_at'),
+  cancelledBy: uuid('cancelled_by'),
+});
+
+/** Who is asked to it. The address of somebody who isn't on the project, and whether a calendar was read, through app.invitee_addresses alone. */
+export const invitee = pgTable('invitee', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  proposalId: uuid('proposal_id').notNull(),
+  position: smallint('position').notNull(),
+  personId: uuid('person_id'),
+  name: text('name'),
+  email: text('email'),
+  needed: boolean('needed').notNull(),
+  proposes: boolean('proposes').notNull().default(false),
+  calendarRead: boolean('calendar_read').notNull().default(false),
+});
+
+/** A time offered. Why it was is read through app.offer_reasons alone. */
+export const slotOffer = pgTable('slot_offer', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  proposalId: uuid('proposal_id').notNull(),
+  round: smallint('round').notNull(),
+  position: smallint('position').notNull(),
+  startsAt: ts('starts_at').notNull(),
+  endsAt: ts('ends_at').notNull(),
+  reason: jsonb('reason').notNull().$type<OfferReason>(),
+});
+
+export const slotAnswer = pgTable('slot_answer', {
+  offerId: uuid('offer_id').notNull(),
+  inviteeId: uuid('invitee_id').notNull(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  proposalId: uuid('proposal_id').notNull(),
+  suits: boolean('suits').notNull(),
+  via: text('via').notNull().$type<'app' | 'link' | 'proposing'>(),
+  answeredAt: ts('answered_at').notNull().defaultNow(),
+});
+
+/** The link of somebody without an account. Its token is kept nowhere. */
+export const externalSlotLink = pgTable('external_slot_link', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  proposalId: uuid('proposal_id').notNull(),
+  inviteeId: uuid('invitee_id').notNull(),
+  tokenHash: char('token_hash', { length: 64 }).notNull(),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  expiresAt: ts('expires_at').notNull(),
+  sentAt: ts('sent_at'),
+  revokedAt: ts('revoked_at'),
+  revokedBy: uuid('revoked_by'),
+  answersOn: date('answers_on', { mode: 'string' }),
+  answers: smallint('answers').notNull().default(0),
+});
+
+/** The press that books, kept before a calendar is asked for anything. Its key is read through app.booking_to_make alone. */
+export const booking = pgTable('booking', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  proposalId: uuid('proposal_id').notNull(),
+  offerId: uuid('offer_id').notNull(),
+  confirmedBy: uuid('confirmed_by').notNull(),
+  confirmedAt: ts('confirmed_at').notNull().defaultNow(),
+  idempotencyKey: uuid('idempotency_key').notNull(),
+  status: text('status').notNull().default('confirmed').$type<'confirmed' | 'created' | 'failed'>(),
+  error: text('error'),
+});
+
+/** A meeting: booked from a proposal, or written in by hand. The event's name in the organiser's calendar is read through app.events_to_read alone. */
+export const meeting = pgTable('meeting', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  purpose: text('purpose').notNull(),
+  startsAt: ts('starts_at').notNull(),
+  endsAt: ts('ends_at').notNull(),
+  placeKind: text('place_kind').notNull().$type<MeetingWhere>(),
+  place: text('place'),
+  joinUrl: text('join_url'),
+  organiserId: uuid('organiser_id').notNull(),
+  provider: text('provider').$type<'microsoft' | 'google' | 'stand_in'>(),
+  eventId: text('event_id'),
+  proposalId: uuid('proposal_id'),
+  status: text('status').notNull().default('scheduled').$type<'scheduled' | 'cancelled'>(),
+  calendarChange: text('calendar_change').$type<'moved' | 'cancelled'>(),
+  askedAt: ts('asked_at'),
+  readAt: ts('read_at'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+  version: integer('version').notNull().default(1),
+});
+
+export const meetingAttendee = pgTable('meeting_attendee', {
+  id: uuid('id').primaryKey(),
+  orgId: uuid('org_id').notNull(),
+  projectId: uuid('project_id').notNull(),
+  meetingId: uuid('meeting_id').notNull(),
+  position: smallint('position').notNull(),
+  personId: uuid('person_id'),
+  name: text('name'),
+  email: text('email'),
+  needed: boolean('needed').notNull(),
+  organises: boolean('organises').notNull().default(false),
+  response: text('response').notNull().default('none').$type<'none' | 'accepted' | 'tentative' | 'declined'>(),
 });
