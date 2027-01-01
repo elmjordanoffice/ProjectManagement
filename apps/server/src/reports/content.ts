@@ -252,6 +252,8 @@ export type ContentBlock =
         case: 'range' | 'no_baseline' | 'too_early' | 'too_slow' | 'no_schedule' | 'unlinked' | 'finished';
         keyName: string | null;
         contractSource: string | null;
+        /** The contract's own day, where that is a day off and the contract date's figure the working day before it. */
+        contractOff?: DayOff;
         pace: { doneDays: number; plannedDays: number; value: number } | null;
         remaining: number | null;
         needed: number | null;

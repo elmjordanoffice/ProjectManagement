@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { dayNumber, slipDays, type SlipFacts, type SlipLanding, type SlipSet } from '@almodeer/charts';
-import type { SlipReader } from '@almodeer/i18n';
+import { ownDay, type SlipReader } from '@almodeer/i18n';
 import type { Day, Due, Landing } from '../../kit/hand';
 import { useLook } from '../../kit/look';
 import type { Landings, Milestone, SlipProps, Tried } from './contract';
@@ -8,8 +8,8 @@ import type { Landings, Milestone, SlipProps, Tried } from './contract';
 /** Go-live is the last of the contract's dates that doesn't have a lane of its own. */
 export const goLiveIn = (milestones: readonly Milestone[]): Milestone => milestones.filter((one) => !one.apart).at(-1)!;
 
-/** Two dates that are one aren't in question. */
-const dated = ({ on, or }: Due) => ({ on: dayNumber(on), or: or && or !== on ? dayNumber(or) : null });
+/** A date stands on the contract's own day, a day off or not. Two dates that are one aren't in question. */
+const dated = ({ on, or, off }: Due) => ({ on: dayNumber(ownDay({ on, off })), or: or && or !== on ? dayNumber(or) : null });
 const day = (on: Day | null | undefined) => (on ? dayNumber(on) : null);
 const both = ({ plan, pace }: Landing): SlipLanding => [day(plan), day(pace)];
 export const landingOf = (lands: Landings, { id }: Milestone): Landing => lands[id] ?? { plan: null, pace: null };

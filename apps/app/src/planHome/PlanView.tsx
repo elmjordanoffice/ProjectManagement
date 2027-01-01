@@ -144,7 +144,7 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
   // A plan without work, or without a go-live, says what it waits for in the place of a number.
   const begins = head.is === 'unlinked' ? (finish?.unlinked?.work ? w.lead.unlinked : w.lead.firstTasks) : act && act.is in FIRST ? w.lead[FIRST[act.is as keyof typeof FIRST]] : null;
   const says = days
-    ? w.against(days.n, days.basis)
+    ? w.against(days.n, days.basis, !!finish?.contract?.off)
     : head.is === 'done'
       ? w.wentLive(met)
       : head.is === 'delivered' && finish?.delivered

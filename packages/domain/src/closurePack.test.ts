@@ -52,6 +52,9 @@ describe('a pack’s state and flags', () => {
     expect(packLateBy({ dueOn: '2026-10-28', doneOn: '2026-10-26' })).toBe(-2);
     expect(packLateBy({ dueOn: null, doneOn: '2026-10-28' })).toBeNull();
     expect(packLateBy({ dueOn: '2026-09-30', doneOn: null })).toBeNull();
+    // From the Saturday the contract gives, and not from the Thursday the Schedule carries for it.
+    const dueOff = { on: '2027-05-15', by: '2027-05-13', holiday: false };
+    expect(['2027-05-15', '2027-05-20'].map((doneOn) => packLateBy({ dueOn: '2027-05-13', dueOff, doneOn }))).toEqual([0, 5]);
     // Two dates and no word on which holds: it is late against neither.
     expect(packLateBy({ dueOn: '2027-06-15', dueOr: { on: '2027-06-22', clause: 'Annex B, M4' }, doneOn: '2027-06-18' })).toBeNull();
   });

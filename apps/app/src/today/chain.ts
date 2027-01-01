@@ -1,8 +1,10 @@
 import { calendarDaysBetween, type Matter, type MatterPerson, type MatterTask } from '@almodeer/domain';
+import { ownDay } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData } from '../commitments/data';
 import type { LateWork, Step, Waiting } from '../drawings';
 import type { Press } from '../kit';
 import type { PlanLink } from '../plan/data';
+import { dueDay } from './due';
 import { faceOf, sideOf } from './faces';
 
 /** What the path of late work looks like: the drawing's own words for it, from what the plan holds. */
@@ -129,7 +131,8 @@ export function dateJustMet(from: PathFrom, links: readonly Pick<PlanLink, 'pred
   return {
     taskId: met.taskId,
     name: met.name,
-    early: calendarDaysBetween(met.doneOn!, met.due),
+    // Against the contract's own day, where that is a day off.
+    early: calendarDaysBetween(met.doneOn!, ownDay(dueDay(met))),
     late: work.map((c) => ({ id: c.taskId, who: faceOf(ownersOf(c)[0], from.me), name: c.name, due: c.due, doneOn: c.doneOn ?? c.due, open: from.open(c.taskId) })),
     then: [...(through ? last : []), met].map(stepOf),
     waiting: [...after].filter((id) => byId.get(id)?.kept === false).length,

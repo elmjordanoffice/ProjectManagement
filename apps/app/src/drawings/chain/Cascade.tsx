@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Animated, { useAnimatedProps, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { Path } from 'react-native-svg';
 import { dayNumber, layCascade, pathAt, seenAt, wayOf, type CascadeRow, type Moving } from '@almodeer/charts';
-import type { ChainWords } from '@almodeer/i18n';
+import { ownDay, type ChainWords } from '@almodeer/i18n';
 import type { Day, Span } from '../../kit/hand';
 import { useLook } from '../../kit/look';
 import { Act } from '../../kit/parts/Buttons';
@@ -38,7 +38,7 @@ export function Cascade({ today, over, rows, tried, onList }: CascadeProps) {
       rows: rows.map((r): CascadeRow => ({
         id: r.id,
         planned: r.planned && stretch(r.planned),
-        due: r.due ? { on: dayNumber(r.due.on), or: r.due.or ? dayNumber(r.due.or) : null } : null,
+        due: r.due ? { on: dayNumber(ownDay(r.due)), or: r.due.or ? dayNumber(r.due.or) : null } : null,
         lands: stretch(r.lands),
         tried: r.tried ? stretch(r.tried) : null,
         drives: r.drives,

@@ -26,6 +26,7 @@ import {
   type DayOff,
   type RingRecords,
   type RiskRating,
+  withOwnDay,
 } from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { loadNotHeard } from '../foresight/notHeard';
@@ -163,7 +164,7 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
       ...withOff(c),
       owners: c.owners.map((o) => ({ name: nameOf(o.personId), confidence: o.confidence, on: o.checkedOn })),
     })),
-    forecast: forecast.contract ? { ...forecast, contract: { ...forecast.contract, ...withOff({ off: off.get(forecast.key?.taskId ?? '') }) } } : forecast,
+    forecast: withOwnDay(forecast, off.get(forecast.key?.taskId ?? '')),
     dependencies: nullWhenNone(kindOf('dependency').map((e) => ({ id: e.id, title: e.title, open: isOpenEntry({ kind: 'dependency', status: e.status }), neededBy: field(e, 'neededBy') }))),
     duties: ruleCount.length === 0 ? null : evidence.duties,
     lines: gaps.lines.map((l) => ({ id: l.id, name: l.name, plannedMinor: BigInt(l.plannedMinor), spentMinor: BigInt(l.spentMinor) })),

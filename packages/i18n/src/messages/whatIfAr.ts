@@ -120,6 +120,7 @@ export const whatIfAr: typeof whatIfEn = {
     penaltyAsIs: 'كما هي: {date}',
     penaltyNoPace: 'بالوتيرة الحالية: من السابق لأوانه القول',
     penaltyOnTime: 'بحلول {deadline}',
+    penaltyAfter: plural({ one: 'بعد {deadline} بيوم واحد', two: 'بعد {deadline} بيومين', few: 'بعد {deadline} بـ{count} أيام', many: 'بعد {deadline} بـ{count} يومًا', other: 'بعد {deadline} بـ{count} يوم' }),
     penaltyEarlier: 'تُحسب من أسبق الموعدين إلى أن يُحسم أحدهما.',
     noDelay: 'لا تأخير',
     calendarDays: plural({ zero: '0 يوم', one: 'يوم واحد', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),

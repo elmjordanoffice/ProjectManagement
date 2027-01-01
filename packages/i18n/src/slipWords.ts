@@ -197,7 +197,7 @@ export function slipMoved(locale: Locale, count: number): string | null {
 /** A day of go-live beside the plan as it is: what the change did to it, the day, and how that stands to the contract. */
 export function slipChanged(at: SlipReader, due: SlipDue, was: string | null, on: string): { moved: string | null; date: string; against: SlipBit } {
   const { locale } = at;
-  const against = on === due.on && !due.or ? slipWords(locale).changes.onDate : landedLateness(locale, on, due);
+  const against = on === due.on && !slipTwice(due) ? slipWords(locale).changes.onDate : landedLateness(locale, on, due);
   return { moved: was === null ? null : slipMoved(locale, days(was, on)), date: slipDay(at, on), against: { words: against, ...(on > due.on ? { late: true } : {}) } };
 }
 
