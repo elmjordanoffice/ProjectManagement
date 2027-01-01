@@ -1814,8 +1814,6 @@ export const ar: Messages = {
     language: 'اللغة',
     download: 'تنزيل',
     preparing: 'جارٍ تجهيز الملف',
-    pdfMade: 'نُزّل ملف PDF',
-    excelMade: 'نُزّل ملف Excel',
     failed: 'تعذّر تجهيز الملف. حاول مرة أخرى.',
     docTitle: 'الجدول الزمني',
     datesShown: 'التواريخ المعروضة: من {from} إلى {to}',

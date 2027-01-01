@@ -797,6 +797,8 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
     const fetched = page.waitForResponse((r) => r.request().method() === 'GET' && (r.headers()['content-disposition'] ?? '').startsWith('attachment'));
     await sheet.getByRole('button', { name: 'Download', exact: true }).click();
     const [done, link] = await Promise.all([file, fetched]);
+    await expect(sheet.getByRole('status')).toHaveText({ Word: 'Word file downloaded', PDF: 'PDF downloaded' }[format]);
+    await sheet.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(sheet).toBeHidden();
     // The link is signed for this person and lasts five minutes; asked again, it answers with the file's media type.
     const again = await page.request.get(link.url());

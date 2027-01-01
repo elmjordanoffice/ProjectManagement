@@ -899,7 +899,7 @@ export async function exportFrom(page: Page, format: 'Excel' | 'Word' | 'PDF', l
 
 /**
  * The same from a page's export panel: a file of that format, in that language, and for a manager of only what is safe
- * outside. The panel is open when `open` has been pressed; it closes once the file is on its way.
+ * outside. The panel is open when `open` has been pressed; it says which file was downloaded, and stays open for another.
  */
 export async function exportFromPanel(page: Page, open: Locator, format: 'Excel' | 'Word' | 'PDF', language: 'English' | 'Arabic', externalOnly = false) {
   await open.click();
@@ -910,6 +910,8 @@ export async function exportFromPanel(page: Page, open: Locator, format: 'Excel'
   const file = page.waitForEvent('download');
   await panel.getByRole('button', { name: 'Download', exact: true }).click();
   const done = await file;
+  await expect(panel.getByRole('status')).toHaveText({ Excel: 'Excel file downloaded', Word: 'Word file downloaded', PDF: 'PDF downloaded' }[format]);
+  await panel.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(panel).toBeHidden();
   return { name: done.suggestedFilename(), bytes: await readFile((await done.path())!) };
 }

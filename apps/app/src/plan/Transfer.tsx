@@ -94,7 +94,7 @@ function Export({ snapshot, zoom, critical, baseline, onClose }: ExportProps) {
   };
 
   // It stays open, so the other kind of file, or the same one in the other language, is one more press.
-  const made = link.isSuccess ? { pdf: w.pdfMade, xlsx: w.excelMade }[link.variables.format] : null;
+  const made = link.isSuccess ? m.exportPanel.made[link.variables.format] : null;
 
   return (
     <Panel

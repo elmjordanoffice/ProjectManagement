@@ -367,6 +367,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   const xml = zipEntry(await readFile((await download.path())!), 'word/document.xml')!;
   expect(xml).toContain('Training 60 Client staff as trainers before go-live');
   expect(xml).toContain('SAR 96,000.00, excluding VAT.');
+  await files.getByRole('button', { name: 'Close', exact: true }).click();
 
   await page.getByRole('button', { name: 'Mark as sent', exact: true }).click();
   const sent = page.getByRole('dialog', { name: 'The day it went' });

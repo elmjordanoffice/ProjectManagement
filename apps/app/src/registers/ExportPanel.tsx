@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { Locale } from '@almodeer/i18n';
-import { Answers, Go, NotSaved, Panel, useLook, Words } from '../kit';
+import { Answers, Done, Go, NotSaved, Panel, useLook, Words } from '../kit';
 import { openFileLink } from '../lib/files';
 
 export type ExportFormat = 'xlsx' | 'docx' | 'pdf';
@@ -41,12 +41,20 @@ export function ExportPanel({ open, onClose, title, holds, external = false, for
   const [which, setWhich] = useState<'all' | 'outside'>('all');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
+  /** It stays open, so the other kind of file, or the same one in the other language, is one more press. */
+  const [made, setMade] = useState<ExportFormat | null>(null);
+  const [was, setWas] = useState(open);
+  if (open !== was) {
+    setWas(open);
+    if (open) setMade(null);
+  }
   const download = async () => {
     setBusy(true);
     setFailed(null);
+    setMade(null);
     try {
       await openFileLink((await link({ format, language, externalOnly: external && which === 'outside' })).url);
-      onClose();
+      setMade(format);
     } catch (error) {
       setFailed(error);
     } finally {
@@ -61,6 +69,11 @@ export function ExportPanel({ open, onClose, title, holds, external = false, for
       foot={
         <>
           {failed ? <NotSaved asked="file" error={failed} /> : null}
+          {made ? (
+            <View role="status">
+              <Done words={e.made[made]} />
+            </View>
+          ) : null}
           <Go wide waiting={busy} onPress={() => void download()}>
             {busy ? e.preparing : e.download}
           </Go>
