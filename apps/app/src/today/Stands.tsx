@@ -63,7 +63,7 @@ export function useStands(own: OwnStands | null = null): Standing[] {
           <CountStones
             none=""
             said={said}
-            parts={(['done', 'late', 'risk', 'due'] as const).flatMap((is) => (counts[is] ? [{ is, count: counts[is], ...(is === 'due' || !parts ? null : { words: parts[is] }) }] : []))}
+            parts={(['done', 'late', 'risk', 'due'] as const).flatMap((is) => (counts[is] ? [{ is, count: counts[is], ...(parts ? { words: parts[is] } : null) }] : []))}
           />
         </Tile>
       );
@@ -175,19 +175,17 @@ export function GoLiveTile({ size, of, open, tries }: { size: TileSize; of: GoLi
   const asked = contract && ownDay({ on: contract, off });
   const basis = slipWords(locale).basis[of.basis];
   const late = days !== null && days > 0;
-  const pins = [...(asked && asked !== on ? [{ id: 'contract', on: asked, words: say.pinContract(asked) }] : []), { id: 'lands', on, words: asked === on ? say.pinContract(on) : slipDay(at, on, true), late }];
+  const pins = [...(asked && asked !== on ? [{ id: 'contract', on: asked, words: say.pinContract(asked) }] : []), { id: 'lands', on, words: asked === on ? say.pinContract(on) : slipDay(at, on, true), late, likely: asked !== on }];
   return (
     <Tile size={size} name={t.goLive} open={open}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', columnGap: 16 }}>
-        <View style={{ flexShrink: 1 }}>{days ? <FigureLine {...say.daysOff(days)} tone={late ? 'late' : 'ink'} note={basis} /> : <Dated words={days === 0 ? t.onDate : slipDay(at, on)} note={basis} />}</View>
-        {tries ? (
-          <View style={{ marginBottom: -7 }}>
-            <Act small {...tries}>
-              {m.whatIf.title}
-            </Act>
-          </View>
-        ) : null}
-      </View>
+      {days ? <FigureLine {...say.daysOff(days)} tone={late ? 'late' : 'ink'} note={basis} /> : <Dated words={days === 0 ? t.onDate : slipDay(at, on)} note={basis} />}
+      {tries ? (
+        <View style={{ alignItems: 'flex-start', marginBottom: -12 }}>
+          <Act small {...tries}>
+            {m.whatIf.title}
+          </Act>
+        </View>
+      ) : null}
       <PinGrid today={today} pins={pins} late={late && contract ? [contract, on] : null} said={goLiveSaid(at, { on: contract ?? on, off }, { plan, pace })} />
     </Tile>
   );
