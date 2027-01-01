@@ -17,6 +17,10 @@ const replan = matter('replan', { replan: { plannedBeforeToday: 8, keyDate: { na
 const stone = (name: string, due: string, goLive = false) => ({ taskId: name, name, due, otherDue: null, source: 'Annex B, M3', goLive });
 const apart = matter('unlinked', { milestones: [stone('Design accepted', '2027-04-30'), stone('Service in use', '2027-08-31', true)] });
 
+/** Work that nobody has, as the server names it: the work alone, and nobody. */
+const free = (name: string, over: object = {}) => ({ taskId: name, name, start: TODAY, begun: false, waits: false, daysLate: 0, ...over });
+const nobodys = (...work: ReturnType<typeof free>[]) => matter('unassigned', { on: TODAY, work });
+
 const visit = (shown: Matter[], settled: string[] = []): Visit =>
   ({ shown, open: shown, questions: [], done: settled.map((key) => ({ key })), isOpen: () => true, settled: (key: string) => settled.includes(key), gone: (key: string) => settled.includes(key), of: (key: string) => key, act: async (key: string) => key }) as unknown as Visit;
 
@@ -54,6 +58,12 @@ describe('a matter as a row', () => {
     expect(said(replan)).toEqual(['8 tasks are still planned before today', 'Moving them puts go-live on 26 September']);
     expect(said(apart)).toEqual(['2 contract milestones have no work before them yet', 'Design accepted and Service in use']);
     expect(said(matter('unlinked', { milestones: [stone('Service in use', '2027-08-31', true)] }))).toEqual(['No work leads to go-live yet', 'Due 31 August']);
+    expect(said(nobodys(free('Test the sign-in'), free('Train the clinics')))).toEqual(['2 tasks need someone on them now', 'Test the sign-in', 'Train the clinics']);
+    expect(said(nobodys(...['One', 'Two', 'Three', 'Four', 'Five'].map((name) => free(name)))).slice(1)).toEqual(['One', 'Two', 'Three', 'and 2 more']);
+    expect(said(nobodys(free('Test the sign-in')))).toEqual(['One task needs someone on it now', 'Test the sign-in', 'Starts today']);
+    const stands = (locale: Locale) => [{ start: '2027-03-04' }, { begun: true }, { start: '2027-03-04', waits: true }, { daysLate: 3, waits: true }].map((over) => said(nobodys(free('Test', over)), locale).at(-1));
+    expect(stands('en')).toEqual(['Should have started 4 Mar', 'In progress', 'Waiting', '3 days late']);
+    expect(stands('ar')).toEqual(['كان بدؤها مقررًا في 4 مارس', 'قيد التنفيذ', 'بانتظار غيرها', 'متأخرة 3 أيام']);
     expect(said(matter('look_back', { decision: { question: 'One workshop, or comments?', decidedOn: '2027-02-24' } }))).toEqual(['How did a decision turn out?', 'One workshop, or comments?', 'Decided 24 February']);
     expect(said(review, 'ar')[0]).toBe('تنتهي الدورة 4 غدًا');
     // What may still be changed before the moment comes stands first under it.
@@ -72,6 +82,7 @@ describe('a matter as a row', () => {
     const words = { late: 'When?', open: 'How?' };
     const opens = (m: Matter, role: 'manager' | 'client_rep' = 'manager') => rowActs(m, at('en'), role, words).map((act) => act.opens);
     expect(opens(matter('look_back'))).toEqual([{ panel: true }]);
+    expect(rowActs(nobodys(free('a'), free('b')), at('en'), 'manager', words)).toEqual([{ words: 'Give the first one to someone', opens: { task: 'a', part: 'who' } }]);
     expect(opens(questions)).toEqual([{ today: '' }, { href: '/today/brief/call' }]);
     expect(opens(replan)).toEqual([{ today: '?moves=open' }]);
     expect(opens(apart)).toEqual([{ today: '?waits=open' }]);

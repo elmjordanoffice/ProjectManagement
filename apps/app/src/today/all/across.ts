@@ -3,6 +3,7 @@ import { joinList, partyDayWords, sponsorDayWords, sprintCardText, sprintCardWar
 import { PAGE_HREF } from '../../shell/navOrder';
 import { asideOf, isAside, type AsideOpens } from '../aside';
 import { dueDay } from '../due';
+import { howItStands, NAMED } from '../nobody';
 import { matterSays, spoken, type SaidAt } from '../says';
 import type { Visit } from '../visit';
 
@@ -94,6 +95,11 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
         [{ words: matter.decision.question, record: true }, ...(matter.decision.decidedOn ? [{ words: say.decidedOn(matter.decision.decidedOn, false) }] : [])],
         all.look,
       );
+    case 'unassigned': {
+      const [one, ...others] = matter.work;
+      const more = matter.work.length - NAMED;
+      return said([...matter.work.slice(0, NAMED).map(({ name }) => ({ words: name, record: true })), ...(others.length ? [] : [howItStands(one!, { locale, say, today })]), ...(more > 0 ? [{ words: all.moreOf(more) }] : [])]);
+    }
     case 'unlinked': {
       const [one, ...others] = matter.milestones;
       return said([others.length ? { words: joinList(locale, matter.milestones.map(({ name }) => name)), record: true } : { words: all.dueOf(dueDay(one!)) }]);
@@ -139,6 +145,8 @@ export function rowActs(matter: Matter, { locale, m, say, today, all }: RowAt, r
       return [project(w.answer)];
     case 'questions':
       return [project(w.questions), { words: say.questions.call, opens: { href: '/today/brief/call' } }];
+    case 'unassigned':
+      return [{ words: say.giveOne(matter.work.length), opens: { task: matter.work[0]!.taskId, part: 'who' } }];
     case 'unlinked':
       return [project(unlinkedOfThem(locale, matter.milestones).act, '?waits=open')];
     case 'replan':

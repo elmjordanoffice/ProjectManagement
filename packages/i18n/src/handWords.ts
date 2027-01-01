@@ -15,7 +15,7 @@ import { daysPast } from './scopePageWords';
 /** A record that waits as a line, by the kind it is of. */
 export type LineKind = keyof typeof en.hand.kind;
 /** What is put off under a short name of its own. */
-export type PutOff = { of: 'questions'; who: string | null } | { of: 'unlinked' | 'replan' | 'late' } | { of: 'named'; name: string };
+export type PutOff = { of: 'questions'; who: string | null } | { of: 'unassigned' | 'unlinked' | 'replan' | 'late' } | { of: 'named'; name: string };
 
 const ARABIC_LETTER = /[\u0600-\u06FF]/;
 /** As many people as a line names before it counts the rest. */

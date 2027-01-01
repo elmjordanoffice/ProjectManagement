@@ -40,6 +40,8 @@ export const dayEn = {
     expected: 'Expected {date}',
     open: plural({ one: 'Open the task', other: 'Open the tasks' }),
   },
+  /** Work that nobody has. */
+  nobody: { give: plural({ one: 'Give it to someone', other: 'Give the first one to someone' }) },
   questions: {
     since: 'Nothing recorded from {party} since {date}.',
     sinceShort: 'Nothing recorded since {date}.',

@@ -289,3 +289,40 @@ describe('Ask for a date', () => {
     expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('review'), planId('sponsor')], inPerson: true })).toEqual({ asked: [], answerIds: [], notReached: [], yours: [] });
   });
 });
+
+describe('work that is to be done by now and that nobody has', () => {
+  it('is one matter of the managers’ and of nobody else’s, and goes once somebody has it', async () => {
+    const layla = p.api('layla');
+    const theirs = async (who: Person) => (await list(who)).matters.filter((m) => m.kind === 'unassigned');
+    expect(await theirs('layla')).toEqual([]);
+    const before = new Map(await Promise.all(NOT_THE_MANAGERS.map(async (who) => [who, json(await list(who))] as const)));
+    const add = async (name: string, start: string, more: { deadline?: string; milestone?: boolean } = {}) => (await layla.plan.addTask.mutate({ projectId: P, name, start, duration: 3, ...more })).id;
+    const today = await add('Test the sign-in', '2027-03-10');
+    const late = await add('Write the guide', '2027-03-01', { deadline: '2027-03-04' });
+    // One that comes later, and a date, are nobody's to begin yet.
+    await add('Train the clinics', '2027-03-14');
+    await add('Kick-off held', '2027-03-10', { milestone: true });
+
+    const both = {
+      kind: 'unassigned', key: 'unassigned', state: 'late', on: '2027-03-04', parts: [`unassigned:${late}:late`, `unassigned:${today}`],
+      work: [
+        { taskId: late, name: 'Write the guide', start: '2027-03-01', begun: false, waits: false, daysLate: 6 },
+        { taskId: today, name: 'Test the sign-in', start: '2027-03-10', begun: false, waits: false, daysLate: 0 },
+      ],
+    };
+    for (const who of ['layla', 'hana'] as const) expect([who, await theirs(who)]).toEqual([who, [both]]);
+    for (const who of NOT_THE_MANAGERS) expect([who, json(await list(who))]).toEqual([who, before.get(who)]);
+    // It is counted once: late work that somebody has is a matter of its own.
+    expect((await list('layla')).matters.flatMap((m) => ('tasks' in m ? m.tasks.map((t) => t.taskId) : [])).filter((id) => id === late || id === today)).toEqual([]);
+
+    // Put off, it is back as soon as there is more of it.
+    await layla.matters.putOff.mutate({ projectId: P, parts: both.parts, until: '2027-03-14' });
+    expect(await theirs('layla')).toEqual([]);
+    const more = await add('Set up the test room', '2027-03-09');
+    expect((await theirs('layla')).map((m) => m.work.map((w) => w.taskId))).toEqual([[late, more, today]]);
+
+    const [yousef] = (await p.owner.query<{ id: string }>("select id from person where project_id = $1 and name = 'Yousef Karim'", [P])).rows;
+    for (const taskId of [late, more, today]) await layla.plan.assign.mutate({ taskId, assignees: [{ personId: yousef!.id, allocation: 100 }], expected: [] });
+    expect(await theirs('layla')).toEqual([]);
+  });
+});

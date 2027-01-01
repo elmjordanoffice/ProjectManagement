@@ -21,6 +21,7 @@ import { QuestionsLead, QuestionsTile, useWaiting } from './Questions';
 import { ReplanLead, ReplanTile } from './Replan';
 import { RequestTile } from './Request';
 import { SponsorTile } from './Sponsor';
+import { UnassignedLead, UnassignedTile } from './Unassigned';
 import { UnlinkedLead, UnlinkedTile } from './Unlinked';
 
 const IN_HAND = { lead: true } as const;
@@ -35,6 +36,8 @@ function inHand(matter: Matter): ReactNode {
       return <LateTile matter={matter} lead />;
     case 'questions':
       return <QuestionsLead matter={matter} />;
+    case 'unassigned':
+      return <UnassignedLead matter={matter} />;
     case 'unlinked':
       return <UnlinkedLead matter={matter} />;
     case 'replan':
@@ -66,6 +69,8 @@ function behind(matter: Matter, size: TileSize): ReactNode {
       return <LateTile matter={matter} lead={false} size={size} />;
     case 'questions':
       return <QuestionsTile matter={matter} size={size} />;
+    case 'unassigned':
+      return <UnassignedTile matter={matter} size={size} />;
     case 'unlinked':
       return <UnlinkedTile matter={matter} size={size} />;
     case 'replan':
@@ -110,7 +115,7 @@ export function useWaits(): { matters: Matter[]; waits: Waiting[] } {
   const waits = matters.map((matter): Waiting => {
     const record = recordOf(matter);
     // How late late work is stands on its own rows, and the day it is looked back on is no day to be late for.
-    const day = matter.on === null || matter.kind === 'chain' || matter.kind === 'late' || matter.kind === 'look_back' ? null : hand.byDay(matter.on, matter.kind === 'will_miss' || (matter.kind === 'entry' && matter.entry.kind !== 'risk'));
+    const day = matter.on === null || matter.kind === 'chain' || matter.kind === 'late' || matter.kind === 'unassigned' || matter.kind === 'look_back' ? null : hand.byDay(matter.on, matter.kind === 'will_miss' || (matter.kind === 'entry' && matter.entry.kind !== 'risk'));
     // A decision that is looked back on is read by what was decided, and under it by what is asked of it now.
     const kind = matter.kind === 'look_back' ? say.tiles.look : record?.kind && hand.kindOf(record.kind, record.label);
     return {

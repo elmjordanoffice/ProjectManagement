@@ -34,7 +34,7 @@ import { addCalendarDays } from './workCalendar';
 /** The kinds, in the page's order: one's own and what one is asked first, for those who manage nothing. */
 export const MATTER_KINDS = [
   'own', 'asked', 'decide', 'answer',
-  'chain', 'late', 'will_miss',
+  'chain', 'late', 'will_miss', 'unassigned',
   'questions', 'delivery', 'sponsor',
   'facts', 'request', 'decision', 'entry', 'unlinked', 'replan', 'sprint', 'value', 'accepted',
   'look_back',
@@ -137,6 +137,8 @@ export type Matter =
   | (MatterBase<'late'> & { tasks: MatterTask[] })
   /** An owner says it will miss its day, which has not come yet. */
   | (MatterBase<'will_miss'> & { tasks: MatterTask[]; decisionId: string | null })
+  /** Work that is to be done by now and that nobody has, all of it together. */
+  | (MatterBase<'unassigned'> & { work: WorkWithNobody[] })
   | (MatterBase<'questions'> & { for: QuestionFor | null; questions: OpenQuestion[] })
   /** A delivery whose review ended without an answer. */
   | (MatterBase<'delivery'> & { delivery: UnansweredDelivery })
@@ -171,6 +173,17 @@ export interface RequestToCheck { changeId: string; title: string; assessBy: str
 export interface EntryPastItsDay { entryId: string; kind: 'dependency' | 'risk' | 'issue'; label: string | null; title: string; dueOn: string }
 /** What the contract says of a milestone that nothing leads to: its date, and the second while two are open, or its own day where that is a day off. */
 export interface MilestoneWithoutWork { taskId: string; name: string; due: string; otherDue: string | null; off?: DayOff; source: string | null; goLive: boolean }
+/** A piece of work that nobody has, and how it stands. */
+export interface WorkWithNobody {
+  taskId: string;
+  name: string;
+  /** The day the plan starts it. */
+  start: string;
+  begun: boolean;
+  /** Something before it still keeps it from starting. */
+  waits: boolean;
+  daysLate: number;
+}
 export interface AcceptedMilestone {
   taskId: string;
   name: string;
@@ -205,6 +218,8 @@ export interface ManagerSources {
   requests: readonly RequestToCheck[];
   decisions: readonly DecisionToMake[];
   entries: readonly EntryPastItsDay[];
+  /** `withNobody` of the plan. */
+  unassigned: readonly WorkWithNobody[];
   /** The contract's milestones that no work leads to, in the order they are due. */
   unlinked: readonly MilestoneWithoutWork[];
   replan: Replan | null;
@@ -212,6 +227,43 @@ export interface ManagerSources {
   due: readonly TodayValueDue[];
   accepted: readonly AcceptedMilestone[];
   lookBacks: readonly DecisionToLookBackOn[];
+}
+
+/** What the plan says of a piece of it, as far as this goes. */
+interface PlanPiece {
+  id: string;
+  name: string;
+  summary: boolean;
+  milestone: boolean;
+  inSprints: boolean;
+  sprintDated: boolean;
+  status: 'not_started' | 'in_progress' | 'done';
+  percentComplete: number;
+  delivered?: object | null;
+  start: string;
+  due: string | null;
+  late: boolean;
+  waiting: boolean;
+  assignees: readonly unknown[];
+}
+
+/**
+ * The work that starts today, or should have by now, or is under way, and that nobody has: what is late first, the longest late before
+ * the rest, and then the soonest planned. An item of a sprint is left out: the Sprint page says which of them nobody has, and gives them.
+ */
+export function withNobody(tasks: readonly PlanPiece[], today: string): WorkWithNobody[] {
+  return tasks
+    .filter((t) => !t.summary && !t.milestone && !t.inSprints && !t.sprintDated && t.status !== 'done' && !t.delivered && t.assignees.length === 0)
+    .map((t) => ({
+      taskId: t.id,
+      name: t.name,
+      start: t.start,
+      begun: t.status === 'in_progress' || t.percentComplete > 0,
+      waits: t.waiting,
+      daysLate: t.late && t.due ? calendarDaysBetween(t.due, today) : 0,
+    }))
+    .filter((w) => w.start <= today || w.begun)
+    .sort((a, b) => b.daysLate - a.daysLate || a.start.localeCompare(b.start));
 }
 
 const earliest = (days: readonly (string | null)[]): string | null => days.filter((d): d is string => d !== null).sort()[0] ?? null;
@@ -278,6 +330,14 @@ export function managerMatters(s: ManagerSources): Matter[] {
   for (const c of s.commitments) {
     if (c.kept || c.overdue || c.confidence !== 'will_miss') continue;
     out.push({ kind: 'will_miss', ...oneOf(`will_miss:${c.taskId}`, 'open'), on: c.due, tasks: [taskOf(c)], decisionId: s.slips.find((d) => d.taskId === c.taskId)?.id ?? null });
+  }
+  // Late work is asked about above, which takes somebody to ask. Where nobody has it, it is counted here.
+  if (s.unassigned.length > 0) {
+    const longest = Math.max(...s.unassigned.map((w) => w.daysLate));
+    out.push({
+      kind: 'unassigned', key: 'unassigned', state: longest > 0 ? 'late' : 'open', on: addCalendarDays(s.today, -longest),
+      parts: s.unassigned.map((w) => part(`unassigned:${w.taskId}`, w.daysLate > 0 ? 'late' : 'open')), work: [...s.unassigned],
+    });
   }
 
   // What another company has to answer. No question is asked from facts nobody has checked: checking them is the matter then.

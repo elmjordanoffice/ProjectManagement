@@ -308,7 +308,7 @@ function useMatter({ matter, project, visit, at, open }: MatterOf, { leaves }: {
   const does = (to: RowOpens): Press => {
     if ('today' in to) return opens.today(to.today);
     if ('href' in to) return opens.href(to.href);
-    if ('task' in to) return opens.task(to.task);
+    if ('task' in to) return opens.task(to.task, to.part);
     return { onPress: () => open({ projectId: project.id, ...('form' in to ? { form: to.form === 'value' ? { value: to.benefitId } : to.form } : { matter: matter.key, name: said.name, leaves }) }) };
   };
   const ways = rowActs(matter, at, project.role, { late: mine.sayWhen, open: mine.asIs }).map(({ words, opens: to }) => ({ words, to: does(to) }));

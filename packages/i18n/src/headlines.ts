@@ -215,6 +215,11 @@ export const headlines = {
       ({ n }) => [atStart(n, 'task is still', 'tasks are still'), 'planned before today'],
       ({ n }) => [`${counted(n, ['مهمة واحدة', 'مهمتان', 'مهام', 'مهمة'])} ${n === 2 ? 'ما زالتا' : 'ما زالت'}`, `${n === 2 ? 'مخططتين' : 'مخططة'} قبل اليوم`],
     ),
+    /** Work that is to be done by now and that nobody has. */
+    nobody: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'task needs', 'tasks need'), n === 1 ? 'someone on it now' : 'someone on them now'],
+      ({ n }) => [`${counted(n, ['مهمة واحدة', 'مهمتان', 'مهام', 'مهمة'])} بحاجة`, `إلى من يعمل ${n === 2 ? 'عليهما' : 'عليها'} الآن`],
+    ),
     /** A decision has reached the day it is looked back on. */
     look: fixed(['Look back', 'on a decision'], ['مراجعة', 'قرار سابق']),
   },

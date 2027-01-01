@@ -6,7 +6,7 @@ import type { Headline } from '../kit';
 import { dueDay } from './due';
 
 /** What opens from a matter with no drawing of its own. */
-export type AsideOpens = { task: string } | { href: string } | { form: 'standup' | 'accept' } | { form: 'value'; benefitId: string };
+export type AsideOpens = { task: string; /** Where in it. */ part?: 'who' } | { href: string } | { form: 'standup' | 'accept' } | { form: 'value'; benefitId: string };
 
 /** A matter that needs no more than its record, its day and the way to it. */
 export interface Aside {

@@ -7,7 +7,7 @@ import { useTaskSheet } from '../plan/TaskSheet';
 import { useReadableContract } from '../screens/hooks';
 import { useDid } from '../state/history';
 import { useSession } from '../state/session';
-import type { OnAnswered } from '../task/useTask';
+import type { OnAnswered, TaskPart } from '../task/useTask';
 import { useClientLetter, type Letter } from './letter';
 import { useVisit, type Visit } from './visit';
 import type { PathFrom } from './chain';
@@ -51,7 +51,8 @@ export interface DayPage {
   /** The unfinished work and where it would go. Once it was moved there is nothing left to show, so what the move showed is kept. */
   moves: { of: MovePreview; drawn: Moves } | null;
   keepMoves: (moved: MovePreview | null) => void;
-  openTask: (taskId: string) => Press;
+  /** `part`: where in it. */
+  openTask: (taskId: string, part?: TaskPart) => Press;
   /** Opens the task's panel where a party's answer to it is written down, or its silence counted as one. The page then says what was answered. */
   answerFor: (taskId: string, at: 'record' | 'count', onAnswered: OnAnswered) => Press;
   go: (opens: Opens) => Press;
@@ -92,7 +93,7 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, leav
   const [moved, keepMoves] = useState<MovePreview | null>(null);
   const say = useMemo(() => dayWords(locale, today), [locale, today]);
   const hand = useMemo(() => handWords(locale, today), [locale, today]);
-  const openTask = (taskId: string): Press => ({ onPress: () => sheet.open(taskId, elsewhere ? project.id : undefined) });
+  const openTask = (taskId: string, part?: TaskPart): Press => ({ onPress: () => sheet.open(taskId, elsewhere ? project.id : undefined, part) });
   const answerFor: DayPage['answerFor'] = (taskId, at, onAnswered) => ({ onPress: () => sheet.open(taskId, elsewhere ? project.id : undefined, at, onAnswered) });
   const goTo = (href: string): Press => {
     // A link's own press waits for the page's code; a push beside it would leave without it.
