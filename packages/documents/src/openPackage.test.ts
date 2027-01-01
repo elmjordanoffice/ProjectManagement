@@ -55,6 +55,12 @@ describe('a package that unpacks to more than a true file does', { timeout: 30_0
   });
 });
 
+it('reads no more letters than 600 full pages hold, whatever number of pages a file says it has', { timeout: 30_000 }, async () => {
+  const pages = (n: number) => zipSync({ 'word/document.xml': strToU8(`<w:document xmlns:w="w"><w:body>${`<w:p><w:r><w:t>${'word '.repeat(1200)}</w:t></w:r></w:p>`.repeat(n)}</w:body></w:document>`) });
+  expect(await parseDocument(pages(590))).toMatchObject({ ok: true });
+  expect(await parseDocument(pages(610))).toEqual({ ok: false, refused: 'too_many_pages' });
+});
+
 it('opens a file as large as a contract of several hundred pages', { timeout: 30_000 }, () => {
   const size = MAX_UNPACKED - MB;
   expect(openPackage(swollen('word/document.xml', size))['word/document.xml']).toHaveLength(size);
