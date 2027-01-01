@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import type { DueMarkStatus } from '@almodeer/domain';
-import { clauseLabel, contractPageWords, formatDate, interpolate, isolate, ofHundred, opening, pluralise, slipDay, slipDue, slipLateness, slipSoBy } from '@almodeer/i18n';
+import { clauseLabel, contractPageWords, formatDate, interpolate, isolate, ofHundred, opening, paperState, pluralise, slipDay, slipDue, slipLateness, slipSoBy } from '@almodeer/i18n';
 import { Act, Acts, Done, Field, Go, Lines, ListPanel, NotSaved, Panel, Second, useLanding, useLook, useTell, Words, type ListPanelProps } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { useDeliveries, type CalendarRowView, type DatesView } from '../living/data';
@@ -305,7 +305,7 @@ export function SharePanel({ share, view, clauses, readOnly, onPrepare, onClose 
             ...(shown.length
               ? shown.map((r) => ({
                   label: w.request,
-                  value: `${interpolate(m.dates.requestLine, { number: String(r.sequence), status: m.outgoing.statuses[r.status as keyof typeof m.outgoing.statuses] ?? '' })}${r.fromDelivery ? ` · ${m.dates.fromDelivery}` : ''}`,
+                  value: `${interpolate(m.dates.requestLine, { number: String(r.sequence), status: paperState({ locale, today: view.today }, r) })}${r.fromDelivery ? ` · ${m.dates.fromDelivery}` : ''}`,
                 }))
               : [{ label: w.request, value: share.delivery && !share.delivery.unrequested ? w.onceAccepted : words.dates.notRequested }]),
           ]}

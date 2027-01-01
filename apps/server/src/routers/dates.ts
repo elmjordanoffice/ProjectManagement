@@ -26,6 +26,8 @@ import {
   type DueContext,
   type DueRule,
   type Occurrence,
+  type OutgoingOutcome,
+  type OutgoingStatus,
   type RuleProposal,
 } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
@@ -171,8 +173,8 @@ export const datesRouter = router({
       const due = await loadDue(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
       const isProjectManager = (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${input.projectId}) as ok`)).rows[0]?.ok ?? false;
       const requests = (
-        await tx.execute<{ id: string; trigger_fact_key: string; sequence: number; status: string; acceptance_id: string | null }>(
-          sql`select id, trigger_fact_key, sequence, status, acceptance_id from outgoing
+        await tx.execute<{ id: string; trigger_fact_key: string; sequence: number; status: OutgoingStatus; acceptance_id: string | null; sent_on: string | null; outcome: OutgoingOutcome | null; outcome_on: string | null }>(
+          sql`select id, trigger_fact_key, sequence, status, acceptance_id, sent_on::text, outcome, outcome_on::text from outgoing
               where project_id = ${input.projectId} and kind = 'payment_request' order by sequence`,
         )
       ).rows;
@@ -203,7 +205,7 @@ export const datesRouter = router({
           .map((f) => ({
             fact: f.link,
             clause: clauseOf(f),
-            requests: requests.filter((r) => r.trigger_fact_key === f.key).map((r) => ({ id: r.id, sequence: r.sequence, status: r.status, fromDelivery: r.acceptance_id !== null })),
+            requests: requests.filter((r) => r.trigger_fact_key === f.key).map((r) => ({ id: r.id, sequence: r.sequence, status: r.status, sentOn: r.sent_on, outcome: r.outcome, outcomeOn: r.outcome_on, fromDelivery: r.acceptance_id !== null })),
           })),
         // How long the contract gives to pay, which is no instalment: "45 days to pay each valid invoice".
         paymentPeriods: due.facts.filter(isPaymentPeriod).map((f) => {

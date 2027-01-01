@@ -752,6 +752,9 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect(await managerDoc('layla', requestId)).toMatchObject({ outcome: 'paid', outcomeOn: '2027-03-10' });
     await expect(l.api('layla').outgoing.outcome.mutate({ id: requestId, version, outcome: 'paid', on: '2027-03-10' })).rejects.toSatisfy((e) => message(e) === 'noLongerValid');
     expect(Object.values(await view()).flat().find((r) => r.source === 'payment')!.occurrence).toMatchObject({ state: 'marked' });
+    // The share's own panel, and its milestone's, say that it was paid.
+    const asked = (await l.api('layla').dates.view.query({ projectId: P })).instalments.flatMap((i) => i.requests).find((r) => r.id === requestId);
+    expect(asked).toMatchObject({ sequence: 1, status: 'sent', sentOn: '2027-03-10', outcome: 'paid', outcomeOn: '2027-03-10' });
   });
 
   it('a day recorded of a payment is corrected, or taken back where nothing had come, and the request stays sent', async () => {
@@ -960,7 +963,7 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     expect((await share('layla')).delivery!.unrequested).toMatchObject({ cancelled: sequence });
     // Beside the contract's dates the share says which one was cancelled, and with a new one there are both.
     const requests = async () => (await l.api('layla').dates.view.query({ projectId: P })).instalments.find((i) => i.fact.label.includes('Go-live'))!.requests;
-    expect(await requests()).toEqual([{ id: composed.id, sequence, status: 'cancelled', fromDelivery: true }]);
+    expect(await requests()).toEqual([{ id: composed.id, sequence, status: 'cancelled', sentOn: null, outcome: null, outcomeOn: null, fromDelivery: true }]);
     expect((await managerDoc('layla', composed.id)).instead).toEqual({ request: null, delivery: await unrequested('layla'), event: null });
     const again = await l.api('layla').payments.fromAcceptance.mutate({ acceptanceId: m6.id, method: 'amount' });
     if (!again.ok || !again.id) throw new Error('expected a payment request');
