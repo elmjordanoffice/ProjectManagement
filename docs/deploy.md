@@ -206,9 +206,9 @@ A phone takes only `https`, so the copy it opens needs a certificate that phones
 
 ## What was tried, and what was not
 
-On 24 December 2026:
+From 24 December 2026 to 1 January 2027:
 
-- **Tried, and kept as tests** (`pnpm walk`, which continuous integration runs on every change, on x86 and ARM processors): the real image in production mode, from an empty database, as in B, as in A, backed up, destroyed and restored, and as one container whose files then move to object storage.
+- **Tried, and kept as tests** (`pnpm walk`, which continuous integration runs on every change, on x86 and ARM processors): the real image in production mode, from an empty database, as in B, as in A, backed up, destroyed and restored, and as one container whose files then move to object storage. Since 1 January 2027 it also uploads a PDF and looks at the picture of each page the image draws of it, which the image could not do before that day.
 - **Tried once:** the uploaded files on two S3-compatible servers, Versity's gateway and SeaweedFS.
 - **Tried once by hand, on 25 December 2026:** way B from an empty database, with stand-ins for the sign-in provider, the bucket and the load balancer. A first person signed in, named the organisation, made a project from a contract, planned it, invited a second person, downloaded a report and archived a project. Both servers and the worker were restarted, and the copy was then backed up and restored as above. Every row and the contract's file came back the same.
 - **Not tried:** any real host, AWS and Render included, so nobody has followed these steps on one; a build on a machine as small as in A; Amazon S3, and a role as its key; any real sign-in provider; a certificate for a real address; how many people one server carries.
