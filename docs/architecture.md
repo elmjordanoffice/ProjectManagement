@@ -1461,6 +1461,7 @@ The approved minutes export to Word and PDF, in Arabic, English or both (`docs/m
 - Secrets only in environment variables or the host's secret store. No secrets in the repository.
 - **No contract text in logs.** Logs carry ids, sizes and timings only; a lint rule and a test guard the logger. An error nobody foresaw is logged by its code alone, in a request, at sign-in, in the worker and at the start: what a failed query says holds the values it was given. The browser gets the word `internal`, which the app says in the person's language.
 - Full audit of sign-in, membership changes, approvals and Deputy actions.
+- **No request is read whole before its size is known to be fair** (`apps/server/src/requestSize.ts`). Without an account a request holds 100 KB at most, with one 4 MB, and a plan being imported or pasted 16 MB. An upload has the limit of its own file. More is refused unread with the word `tooLarge`, so nobody fills the server's memory with one request.
 - Confidence and workload data exist to help the person and the PM. There are no individual productivity scores and no hidden tracking.
 - The data sent to Claude for processing is the document text and the minimum project context a task needs. The privacy notice names Anthropic as a processor and says where processing happens.
 
