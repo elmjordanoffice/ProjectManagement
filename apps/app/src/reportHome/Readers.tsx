@@ -54,7 +54,7 @@ export function Readers({ stage }: { stage: Stage }) {
       </Against>
       <PagesOnPhone facts={{ reports: reports && { words: sentToYou(locale, reports) }, stages: { words: managementStage(locale, stage) } }} />
       {projectRole === 'sponsor' && !home.data ? (
-        <Tile size="full" name={w.foot.budget}>
+        <Tile size="full" name={w.budget}>
           {untilHere(home)}
         </Tile>
       ) : null}

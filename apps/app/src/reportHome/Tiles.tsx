@@ -9,6 +9,7 @@ import { Bits } from '../health/Bits';
 import { areaPage, HOME as HEALTH } from '../health/targets';
 import { lineOf } from '../health/words';
 import { DatedRow, DayCards, PageTiles, Row, Rows, StonesKey, Tile, useLook, Words } from '../kit';
+import { NothingOwed } from '../reports/page/Owed';
 import { WaitingRow } from '../reports/page/ReportsView';
 import { SentRow } from '../reports/page/ListOfReports';
 import { leadOf, type Reports, type ToShow } from '../reports/page/compose';
@@ -69,12 +70,12 @@ export function Asks({ asks, sponsor, today, size }: { asks: readonly SponsorAsk
   );
 }
 
-/** The managers' reports: how many wait and for what, or the day of the next. White, so that only the decisions that wait for the sponsor are in yellow. */
-export function ManagedReports({ of, shows, approves, size }: { of: Reports; /** Null: neither a report nor a day, and the line under the name says so. */ shows: ToShow | null; approves: boolean; size: TileSize }) {
-  const { layout, locale, m } = useLook();
+/** The managers' reports: how many wait and for what, or the day of the next, and whether any is promised. White, so that only the decisions that wait for the sponsor are in yellow. */
+export function ManagedReports({ of, shows, approves, promised, size }: { of: Reports; /** Null: neither a report nor a day, and the line under the name says so. */ shows: ToShow | null; approves: boolean; /** Whether any report is promised. */ promised: boolean; size: TileSize }) {
+  const { locale, m } = useLook();
   const title = m.reports.page.title;
   return (
-    <Tile size={size} name={title} under={layout === 'phone' ? undefined : reportsTitle(locale, of, leadOf(of), approves)} open={{ href: REPORTS_PAGE, words: reportHomeWords(locale).open.reports }}>
+    <Tile size={size} name={title} under={reportsTitle(locale, of, leadOf(of), approves)} open={{ href: REPORTS_PAGE, words: reportHomeWords(locale).open.reports }}>
       {shows?.waiting.length ? (
         <Rows label={title}>
           {shows.waiting.slice(0, FEW).map((r) => (
@@ -84,6 +85,11 @@ export function ManagedReports({ of, shows, approves, size }: { of: Reports; /**
       ) : shows ? (
         <DayCards none={reportsPageWords(locale).days.none} cards={shows.days.map((day) => dayCard(locale, day))} />
       ) : null}
+      {promised ? null : (
+        <View style={{ marginTop: 'auto', paddingTop: shows ? 14 : 6 }}>
+          <NothingOwed />
+        </View>
+      )}
     </Tile>
   );
 }

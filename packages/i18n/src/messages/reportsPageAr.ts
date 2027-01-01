@@ -107,7 +107,7 @@ export const reportsPageAr: typeof reportsPageEn = {
   },
   answer: { by: 'الرد مطلوب بحلول {date}', was: 'كان الرد مطلوبًا بحلول {date}', go: 'قراءة الحزمة والرد', reports: 'تقارير موجَّهة إليك' },
   groups: { out: 'ما سُلِّم، وما يأتي', time: 'عند اتساع الوقت' },
-  foot: { communication: 'خطة التواصل', documents: 'المستندات', health: 'صحة المشروع' },
+  foot: { communication: 'خطة التواصل', documents: 'المستندات' },
   create: {
     title: 'تقرير جديد',
     kind: 'أي تقرير',

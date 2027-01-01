@@ -29,7 +29,10 @@ export function ReportsView({ of, others, owed, clients, onNew }: { of: Reports;
   const readOnly = !!project?.archivedOn;
   const lead = leadOf(of);
   const rest = othersWaiting(of, lead);
-  const days = daysOf(of, DAYS);
+  // The days that come, with the last one that went before them. While none comes, what went out has a tile of its own.
+  const all = daysOf(of, DAYS);
+  const days = all.some(({ is }) => is !== 'sent') ? all : [];
+  const given = days.length + of.sent.length + others.length > 0;
   // While it is asked how often a report is owed there are only the answers to show: they stand across the page, under the lead.
   const beside = !owed.nothing && !owed.rhythms.length;
   // The client's own report is one press, wherever the first tile isn't about it already; any other is asked for in the panel. Both
@@ -64,26 +67,29 @@ export function ReportsView({ of, others, owed, clients, onNew }: { of: Reports;
       }
     >
       <LeadReport size={beside ? 'lead' : 'full'} lead={lead} today={of.today} approves={projectRole === 'manager'} readOnly={readOnly} clients={clients} onNew={onNew} another={phone ? another : null} />
-      {owed.nothing ? <NothingOwed /> : <Owed size={beside ? 'beside' : 'full'} of={owed} today={of.today} rules={of.rules} readOnly={readOnly} />}
+      {owed.nothing ? null : <Owed size={beside ? 'beside' : 'full'} of={owed} today={of.today} rules={of.rules} readOnly={readOnly} />}
       {rest.length ? <Waiting of={rest} today={of.today} /> : null}
-      {days.length || of.sent.length || others.length ? (
+      {given || owed.nothing ? (
         <>
           <GroupHeading>{w.groups.out}</GroupHeading>
-          {days.length ? (
-            <Tile size="lead" name={w.days.name}>
-              <DayCards none={w.days.none} cards={days.map((day) => dayCard(locale, day))} />
+          {days.length || owed.nothing ? (
+            <Tile size={given ? 'lead' : 'full'} name={w.days.name}>
+              {days.length ? <DayCards none={w.days.none} cards={days.map((day) => dayCard(locale, day))} /> : null}
+              {owed.nothing ? (
+                <View style={{ paddingTop: days.length ? 14 : 6 }}>
+                  <NothingOwed />
+                </View>
+              ) : null}
             </Tile>
           ) : null}
-          <Given of={of} others={others.length} size={days.length ? 'beside' : 'full'} />
+          {given ? <Given of={of} others={others.length} size={days.length || owed.nothing ? 'beside' : 'full'} /> : null}
         </>
       ) : null}
-      <GroupHeading>{w.groups.time}</GroupHeading>
-      <OwnReports manages={!readOnly} />
+      <OwnReports manages={!readOnly} under={w.groups.time} />
       <FootLinks
         ways={[
-          { words: w.foot.communication, href: '/plan/stakeholders?view=communication' },
+          ...(owed.nothing ? [] : [{ words: w.foot.communication, href: '/plan/stakeholders?view=communication' }]),
           { words: w.foot.documents, href: PAGE_HREF.documents },
-          { words: w.foot.health, href: '/report/health' },
         ]}
       />
     </TilePage>

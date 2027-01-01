@@ -123,7 +123,7 @@ export const reportsPageEn = {
   /** The pack that the client answers: by which day, and the way to it. */
   answer: { by: 'Answer by {date}', was: 'An answer was asked for by {date}', go: 'Read and answer', reports: 'Reports for you' },
   groups: { out: 'What went out, and what comes', time: 'When you have time' },
-  foot: { communication: 'Communication plan', documents: 'Documents', health: 'Project health' },
+  foot: { communication: 'Communication plan', documents: 'Documents' },
   /** The panel that prepares one. */
   create: {
     title: 'A new report',

@@ -8,7 +8,7 @@ import { unanswered } from '../lib/waiting';
 import { useReadiness } from '../plans/data';
 import { useReportsList } from '../reports/data';
 import { NewReport } from '../reports/page/NewReport';
-import { NothingOwed, Owed, useOwed } from '../reports/page/Owed';
+import { Owed, useOwed } from '../reports/page/Owed';
 import { leadOf, toShow, type Reports } from '../reports/page/compose';
 import { reportsTitle } from '../reports/page/words';
 import { PAGE_HREF } from '../shell/nav';
@@ -57,11 +57,12 @@ export function Managers({ stage }: { stage: Stage }) {
   const second = !!unasked || asks.length > 0;
   const first = owed.nothing ? 'full' : 'lead';
   const shows = reports && toShow(reports, FEW);
-  // On a phone the page's own tile says that there is no report to show, and a second one would hold nothing. On a wider screen this one says it, and is the way to the page.
-  const said = layout === 'phone' && !!reports && !shows;
+  // On a phone the page's own tile says how the reports stand and opens them. On a wider screen this one does, unless there is
+  // none to show: then the tile beside it says what was promised, and what gives the next one its day.
+  const said = !!reports && (layout === 'phone' || (!shows && !owed.nothing));
   const theirs = (size: 'lead' | 'full') =>
     said ? null : reports ? (
-      <ManagedReports of={reports} shows={shows} approves={projectRole === 'manager'} size={size} />
+      <ManagedReports of={reports} shows={shows} approves={projectRole === 'manager'} promised={!owed.nothing} size={size} />
     ) : (
       <Tile size={size} name={m.reports.page.title}>
         {untilHere([drafts, sent], 2)}
@@ -86,7 +87,7 @@ export function Managers({ stage }: { stage: Stage }) {
           </Tile>
         ) : null}
         {second ? null : theirs(first)}
-        {owed.nothing ? <NothingOwed /> : <Owed size={said && !second ? 'full' : 'beside'} of={owed} today={today} rules={reports?.rules ?? null} readOnly={archived} />}
+        {owed.nothing ? null : <Owed size={said && !second ? 'full' : 'beside'} of={owed} today={today} rules={reports?.rules ?? null} readOnly={archived} />}
         {second ? theirs('full') : null}
         <GroupHeading>{w.stands}</GroupHeading>
         {areas ? (
@@ -97,13 +98,7 @@ export function Managers({ stage }: { stage: Stage }) {
           </Tile>
         )}
         <StagesTile stage={stage} today={today} size="beside" />
-        <FootLinks
-          ways={[
-            { words: w.foot.schedule, href: PAGE_HREF.schedule },
-            { words: w.foot.budget, href: PAGE_HREF.budget },
-            { words: w.foot.communication, href: `${PAGE_HREF.stakeholders}?view=communication` },
-          ]}
-        />
+        {owed.nothing && !said ? null : <FootLinks ways={[{ words: w.foot.communication, href: `${PAGE_HREF.stakeholders}?view=communication` }]} />}
       </TilePage>
       {writing ? <NewReport today={today} onClose={() => turn(false)} /> : null}
     </>

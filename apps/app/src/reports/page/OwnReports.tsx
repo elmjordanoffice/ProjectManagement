@@ -1,6 +1,6 @@
 import { interpolate, personName, reportsPageWords } from '@almodeer/i18n';
 import { useReadsCustomReports, useSaved } from '../../customReports/data';
-import { Row, Rows, Second, Tile, TileActs, useLook, Words } from '../../kit';
+import { GroupHeading, Row, Rows, Second, Tile, TileActs, useLook, Words } from '../../kit';
 import { lostOf } from '../../ui/untilHere';
 import { CUSTOM_PAGE } from './hrefs';
 
@@ -10,8 +10,8 @@ const NBSP = '\u00a0';
 /** The kept ones that stand on the page itself. */
 const FEW = 3;
 
-/** Reports asked for in words, or by what they count, and the ones that were kept. Our own side alone has them. */
-export function OwnReports({ manages }: { manages: boolean }) {
+/** Reports asked for in words, or by what they count, and the ones that were kept. Our own side alone has them. `under` is the heading of its group, which is there only with them. */
+export function OwnReports({ manages, under }: { manages: boolean; under?: string }) {
   const { locale } = useLook();
   const { own: w } = reportsPageWords(locale);
   const reads = useReadsCustomReports();
@@ -19,7 +19,7 @@ export function OwnReports({ manages }: { manages: boolean }) {
   const saved = kept.data?.reports ?? [];
   const lost = lostOf(kept);
   if (!reads || (!manages && !saved.length && !lost)) return null;
-  return (
+  const own = (
     <Tile size="full" name={w.name} open={saved.length > FEW ? { href: CUSTOM_PAGE, words: w.all } : undefined}>
       <Words tone="mute" style={{ marginTop: 2, marginBottom: saved.length ? 8 : 0 }}>
         {!manages ? w.reader : kept.data?.deputy ? w.ask : kept.isPending ? NBSP : w.choose}
@@ -39,5 +39,13 @@ export function OwnReports({ manages }: { manages: boolean }) {
         </TileActs>
       ) : null}
     </Tile>
+  );
+  return under ? (
+    <>
+      <GroupHeading>{under}</GroupHeading>
+      {own}
+    </>
+  ) : (
+    own
   );
 }
