@@ -27,7 +27,7 @@ export { CountRow, DatedRow, Facts, Lines, Locked, Row, Rows, StonesKey } from '
 export { Showing } from './Showing';
 export { QuietWay, Quote, SourceCard, SourceLink, Sources, SourceSpot, useSourceLine } from './Source';
 export { ChangedMeanwhile, Empty, Loading, NoConnection, Nothing, NotLoaded, NotSaved, NotShared } from './States';
-export { useTell } from './tell';
+export { letTold, useTell } from './tell';
 export { useEnded } from './ended';
 export { useFound } from './found';
 export { Drop, Either, FootBar, Tool } from './Tools';
