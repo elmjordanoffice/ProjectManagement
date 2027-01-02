@@ -45,7 +45,11 @@ export const namedTwice = (page: Page): Promise<string[]> =>
  * (a spinner turns for as long as it shows).
  */
 export async function expectAccessible(page: Page): Promise<void> {
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+  // What was pressed a moment ago may begin to move a frame after the page has said that it is open, so two frames are let go by first.
+  await page.waitForFunction(async () => {
+    for (let frame = 0; frame < 2; frame++) await new Promise((next) => requestAnimationFrame(next));
+    return document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity);
+  });
   // A sheet takes the dialog role, and holds focus, in the render after its fade ends; until then it is a sheet on its way in.
   await page.waitForFunction(() => {
     const top = [...document.querySelectorAll('[aria-modal="true"]')].at(-1);
