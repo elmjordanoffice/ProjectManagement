@@ -111,8 +111,10 @@ function answerText(locale: Locale, line: Extract<SinceLineForWords, { kind: 'an
   return line.reason ? `${said} ${interpolate(l.why, { reason: own(locale, line.reason) })}` : said;
 }
 
-/** What a line says changed. */
-export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
+/** What a line says changed. A name that ends its own sentence, as a decision's or a risk's often does, ends the line's too. */
+export const sinceLineText = (locale: Locale, line: SinceLineForWords): string => textOf(locale, line).replace(/([.!?؟…][\u2069”»]*)\.$/u, '$1');
+
+function textOf(locale: Locale, line: SinceLineForWords): string {
   const l = words(locale).lines;
   switch (line.kind) {
     case 'task_comment':

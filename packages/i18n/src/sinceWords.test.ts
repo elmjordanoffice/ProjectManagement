@@ -34,6 +34,11 @@ const LINES: SinceLineForWords[] = [
 ];
 
 describe('each line of "Since you last looked", in both languages', () => {
+  it('ends once, whether or not the name it ends with has a full stop of its own', () => {
+    for (const line of LINES) for (const text of both((l) => sinceLineText(l, line))) expect(text).not.toMatch(/[.!?؟…][”»]*\.$/u);
+    expect(both((l) => sinceLineText(l, { kind: 'comment', on: 'decision', name: 'Ask Qamar for the specification.', reply: false }))[0]).toBe('New comment on the decision Ask Qamar for the specification.');
+  });
+
   it('fills every placeholder and names what changed, never a person as its subject', () => {
     for (const line of LINES) {
       for (const locale of ['en', 'ar'] as const) {
