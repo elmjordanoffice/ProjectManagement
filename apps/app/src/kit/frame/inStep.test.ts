@@ -23,7 +23,7 @@ describe('what is moved by one hand', () => {
   };
   beforeEach(() => {
     frames = [];
-    vi.stubGlobal('document', { documentElement: { animate: (_: null, { duration }: { duration: number }) => (clock = new Moving(duration)) } });
+    vi.stubGlobal('document', { documentElement: { animate: (_: null, { iterations }: { iterations: number }) => (clock = new Moving(iterations)) } });
     vi.stubGlobal('requestAnimationFrame', (one: () => void) => frames.push(one));
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -31,11 +31,11 @@ describe('what is moved by one hand', () => {
   it('stands at the same moment in every frame, however long the page takes for one', () => {
     const [ground, words] = [new Moving(316), new Moving(316)];
     inStep(as(ground, words));
-    const seen = [10, 16, 120, 90].map((ms) => {
+    const seen = [10, 16, 40, 30].map((ms) => {
       frame(ms);
       return [ground.currentTime, words.currentTime];
     });
-    expect(seen).toEqual([[10, 10], [26, 26], [146, 146], [236, 236]]);
+    expect(seen).toEqual([[10, 10], [26, 26], [66, 66], [96, 96]]);
     expect([ground.playState, words.playState]).toEqual(['paused', 'paused']);
   });
 
@@ -44,6 +44,16 @@ describe('what is moved by one hand', () => {
     inStep(as(one));
     frame(200);
     expect(one.currentTime).toBeCloseTo(1000 / 60);
+  });
+
+  it('never goes the whole way in one frame, however long the page stands still', () => {
+    const one = new Moving(316);
+    inStep(as(one));
+    frame(10);
+    frame(900);
+    expect(one.currentTime).toBe(60);
+    frame(16);
+    expect(one.currentTime).toBe(76);
   });
 
   it('ends each in its own time, and says when the last has arrived', () => {

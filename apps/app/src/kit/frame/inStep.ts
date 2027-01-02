@@ -2,13 +2,12 @@
  * What belongs together is moved by one hand, in a browser. Left to itself, a browser slides and fades on a thread of its own,
  * and moves an edge, or cuts something to it, on the page's. Whenever the page is busy for a moment the words of a tile would
  * then go ahead of its ground. Here all of it is set by the page to the same moment in the same frame: a page that is busy
- * shows fewer frames, and each of them whole.
+ * shows fewer frames, and each of them whole. However long one of them takes, the way is never gone in a single jump.
  */
 
-/** The longest that a first frame counts for: what it takes to draw it isn't taken from the way. */
-const FRAME = 1000 / 60;
-/** The clock is taken away once all of it has arrived, and until then it runs. */
-const AFTER = 1000;
+/** The most that a frame counts for, in milliseconds: the first, whose drawing isn't taken from the way, and every other. */
+const FIRST = 1000 / 60;
+const MOST = 50;
 
 /** It wasn't taken away. */
 const stays = (one: Animation) => one.playState !== 'idle';
@@ -21,13 +20,14 @@ export function inStep(begun: readonly Animation[], then?: () => void): void {
   const ends = all.map(endOf);
   const last = Math.max(...ends);
   for (const one of all) one.pause();
-  const clock = document.documentElement.animate(null, { duration: last + AFTER });
-  let first = true;
+  // It moves nothing, and runs until it is taken away.
+  const clock = document.documentElement.animate(null, { duration: 1000, iterations: Infinity });
+  let [was, now] = [0, 0];
   const moves = () => {
     if (!all.some(stays)) return clock.cancel();
-    if (first) clock.currentTime = Math.min(FRAME, Number(clock.currentTime ?? 0));
-    first = false;
-    const now = Number(clock.currentTime ?? 0);
+    const time = Number(clock.currentTime ?? 0);
+    now += Math.min(now ? MOST : FIRST, time - was);
+    was = time;
     all.forEach((one, i) => {
       if (one.playState !== 'paused') return;
       if (now < ends[i]!) one.currentTime = now;
