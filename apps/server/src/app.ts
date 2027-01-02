@@ -10,7 +10,7 @@ import { TRPC_ERROR_CODES_BY_KEY } from '@trpc/server/rpc';
 import superjson from 'superjson';
 import path from 'node:path';
 import type pg from 'pg';
-import { createDb, DEMO } from '@almodeer/db';
+import { createDb, DEMO, givingUpAfter } from '@almodeer/db';
 import { CALLS_AT_ONCE } from '@almodeer/domain';
 import { aiFromEnv, type AiSetup } from '@almodeer/ai';
 import { createAuth } from './auth';
@@ -65,7 +65,12 @@ export interface AppOptions {
   files?: ServerFileStore;
   /** How often an open page's stream beats, in milliseconds; tests make it short. */
   liveBeatMs?: number;
+  /** After how long the database gives up on one question of a request, in milliseconds; tests make it short. */
+  longestQuestionMs?: number;
 }
+
+/** Many times what the slowest question of any page takes, so only one that went wrong, or waits for a change that never ends, comes to it. */
+const LONGEST_QUESTION_MS = 30_000;
 
 export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, options: AppOptions = {}) {
   const db = createDb(pools.app);
@@ -103,8 +108,15 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
         formAction: ["'self'"],
       },
       referrerPolicy: 'strict-origin-when-cross-origin',
+      // What the app never asks a device for, no script in it can. A feature that needs one of them takes it out of this list.
+      permissionsPolicy: { accelerometer: [], camera: [], displayCapture: [], geolocation: [], gyroscope: [], magnetometer: [], microphone: [], midi: [], payment: [], usb: [] },
     }),
   );
+  // A link opens a paper for whoever was given it. Put on a public page, it isn't to be found by a search as well.
+  app.use('*', async (c, next) => {
+    await next();
+    if (/^\/(?:(?:api\/)?[pr]|invite)\//.test(c.req.path)) c.header('x-robots-tag', 'noindex, nofollow');
+  });
   // The development web server runs on another port; production serves the app from this origin.
   // A download's name is in Content-Disposition, which a page on another origin can read only when it is exposed.
   app.use('/api/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER], exposeHeaders: ['content-disposition'] }));
@@ -228,6 +240,8 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   // So does every open page after a change elsewhere. Nobody waits for it, and it can be asked by everybody at once.
   const againInTurn = inTurns(3);
   app.use('/trpc/*', (c, next) => (c.req.header(NOBODY_WAITS) ? againInTurn(next) : next()));
+  // And no question of theirs keeps one of those connections for itself. A job, an export and a migration may take as long as they need.
+  app.use('/trpc/*', (_, next) => givingUpAfter(options.longestQuestionMs ?? LONGEST_QUESTION_MS, next));
   app.use(
     '/trpc/*',
     trpcServer({

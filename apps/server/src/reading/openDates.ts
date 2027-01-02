@@ -6,7 +6,7 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import { asciiDigits, DAY_ORDERS, dayOrders, writtenDates, type DayOrder, type WrittenDate } from '@almodeer/documents';
-import { valuesToCheck, type AnyItem, type ConfirmationReason } from '@almodeer/domain';
+import { valuesToCheck, type AnyItem, type ConfirmationReason, isoDay } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { shownRun } from './shared';
@@ -141,7 +141,7 @@ export async function followOrder(tx: Tx, projectId: string, runId: string): Pro
 }
 
 /** An answer: which stands first in the contract's figures, or the day of what isn't read, as it is written. */
-export const dateAnswer = z.union([z.strictObject({ order: z.enum(DAY_ORDERS) }), z.strictObject({ written: z.string().min(1).max(100), on: z.iso.date().refine((on) => on >= '1900') })]);
+export const dateAnswer = z.union([z.strictObject({ order: z.enum(DAY_ORDERS) }), z.strictObject({ written: z.string().min(1).max(100), on: isoDay.refine((on) => on >= '1900') })]);
 export type DateAnswer = z.infer<typeof dateAnswer>;
 
 /** An answer to what this contract doesn't ask is refused. */

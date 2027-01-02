@@ -270,6 +270,9 @@ describe('reading files to import', () => {
     expect(cellDate('2027-02-01T08:00:00')).toBe('2027-02-01');
     expect(cellDate('Mon 1 February 2027')).toBe('2027-02-01');
     expect(cellDate('2/1/27')).toBeNull();
+    // Nor is a day that no calendar has, or one that only stands for "no end".
+    for (const none of ['2027-02-30', '9999-12-31', '0000-01-01']) expect(cellDate(none)).toBeNull();
+    expect(cellDate({ date: '9999-12-31' })).toBeNull();
   });
 
   it('reads a cell of people in one go, however many spaces it holds', () => {

@@ -9,7 +9,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { uuidv7 } from '@almodeer/domain';
-import { FileGone, isFileKey, keyParts, Sealer, sha256, StorageError, type Outgoing, type ServerFileStore, type Stored } from './files';
+import { FileGone, isFileKey, keyParts, Sealer, sha256, StorageError, type Outgoing, type ServerFileStore, type Stored, whole } from './files';
 import { inTheRoom, letGo, MB } from './memory';
 import { S3Error, type Listed, type S3 } from './s3';
 
@@ -40,8 +40,9 @@ export class ObjectStore implements ServerFileStore {
     keyBase64: string,
     /** Goes before every name in the bucket, with its slash, when the bucket holds other things too. */
     private readonly prefix = '',
+    otherBase64?: string,
   ) {
-    this.sealer = new Sealer(keyBase64);
+    this.sealer = new Sealer(keyBase64, otherBase64);
   }
 
   private folder(key: string): string {
@@ -59,6 +60,14 @@ export class ObjectStore implements ServerFileStore {
   async put(orgId: string, bytes: Uint8Array): Promise<{ key: string; sha256: string }> {
     const hash = sha256(bytes);
     const key = `${orgId}/${hash}`;
+    const name = await this.stores(orgId, key, bytes);
+    // The new copy is whole and in its place. One that can't be tidied away now goes with the file, or at the next put.
+    await this.tidy(key, name).catch(() => undefined);
+    return { key, sha256: hash };
+  }
+
+  /** Stores a new copy of a file, and gives its name. */
+  private async stores(orgId: string, key: string, bytes: Uint8Array): Promise<string> {
     const name = `${this.folder(key)}${uuidv7()}.bin`;
     const send = async () => {
       const sealed = this.sealer.seal(key, bytes);
@@ -68,9 +77,26 @@ export class ObjectStore implements ServerFileStore {
     };
     // The store asks for a file's size and hash first, so a large one is at hand once more until it is there.
     await (bytes.byteLength > MB ? inTheRoom('storing', orgId, bytes.byteLength / MB, WAIT_MS, send) : send());
-    // The new copy is whole and in its place. One that can't be tidied away now goes with the file, or at the next put.
-    await this.tidy(key, name).catch(() => undefined);
-    return { key, sha256: hash };
+    return name;
+  }
+
+  async sealAgain(key: string): Promise<boolean> {
+    const { bytes, current, newest } = await this.newestCopy(key, async (copy) => ({ ...(await this.sealer.look(key, this.stored(key, copy))), newest: copy.name }));
+    if (current) {
+      // Stopped between storing the new copy and deleting the old one, it would have left that behind.
+      await this.tidy(key, newest);
+      return false;
+    }
+    const name = await this.stores(keyParts(key).orgId, key, whole(key, bytes));
+    letGo(bytes);
+    // No copy beside the new one: the file was removed on the way, and isn't to come back with this.
+    if (!(await this.copies(key)).some((copy) => copy.name !== name)) {
+      await this.s3.delete(name);
+      return false;
+    }
+    // A copy that can't be tidied away is still sealed with the other key, so here that is a failure.
+    await this.tidy(key, name);
+    return true;
   }
 
   /** Deletes the copies older than `name`, never a newer one, so of two puts at once the later copy stays. */

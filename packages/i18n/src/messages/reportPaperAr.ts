@@ -216,6 +216,8 @@ export const reportPaperAr: typeof reportPaperEn = {
     today: 'تأكيد تسليمه اليوم',
     on: 'تأكيد تسليمه في {date}',
     how: 'يوم آخر أو أشخاص آخرون',
+    reads: 'وبعد تسليمه يقرؤه هنا: {who}.',
+    observes: '{name} (بدور مراقب)',
     whom: 'تحديد من يصل إليه',
     waits: 'تأكيد تسليمه لدى {name}.',
     waitsAnyone: 'تأكيد تسليمه لدى إدارة المشروع.',

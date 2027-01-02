@@ -2,7 +2,7 @@ import net from 'node:net';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import pg from 'pg';
 import { env } from '../scripts/env';
-import { createDb, createPool, sql, withContext } from '../src/index';
+import { createDb, createPool, givingUpAfter, sql, withContext } from '../src/index';
 
 /**
  * The database can restart or fail over while a request is between two queries of its transaction.
@@ -97,5 +97,14 @@ it('a transaction that its own work refuses keeps the connection for the next', 
   await expect(withContext(db, ctx, () => Promise.reject(no))).rejects.toBe(no);
   await expect(withContext(db, ctx, (tx) => tx.execute(sql`select 1 / 0`))).rejects.toMatchObject({ cause: { code: '22012' } });
   expect(await pid()).toBe(before);
+  expect(pool.totalCount).toBe(1);
+});
+
+it('a question that takes too long is given up, and only where its asker said after how long', async () => {
+  const db = createDb(pool);
+  const slow = () => withContext(db, ctx, (tx) => tx.execute(sql`select pg_sleep(0.6)`));
+  await expect(givingUpAfter(150, slow)).rejects.toMatchObject({ cause: { code: '57014' } });
+  // The limit went with that transaction, and the connection serves the next, which has none.
+  await expect(slow()).resolves.toBeDefined();
   expect(pool.totalCount).toBe(1);
 });

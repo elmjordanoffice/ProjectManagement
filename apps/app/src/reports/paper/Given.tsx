@@ -261,6 +261,11 @@ function Reached(props: GivenProps) {
   const how = kept ?? { on: today, share: [], to: sending?.proposed ? [sending.proposed] : [] };
   const to = sending?.recipients.filter((r) => how.to.includes(r.key)) ?? [];
   const day = slipDay({ locale, today }, how.on);
+  // Everybody who will have it in the app, by name at the client and by role among our own.
+  const reads = [
+    ...(sending?.readers ?? []).map((r) => (r.observes ? interpolate(w.observes, { name: isolateName(locale, r.name) }) : isolateName(locale, r.name))),
+    ...how.share.map((r) => outgoingPageWords(locale).give.readsToo[r]),
+  ];
   const mark = () => {
     if (!sending) return;
     land('has');
@@ -282,7 +287,7 @@ function Reached(props: GivenProps) {
             </Mark>
           </Acts>
           {steps.markSent.error ? <NotSaved error={steps.markSent.error} why={refused(steps.markSent.error)} /> : null}
-          {how.share.length ? <Note>{interpolate(words.has.readers, { who: joinList(locale, how.share.map((r) => outgoingPageWords(locale).give.readsToo[r])) })}</Note> : null}
+          {reads.length ? <Note>{interpolate(w.reads, { who: joinList(locale, reads) })}</Note> : null}
           {to.length ? (
             <Acts>
               <Act small landing="how" onPress={() => setOpen(true)}>

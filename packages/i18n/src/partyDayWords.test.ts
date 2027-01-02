@@ -44,6 +44,7 @@ describe('both sides in a line', () => {
   it('counts what a piece waits for as a person would', () => {
     expect([en.waits(1), en.waits(2), en.waits(2, true), en.needs(1), en.needs(2), en.needs(12)]).toEqual(['Waits for one delivery', 'Waits for two deliveries', 'Waits for both', 'The delivery you need first', 'The two deliveries you need first', 'The 12 deliveries you need first']);
     expect([1, 2, 3, 11].map((n) => plain(ar.waits(n)))).toEqual(['بانتظار تسليم واحد', 'بانتظار تسليمين', 'بانتظار 3 تسليمات', 'بانتظار 11 تسليمًا']);
+    expect([en.neededFor('Production environment ready'), plain(ar.neededFor('بيئة التشغيل جاهزة'))]).toEqual(['For Production environment ready', 'لإنجاز بيئة التشغيل جاهزة']);
   });
 });
 

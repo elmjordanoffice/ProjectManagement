@@ -216,6 +216,9 @@ export const reportPaperEn = {
     today: 'Mark as given today',
     on: 'Mark as given on {date}',
     how: 'Another day, or other people',
+    /** Everybody who has it in the app then: at the client by name, and among our own by role. */
+    reads: 'Once it is given, it is read here by {who}.',
+    observes: '{name} (an observer)',
     whom: 'Say who it goes to',
     waits: '{name} marks it as given.',
     waitsAnyone: 'The project manager marks it as given.',

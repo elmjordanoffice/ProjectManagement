@@ -4,7 +4,7 @@
  * background job, and without Deputy the topic is chosen by rule.
  */
 import { sql } from '@almodeer/db';
-import { MEETING_WITH } from '@almodeer/domain';
+import { MEETING_WITH, isoDay } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
@@ -68,7 +68,7 @@ export const briefsRouter = router({
         projectId: z.uuid(),
         with: z.enum(MEETING_WITH),
         partyId: z.uuid().nullable().optional(),
-        meetsOn: z.iso.date(),
+        meetsOn: isoDay,
         title: z.string().trim().min(1).max(200).nullable().optional(),
         language,
       }),

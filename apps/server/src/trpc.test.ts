@@ -21,6 +21,10 @@ describe('database refusals in words the app explains', () => {
     }
     expect(fromDatabase(pg('22023', 'some text from a row'))).toMatchObject({ code: 'BAD_REQUEST', message: 'noLongerValid' });
   });
+
+  it('refuses a day or a number that the database has no room for, and calls it no fault of ours', () => {
+    for (const code of ['22003', '22007', '22008']) expect(fromDatabase(pg(code, 'out of range: "0000-01-01"')), code).toMatchObject({ code: 'BAD_REQUEST', message: 'invalid' });
+  });
 });
 
 it('says that the server is busy where it has no room for a file just now, and logs no fault of ours', async () => {

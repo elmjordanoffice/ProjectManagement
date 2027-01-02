@@ -4,7 +4,7 @@
  * workload is the managers' view, and a team member sees their own.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { findMentions, projectDayOf, type Confidence } from '@almodeer/domain';
+import { findMentions, projectDayOf, type Confidence, isoDay } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
@@ -317,7 +317,7 @@ export const tasksRouter = router({
    * (workloadScope, which the plan also reports so the app offers the view only to them).
    */
   workload: orgProcedure
-    .input(z.object({ projectId: z.uuid(), from: z.iso.date().optional(), weeks: z.number().int().min(1).max(26).default(8) }))
+    .input(z.object({ projectId: z.uuid(), from: isoDay.optional(), weeks: z.number().int().min(1).max(26).default(8) }))
     .query(({ ctx, input }) =>
       ctx.run(async (tx) => {
         const data = await readPlan(tx, input.projectId, ctx.userId);

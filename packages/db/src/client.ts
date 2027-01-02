@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Socket } from 'node:net';
 import { sql, type SQL } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -92,6 +93,11 @@ export interface RequestContext {
 
 type Ask = (query: Parameters<Tx['execute']>[0]) => Promise<unknown>;
 
+const longest = new AsyncLocalStorage<number>();
+
+/** Runs `fn` so that the database gives up on any single question of it that takes more than `ms` milliseconds, however it is asked. */
+export const givingUpAfter = <T>(ms: number, fn: () => T): T => longest.run(ms, fn);
+
 /** The transaction with another way to ask, beside its own, which still has to end it. */
 const askingWith = (tx: Tx, execute: Ask): Tx => Object.create(tx, { execute: { value: execute } }) as Tx;
 
@@ -108,8 +114,9 @@ export async function withContext<T>(db: Db, ctx: RequestContext, fn: (tx: Tx) =
   return db.transaction(async (tx) => {
     // Sent ahead of whatever `fn` asks first, in the same trip: a connection answers in the order it is asked,
     // and if this fails the database refuses everything after it.
+    const ms = longest.getStore();
     const settled = Promise.resolve(
-      tx.execute(sql`select set_config('app.user_id', ${ctx.userId}, true), set_config('app.org_id', ${ctx.orgId ?? ''}, true)`),
+      tx.execute(sql`select set_config('app.user_id', ${ctx.userId}, true), set_config('app.org_id', ${ctx.orgId ?? ''}, true)${ms ? sql`, set_config('statement_timeout', ${String(ms)}, true)` : sql``}`),
     );
     settled.catch(() => undefined);
     let over = false;

@@ -316,9 +316,9 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   await expect(omar.getByRole('link', { name: /^(Project health|Reports|What the sponsor sees|See it as the sponsor)$/ })).toHaveCount(0);
   await expect(areasTile(omar)).toHaveCount(0);
   await omar.goto('/report/health');
-  await expect(omar).toHaveURL(/\/report\/stages$/);
+  await expect(omar).toHaveURL(/\/report$/);
   await omar.goto('/report/sponsor');
-  await expect(omar).toHaveURL(/\/report\/stages$/);
+  await expect(omar).toHaveURL(/\/report$/);
   refused(await trpcStatus(omar.request, 'status.health', { projectId: DEMO.project }, 'query'));
 
   // Layla's screens offer no control to change, hide or delay the status.

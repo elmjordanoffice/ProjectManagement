@@ -85,6 +85,11 @@ const schema = z.object({
   FILE_ENCRYPTION_KEY: z
     .string()
     .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 random bytes in base64 (openssl rand -base64 32)'),
+  /** A second key, while the first is being changed: it opens the files it sealed, and seals none (`seal-again`, start.ts). */
+  FILE_ENCRYPTION_OTHER_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 random bytes in base64, as FILE_ENCRYPTION_KEY is')
+    .optional(),
   /** Signs the five-minute download links. */
   FILE_SIGNING_SECRET: z.string().min(32, 'must be at least 32 characters'),
   /** Set to 0 to run the server without the background worker, when a separate one runs, and to `only` for that separate one. */

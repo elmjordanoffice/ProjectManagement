@@ -80,6 +80,16 @@ describe('the start step', () => {
     expect(plan.serverEnv).not.toHaveProperty('FILE_ENCRYPTION_KEY');
   });
 
+  it('still opens the files of a copy that began with a secret and is given a key of its own', () => {
+    const FILE_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+    const before = startPlan(demo).serverEnv.FILE_ENCRYPTION_KEY;
+    expect(startPlan({ ...demo, FILE_ENCRYPTION_KEY }).serverEnv.FILE_ENCRYPTION_OTHER_KEY).toBe(before);
+    const FILE_ENCRYPTION_OTHER_KEY = Buffer.alloc(32, 8).toString('base64');
+    for (const env of [demo, { ...demo, FILE_ENCRYPTION_KEY: before }, { ...demo, FILE_ENCRYPTION_KEY, FILE_ENCRYPTION_OTHER_KEY }, { ...demo, FILE_ENCRYPTION_KEY, FILE_ENCRYPTION_SECRET: undefined }]) {
+      expect(startPlan(env).serverEnv).not.toHaveProperty('FILE_ENCRYPTION_OTHER_KEY');
+    }
+  });
+
   it('says plainly what is missing or wrong', () => {
     const refused = (env: Record<string, string | undefined>, message: RegExp) => {
       expect(() => startPlan(env)).toThrow(DeployError);

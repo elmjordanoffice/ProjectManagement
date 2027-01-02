@@ -551,7 +551,7 @@ test('a vendor’s page shows both lists, and what their own piece waits for sta
   await expect(heading(page, 'Commitments')).toBeVisible();
   for (const list of [OWES, OWED]) await expect(page.getByRole('heading', { name: list })).toBeVisible();
   const first = page.getByRole('list', { name: OWED }).getByRole('listitem');
-  await expect(first).toHaveText(/The delivery you need first.*Production environment ready/);
+  await expect(first).toHaveText(/The delivery you need first\s*For Production environment ready/);
   await expect(page.getByText('You aren’t waiting for the project team')).toHaveCount(0);
   // The hosting they owe waits for one piece of ours: they read that it does, and neither which it is nor how it stands. They have
   // said how sure they are of it, which can still be changed, so it isn't said that nothing is needed of them.

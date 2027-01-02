@@ -126,9 +126,6 @@ export function sideWords(w: TeamPageWords, party: Party, parties: readonly Part
   return several && (party.kind === 'vendor' || party.kind === 'partner') ? w.others[party.kind] : w.sides[party.kind];
 }
 
-/** Opens a message to somebody in the reader's own mail. Almodeer sends nothing itself. */
-export const mailTo = (email: string, mail?: { subject: string; body: string }) => `mailto:${email}${mail ? `?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body.replaceAll('\n', '\r\n'))}` : ''}`;
-
 type Change = { personId: string; letter: AppRouterInputs['matrix']['setLetter']['letter']; was: AppRouterInputs['matrix']['setLetter']['letter'] };
 type DraftRow = { id: string; version: number };
 

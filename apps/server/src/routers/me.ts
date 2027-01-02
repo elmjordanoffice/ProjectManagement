@@ -61,7 +61,8 @@ export const meRouter = router({
         state = await load(tx);
         if (!state.user) return null;
         if (state.organisations.length === 0) {
-          await tx.execute(sql`select app.create_organisation(${state.user.name}, 'personal')`);
+          // It is called after the person, whose own name may be longer than an organisation's.
+          await tx.execute(sql`select app.create_organisation(${[...state.user.name].slice(0, 120).join('')}, 'personal')`);
           state = await load(tx);
         }
       }
