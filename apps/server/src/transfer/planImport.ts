@@ -167,8 +167,10 @@ export function peopleIn(value: ReadValue): { name: string; allocation: number }
   if (typeof value !== 'string') return [];
   const out: { name: string; allocation: number }[] = [];
   for (const raw of value.split(/[,،;]/)) {
-    const match = /^(.*?)\s*\[\s*([\d.٠-٩]+)\s*[%٪]\s*\]\s*$/.exec(raw.trim());
-    const name = (match ? match[1]! : raw).trim().replace(/\s+/g, ' ');
+    // The spaces are made one before the share is looked for: a cell of nothing but spaces would be gone through again from each of them.
+    const said = raw.replace(/\s+/g, ' ').trim();
+    const match = /^(.*?) ?\[ ?([\d.٠-٩]+) ?[%٪] ?\]$/.exec(said);
+    const name = (match ? match[1]! : said).trim();
     if (!name) continue;
     const share = match ? Number(toAscii(match[2]!)) : 100;
     out.push({ name: name.slice(0, 200), allocation: Math.max(1, Math.min(100, Math.round(Number.isFinite(share) ? share : 100))) });

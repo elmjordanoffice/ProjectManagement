@@ -31,7 +31,7 @@ const MM_PER_POINT = 25.4 / 72;
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** A word with a hyphen stays on one line, as "go-live" reads. */
-const printed = (s: string) => escape(s).replace(/[\p{L}\d]+(?:-[\p{L}\d]+)+/gu, (word) => (word.length > 24 ? word : `<span class="w">${word}</span>`));
+const printed = (s: string) => escape(s).replace(/(?<![\p{L}\d])[\p{L}\d]+(?:-[\p{L}\d]+)+/gu, (word) => (word.length > 24 ? word : `<span class="w">${word}</span>`));
 const mm = (n: number) => `${Math.round(n * 100) / 100}mm`;
 const dirOf = (language: Locale) => (language === 'ar' ? 'rtl' : 'ltr');
 

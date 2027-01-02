@@ -334,6 +334,9 @@ const WORD_PPR = ['w:pStyle', 'w:keepNext', 'w:keepLines', 'w:pageBreakBefore', 
 const WORD_RPR = ['w:rStyle', 'w:rFonts', 'w:b', 'w:bCs', 'w:i', 'w:iCs', 'w:caps', 'w:smallCaps', 'w:strike', 'w:dstrike', 'w:outline', 'w:shadow', 'w:emboss', 'w:imprint', 'w:noProof', 'w:snapToGrid', 'w:vanish', 'w:webHidden', 'w:color', 'w:spacing', 'w:w', 'w:kern', 'w:position', 'w:sz', 'w:szCs', 'w:highlight', 'w:u', 'w:effect', 'w:bdr', 'w:shd', 'w:fitText', 'w:vertAlign', 'w:rtl', 'w:cs', 'w:em', 'w:lang', 'w:eastAsianLayout', 'w:specVanish', 'w:oMath', 'w:rPrChange'];
 const DRAWING_RPR = ['a:ln', 'a:noFill', 'a:solidFill', 'a:gradFill', 'a:blipFill', 'a:pattFill', 'a:grpFill', 'a:effectLst', 'a:effectDag', 'a:highlight', 'a:uLnTx', 'a:uLn', 'a:uFillTx', 'a:uFill', 'a:latin', 'a:ea', 'a:cs', 'a:sym', 'a:hlinkClick', 'a:hlinkMouseOver', 'a:rtl', 'a:extLst'];
 
+/** The tag that opens an element, of one that is written as empty ("<w:p/>"). */
+const opening = (tag: string): string => (tag.endsWith('/>') ? `${tag.slice(0, -2).trimEnd()}>` : tag);
+
 /**
  * A properties element (`w:pPr`, `w:rPr`, `a:rPr`) with one child set or taken out, the rest as
  * written. `source` may be empty, for an element not written yet.
@@ -345,7 +348,7 @@ function setChild(source: string, tag: string, name: string, child: string | nul
   const existing = kids.find((k) => k.name === name);
   const open = openTagOf(source, el);
   const selfClosing = el.inner.start === el.end;
-  const startTag = selfClosing ? `${open.replace(/\s*\/>$/, '')}>` : open;
+  const startTag = selfClosing ? opening(open) : open;
   let inner = selfClosing ? '' : innerOf(source, el);
   const offset = el.inner.start;
   if (existing) {
@@ -522,7 +525,7 @@ const withoutSection = (pPr: string) => (pPr ? setChild(pPr, 'w:pPr', 'w:sectPr'
 /** An empty paragraph that keeps what must stay: the paragraph's own properties, with its section break. */
 const emptyParagraph = (xml: string, p: XmlElement) => {
   const pPr = firstChild(p, 'w:pPr');
-  return `${openTagOf(xml, p).replace(/\s*\/>$/, '>')}${pPr ? sourceOf(xml, pPr) : ''}</w:p>`;
+  return `${opening(openTagOf(xml, p))}${pPr ? sourceOf(xml, pPr) : ''}</w:p>`;
 };
 
 /** The edits that fill one Word part. */
@@ -546,7 +549,7 @@ function fillWordPart(xml: string, values: Record<string, FillValue>, ctx: WordC
     const firstRun = ancestor(pieces.find((x) => x.at + x.text.length > matches[0]!.start)!.el, 'w:r');
     const rPrEl = firstRun ? firstChild(firstRun, 'w:rPr') : undefined;
     const rPr = rPrEl ? sourceOf(xml, rPrEl) : '';
-    const pOpen = openTagOf(xml, p).replace(/\s*\/>$/, '>');
+    const pOpen = opening(openTagOf(xml, p));
     const replace = (out: string) => {
       edits.push({ start: p.start, end: p.end, text: out });
       replaced.push({ start: p.start, end: p.end });
