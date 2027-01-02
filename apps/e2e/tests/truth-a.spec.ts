@@ -178,10 +178,10 @@ test('TA2: late and at risk are counted once: 5 and 3 on every page, and one’s
   await page.goto('/run/commitments?view=list');
   await expect(page.getByRole('main')).toContainText('24 open: 5 late, 3 at risk');
   await page.goto('/run/tasks?view=list');
-  // Tasks and the Schedule count them on the word that shows them, beside how many tasks there are.
+  // Tasks and the Schedule count them on the words that show them: how many tasks there are, and how many of them are late.
   for (const at of [null, '/plan/schedule']) {
     if (at) await page.goto(at);
-    await expect(page.getByRole('main').getByText(/^28\stasks$/)).toBeVisible();
+    await expect(page.getByRole('main').getByRole('button', { name: 'All 28', exact: true })).toBeVisible();
     await expect(page.getByRole('main').getByRole('button', { name: 'Late 5', exact: true })).toBeVisible();
   }
 
@@ -228,10 +228,9 @@ test('TA4: a date gone by stands under its own heading, and Coming up starts tod
   await expect(ahead.getByRole('listitem').first()).toContainText(/15\s*March/);
   await expect(ahead).not.toContainText('Solution design accepted');
   await page.goto('/today/all');
-  const waited = tile(page, 'Others wait on you').getByRole('listitem').filter({ hasText: 'Solution design accepted' });
-  await expect(waited).toContainText('7 Mar');
-  await expect(waited).toContainText('3 days late');
   await expect(main.getByText('Coming up', { exact: true })).toHaveCount(0);
+  await main.getByRole('button', { name: 'Solution design accepted: 3 people wait on you', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Solution design accepted', exact: true })).toContainText(/3\sdays\slate, due 7\sMarch/);
 });
 
 test('TA5: the drawings say what they hold: risk names, the current place, the project’s colour, Arabic names and table headings', async ({ browser }) => {

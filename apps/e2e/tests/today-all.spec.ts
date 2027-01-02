@@ -249,15 +249,16 @@ test('T1: every row of every person with two or more projects opens without a re
     // Each row's way in, on the list, and in the parts under it: who waits on them and what nobody has answered.
     const main = page.getByRole('main');
     const ways = main.getByRole('listitem').getByRole('button').or(darkTile(page).getByRole('button')).or(spare(page).getByRole('button'));
-    const names = [...new Set(await ways.evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim())))];
+    const inOrder = () => ways.evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim()));
+    const names = [...new Set(await inOrder())];
     if (who !== 'salma') expect(names.length, who).toBeGreaterThan(0);
     for (const name of names) {
       await page.goto('/today/all');
       await allReady(page);
-      const button = main.getByRole('button', { name, exact: true });
+      const at = (await inOrder()).indexOf(name);
       // A row opened earlier may be handled since, as a private review is once read.
-      if ((await button.count()) === 0) continue;
-      await button.first().click();
+      if (at < 0) continue;
+      await ways.nth(at).click();
       const said = main.getByText(/not allowed|isn’t yours|don’t have access|isn’t available to you|Something went wrong|isn’t shared with you/i);
       // Asking about late work asks in place. A panel opens over the list; a page opens in the row's project. Neither
       // refuses nor sends the person elsewhere.
@@ -265,7 +266,12 @@ test('T1: every row of every person with two or more projects opens without a re
         await expect(main.getByText(/^Asked/).first(), `${who}: ${name}`).toBeVisible();
         continue;
       }
-      await page.waitForFunction(() => window.location.pathname !== '/today/all' || !!document.querySelector('[role="dialog"]'));
+      // So does putting it off, which has its way back where it stood.
+      if (name === 'Not this week') {
+        await expect(main.getByRole('button', { name: /^Undo/ }).first(), `${who}: ${name}`).toBeVisible();
+        continue;
+      }
+      await expect.poll(async () => new URL(page.url()).pathname !== '/today/all' || (await page.getByRole('dialog').count()) > 0, { message: `${who}: ${name}`, timeout: 20_000 }).toBe(true);
       const panel = page.getByRole('dialog');
       if (await panel.isVisible()) {
         await expect(panel.getByText(/not allowed|isn’t yours|isn’t shared with you/i), `${who}: ${name}`).toHaveCount(0);
