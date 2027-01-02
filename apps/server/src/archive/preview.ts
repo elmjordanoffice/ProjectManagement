@@ -10,7 +10,9 @@
  * - runs scripts without the JIT, so no WebAssembly either: pdf.js and its worker run as plain JS, with
  *   no eval (`isEvalSupported: false`; pdf.js 6 has none) and no WebAssembly decoders (`useWasm: false`);
  * - draws at most MAX_PREVIEW_PAGES pages, each within MAX_PREVIEW_PIXELS, images in the file within
- *   the same bound, and gives up after PREVIEW_TIMEOUT_MS, closing the browser.
+ *   the same bound, and all of them within MAX_PREVIEW_MB, and gives up after PREVIEW_TIMEOUT_MS, closing the browser;
+ * - is handed a file piece by piece, gives its pages back one by one, and has its turn in the room all heavy work shares
+ *   (memory.ts). What this server has no room for isn't drawn, nor a picture of more dots than MAX_PICTURE_DOTS: a small file can hold any number of them.
  * A file it cannot draw fails with a PreviewError; the file stays stored and downloadable.
  */
 import { createRequire } from 'node:module';
@@ -19,19 +21,30 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium, type BrowserContext, type Page } from 'playwright-core';
+import { imageInfo } from '@almodeer/documents';
 import { log } from '../logger';
+import { between, HEAVY_MB, IN_ITS_TIME_MS, inTheRoom, letGo, MB } from '../memory';
 
 /** The most pages drawn for a preview; a longer file shows these and is downloaded for the rest. */
 export const MAX_PREVIEW_PAGES = 60;
 /** The most pixels a page is drawn with: about A4 at 2.4 times; a larger page is drawn smaller. */
 export const MAX_PREVIEW_PIXELS = 4_000_000;
+/** The most its pages may hold together. A file of pictures shows as many as fit, and is downloaded for the rest. */
+const MAX_PREVIEW_MB = between(24, HEAVY_MB / 10, 200);
+/** The most dots a picture may have to be reduced: it is opened whole. */
+const MAX_PICTURE_DOTS = 100_000_000;
+/** What drawing takes, the browser in it, as measured: a file is at hand several times over on its way, and a picture takes four bytes for each dot. */
+const takes = {
+  pdf: (bytes: number) => 130 + (8 * bytes) / MB,
+  picture: (bytes: number, dots: number) => 90 + (4 * (bytes + dots)) / MB,
+};
 /** How long one file may take to draw, from launching the browser to its last page. */
 export const PREVIEW_TIMEOUT_MS = 60_000;
 /** The user a browser started by root runs as. */
 const NOBODY = 65534;
 const SETPRIV = ['/usr/bin/setpriv', '/bin/setpriv'].find((p) => existsSync(p)) ?? null;
 
-export type PreviewFailure = 'preview.timeout' | 'preview.unreadable';
+export type PreviewFailure = 'preview.timeout' | 'preview.unreadable' | 'preview.too_large';
 export class PreviewError extends Error {
   constructor(readonly code: PreviewFailure) {
     super(code);
@@ -43,6 +56,7 @@ export interface PreviewOptions {
   executablePath?: string;
   timeoutMs?: number;
   maxPages?: number;
+  maxMb?: number;
   maxPixels?: number;
 }
 
@@ -60,36 +74,46 @@ function pdfjsSource(file: 'pdf.min.mjs' | 'pdf.worker.min.mjs'): string {
   return readFileSync(createRequire(documents).resolve(`pdfjs-dist/build/${file}`), 'utf8');
 }
 
-/** Run in the page: pdf.js with no eval and no WebAssembly, each page drawn within the pixel bound. */
-const DRAW_PDF_PAGES = `async ({ lib, worker, data, max, scale, maxPixels }) => {
+/** Run in the page: pdf.js with no eval and no WebAssembly, which opens the file. */
+const OPEN_PDF = `async ({ lib, worker, maxPixels }) => {
   const url = (source) => URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
   const pdfjs = await import(url(lib));
   pdfjs.GlobalWorkerOptions.workerSrc = url(worker);
-  const raw = atob(data);
-  const buffer = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) buffer[i] = raw.charCodeAt(i);
-  const doc = await pdfjs.getDocument({
-    data: buffer, isEvalSupported: false, useWasm: false, enableXfa: false, useSystemFonts: false,
+  globalThis.doc = await pdfjs.getDocument({
+    data: globalThis.file, isEvalSupported: false, useWasm: false, enableXfa: false, useSystemFonts: false,
     maxImageSize: maxPixels, canvasMaxAreaInBytes: maxPixels * 4,
   }).promise;
-  const pages = [];
-  for (let n = 1; n <= Math.min(doc.numPages, max); n++) {
-    const page = await doc.getPage(n);
-    const unit = page.getViewport({ scale: 1 });
-    const fit = Math.sqrt(maxPixels / Math.max(1, unit.width * unit.height));
-    const viewport = page.getViewport({ scale: Math.min(scale, fit) });
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.min(Math.floor(viewport.width), Math.floor(maxPixels / Math.max(1, Math.floor(viewport.height)))));
-    canvas.height = Math.max(1, Math.floor(viewport.height));
-    const context = canvas.getContext('2d');
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvas, canvasContext: context, viewport }).promise;
-    pages.push(canvas.toDataURL('image/png').split(',')[1]);
-    page.cleanup();
-  }
-  return { pages, count: doc.numPages };
+  return globalThis.doc.numPages;
 }`;
+
+/** Run in the page: one page of it, drawn within the pixel bound. */
+const DRAW_PAGE = `async ({ n, scale, maxPixels }) => {
+  const page = await globalThis.doc.getPage(n);
+  const unit = page.getViewport({ scale: 1 });
+  const fit = Math.sqrt(maxPixels / Math.max(1, unit.width * unit.height));
+  const viewport = page.getViewport({ scale: Math.min(scale, fit) });
+  const canvas = globalThis.canvas ??= document.createElement('canvas');
+  canvas.width = Math.max(1, Math.min(Math.floor(viewport.width), Math.floor(maxPixels / Math.max(1, Math.floor(viewport.height)))));
+  canvas.height = Math.max(1, Math.floor(viewport.height));
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvas, canvasContext: context, viewport }).promise;
+  page.cleanup();
+  return canvas.toDataURL('image/png').split(',')[1];
+}`;
+
+/** How much of a file is handed to the browser at a time. */
+const PIECE_BYTES = 3 * 1024 * 1024;
+
+/** Puts a file into the page as `globalThis.file`, piece by piece: handed over whole, it would be held as text several times over. */
+async function handOver(page: Page, bytes: Uint8Array): Promise<void> {
+  await page.evaluate(`void (globalThis.file = new Uint8Array(${bytes.byteLength}))`);
+  for (let at = 0; at < bytes.byteLength; at += PIECE_BYTES) {
+    const piece = Buffer.from(bytes.buffer, bytes.byteOffset + at, Math.min(PIECE_BYTES, bytes.byteLength - at)).toString('base64');
+    await page.evaluate(`void globalThis.file.set(Uint8Array.fromBase64('${piece}'), ${at})`);
+  }
+}
 
 /** Set once Chromium's sandbox has failed to start here (user namespaces blocked by the host). */
 let sandboxUnavailable = false;
@@ -115,36 +139,53 @@ export class PreviewDrawer {
     return this.last;
   }
 
-  /** Up to `max` pages of a PDF at `scale`, each within the pixel bound, and its page count. */
+  /** Up to `max` pages of a PDF at `scale`, each within the pixel bound, and its page count. Its bytes are given back once the browser has them. */
   async pdfPages(bytes: Uint8Array, max: number, scale: number): Promise<{ pages: Buffer[]; count: number }> {
     const maxPixels = this.options.maxPixels ?? MAX_PREVIEW_PIXELS;
-    const pages = Math.max(0, Math.min(max, this.options.maxPages ?? MAX_PREVIEW_PAGES));
-    return this.inBrowser(true, async (page) => {
-      const args = JSON.stringify({ lib: pdfjsSource('pdf.min.mjs'), worker: pdfjsSource('pdf.worker.min.mjs'), data: Buffer.from(bytes).toString('base64'), max: pages, scale, maxPixels });
-      const drawn = (await page.evaluate(`(${DRAW_PDF_PAGES})(${args})`).catch(() => {
+    const most = Math.max(0, Math.min(max, this.options.maxPages ?? MAX_PREVIEW_PAGES));
+    const run = <T>(page: Page, what: string, given: object) =>
+      page.evaluate(`(${what})(${JSON.stringify(given)})`).catch(() => {
         throw new PreviewError('preview.unreadable');
-      })) as { pages: string[]; count: number };
-      return { pages: drawn.pages.map((p) => Buffer.from(p, 'base64')), count: drawn.count };
+      }) as Promise<T>;
+    const mostBytes = (this.options.maxMb ?? MAX_PREVIEW_MB) * MB;
+    return this.inBrowser(takes.pdf(bytes.byteLength), true, async (page) => {
+      await handOver(page, bytes);
+      letGo(bytes);
+      const count = await run<number>(page, OPEN_PDF, { lib: pdfjsSource('pdf.min.mjs'), worker: pdfjsSource('pdf.worker.min.mjs'), maxPixels });
+      const pages: Buffer[] = [];
+      for (let n = 1, held = 0; n <= Math.min(count, most); n++) {
+        const drawn = Buffer.from(await run<string>(page, DRAW_PAGE, { n, scale, maxPixels }), 'base64');
+        held += drawn.length;
+        if (n > 1 && held > mostBytes) break;
+        pages.push(drawn);
+      }
+      return { pages, count };
     });
   }
 
   /** A picture reduced to fill `width` by `height`, as a PNG on white: a page from its top, a photo from its middle. Scripts stay off. One the browser cannot read is refused, never drawn as its broken-picture sign. */
   async picture(bytes: Uint8Array, type: 'image/png' | 'image/jpeg', width: number, height: number, from: 'top' | 'center' = 'center'): Promise<Buffer> {
-    return this.inBrowser(false, async (page) => {
+    const info = imageInfo(bytes);
+    if (!info) throw new PreviewError('preview.unreadable');
+    const dots = info.width * info.height;
+    if (dots > MAX_PICTURE_DOTS) throw new PreviewError('preview.too_large');
+    return this.inBrowser(takes.picture(bytes.byteLength, dots), false, async (page) => {
       await page.setViewportSize({ width, height });
-      const src = `data:${type};base64,${Buffer.from(bytes).toString('base64')}`;
       await page.setContent(
-        `<!doctype html><html><head><style>html,body{margin:0;width:${width}px;height:${height}px;background:#fff;overflow:hidden}img{width:100%;height:100%;object-fit:cover;object-position:${from} center;display:block}</style></head><body><img src="${src}" alt=""></body></html>`,
-        { waitUntil: 'load' },
+        `<!doctype html><html><head><style>html,body{margin:0;width:${width}px;height:${height}px;background:#fff;overflow:hidden}img{width:100%;height:100%;object-fit:cover;object-position:${from} center;display:block}</style></head><body><img alt=""></body></html>`,
       );
-      if ((await page.evaluate('document.images[0].naturalWidth')) === 0) throw new PreviewError('preview.unreadable');
+      await handOver(page, bytes);
+      const shown = `document.images[0].src = URL.createObjectURL(new Blob([globalThis.file], { type: '${type}' })); delete globalThis.file; document.images[0].decode()`;
+      await page.evaluate(shown).catch(() => {
+        throw new PreviewError('preview.unreadable');
+      });
       return page.screenshot({ type: 'png', clip: { x: 0, y: 0, width, height } });
     });
   }
 
   /** What a page in this browser reaches: a local file and the network, for the tests. */
   async reach(): Promise<{ file: boolean; network: boolean }> {
-    return this.inBrowser(true, async (page) => {
+    return this.inBrowser(takes.pdf(0), true, async (page) => {
       const tries = (url: string) => page.evaluate(`fetch(${JSON.stringify(url)}).then(() => true, () => false)`) as Promise<boolean>;
       return { file: await tries('file:///etc/hostname'), network: await tries('http://127.0.0.1:9/') };
     });
@@ -183,7 +224,13 @@ export class PreviewDrawer {
     return context;
   }
 
-  private async inBrowser<T>(js: boolean, draw: (page: Page) => Promise<T>): Promise<T> {
+  /** In a turn of its own, by what it takes. What this server has no room for isn't drawn. */
+  private async inBrowser<T>(mb: number, js: boolean, draw: (page: Page) => Promise<T>): Promise<T> {
+    if (mb > HEAVY_MB) throw new PreviewError('preview.too_large');
+    return inTheRoom('preview', 'server', mb, IN_ITS_TIME_MS, () => this.drawNow(js, draw));
+  }
+
+  private async drawNow<T>(js: boolean, draw: (page: Page) => Promise<T>): Promise<T> {
     const profile = await mkdtemp(path.join(os.tmpdir(), 'almodeer-preview-'));
     let context: BrowserContext | null = null;
     let over = false;

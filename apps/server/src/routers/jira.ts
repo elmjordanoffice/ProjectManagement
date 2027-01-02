@@ -9,6 +9,7 @@
 import { sql } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
+import { runReading } from '../apart';
 import { todayOf } from '../living/load';
 import { jiraProject, storedJira } from '../jira/load';
 import { jiraChoicesInput, planJiraImport } from '../jira/mapping';
@@ -20,7 +21,7 @@ const fileInput = z.object({ projectId: z.uuid(), file: storedFileInput });
 export const jiraRouter = router({
   /** What importing the file would do, with the choices made so far: nothing is written. */
   preview: orgProcedure.input(fileInput.extend({ choices: jiraChoicesInput.default({ statuses: {}, versions: {}, types: {}, dueDates: false }) })).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+    runReading(ctx, async (tx) => {
       const project = await jiraProject(tx, input.projectId);
       const file = await storedJira(ctx.files, ctx.orgId, input.file);
       const plan = planJiraImport(file, project, input.choices);
@@ -40,7 +41,7 @@ export const jiraRouter = router({
    * by their key. Returns the import, which its undo names.
    */
   importIssues: orgProcedure.input(fileInput.extend({ choices: jiraChoicesInput })).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+    runReading(ctx, async (tx) => {
       const project = await jiraProject(tx, input.projectId);
       const file = await storedJira(ctx.files, ctx.orgId, input.file);
       const plan = planJiraImport(file, project, input.choices);

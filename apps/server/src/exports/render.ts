@@ -34,6 +34,7 @@ import {
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { ARABIC_LETTER, ISOLATE_END, ISOLATE_START, lineDirection, messages, type Locale } from '@almodeer/i18n';
 import { contrastRatio } from '@almodeer/tokens';
+import { IN_ITS_TIME_MS, inTheRoom, keptFor } from '../memory';
 
 export type ExportBlock =
   | { type: 'paragraph'; text: string; sources: string | null }
@@ -620,6 +621,9 @@ ${htmlStyle(true, en.branding)}
 </style></head><body>${framed(content, en.branding, 'ltr')}</body></html>`;
 }
 
+/** What one paper takes, with the browser it is laid out in. */
+export const PAPER_MB = 130;
+
 /**
  * Prints HTML to PDF in headless Chromium. One browser is started on first use and kept; each
  * export gets its own page, with scripts off and every network request refused, so the page can
@@ -629,6 +633,8 @@ ${htmlStyle(true, en.branding)}
  */
 export class PdfRenderer {
   private browser: Promise<Browser> | null = null;
+  /** What is being printed or drawn in it. */
+  private underWay = 0;
   /** The last picture asked for, kept or not. */
   private drawing: Promise<unknown> = Promise.resolve();
 
@@ -644,7 +650,8 @@ export class PdfRenderer {
     if (this.browser) return this.browser;
     const launching: Promise<Browser> = this.start().then(
       (browser) => {
-        browser.on('disconnected', () => this.forget(launching));
+        const given = keptFor('paper', () => this.rest());
+        browser.on('disconnected', () => (given(), this.forget(launching)));
         return browser;
       },
       (error: unknown) => {
@@ -688,7 +695,23 @@ export class PdfRenderer {
     });
   }
 
-  private async print(html: string, how: NonNullable<Parameters<Page['pdf']>[0]>): Promise<Buffer> {
+  /** In the turn of whoever asked for it (inLine.ts), or in one of the server's own. */
+  private inTurn<T>(work: () => Promise<T>): Promise<T> {
+    return inTheRoom('paper', 'server', PAPER_MB, IN_ITS_TIME_MS, async () => {
+      this.underWay++;
+      try {
+        return await work();
+      } finally {
+        this.underWay--;
+      }
+    });
+  }
+
+  private print(html: string, how: NonNullable<Parameters<Page['pdf']>[0]>): Promise<Buffer> {
+    return this.inTurn(() => this.printNow(html, how));
+  }
+
+  private async printNow(html: string, how: NonNullable<Parameters<Page['pdf']>[0]>): Promise<Buffer> {
     const browser = await this.connected();
     const context = await browser.newContext({ javaScriptEnabled: false, offline: true });
     try {
@@ -707,9 +730,11 @@ export class PdfRenderer {
    * One is drawn at a time: on a busy machine Chromium refuses pictures that are asked of it side by side.
    */
   png(svg: string, width: number, height: number): Promise<Buffer> {
-    const drawn = this.drawing.then(() => this.draw(svg, width, height));
-    this.drawing = drawn.catch(() => undefined);
-    return drawn;
+    return this.inTurn(() => {
+      const drawn = this.drawing.then(() => this.draw(svg, width, height));
+      this.drawing = drawn.catch(() => undefined);
+      return drawn;
+    });
   }
 
   /** Where the browser gives a picture up, the same page would give it up again: the second try has a page of its own, and the third a browser of its own. */
@@ -737,6 +762,11 @@ export class PdfRenderer {
     } finally {
       await context.close();
     }
+  }
+
+  /** Ends the kept browser where nothing is under way in it. The next paper starts another. */
+  private async rest(): Promise<void> {
+    if (this.underWay === 0) await this.stop();
   }
 
   async stop(): Promise<void> {

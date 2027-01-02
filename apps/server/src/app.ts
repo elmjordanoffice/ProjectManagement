@@ -46,6 +46,7 @@ import { closureRoutes } from './closure/routes';
 import { conversationRoutes } from './conversation/routes';
 import { SignedIn } from './conversation/signedIn';
 import { inTurns } from './conversation/turns';
+import { madeInLine } from './exports/inLine';
 
 export const ORG_HEADER = 'x-almodeer-org';
 
@@ -110,7 +111,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   });
 
   // A file somebody sends, or one that is made for whoever asks, waits for the room it takes (line.ts).
-  app.use('/api/*', filesGivenBack);
+  app.use('/api/*', filesGivenBack, madeInLine);
 
   // A proxy in front may gather an answer before it passes it on, or pack it smaller. A live stream would then say nothing for minutes, so it asks not to be.
   app.use('/api/projects/*', async (c, next) => {
