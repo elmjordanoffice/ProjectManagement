@@ -51,7 +51,7 @@ export interface TableHandle {
 
 export interface TableProps {
   rows: readonly ScheduleRow[];
-  plan: Pick<PlanSnapshot, 'canEdit' | 'myPersonId'>;
+  plan: Pick<PlanSnapshot, 'canEdit' | 'myPersonId' | 'keyDate' | 'agile'>;
   today: string;
   reading: GanttReading;
   chosen: ReadonlySet<string>;

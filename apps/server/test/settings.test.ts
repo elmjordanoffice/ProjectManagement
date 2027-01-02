@@ -236,14 +236,16 @@ describe('a change of the contract’s date both sides agreed to', () => {
 });
 
 describe('the person’s own name', () => {
-  it('a person renames their account, and nobody else’s; the project’s team keeps its own names', async () => {
+  it('a person renames their account, and nobody else’s; the projects they are on call them by it too', async () => {
     expect(await api('yousef').me.updateProfile.mutate({ name: '  Yousef K. Karim ' })).toEqual({ name: 'Yousef K. Karim' });
     expect((await api('yousef').me.get.query())!.user.name).toBe('Yousef K. Karim');
     expect((await api('layla').me.get.query())!.user.name).toBe(DEMO.users.layla.name);
-    const team = (await api('layla').projects.people.query({ projectId: P })).parties.flatMap((p) => p.people);
-    expect(team.find((p) => p.id === DEMO.people.yousef)?.name).toBe('Yousef Karim');
+    const names = async () => new Map((await api('layla').projects.people.query({ projectId: P })).parties.flatMap((p) => p.people.map((one) => [one.id, one.name])));
+    const team = await names();
+    expect(team.get(DEMO.people.yousef)).toBe('Yousef K. Karim');
     expect((await refusal(api('yousef').me.updateProfile.mutate({ name: '   ' }))).code).toBe('BAD_REQUEST');
     await api('yousef').me.updateProfile.mutate({ name: DEMO.users.yousef.name });
+    expect(await names()).toEqual(new Map(team).set(DEMO.people.yousef, DEMO.users.yousef.name));
   });
 
   it('the database lets a person change only their own name', async () => {

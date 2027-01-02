@@ -2243,15 +2243,15 @@ test.describe('a page that is printed', () => {
         const within = el.getBoundingClientRect();
         return {
           bars: [...document.querySelectorAll<HTMLElement>('[role="navigation"]')].filter((bar) => bar.offsetParent !== null).length,
-          ground: getComputedStyle(document.body).backgroundColor,
+          ground: getComputedStyle(document.documentElement).backgroundColor,
           whole: el.scrollHeight <= el.clientHeight + 1 && document.documentElement.scrollHeight > window.innerHeight,
           // No words are as light as the sheet, and nothing reaches past it.
-          faint: [...el.querySelectorAll<HTMLElement>('[data-testid^="tile"] [dir], [data-testid^="tile"] h2')].filter((words) => words.offsetParent !== null && light(getComputedStyle(words).color)).length,
+          faint: [...el.querySelectorAll<HTMLElement>('[data-testid^="tile"] [dir], [data-testid^="tile"] h2')].filter((words) => words.offsetParent !== null && light(getComputedStyle(words).color)).map((words) => words.innerText),
           past: [...el.querySelectorAll<HTMLElement>('[data-testid^="tile"]')].filter((tile) => tile.getBoundingClientRect().left < within.left - 1 || tile.getBoundingClientRect().right > within.right + 1).length,
           starts: Math.round(within.left),
         };
       });
-      expect(sheet).toEqual({ bars: 0, ground: 'rgb(255, 255, 255)', whole: true, faint: 0, past: 0, starts: 0 });
+      expect(sheet).toEqual({ bars: 0, ground: 'rgb(255, 255, 255)', whole: true, faint: [], past: 0, starts: 0 });
       await expect(title).toBeVisible();
 
       await printing(page, 'afterprint');

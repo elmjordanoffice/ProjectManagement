@@ -11,6 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { interpolate, type Messages } from '@almodeer/i18n';
 import { readBeside } from '../lib/beside';
 import { usePathname } from '../lib/here';
+import { keepLasting } from '../lib/instant/lasting';
 import { undoing } from '../lib/instant/naming';
 import { useChanges } from '../lib/instant/Provider';
 import type { DrawnPath, Kind, Outcome } from '../lib/instant/types';
@@ -65,7 +66,7 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
   const qc = useQueryClient();
   const trpc = useTRPC();
   const say = useSaid();
-  const { org, project } = useSession();
+  const { me, org, project } = useSession();
   // One history per project in one organisation: switching either starts a new one.
   const scope = `${org.id}:${project?.id ?? ''}`;
   const [history] = useState(() => new UndoHistory());
@@ -169,6 +170,7 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
     };
   }, [history, scope, turns, qc, trpc, m, say]);
 
+  useEffect(() => (project ? keepLasting(history, scope, me.user.id, project.id) : undefined), [history, scope, me.user.id, project]);
   useUndoKeys(keys, steps);
   const value = useMemo(() => ({ history, steps }), [history, steps]);
   return <HistoryCtx.Provider value={value}>{children}</HistoryCtx.Provider>;
