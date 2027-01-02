@@ -64,11 +64,8 @@ export function comingRow(row: ComingUp, { locale, m, say, me, today, planned }:
   }
 }
 
-/** What comes, beside the date that has a tile of its own (`shown`). Null where that date is all that comes: a tile for it would only say it again. */
-export function comingBeside<T extends { id: string }>(rows: readonly T[], shown: string | null): readonly T[] | null {
-  const rest = rows.filter((row) => row.id !== shown);
-  return rest.length || !rows.length ? rest : null;
-}
+/** What comes, beside the date that has a tile of its own (`shown`): the list would only say that one again. */
+export const comingBeside = <T extends { id: string }>(rows: readonly T[], shown: string | null): readonly T[] => rows.filter((row) => row.id !== shown);
 
 /** The same as a card of its day. What waits for a decision has its colour; a second day the contract holds, or the working day before its day off, is said under the first. */
 export function cardOf({ id, when, record, words, who, note, kind }: DatedThing, say: DayWords): { id: string; on: string; tone: 'risk' | 'time'; name: string; note: string } {

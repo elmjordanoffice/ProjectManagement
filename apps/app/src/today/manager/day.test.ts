@@ -331,9 +331,7 @@ describe('dated and undated rows', () => {
     const rows = [{ id: 'task:a' }, { id: 'entry:b' }];
     expect(comingBeside(rows, 'task:a')).toEqual([{ id: 'entry:b' }]);
     expect(comingBeside(rows, null)).toEqual(rows);
-    expect(comingBeside([{ id: 'task:a' }], 'task:a')).toBeNull();
-    // A day with nothing ahead still says so.
-    expect(comingBeside([], 'task:a')).toEqual([]);
+    expect(comingBeside([{ id: 'task:a' }], 'task:a')).toEqual([]);
   });
 
   it('let the rehearsal’s offer be put away, and hold its place for the way back until the page is left', () => {

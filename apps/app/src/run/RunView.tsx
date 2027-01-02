@@ -104,30 +104,34 @@ export function RunView(props: RunViewProps) {
   // A page with nothing of its own to show is in the sidebar, and on a phone it has its tile right after the lead. Beside the rail, which has no pages, all of them stand in one tile.
   const bare = frame === 'tablet' || frame === 'railed' ? pages.filter((page) => !waits(page) && !holdsMore(page)) : [];
   // What waits on one of them has one line to say, and stands in the page's own.
-  const news = phone ? [] : pages.filter((page) => !holdsMore(page) && page.fact?.needs);
+  const news = phone ? [] : pages.flatMap((page) => (page.fact?.needs && !holdsMore(page) ? [{ ...page, words: page.fact.words }] : []));
   const next = nextDates(pieces);
   const first = lead.kind === 'late' || lead.kind === 'unheard' || lead.kind === 'none' || needs.length > 0;
   const spacePages = phone ? <PageTiles label={m.nav.spaces.run} pages={lines.map(({ key, name, href, fact }) => ({ key, name, href, fact: fact?.words ?? null, needs: fact?.needs }))} /> : null;
   const tileOf = (page: RunPage) => <PageTile key={page.key} {...props} page={page} />;
   return (
     <>
-      <TilePage head={<PageHead
+      <TilePage
+        head={
+          <PageHead
             title={says.lines.join(' ')}
             {...(phone ? {} : { line: updated })}
             {...(news.length
               ? {
                   end: (
                     <Acts>
-                      {news.map(({ key, name, href, fact }) => (
-                        <Act key={key} href={href} said={`${name}: ${fact?.words}`}>
-                          {fact?.words}
+                      {news.map(({ key, name, href, words }) => (
+                        <Act key={key} href={href} said={`${name}: ${words}`}>
+                          {words}
                         </Act>
                       ))}
                     </Acts>
                   ),
                 }
               : {})}
-          />}>
+          />
+        }
+      >
         {lead.kind === 'late' ? <Late {...props} under={spacePages} /> : lead.kind === 'unheard' ? <Unheard {...props} /> : lead.kind === 'none' ? <NoneYet {...props} /> : null}
         {lead.kind === 'late' ? null : spacePages}
         {needs.map(tileOf)}
