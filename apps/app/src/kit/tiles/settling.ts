@@ -5,6 +5,7 @@
  * round where it is.
  */
 import { movement } from '@almodeer/tokens';
+import { inStep } from '../frame/inStep';
 import { folds, framesOf, lasts, LEAVING, springAt, type Going } from '../frame/smooth';
 import { asItLooked } from '../parts/looked';
 import { painted, Unfolding } from '../parts/unfolding';
@@ -79,8 +80,11 @@ export class Settling {
   /** It has been drawn otherwise. */
   goes(foot: HTMLElement, was: Stood, how: { still: boolean; colour: string; rtl: boolean }): void {
     // What the page has read again changes the foot once more while a question is on its way, which goes on.
+    const before = new Set(this.playing);
     if (this.sent && foot.querySelector('[data-go]') === (was.button?.node ?? null)) this.changes(foot, was);
     else this.turns(foot, was, how);
+    // The ground of the tile goes with its foot (`unfolding.ts`), so all that is in it goes by the same hand.
+    inStep(this.playing.filter((one) => !before.has(one)));
   }
 
   /** Something comes, goes or moves beside what is on its way already. */

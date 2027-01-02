@@ -3,14 +3,14 @@
  * for, its languages and its days are those of the last one of its kind, and each can be changed on the paper.
  */
 import { TRPCError } from '@trpc/server';
-import { dayOnCalendar, REPORT_KIND_INFO, type ReportKind } from '@almodeer/domain';
+import { dayOnCalendar, occurrences, REPORT_KIND_INFO, type ReportKind } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import type { AiSetup } from '@almodeer/ai';
-import { todayOf } from '../living/load';
+import { loadDue, todayOf } from '../living/load';
 import { todayIn } from '../plan/snapshot';
 import { languagesOf, type ReportContent } from './content';
 import { titleIn } from './frozen';
-import { holdsSummary, queueDraftWords } from './jobs';
+import { holdsSummary, makeForDay, oneForADay, queueDraftWords, readRule, reportOfDay, type RuleRow } from './jobs';
 import { deputyLines, layoutReport } from './layout';
 import { composeAgain, createReport, daysUpTo, mustReadReport, type ReportRow } from './store';
 
@@ -71,9 +71,7 @@ export async function reportNow(tx: Tx, userId: string, pinnedToday: string | un
   const approvedToday = (r: (typeof rows)[number]) => r.approved_on !== null && dayOnCalendar(r.approved_on, todayIn(r.zone), today) === today;
   const draft = rows.find((r) => r.status === 'draft' && (r.approved_on === null || approvedToday(r)));
   if (draft) {
-    const report = await mustReadReport(tx, draft.id);
-    await composeAgain(tx, userId, pinnedToday, report, report.version, daysUpTo(report, today));
-    await wordsAfresh(tx, ai, draft.id);
+    await upToDate(tx, userId, pinnedToday, ai, draft.id, today);
     return { id: draft.id, approved: false };
   }
   const approved = rows.find((r) => r.status === 'approved' && approvedToday(r));
@@ -82,6 +80,47 @@ export async function reportNow(tx: Tx, userId: string, pinnedToday: string | un
   if (!created) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
   if (ai.available) await queueDraftWords(tx, created.id);
   return { id: created.id, approved: false };
+}
+
+/** Brings a draft up to today, with everything that its managers changed in it kept. */
+async function upToDate(tx: Tx, userId: string, pinnedToday: string | undefined, ai: AiSetup, id: string, today: string): Promise<void> {
+  const report = await mustReadReport(tx, id);
+  await composeAgain(tx, userId, pinnedToday, report, report.version, daysUpTo(report, today));
+  await wordsAfresh(tx, ai, id);
+}
+
+/** A day on which a rule owes a report. */
+export interface OwedDay {
+  projectId: string;
+  ruleId: string;
+  on: string;
+}
+
+/** The rule that still owes a report on a day, once nobody else is making one for it. */
+export async function owedBy(tx: Tx, userId: string, pinnedToday: string | undefined, { projectId, ruleId, on }: OwedDay): Promise<RuleRow> {
+  await oneForADay(tx, ruleId, on);
+  const due = await loadDue(tx, projectId, userId, pinnedToday);
+  const dated = due.rules.find((r) => r.id === ruleId && r.kind === 'report' && r.status === 'active');
+  const owed = dated && occurrences(dated, due.ctx, { from: on, to: on }).some(({ state }) => state !== 'earlier' && state !== 'marked');
+  const rule = owed ? await readRule(tx, ruleId) : undefined;
+  if (!rule) throw refused('notOwed');
+  return rule;
+}
+
+/**
+ * "Prepare it now" beside a day that a rule owes a report on: the report of that day, which the rule would prepare itself, so nothing
+ * else is made for it. Where the day has one by then that one is opened, a draft brought up to today. One that was put away isn't.
+ */
+export async function prepareNow(tx: Tx, userId: string, pinnedToday: string | undefined, ai: AiSetup, day: OwedDay): Promise<{ id: string }> {
+  const rule = await owedBy(tx, userId, pinnedToday, day);
+  const there = await reportOfDay(tx, rule, day.on);
+  if (there && there.status !== 'cancelled') {
+    if (there.status === 'draft') await upToDate(tx, userId, pinnedToday, ai, there.id, await todayOf(tx, day.projectId, pinnedToday));
+    return { id: there.id };
+  }
+  const id = await makeForDay(tx, rule, day.on, !there, userId, pinnedToday, ai);
+  if (!id) throw refused('noClientParty');
+  return { id };
 }
 
 /**

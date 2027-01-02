@@ -11,8 +11,12 @@ export interface Draft<T> {
   write: (next: T) => void;
   /** Changes it as it stands by then, also once another place is on the screen: a file that comes late goes where it was chosen. */
   change: (to: (now: T) => T) => void;
-  /** It was sent, or it isn't wanted. Words that were typed while it was on its way stay. */
+  /** It was sent, or it isn't wanted: nothing is written here any more. Words that were typed while it was on its way stay. */
   letGo: () => void;
+  /** The same from a place that closes: until it does, what was sent stands in it as it was written, since its page isn't read again yet. */
+  done: () => void;
+  /** The same, standing here `as` it is given; `since` is what becomes of words that were typed while it was on its way. */
+  doneAs: (as: T, since: (typed: T) => T) => void;
   /** Null where nothing was written before. */
   back: Back | null;
 }
@@ -45,13 +49,12 @@ export function useDraftName(kind: DraftKind, record: string | null): DraftName 
 export function useDraft<T>(kind: DraftKind, record: string | null, none: T, ways: DraftWays<T> = {}): Draft<T> {
   const name = useDraftName(kind, record);
   const holds = ways.holds ?? ((it: T) => JSON.stringify(it) !== JSON.stringify(none));
-  const standing = () => shaped(draftAt(name), none) ?? none;
   const opened = () => {
     const was = shaped(draftAt(name), none);
     const comes = was !== undefined && ways.brings ? ways.brings(was) : was;
     const came = comes !== undefined && holds(comes);
     if (was !== undefined && (ways.brings || !came)) settleDraft(name, came ? comes : undefined, came);
-    return { name, came, cleared: null as { was: T } | null };
+    return { name, came, cleared: null as { was: T } | null, sent: null as { was: T } | null };
   };
   const [state, setState] = useState(opened);
   let here = state;
@@ -60,7 +63,10 @@ export function useDraft<T>(kind: DraftKind, record: string | null, none: T, way
     setState(here);
   }
   const kept = useSyncExternalStore(watchDrafts, () => draftAt(name));
-  const written = shaped(kept, none) ?? none;
+  const { sent } = here;
+  const as = (was: unknown) => shaped(was, none) ?? (sent ? sent.was : none);
+  const standing = () => as(draftAt(name));
+  const written = as(kept);
 
   const put = (next: T) => writeDraft(name, next, holds(next));
   const change = (to: (now: T) => T) => {
@@ -68,7 +74,7 @@ export function useDraft<T>(kind: DraftKind, record: string | null, none: T, way
     put(next);
     // Once something else is written, what was cleared isn't offered over it; and what is typed after nothing was left isn't from before.
     const ends = !holds(next);
-    setState((now) => (now.name === name && (now.cleared || (now.came && ends)) ? { ...now, came: now.came && !ends, cleared: null } : now));
+    setState((now) => (now.name === name && (now.cleared || now.sent || (now.came && ends)) ? { ...now, came: now.came && !ends, cleared: null, sent: null } : now));
   };
   const back = (): Back | null => {
     const { cleared } = here;
@@ -77,26 +83,31 @@ export function useDraft<T>(kind: DraftKind, record: string | null, none: T, way
         cleared: true,
         undo: () => {
           put(cleared.was);
-          setState({ name, came: true, cleared: null });
+          setState({ name, came: true, cleared: null, sent: null });
         },
       };
     if (!here.came || !holds(written)) return null;
     return {
       cleared: false,
       clear: () => {
-        setState({ name, came: false, cleared: { was: standing() } });
+        setState({ name, came: false, cleared: { was: standing() }, sent: null });
         dropDraft(name);
       },
     };
+  };
+  const goes = (leaves: { was: T } | null, since?: (typed: T) => T) => {
+    dropDraft(name, written);
+    const typed = shaped(draftAt(name), none);
+    if (typed !== undefined && since) put(since(typed));
+    setState((now) => (now.name === name ? { name, came: false, cleared: null, sent: typed === undefined ? leaves : null } : now));
   };
   return {
     written,
     write: (next) => change(() => next),
     change,
-    letGo: () => {
-      dropDraft(name, written);
-      setState((now) => (now.name === name ? { name, came: false, cleared: null } : now));
-    },
+    letGo: () => goes(null),
+    done: () => goes({ was: written }),
+    doneAs: (was, since) => goes({ was }, since),
     back: back(),
   };
 }

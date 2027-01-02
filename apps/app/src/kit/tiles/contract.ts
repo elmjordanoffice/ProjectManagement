@@ -232,6 +232,8 @@ export interface PageTilesProps {
 /** `Sides`: what a tile says, and its `TileActs` or `AnswerPills`, which stand beside it in a tile that has a row to itself. */
 export interface SidesProps {
   acts: ReactNode;
+  /** Beside a taller tile, the lines it says share out the room over its acts, as the rows of the lead tile do. Without it they stand together at its top. */
+  shares?: boolean;
   children: ReactNode;
 }
 

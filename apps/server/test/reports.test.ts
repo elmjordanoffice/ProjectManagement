@@ -1213,4 +1213,20 @@ describe('one press makes the report from today’s facts (section 12.3), and wh
     expect((await since())!.facts).toEqual([]);
     await mark('not_started');
   });
+
+  it('runs for each client from the last one that they were given, whatever another client got meanwhile', async () => {
+    await clear();
+    const other = (await l.owner.query<{ id: string }>(`insert into party (id, org_id, project_id, name, kind) values (gen_random_uuid(), $1, $2, 'Wadi Clinics', 'client') returning id`, [DEMO.org, P])).rows[0]!.id;
+    const to = async (partyId: string) => get((await l.api('layla').reports.now.mutate({ projectId: P, kind: 'client_progress', language: 'en', partyId })).id);
+    const first = await to(DEMO.partyClient);
+    l.setToday('2027-03-12');
+    try {
+      const theirs = await to(other);
+      expect(theirs).toMatchObject({ party: 'Wadi Clinics', period: { to: '2027-03-12' } });
+      // Nothing was ever reported to them, so it runs from the project's start, and not from the day after the other client's.
+      expect(theirs.period.from < first.period.to).toBe(true);
+    } finally {
+      l.setToday('2027-03-10');
+    }
+  });
 });

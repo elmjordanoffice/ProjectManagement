@@ -137,7 +137,8 @@ export function DefinitionOfDone({ data, setup }: { data: ApproachView; setup: S
   const set = (to: readonly string[]) => {
     const kept = to.map((line) => line.trim()).filter(Boolean);
     if (JSON.stringify(kept) === JSON.stringify(was)) return;
-    keep('lines', w.done, () => changes.lines(kept).then(() => setTyped(null)), () => changes.lines(was).then(() => setTyped(null)));
+    // What is typed in another line while these are saved stays.
+    keep('lines', w.done, () => changes.lines(kept).then(() => setTyped((now) => (now === to ? null : now))), () => changes.lines(was).then(() => setTyped(null)));
   };
   return (
     <View style={{ marginTop: 24, gap: 8 }} testID="definition-of-done">

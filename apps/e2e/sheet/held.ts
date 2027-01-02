@@ -42,20 +42,25 @@ export const hold = (page: Page) =>
       pause.call(this);
       held.set(this, false);
     };
-    Object.assign(window, {
-      step: (by: number) => {
-        for (const [one, goes] of [...held]) {
-          const end = Number(one.effect?.getComputedTiming().endTime ?? 0);
-          const next = Number(one.currentTime ?? 0) + by;
-          if (one.playState === 'idle') held.delete(one);
-          if (one.playState === 'idle' || !goes) continue;
-          if (next < end) one.currentTime = next;
-          else {
-            held.delete(one);
-            one.finish();
-          }
+    const ahead = (by: number) => {
+      for (const [one, goes] of [...held]) {
+        const end = Number(one.effect?.getComputedTiming().endTime ?? 0);
+        const next = Number(one.currentTime ?? 0) + by;
+        if (one.playState === 'idle') held.delete(one);
+        if (one.playState === 'idle' || !goes) continue;
+        if (next < end) one.currentTime = next;
+        else {
+          held.delete(one);
+          one.finish();
         }
-        return new Promise((then) => setTimeout(then, 0));
+      }
+      // What goes by one clock (`kit/frame/inStep.ts`) is set to it in the page's next frame.
+      return new Promise((then) => requestAnimationFrame(() => setTimeout(then, 0)));
+    };
+    Object.assign(window, {
+      step: async (by: number) => {
+        // There a first frame counts for a sixtieth of a second, and no other for more than three.
+        for (let [left, goes] = [by, Math.min(by, 1000 / 60)]; left > 0.001; left -= goes, goes = Math.min(left, 50)) await ahead(goes);
       },
     });
   });

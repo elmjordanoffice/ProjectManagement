@@ -257,11 +257,10 @@ function MeetingPanel() {
   const on = typed === null ? next : parseDay(typed);
   const taken = on !== null && (briefs.data ?? []).some((b) => b.meetsOn === on);
   const create = useMutation({
-    mutationFn: (meetsOn: string) => client.briefs.create.mutate({ projectId, with: who, partyId: party?.id ?? null, meetsOn, title: title.trim() || null, language: locale }),
+    mutationFn: (meetsOn: string) => client.briefs.create.mutate({ projectId, with: who, partyId: party?.id ?? null, meetsOn, title: title.trim() || null, language: locale }).then((made) => (form.done(), made)),
     meta: { saysWhy: true },
     onMutate: atPress,
     onSuccess: async ({ id }, _day, goOn) => {
-      form.letGo();
       await qc.invalidateQueries(trpc.briefs.pathFilter());
       goOn(() => {
         shut();

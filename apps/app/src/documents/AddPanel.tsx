@@ -112,7 +112,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
       const refuse = (why: Refusal) => (goOn(() => setRefused(why), saidOf(locale, said, why.words), 'error'), null);
       /** Whether it is there after all shows in the page behind. Sent again, one that is there already is known by the server. */
       const lost = (unanswered: unknown) => (setUnsure(true), void reread(), refuse({ words: saveErrorText({ m }, unanswered), again: true }));
-      const added = (id: string): Added => (form.letGo(), { id, name: said, read: reads });
+      const added = (id: string): Added => (form.done(), { id, name: said, read: reads });
       if (reads) {
         const r = await uploadDocument(project.id, file, adding.is === 'contract' ? 'contract' : adding.is === 'named' ? 'annex' : kind, title, { read: true, again: unsure });
         if (r.ok) return added(r.id);

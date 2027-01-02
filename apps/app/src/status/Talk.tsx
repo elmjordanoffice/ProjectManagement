@@ -41,12 +41,10 @@ export function Talk({ target }: { target: CommentTarget }) {
     land(field);
   };
   const add = useMutation({
-    mutationFn: () => client.comments.add.mutate({ ...subject, replyTo: replyTo?.id ?? null, body: body.trim() }).then(form.letGo),
+    // What was sent stands in its box until it stands among what was said.
+    mutationFn: (_words: string) => client.comments.add.mutate({ ...subject, replyTo: replyTo?.id ?? null, body: body.trim() }).then(refresh).then(form.letGo),
     meta: { saysWhy: true },
-    onSuccess: () => {
-      tell(replyTo ? w.added : box.added);
-      return refresh();
-    },
+    onSuccess: (_, words) => tell(words),
   });
   if (thread.isError && !thread.data) return <NotLoaded error={thread.error} onRetry={() => void thread.refetch()} />;
   if (!thread.data) return <Loading blocks={[{ kind: 'rows', count: 2 }]} />;
@@ -81,7 +79,7 @@ export function Talk({ target }: { target: CommentTarget }) {
           <Brought of={form} sends />
           <Field landing={field} label={replyTo ? interpolate(w.replyLabel, { name: replyTo.name }) : box.label} help={commentReaders(locale, target.readers)} kind="lines" value={body} onChange={(words) => form.set({ body: words.slice(0, MAX) })} />
           <Acts>
-            <Second onPress={() => add.mutate()} waiting={add.isPending} notYet={body.trim() ? null : replyTo ? w.replyFirst : box.first} missing={() => land(field)}>
+            <Second onPress={() => add.mutate(replyTo ? w.added : box.added)} waiting={add.isPending} notYet={body.trim() ? null : replyTo ? w.replyFirst : box.first} missing={() => land(field)}>
               {replyTo ? w.reply : box.add}
             </Second>
             {replyTo ? (

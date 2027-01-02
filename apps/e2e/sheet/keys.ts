@@ -338,7 +338,12 @@ const colleague = ({ name, story, writes, saves, ends }: { name: string; story: 
     return ends(page, lang);
   },
 });
-const stands = async (page: Page, words: string) => ((await page.getByText(words).first().isVisible().catch(() => false)) ? null : `"${words}" doesn’t stand on the page`);
+/** The refusal goes at the second press, and what was saved stands on the page once the answer has come and the record is read again. */
+const stands = (page: Page, words: string) =>
+  page.getByText(words).first().waitFor({ timeout: 5000 }).then(
+    () => null,
+    () => `"${words}" doesn’t stand on the page`,
+  );
 const goalOf = (page: Page, lang: Lang) => page.getByRole('textbox', { name: pick(lang, 'The goal of Sprint 5', 'هدف الدورة 5') });
 
 const meantime: Check[] = [
@@ -415,6 +420,80 @@ const meantime: Check[] = [
       return (await field.inputValue()) === 'Every branch can hand over a refill.' ? null : `the goal is "${await field.inputValue()}"`;
     },
   },
+];
+
+/**
+ * What was saved stands in its fields as it was written until the page has read it again, however long that takes. `holds` is what the
+ * fields say then, and what stood there before must never come back meanwhile; `ends` is what stands once it has been read.
+ */
+const readAgain = ({ name, story, writes, holds, mine, ends }: { name: string; story: string; writes: (page: Page, lang: Lang) => Promise<unknown>; holds: (page: Page, lang: Lang) => Promise<string>; mine: (lang: Lang) => string; ends: (page: Page, lang: Lang) => Promise<string | null> }): Check => ({
+  name: `read again: ${name}`,
+  story,
+  width: 1440,
+  run: async (page, lang) => {
+    await writes(page, lang);
+    await page.locator('html[data-held]').waitFor({ state: 'attached' });
+    for (let looks = 0; looks < 5; looks += 1) {
+      const stands = await holds(page, lang);
+      if (stands !== mine(lang)) return `saved and not read again yet, it holds "${stands}"`;
+      await page.waitForTimeout(100);
+    }
+    await answers(page);
+    return ends(page, lang);
+  },
+});
+const closes = (page: Page) =>
+  page.getByRole('dialog').waitFor({ state: 'detached', timeout: 5000 }).then(
+    () => null,
+    () => 'once it is read, the panel stays open',
+  );
+const field = (page: Page, lang: Lang, name: readonly [string, string]) => page.getByRole('dialog').getByLabel(pick(lang, ...name), { exact: true });
+const presses = (page: Page, lang: Lang, name: readonly [string, string]) => page.getByRole('dialog').getByRole('button', { name: pick(lang, ...name), exact: true }).click();
+const COMMENT = ['Write a comment', 'كتابة تعليق'] as const;
+
+const reading: Check[] = [
+  readAgain({
+    name: 'the days of a report keep the day that was typed until they are read',
+    story: 'p4-reports/daysReadSlowly',
+    writes: async (page, lang) => {
+      await page.getByRole('button', { name: lang === 'ar' ? /^تغيير مواعيد:/ : /^Change the days of:/ }).first().click();
+      await field(page, lang, ['The first one', 'أول موعد']).fill(pick(lang, '26 March 2027', '26 مارس 2027'));
+      await presses(page, lang, ['Set these days', 'اعتماد هذه المواعيد']);
+    },
+    holds: (page, lang) => field(page, lang, ['The first one', 'أول موعد']).inputValue(),
+    mine: (lang) => pick(lang, '26 March 2027', '26 مارس 2027'),
+    ends: closes,
+  }),
+  readAgain({
+    name: 'a meeting that is prepared keeps its name and its day until the list of meetings is read',
+    story: 'typed/meetingReadSlowly',
+    writes: async (page, lang) => {
+      await page.getByRole('button', { name: pick(lang, 'Prepare another meeting', 'التحضير لاجتماع آخر') }).first().click();
+      await presses(page, lang, ['The team', 'الفريق']);
+      await field(page, lang, ['The day', 'يوم الاجتماع']).fill('24 March 2027');
+      await field(page, lang, ['What to call it (optional)', 'اسم للاجتماع (اختياري)']).fill('The rehearsal');
+      await presses(page, lang, ['Prepare it', 'تحضير الإحاطة']);
+    },
+    holds: async (page, lang) => `${await field(page, lang, ['The day', 'يوم الاجتماع']).inputValue()} | ${await field(page, lang, ['What to call it (optional)', 'اسم للاجتماع (اختياري)']).inputValue()}`,
+    mine: () => '24 March 2027 | The rehearsal',
+    ends: closes,
+  }),
+  readAgain({
+    name: 'a comment stands in its box until it stands among what was said',
+    story: 'p2-task/commentReadSlowly',
+    writes: async (page, lang) => {
+      await field(page, lang, COMMENT).fill('Section 4 is with the hospital.');
+      await presses(page, lang, ['Send', 'إرسال']);
+    },
+    holds: (page, lang) => field(page, lang, COMMENT).inputValue(),
+    mine: () => 'Section 4 is with the hospital.',
+    ends: async (page, lang) => {
+      const said = page.getByRole('list', { name: pick(lang, 'What was said', 'ما قيل') }).getByText('Section 4 is with the hospital.');
+      if (await said.waitFor({ timeout: 5000 }).then(() => false, () => true)) return 'once it is read, it doesn’t stand among what was said';
+      const left = await field(page, lang, COMMENT).inputValue();
+      return left === '' ? null : `once it stands there, its box still holds "${left}"`;
+    },
+  }),
 ];
 
 /** Types a day in a ruler, and watches the button after it from the moment the field has gone. */
@@ -760,6 +839,7 @@ const checks: Check[] = [
     },
   },
   ...meantime,
+  ...reading,
   {
     name: 'what if: a change made while the one before it is being kept isn’t lost, and is still to be kept',
     story: 'p2-whatif/slowly',

@@ -41,7 +41,7 @@ function Open({ about, managerName, saving, error, onSay, onClose }: SayHowProps
   const low = level !== null && LOW.includes(level);
   const said = (value: number) => formatPercent(locale, value / 100);
   const steps = sharesAround(about.percent, percent);
-  const save = () => level && onSay({ confidence: level, percent: percent === about.percent ? null : percent, note: low ? help.trim() || null : null }, own.done);
+  const save = () => level && onSay({ confidence: level, percent: percent === about.percent ? null : percent, note: low ? help.trim() || null : null }, own.drop);
   return (
     <Panel
       open
