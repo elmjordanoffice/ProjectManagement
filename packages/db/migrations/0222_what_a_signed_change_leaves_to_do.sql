@@ -13,6 +13,7 @@ begin
   update public.change_request set carried = '{}' where id = new.change_request_id and carried is null;
   return null;
 end $$;
+revoke execute on function app.change_is_signed() from public;
 create trigger outgoing_change_signed after update of outcome on outgoing for each row
   when (new.change_request_id is not null and new.outcome = 'signed' and old.outcome is distinct from 'signed') execute function app.change_is_signed();
 

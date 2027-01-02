@@ -43,6 +43,7 @@ begin
   end if;
   return null;
 end $$;
+revoke execute on function app.go_live_keeps_its_date() from public;
 create trigger plan_task_go_live after insert or update of deadline on plan_task for each row
   when (new.duration = 0) execute function app.go_live_keeps_its_date();
 
@@ -60,6 +61,7 @@ begin
   where id = v_key and deadline is distinct from new.finishes_on;
   return null;
 end $$;
+revoke execute on function app.go_live_follows_the_project() from public;
 create trigger project_go_live after update of finishes_on on project for each row
   when (old.finishes_on is not null and new.finishes_on is not null and new.finishes_on <> old.finishes_on) execute function app.go_live_follows_the_project();
 
