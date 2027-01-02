@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Brought } from '../drafts/Brought';
 import { Act, Acts, Field, Loading, NotLoaded, NotSaved } from '../kit/parts';
+import { afterPress } from '../kit/afterPress';
 import { Words } from '../kit/Words';
 import { usePlanActions, type Saved } from '../plan/actions';
 import { useCorrection } from '../registers/useCorrection';
@@ -28,12 +29,14 @@ function Inside() {
   const { words } = own.draft;
   const latest = useRef(words);
   latest.current = words;
-  // The field was left while its last save was on its way.
+  // Whether a save is on its way at this very moment, which what is drawn says a little later; and the field was left meanwhile.
+  const going = useRef(false);
   const left = useRef(false);
   const [busy, setBusy] = useState(false);
   // A teammate's note, written since this one was begun: it stands under one's own, and only a press puts one's own in its place.
   const theirs = !busy && own.clashes.length ? saved : null;
   const keep = async (version: number) => {
+    going.current = true;
     setBusy(true);
     let sent: string;
     let kept: Saved | null;
@@ -43,22 +46,26 @@ function Inside() {
       kept = await change('notes', () => actions.updateTask({ ...task, version }, { notes: sent.trim() || null }));
       if (kept) own.saved({ words: sent.trim() });
     } while (kept && left.current && latest.current !== sent);
+    going.current = false;
     setBusy(false);
     if (kept) say('notes', { tone: 'success', words: w.dates.saved, undo: kept.undo });
   };
   const leave = () => {
-    if (busy) left.current = true;
+    if (going.current) left.current = true;
     else if (theirs !== null) say('notes', { tone: 'error', words: m.plan.errors.changedElsewhere });
     else if (own.changed.words !== undefined) void keep(own.version);
     else own.done();
   };
+  // Left by a press on what stands under it, the field moves nothing until that press has landed.
+  const leaving = useRef(leave);
+  leaving.current = leave;
   const files = activity.data?.files ?? [];
   return (
     <View style={{ gap: 16 }}>
       {canEdit ? (
         <View>
           <Brought of={own} changed={theirs !== null} />
-          <Field kind="lines" label={w.notes.label} placeholder={w.notes.hint} value={words} onChange={(next) => own.set({ words: next })} onLeave={leave} />
+          <Field kind="lines" label={w.notes.label} placeholder={w.notes.hint} value={words} onChange={(next) => own.set({ words: next })} onLeave={() => afterPress(() => leaving.current())} />
           <Said at="notes" />
           {theirs === null ? null : (
             <View style={{ marginTop: 10, gap: 8 }}>

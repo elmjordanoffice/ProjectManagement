@@ -340,6 +340,15 @@ test('a note in the task panel never saves over a teammate’s note written mean
     await expect(note).toHaveValue('Agreed with the client on Tuesday.');
     expect(await notes()).toBe('Agreed with the client on Tuesday.');
 
+    // One's own is put in its place straight from the field, by a press as long as a hand's: nothing moves from under it as the field is left.
+    await note.focus();
+    await note.fill('Layla’s first note');
+    await changeElsewhere(page, SDD, { notes: 'Moved to Monday.' });
+    await expect(panel.getByText('Moved to Monday.')).toBeVisible();
+    await panel.getByRole('button', { name: 'Put mine in its place' }).click({ delay: 300 });
+    await expect.poll(notes).toBe('Layla’s first note');
+    await expect(note).toHaveValue('Layla’s first note');
+
     // Layla edits a note that changed after the edit began: it is refused, not saved over the other, and both can be read.
     await note.focus();
     await note.fill('Layla’s note');
