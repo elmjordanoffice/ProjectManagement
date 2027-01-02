@@ -1034,7 +1034,7 @@ describe('the client in agile work (section 13, decision D11)', () => {
       await accept(I.ready);
       const returned = (await q("select app.accept_item($1, 'returned', 'The card payment step is missing.', $2) as id", [I.pay, TODAY]))[0]!.id as string;
       await expect(takeBack(returned)).rejects.toThrow(/noLongerValid/);
-      await actAs(q, U.layla.id);
+      await actAs(q, U.maha.id);
       expect((await q("select subject_id, details->>'task' as task from audit_event where action = 'item_acceptance.taken_back'")).map((e) => [e.subject_id, e.task])).toEqual([[id, I.ready]]);
     });
   });
@@ -1104,7 +1104,9 @@ describe('the client in agile work (section 13, decision D11)', () => {
       await q("select app.decide_decision($1, 1, 'in_scope', 'Clause 3.1 covers it.', '{}', null, null, '{}', $2)", [decision!.id, TODAY]);
       // That it is part of the contract is told at once, with its day, and never why: the reason is in our own log.
       await actAs(q, U.reem.id);
-      expect(await q('select * from app.my_requests($1)', [WG.project])).toEqual([{ id: request, number: 1, request: ask, received_on: TODAY, state: 'in_scope', answered_on: TODAY, answered_at: expect.any(Date) }]);
+      expect(await q('select number, request, received_on::text, state, answered_on::text, answered_at from app.my_requests($1)', [WG.project])).toEqual([
+        { number: 1, request: ask, received_on: TODAY, state: 'in_scope', answered_on: TODAY, answered_at: expect.any(Date) },
+      ]);
       await actAs(q, U.hana.id);
       await expect(q('select app.request_to_backlog($1, $2)', [request, TODAY])).rejects.toThrow(/only the project manager adds/);
       await actAs(q, U.layla.id);

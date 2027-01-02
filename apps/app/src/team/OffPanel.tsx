@@ -25,7 +25,7 @@ export function OffPanel({ person, sent, w, onBack, onClose }: { person: Member;
       title={w.takeOffOf(person.name)}
       foot={
         <>
-          {takeOff.error ? <NotSaved error={takeOff.error} why={why && why in o.refused ? w.refusedOffOf(why as keyof typeof o.refused, person.name) : null} /> : null}
+          {takeOff.error ? <NotSaved error={takeOff.error} why={why && why in o.refused ? w.refusedOffOf(why as keyof typeof o.refused, person.name) : undefined} /> : null}
           <Go wide waiting={takeOff.isPending} onPress={off}>
             {o.act}
           </Go>

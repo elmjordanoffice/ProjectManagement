@@ -256,7 +256,7 @@ describe('the client’s product owner (journey F8)', () => {
     // Reem reads that she asked, and nothing of the rule, the date or the decision.
     expect(dated).toEqual({ id: dated.id });
     const mine = (await t.api('reem').backlog.shared.query({ projectId: t.wg.project })).requests.find((r) => r.id === dated.id)!;
-    expect(mine).toEqual({ id: dated.id, number: expect.any(Number), request: 'Warn me when two medicines clash', received_on: '2027-03-10', state: 'looking' });
+    expect(mine).toEqual({ id: dated.id, number: expect.any(Number), request: 'Warn me when two medicines clash', received_on: '2027-03-10', state: 'looking', answered_on: null });
     await expect(t.api('reem').changes.get.query({ projectId: t.wg.project, id: dated.id })).rejects.toSatisfy(refused);
     await expect(t.api('reem').dates.view.query({ projectId: t.wg.project })).rejects.toSatisfy(refused);
     const db = createDb(t.pools.app);

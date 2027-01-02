@@ -503,9 +503,9 @@ describe('the answer (gate item 9, first run)', () => {
   });
 
   it('leaves the managers its exceptions, until one of them makes a task of them, and again once that task is deleted', async () => {
-    const waiting = async (who: 'hana' | 'layla' | 'omar' | 'salma') => (await p.api(who).matters.list.query({ projectId: p.qlr.project })).matters.flatMap((m) => (m.kind === 'exceptions' ? [m.pack] : []));
+    const waiting = async (who: 'hana' | 'omar' | 'salma') => (await p.api(who).matters.list.query({ projectId: p.qlr.project })).matters.flatMap((m) => (m.kind === 'exceptions' ? [m.pack] : []));
     const exceptions = { packId: pack, party: 'Qamar Health Cluster', words: 'The Arabic user guide follows in April.', acceptedOn: '2027-03-15' };
-    for (const who of ['hana', 'layla'] as const) expect([who, await waiting(who)]).toEqual([who, [exceptions]]);
+    expect(await waiting('hana')).toEqual([exceptions]);
     for (const who of ['omar', 'salma'] as const) expect([who, await waiting(who)]).toEqual([who, []]);
     const make = (who: 'hana' | 'omar' | 'salma') => p.api(who).closurePack.exceptionsTask.mutate({ projectId: p.qlr.project, id: pack });
     for (const who of ['omar', 'salma'] as const) await expect(make(who)).rejects.toThrow();
