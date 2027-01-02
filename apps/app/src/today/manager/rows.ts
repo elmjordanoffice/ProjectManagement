@@ -41,7 +41,7 @@ export function comingRow(row: ComingUp, { locale, m, say, me, today, planned }:
       // A date the contract sets says so, and where the Schedule has it: nobody checks in on it.
       const contract = row.milestone && row.confidence === null && planned?.dueSource === 'deadline';
       if (contract) return { ...base, id: `task:${row.taskId}`, when, record: row.name, note: row.other ? w.both : planned.finish < planned.due ? say.fill(w.scheduled, { date: say.date(planned.finish) }) : w.contract, opens: { task: row.taskId } };
-      return { ...base, id: `task:${row.taskId}`, when, record: row.name, who: row.owners.map((o) => faceOf(o, me)), note: row.confidence ? m.confidence[row.confidence] : w.noCheckIn, opens: { task: row.taskId } };
+      return { ...base, id: `task:${row.taskId}`, when, record: row.name, who: row.owners.map((o) => faceOf(o, me)), note: row.confidence ? w.says[row.confidence] : w.noCheckIn, opens: { task: row.taskId } };
     }
     case 'decision':
       return { ...base, id: `decision:${row.decisionId}`, record: row.question, note: row.withSponsor ? w.withSponsor : w.decide, opens: { href: `/run/decisions/${row.decisionId}` } };

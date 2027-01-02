@@ -400,7 +400,8 @@ export type SprintCardForWords =
   | { kind: 'close_sprint'; number: number }
   | { kind: 'items_to_accept'; count: number };
 
-export function sprintCardText(locale: Locale, card: SprintCardForWords): string {
+/** The cards that are about no one sprint. What is to be done with one, and its day, are said as on Today over several projects (allDayWords). */
+export function sprintCardText(locale: Locale, card: Exclude<SprintCardForWords, { number: number }>): string {
   const c = words(locale).moments.cards;
   switch (card.kind) {
     case 'choose_approach':
@@ -411,12 +412,6 @@ export function sprintCardText(locale: Locale, card: SprintCardForWords): string
       const kase = card.answered === 0 ? 'none_in' : card.answered >= card.asked ? 'all_in' : 'some_in';
       return standupSummaryText(locale, { case: kase, asked: card.asked, answered: card.answered, toCome: Math.max(0, card.asked - card.answered), stuck: card.stuck });
     }
-    case 'plan_sprint':
-      return interpolate(c.planSprint, { number: number(locale, card.number), date: longDate(locale, card.on) });
-    case 'review_and_retrospective':
-      return interpolate(c.reviewAndRetrospective, { number: number(locale, card.number), date: longDate(locale, card.on) });
-    case 'close_sprint':
-      return interpolate(c.closeSprint, { number: number(locale, card.number) });
     case 'items_to_accept':
       return waitingForAcceptanceText(locale, card.count);
   }

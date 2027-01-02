@@ -17,7 +17,7 @@ import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
  * - TA2: how much is late and at risk: 5 and 3 on Run, Commitments and Tasks, one's own on My tasks, and on Today the
  *   late tasks that hold others up, each as late as Commitments says.
  * - TA3: a client's piece that waits for our late work is never the client's to answer for, until it can start, and nothing of ours is said to be late.
- * - TA4: a date gone by stands under "Passed and not marked", never under "Coming up".
+ * - TA4: a date gone by stands under "Past, and not marked as done", never under "Coming up".
  * - TA5: the drawings that lost what they say: the risk names, the folded sidebar's current place, an Arabic line's names
  *   and the full table's headings.
  * - TA6: a held-up task names its cause under "What it waits on", and a grouped gap opens its entries.

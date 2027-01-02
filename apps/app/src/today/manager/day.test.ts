@@ -390,6 +390,17 @@ describe('a matter with no drawing of its own', () => {
       }
   });
 
+  it('says what is to be done with a sprint and its day as Today over several projects does', () => {
+    const said = (card: object) => {
+      const { words, note } = asideOf({ ...base, kind: 'sprint', card } as unknown as AsideMatter, at('en'));
+      return [words, ...note.map((n) => n.words.replaceAll('\u00a0', ' '))];
+    };
+    expect(said({ kind: 'plan_sprint', number: 5, on: '2027-03-14', unestimated: 1 })).toEqual(['Plan Sprint 5', 'Starts on Sunday', '1 of the first items has no estimate']);
+    expect(said({ kind: 'review_and_retrospective', number: 4, on: '2027-03-11' })).toEqual(['Record the review of Sprint 4', 'Ends tomorrow']);
+    expect(said({ kind: 'close_sprint', number: 4 })).toEqual(['Close Sprint 4', 'Its days are over']);
+    expect(said({ kind: 'standup' })).toEqual([null]);
+  });
+
   it('is marked met where it stands when it is an accepted milestone, and says whether the client or the contract accepted it', () => {
     const [mine, others] = [all.filter((one) => one.kind === 'accepted'), all.filter((one) => one.kind !== 'accepted')];
     expect(mine.map((one) => asideOf(one, at('en')))).toMatchObject([{ mark: milestone, acts: [{ opens: { task: 't' } }] }]);
@@ -401,8 +412,8 @@ describe('a matter with no drawing of its own', () => {
   it('warns under a sprint’s moment of what may still be changed, and of nothing else', () => {
     const noteOf = (card: object) => asideOf({ ...base, kind: 'sprint', sprint: 4, card } as AsideMatter, at('en')).note;
     const review = { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' };
-    expect(noteOf({ ...review, undone: { amount: 9, unit: 'points' } })).toEqual([{ words: '9 points left', late: false }]);
-    expect(noteOf(review)).toEqual([]);
+    expect(noteOf({ ...review, undone: { amount: 9, unit: 'points' } })).toEqual([{ words: 'Ends tomorrow', late: false }, { words: '9 points left', late: false }]);
+    expect(noteOf(review)).toEqual([{ words: 'Ends tomorrow', late: false }]);
   });
 
   it('says a day in red only once it has passed', () => {

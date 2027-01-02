@@ -35,7 +35,7 @@ export function OwnReports({ manages, under }: { manages: boolean; under?: strin
       )}
       {manages ? (
         <TileActs>
-          <Second href={CUSTOM_PAGE}>{w.go}</Second>
+          <Second href={CUSTOM_PAGE}>{kept.data && !kept.data.deputy ? w.goChoose : w.go}</Second>
         </TileActs>
       ) : null}
     </Tile>

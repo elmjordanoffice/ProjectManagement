@@ -114,7 +114,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   // team list, and Deputy drafts the rest (hand-written fixtures/demo-registers.ts). The assumption
   // whose number none of its sources gives is dropped, and nothing counts until it is confirmed.
   await page.goto('/plan');
-  const empty = tile(page, 'The registers are empty');
+  const empty = tile(page, 'No risks written down yet');
   await expect(empty).toBeVisible();
   await empty.getByRole('button', { name: 'Start the registers' }).click();
   await expect(page.getByText('The registers are started. Deputy is drafting the rest.')).toBeVisible();

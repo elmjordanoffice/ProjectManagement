@@ -255,7 +255,7 @@ export const scopePageEn = {
   },
   /** The way of a request, in the order it goes. */
   steps: {
-    title: 'The way of a request',
+    title: 'How a request goes',
     asked: 'Asked',
     askedHow: 'Their words, and the day',
     weighed: 'Weighed',

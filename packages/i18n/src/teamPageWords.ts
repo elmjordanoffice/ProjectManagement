@@ -17,7 +17,7 @@ const words = {
     /** How many are on it, right after the page's name, "People", where what it says first is what waits. */
     crew: '{people} in {parties}',
     crewParties: plural({ one: '1 party', other: '{count} parties' }),
-    many: 'More planned than their weeks hold',
+    many: 'Too much planned',
     noAccount: 'Can’t sign in yet',
     you: 'You',
     views: { team: 'Team', duties: 'Responsibilities', more: 'More' },
@@ -42,7 +42,7 @@ const words = {
       line: plural({ one: 'one day', other: '{count} days' }),
       varied: 'the days there are',
       none: 'Nothing planned',
-      over: plural({ one: 'Over {line} in one week: {most} in the week of {date}', other: 'Over {line} in {count} weeks, up to {most} in the week of {date}' }),
+      over: plural({ one: 'One week is over {line}: it has {most}', other: '{count} weeks are over {line}. The fullest has {most}' }),
       days: plural({ one: 'One day late', other: '{count} days late' }),
       /** After how late it is. */
       late: ', and not planned again.',
@@ -99,7 +99,7 @@ const words = {
     },
     person: {
       email: 'Email',
-      copy: 'Copy it',
+      copy: 'Copy the address',
       copied: 'Copied',
       noEmail: 'No email yet',
       owes: 'What they owe',
@@ -141,14 +141,14 @@ const words = {
       },
     },
     correcting: {
-      act: 'Correct',
-      person: 'Correct {name}',
+      act: 'Correct the details',
+      person: 'Correct the details of {name}',
       title: 'Correct their details',
       theirOwn: 'They have an account, so their name and email are theirs to change.',
       moves: 'Their invitation is for {email}. If you change the address, that link stops working.',
       moved: 'Saved. The link to the old address no longer works, so make a new invitation.',
-      rename: 'Change the name',
-      renameOf: 'Change the name: {name}',
+      rename: 'Change the company’s name',
+      renameOf: 'Change the company’s name: {name}',
       company: 'The company’s name',
       taken: 'Another company here has this name.',
       nothing: 'Nothing has changed yet.',
@@ -218,7 +218,7 @@ const words = {
   ar: {
     crew: '{people} في {parties}',
     crewParties: plural({ one: 'طرف واحد', two: 'طرفين', few: '{count} أطراف', many: '{count} طرفًا', other: '{count} طرف' }),
-    many: 'عمل يفوق أيام أسابيعهم',
+    many: 'عمل أكثر من الوقت',
     noAccount: 'الدخول غير متاح بعد',
     you: 'أنت',
     views: { team: 'الفريق', duties: 'المسؤوليات', more: 'المزيد' },
@@ -242,11 +242,11 @@ const words = {
       varied: 'الأيام المتاحة',
       none: 'لا مهام مخططة',
       over: plural({
-        one: 'أكثر من {line} في أسبوع واحد: {most} في أسبوع {date}',
-        two: 'أكثر من {line} في أسبوعين، وأقصاها {most} في أسبوع {date}',
-        few: 'أكثر من {line} في {count} أسابيع، وأقصاها {most} في أسبوع {date}',
-        many: 'أكثر من {line} في {count} أسبوعًا، وأقصاها {most} في أسبوع {date}',
-        other: 'أكثر من {line} في {count} أسبوع، وأقصاها {most} في أسبوع {date}',
+        one: 'أسبوع واحد فيه أكثر من {line}: {most}',
+        two: 'أسبوعان فيهما أكثر من {line}، وأكثرهما عملًا فيه {most}',
+        few: '{count} أسابيع فيها أكثر من {line}، وأكثرها عملًا فيه {most}',
+        many: '{count} أسبوعًا فيها أكثر من {line}، وأكثرها عملًا فيه {most}',
+        other: '{count} أسبوع فيها أكثر من {line}، وأكثرها عملًا فيه {most}',
       }),
       days: plural({ one: 'متأخرة يومًا واحدًا', two: 'متأخرة يومين', few: 'متأخرة {count} أيام', many: 'متأخرة {count} يومًا', other: 'متأخرة {count} يوم' }),
       late: '، ولم يُخطط له من جديد.',
@@ -302,7 +302,7 @@ const words = {
     },
     person: {
       email: 'البريد الإلكتروني',
-      copy: 'نسخه',
+      copy: 'نسخ العنوان',
       copied: 'نُسخ',
       noEmail: 'لا بريد إلكترونيًا بعد',
       owes: 'ما عليه تسليمه',
@@ -342,14 +342,14 @@ const words = {
       },
     },
     correcting: {
-      act: 'تصحيح',
+      act: 'تصحيح البيانات',
       person: 'تصحيح بيانات {name}',
       title: 'تصحيح البيانات',
       theirOwn: 'لهذا الشخص حساب، فاسمه وبريده لا يغيّرهما غيره.',
       moves: 'الدعوة على {email}، وعند تغيير العنوان يتوقف رابطها.',
       moved: 'تم الحفظ. لم يعد رابط العنوان القديم يعمل، وتلزم دعوة جديدة.',
-      rename: 'تغيير الاسم',
-      renameOf: 'تغيير الاسم: {name}',
+      rename: 'تغيير اسم الشركة',
+      renameOf: 'تغيير اسم الشركة: {name}',
       company: 'اسم الشركة',
       taken: 'الاسم نفسه لشركة أخرى هنا.',
       nothing: 'لم يتغير شيء بعد.',
@@ -450,8 +450,10 @@ export function teamPageWords(locale: Locale, today: string) {
     messageToOf: (name: string) => named(w.messageTo, name),
     inviteOf: (name: string) => named(w.inviteName, name),
     lineOf: (days: number | null) => interpolate(w.weeks.title, { line: line(days) }),
-    overOf: ({ weeks, days, most, on }: { weeks: number; days: number | null; most: number; on: string }) =>
-      pluralise(locale, w.weeks.over, weeks, { count: secondCount(locale, weeks), line: line(days), date: day(on), most: locale === 'ar' ? pluralise('ar', words.ar.weeks.line, most) : formatNumber(locale, most) }),
+    overOf: ({ weeks, days, most }: { weeks: number; days: number | null; most: number }) => {
+      const said = pluralise(locale, w.weeks.over, weeks, { count: secondCount(locale, weeks), line: line(days), most: locale === 'ar' ? pluralise('ar', words.ar.weeks.line, most) : formatNumber(locale, most) });
+      return said.charAt(0).toUpperCase() + said.slice(1);
+    },
     weekOf: (on: string) => interpolate(w.weeks.week, { date: day(on) }),
     /** "9 of 5 days". */
     daysOf: (planned: number, there: number) => pluralise(locale, w.weeks.of, there, { planned: formatNumber(locale, planned) }),

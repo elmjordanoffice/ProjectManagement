@@ -1,5 +1,5 @@
 import type { AcceptedMilestone, Matter } from '@almodeer/domain';
-import { benefitDueLine, dueDays, sprintCardText, sprintCardWarning, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
+import { allDayWords, benefitDueLine, dueDays, sprintCardText, sprintCardWarning, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
 import { sprintCardAction } from '../rituals/words';
 import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
 import type { Headline } from '../kit';
@@ -63,8 +63,15 @@ export function asideOf(matter: AsideMatter, { locale, m, say, today }: { locale
       const { card } = matter;
       const forms = card.kind === 'standup' ? [{ words: w.answerStandup, opens: { form: 'standup' as const } }] : card.kind === 'items_to_accept' ? [{ words: w.acceptItems, opens: { form: 'accept' as const } }] : [];
       const warning = sprintCardWarning(locale, card);
-      // The heading of a stand-up is all there is to say of it.
-      return { says: say.lines(say.lead.sprint[card.kind]), record: null, words: card.kind === 'standup' ? null : sprintCardText(locale, card), note: warning ? [{ words: warning, late: false }] : [], acts: forms.length ? forms : sprintCardAction(m, card).map(({ label, href }) => ({ words: label, opens: { href } })) };
+      const all = allDayWords(locale, today);
+      // The heading of a stand-up is all there is to say of it. What is to be done with a sprint says its day too.
+      const [words, when] =
+        card.kind === 'standup' ? [null]
+        : card.kind === 'plan_sprint' ? [all.sprintOf('plan', card.number), all.starts(card.on)]
+        : card.kind === 'review_and_retrospective' ? [all.sprintOf('review', card.number), all.ends(card.on)]
+        : card.kind === 'close_sprint' ? [all.sprintOf('close', card.number), all.sprint.over]
+        : [sprintCardText(locale, card)];
+      return { says: say.lines(say.lead.sprint[card.kind]), record: null, words, note: [when, warning].flatMap((said) => (said ? [{ words: said, late: false }] : [])), acts: forms.length ? forms : sprintCardAction(m, card).map(({ label, href }) => ({ words: label, opens: { href } })) };
     }
     case 'value': {
       const { benefitId, title, every, period } = matter.value;

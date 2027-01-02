@@ -155,7 +155,7 @@ export const dayEn = {
     sum: plural({ one: 'sum to choose for a payment request: {milestone}', other: 'sums to choose for a payment request: {milestone}' }),
     drafts: plural({ one: 'draft to confirm', other: 'drafts to confirm' }),
     stage: plural({ one: 'stage ready, so {stage} can start', other: 'stages ready, so {stage} can start' }),
-    gaps: plural({ one: 'gap in the registers', other: 'gaps in the registers' }),
+    gaps: plural({ one: 'thing missing in the plan', other: 'things missing in the plan' }),
     lessons: plural({ one: 'lesson from an earlier project', other: 'lessons from an earlier project' }),
     rehearse: plural({ one: 'rehearsal to hold: how this could fail', other: 'rehearsals to hold: how this could fail' }),
     approach: plural({ one: 'choice to make: how the work will run', other: 'choices to make: how the work will run' }),
@@ -169,6 +169,8 @@ export const dayEn = {
     scheduled: 'In the contract. The Schedule has it on {date}.',
     both: 'The contract holds both dates.',
     noCheckIn: 'no check-in yet',
+    /** What its owner last said, after their name. */
+    says: { sure: 'sure of the date', likely: 'likely on time', at_risk: 'at risk', will_miss: 'will miss the date' },
     withSponsor: 'With the sponsor, to decide',
     decide: 'To decide',
     entry: { dependency: 'Needed by then', assumption: 'To be checked by then', risk: 'To look at again', issue: 'To look at again' },

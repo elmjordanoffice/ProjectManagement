@@ -143,7 +143,7 @@ test('somebody who isn’t on the project yet is added from the task they are to
 test('a name written wrongly is corrected, and so is a company’s; whoever has an account changes their own', async ({ browser }) => {
   const page = await open(browser, USERS.layla.email, '/plan/team', false);
   await rowOf(page, 'Nakheel Networks', 'Zain Haddad').getByRole('button', { name: 'Zain Haddad', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Zain Haddad' }).getByRole('button', { name: 'Correct Zain Haddad' }).click();
+  await page.getByRole('dialog', { name: 'Zain Haddad' }).getByRole('button', { name: 'Correct the details of Zain Haddad' }).click();
   const correct = page.getByRole('dialog', { name: 'Correct their details' });
   await correct.getByRole('textbox', { name: 'Name', exact: true }).fill('Zein Haddad');
   await correct.getByRole('button', { name: 'Save', exact: true }).click();
@@ -156,7 +156,7 @@ test('a name written wrongly is corrected, and so is a company’s; whoever has 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await rowOf(page, 'Sarab Systems', 'Yousef Karim').getByRole('button', { name: 'Yousef Karim', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Yousef Karim' }).getByRole('button', { name: 'Correct Yousef Karim' }).click();
+  await page.getByRole('dialog', { name: 'Yousef Karim' }).getByRole('button', { name: 'Correct the details of Yousef Karim' }).click();
   await expect(correct.getByText('They have an account, so their name and email are theirs to change.')).toBeVisible();
   await expect(correct.getByRole('textbox')).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -164,8 +164,8 @@ test('a name written wrongly is corrected, and so is a company’s; whoever has 
 
   await page.getByRole('link', { name: 'Open their page: Nakheel Networks', exact: true }).click();
   await expectPage(page, 'Nakheel Networks');
-  await page.getByRole('button', { name: 'Change the name: Nakheel Networks' }).click();
-  const rename = page.getByRole('dialog', { name: 'Change the name' });
+  await page.getByRole('button', { name: 'Change the company’s name: Nakheel Networks' }).click();
+  const rename = page.getByRole('dialog', { name: 'Change the company’s name' });
   await rename.getByRole('textbox').fill('Bayan Hosting');
   await rename.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(rename.getByText('Another company here has this name.')).toBeVisible();

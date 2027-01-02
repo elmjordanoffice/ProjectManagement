@@ -29,7 +29,7 @@ export const contractPageEn = {
     nextBare: 'The next is {date}.',
     allPassed: 'All of them have passed.',
     copied: 'Copied from the text as it stands.',
-    title: 'The dates it writes',
+    title: 'The dates in it',
     passed: 'Passed',
     showAll: 'Show all {count}',
     also: 'also in {clause}',

@@ -300,7 +300,7 @@ describe('the page', () => {
     expect(lines({ of: 7, troubled: 0, judged: 7, whole: 7 })).toBe('Every area is on track');
     // An area with something recorded for part of its measures isn't known to be on track.
     expect(lines({ of: 7, troubled: 0, judged: 7, whole: 5 })).toBe('5 of 7 areas are on track');
-    expect(lines({ of: 7, troubled: 0, judged: 7, whole: 2 })).toBe('What is recorded is on track');
+    expect(lines({ of: 7, troubled: 0, judged: 7, whole: 2 })).toBe('On track so far');
     expect(lines({ of: 7, troubled: 0, judged: 1, whole: 1 })).toBe('Too little recorded to judge yet');
   });
 

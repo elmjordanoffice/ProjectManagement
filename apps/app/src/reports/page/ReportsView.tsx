@@ -53,7 +53,7 @@ export function ReportsView({ of, others, owed, clients, onNew }: { of: Reports;
       head={
         <PageHead
           title={reportsTitle(locale, of, lead, projectRole === 'manager')}
-          line={w.line}
+          line={projectRole === 'manager' ? w.line : w.lineOther}
           end={
             phone ? undefined : (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 18, rowGap: 8, maxWidth: '100%' }}>
