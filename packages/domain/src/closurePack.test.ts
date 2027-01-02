@@ -99,8 +99,11 @@ describe('closing’s handover (E115)', () => {
     const mark = [{ key: 'handover', status: 'ready' as const, note: 'Handed over at the meeting on 2 March 2027.' }];
     // Handed over on paper before 5a and marked ready: no pack was prepared, so the mark stands.
     expect(handover(evidence({ owed: 1, prepared: 0, answered: [] }), mark)).toMatchObject({ status: 'ready', auto: false, reason: 'marked_ready', note: 'Handed over at the meeting on 2 March 2027.' });
-    // Unmarked, it waits for that party as before, and offers the mark.
-    expect(handover(evidence({ owed: 1, prepared: 0, answered: [] }))).toMatchObject({ status: 'missing', auto: false, reason: 'handover_waiting', count: 1 });
+    // Unmarked, there is no pack for anybody to accept yet, which is what it says, and it offers the mark.
+    expect(handover(evidence({ owed: 1, prepared: 0, answered: [] }))).toMatchObject({ status: 'missing', auto: false, reason: 'handover_unprepared', count: 1 });
+    // While one party has a pack to answer, that is what is waited for; once it has, the other's pack is.
+    expect(handover(evidence({ owed: 2, prepared: 1, answered: [] }))).toMatchObject({ status: 'missing', auto: false, reason: 'handover_waiting', count: 1 });
+    expect(handover(evidence({ owed: 2, prepared: 1, answered: [{ party: 'Qamar Health Cluster', on: '2027-03-15', via: 'app' }] }))).toMatchObject({ status: 'missing', auto: false, reason: 'handover_unprepared', count: 1 });
     // Two parties: one accepted a pack, the other never had one prepared and is covered by the mark.
     expect(handover(evidence({ owed: 2, prepared: 1, answered: [{ party: 'Qamar Health Cluster', on: '2027-03-15', via: 'app' }] }), mark)).toMatchObject({
       status: 'ready',
