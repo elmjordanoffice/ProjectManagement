@@ -650,8 +650,10 @@ test.describe('a bar on the Schedule', () => {
       // Later days are to the right in English and to the left in Arabic, and so is their key. On an Arabic keyboard it types
       // another letter; its place is what counts.
       const [way, code] = locale === 'en' ? [1, 'BracketRight'] : [-1, 'BracketLeft'];
-      for (let i = 0; i < 3; i += 1)
-        await page.evaluate((at) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'د', code: at, bubbles: true, cancelable: true })), code);
+      // All three in one go: with a rest between them they would be two changes, and Undo takes back the last alone.
+      await page.evaluate((at) => {
+        for (let i = 0; i < 3; i += 1) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'د', code: at, bubbles: true, cancelable: true }));
+      }, code);
       await expect.poll(async () => way * ((await barAt(page, HYPERCARE)).x - was.x)).toBeGreaterThan(2 * DAY);
       await expect.poll(() => save.answered).toBe(1);
       expect(save.sent).toBe(1);
@@ -1696,6 +1698,8 @@ test.describe('a part of the app that the browser doesn’t have', () => {
   const TASK = /\/TaskPanel-[0-9a-f]+\.js/;
   const COMMITMENTS = /\/commitments-[0-9a-f]+\.js/;
   const LIST = '/run/tasks?view=list';
+  /** What the first task there is called. */
+  const FIRST = 'Requirements workshops';
   test.afterEach(({ page }) => setLanguage(page.request, 'en'));
   /** As a server that has a newer version answers. */
   const gone = (route: Route) => route.fulfill({ status: 404, contentType: 'text/plain; charset=UTF-8', headers: { 'cache-control': 'no-store' }, body: 'Not found' });
@@ -1950,7 +1954,8 @@ test.describe('a part of the app that the browser doesn’t have', () => {
     await watch(page);
     await firstTask(page).click();
     const sheet = page.getByRole('dialog');
-    await expect(sheet).toHaveAccessibleName('Opening the task');
+    // Under its own name, which the list it was pressed in has said.
+    await expect(sheet).toHaveAccessibleName(FIRST);
     await expect(sheet.getByLabel('Loading')).toBeVisible();
     await expect(sheet.getByRole('status')).toContainText('This is taking longer than usual');
     await expect(sheet.getByRole('button', { name: 'Try again' })).toBeVisible();
@@ -1988,8 +1993,8 @@ test.describe('a part of the app that the browser doesn’t have', () => {
   });
 
   for (const [lang, w] of [
-    ['en', { task: 'Opening the task', person: 'People', risk: ['Add a risk', 'A new risk'], decision: ['Add a question to decide', 'A question to decide'] }],
-    ['ar', { task: 'فتح المهمة', person: 'الأشخاص', risk: ['إضافة خطر', 'خطر جديد'], decision: ['إضافة سؤال للبتّ فيه', 'سؤال للبتّ فيه'] }],
+    ['en', { person: 'People', risk: ['Add a risk', 'A new risk'], decision: ['Add a question to decide', 'A question to decide'] }],
+    ['ar', { person: 'الأشخاص', risk: ['إضافة خطر', 'خطر جديد'], decision: ['إضافة سؤال للبتّ فيه', 'سؤال للبتّ فيه'] }],
   ] as const)
     test(`because the line is slow: what opens over a page stands under its own name while it comes, ${lang}`, async ({ page }) => {
       const sheet = page.getByRole('dialog');
@@ -2022,7 +2027,7 @@ test.describe('a part of the app that the browser doesn’t have', () => {
       await setLanguage(page.request, lang);
       await page.goto(LIST);
       await firstTask(page).click();
-      await comes('task', w.task, null);
+      await comes('task', FIRST, FIRST);
       await search(w.risk[0]);
       await comes('risk', w.risk[1], w.risk[1]);
       await search(w.decision[0]);

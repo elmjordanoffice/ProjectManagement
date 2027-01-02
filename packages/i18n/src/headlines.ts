@@ -72,8 +72,8 @@ const spelt = (n: number, noun: Noun, names: readonly string[] = ARABIC.masculin
 /** A verb before its count: «بقي يوم», «بقيت 5 أيام», «بقي 11 يومًا». */
 const stays = (n: number, noun: Noun) => `${pick(n, ['بقي', 'بقي', 'بقيت', 'بقي'])} ${counted(n, noun)}`;
 
-/** So many of a project's areas: «مجال واحد من 7», «6 من 7 مجالات». */
-const areasOf = (n: number, of: number) => (n < 3 ? `${pick(n, ['مجال واحد', 'مجالان', '', ''])} من${NB}${of}` : `${n}${NB}من${NB}${counted(of, ['', '', 'مجالات', 'مجالًا', 'مجال'])}`);
+/** So many of a project's areas: «مجال واحد من 7», «6 من 7 مجالات». It may turn after «من»: in large letters on a small phone it is wider than its line. */
+const areasOf = (n: number, of: number) => (n < 3 ? `${pick(n, ['مجال واحد', 'مجالان', '', ''])} من${NB}${of}` : `${n}${NB}من ${counted(of, ['', '', 'مجالات', 'مجالًا', 'مجال'])}`);
 
 const BENEFIT: Noun = ['منفعة واحدة', 'منفعتان', 'منافع', 'منفعة'];
 const DAY: Noun = ['يوم واحد', 'يومان', 'أيام', 'يومًا', 'يوم'];
@@ -415,9 +415,9 @@ export const headlines = {
     /** None of the above. */
     clear: fixed(['No risk needs', 'you now'], ['لا خطر بحاجة', 'إليك الآن']),
     /** Nothing recorded. */
-    none: fixed(['No risks', 'recorded yet'], ['لم يُسجَّل', 'أي خطر بعد']),
+    none: fixed(['No risks', 'written down yet'], ['لا مخاطر', 'مدوّنة بعد']),
     /** The same of a project that is archived: nothing is to come. */
-    noneEver: fixed(['No risks', 'were recorded'], ['لم يُسجَّل', 'أي خطر']),
+    noneEver: fixed(['No risks', 'were written down'], ['لم تُدوَّن', 'أي مخاطر']),
   },
   contract: {
     facts,
@@ -439,6 +439,8 @@ export const headlines = {
     /** Nothing is open. */
     clear: fixed(['Nothing is open', 'in the contract'], ['لا مسائل معلّقة', 'في العقد']),
     contract: noContract,
+    /** The same of a project that is archived: none is to come. */
+    noneEver: fixed(['No contract', 'was added'], ['لم يُضَف', 'أي عقد']),
     /** The dates it writes, found in its own words before anybody has read it. */
     names: form<{ n: number }>(
       ({ n }) => ['The contract names', n === 1 ? 'one date' : `${formatNumber('en', n)}${NB}dates`],

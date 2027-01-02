@@ -30,14 +30,26 @@ export async function signInAs(page: Page, email: string, path: string | null = 
   if (path !== null) await page.goto(path);
 }
 
+/** The names of the pictures on a page that a picture around them has as well, where a screen reader reads both. Axe lets them pass. */
+export const namedTwice = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const nameOf = (el: Element) => el.getAttribute('aria-label') ?? el.getAttribute('alt');
+    const pictures = [...document.querySelectorAll('img, [role="img"]')].filter(nameOf);
+    return pictures.filter((picture) => picture.parentElement?.closest(`[role="img"][aria-label="${CSS.escape(nameOf(picture)!)}"]`)).map((picture) => nameOf(picture)!);
+  });
+
 /**
  * Automated accessibility checks (the WCAG 2.2 AA rules in axe) on the page as it stands: no serious
- * or critical violation. Sheets fade in over a moment, and a page can be visible before that ends;
+ * or critical violation, and no picture named twice. Sheets fade in over a moment, and a page can be visible before that ends;
  * text caught mid-fade reads as low contrast, so axe waits until every animation that ends has ended
  * (a spinner turns for as long as it shows).
  */
 export async function expectAccessible(page: Page): Promise<void> {
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
+  // What was pressed a moment ago may begin to move a frame after the page has said that it is open, so two frames are let go by first.
+  await page.waitForFunction(async () => {
+    for (let frame = 0; frame < 2; frame++) await new Promise((next) => requestAnimationFrame(next));
+    return document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity);
+  });
   // A sheet takes the dialog role, and holds focus, in the render after its fade ends; until then it is a sheet on its way in.
   await page.waitForFunction(() => {
     const top = [...document.querySelectorAll('[aria-modal="true"]')].at(-1);
@@ -46,6 +58,7 @@ export async function expectAccessible(page: Page): Promise<void> {
   const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   const serious = result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`)).toEqual([]);
+  expect(await namedTwice(page), 'pictures that are named twice').toEqual([]);
 }
 
 /** An answer written by hand for the demo is marked, and the mark says so when it is pressed. Closed again, it leaves the page as it was. */

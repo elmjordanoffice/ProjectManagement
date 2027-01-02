@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ReportListRow, ReportRule } from '../data';
 import { daysOf, leadOf, othersWaiting, toShow, type Reports } from './compose';
 
-const row = (id: string, over: Partial<ReportListRow> = {}): ReportListRow => ({ id, title: id, kind: 'client_progress', audience: 'client', party: 'Qamar', period: { from: '2027-01-10', to: '2027-03-10' }, status: 'draft', ruleId: null, occursOn: null, sentOn: null, sentBy: null, recipients: [], late: false, sharedByLink: false, approvalMatches: false, ...over });
+const row = (id: string, over: Partial<ReportListRow> = {}): ReportListRow => ({ id, title: id, kind: 'client_progress', audience: 'client', party: 'Qamar', period: { from: '2027-01-10', to: '2027-03-10' }, date: '2027-03-10', status: 'draft', ruleId: null, occursOn: null, sentOn: null, sentBy: null, recipients: [], late: false, sharedByLink: false, approvalMatches: false, ...over });
 const rule = (id: string, over: Partial<ReportRule> = {}): ReportRule => ({ id, version: 1, label: id, kind: 'client_progress', party: 'Qamar', audience: 'client', next: null, nextReportId: null, nextPutAway: false, late: [], skipped: false, ...over });
 const of = (over: Partial<Reports> = {}): Reports => ({ today: '2027-03-10', waiting: [], sent: [], rules: [], ...over });
 

@@ -357,11 +357,11 @@ describe('a report made by hand (section 12.9)', { timeout: 120_000 }, () => {
       expect(await rule()).toMatchObject({ next: EARLY, nextReportId: null });
       const [{ id }, twice] = await Promise.all([press(EARLY), press(EARLY)]);
       expect(twice).toEqual({ id });
-      expect((await waiting()).find((r) => r.id === id)).toMatchObject({ kind: 'client_progress', audience: 'client', ruleId: set, occursOn: EARLY, late: false, period: { to: EARLY } });
+      expect((await waiting()).find((r) => r.id === id)).toMatchObject({ kind: 'client_progress', audience: 'client', ruleId: set, occursOn: EARLY, date: EARLY, late: false, period: { to: '2027-06-14' } });
       expect((await prepared('2027-06-21')).filter((r) => r.occursOn === EARLY).map((r) => r.id)).toEqual([id]);
       // Pressed from a page that was read before, it opens the same one, brought up to today.
       expect(await press(EARLY)).toEqual({ id });
-      expect(await layla().reports.get.query({ projectId: P, id, locale: 'en' })).toMatchObject({ composedOn: '2027-06-21', period: { to: EARLY } });
+      expect(await layla().reports.get.query({ projectId: P, id, locale: 'en' })).toMatchObject({ composedOn: '2027-06-21', date: EARLY, period: { to: '2027-06-21' } });
     });
 
     it('owes nothing more for a day once its report was given, also before that day', async () => {
@@ -382,7 +382,8 @@ describe('a report made by hand (section 12.9)', { timeout: 120_000 }, () => {
       expect((await prepared('2027-07-19')).filter((r) => r.occursOn === AWAY)).toEqual([]);
       const { id } = await press(AWAY);
       expect(id).not.toBe(first.id);
-      expect((await waiting()).find((r) => r.id === id)).toMatchObject({ ruleId: set, occursOn: AWAY, period: { to: AWAY } });
+      expect((await waiting()).find((r) => r.id === id)).toMatchObject({ ruleId: set, occursOn: AWAY, period: { to: '2027-07-19' } });
+      expect(await rule()).toMatchObject({ nextReportId: id, nextPutAway: false });
       expect(await press(AWAY)).toEqual({ id });
       await send(id, '2027-07-19');
       expect(await rule()).toMatchObject({ next: '2027-08-05' });
@@ -412,6 +413,120 @@ describe('a report made by hand (section 12.9)', { timeout: 120_000 }, () => {
 
     it('is the managers’ to press', async () => {
       await expect(l.api('yousef').reports.prepare.mutate({ projectId: P, ruleId: set, on: '2027-08-19' })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    });
+  });
+
+  describe('the days that a report tells of (section 12.2)', { timeout: 120_000 }, () => {
+    const [FIRST, SECOND, THIRD, FOURTH] = ['2027-08-12', '2027-08-26', '2027-09-09', '2027-09-23'] as const;
+    const press = async (on: string) => (await layla().reports.prepare.mutate({ projectId: P, ruleId: set, on })).id;
+    const paper = async (id: string) => {
+      const page = await layla().reports.get.query({ projectId: P, id, locale: 'en' });
+      if (page.view !== 'manager') throw new Error('Expected the managers’ page');
+      return page;
+    };
+    /** What a report says of the milestone that is reached between the first two. */
+    const reached = async (id: string) => (await paper(id)).papers[0]!.parts.flatMap((p) => ('rows' in p ? p.rows : [])).find((r) => r.id === planId('m3'))?.state?.text ?? null;
+    const reach = async (status: 'done' | 'not_started') => {
+      const { version } = (await l.owner.query<{ version: number }>('select version from plan_task where id = $1', [planId('m3')])).rows[0]!;
+      await layla().tasks.updateProgress.mutate({ taskId: planId('m3'), version, status });
+    };
+
+    beforeAll(async () => {
+      l.setToday('2027-07-28');
+      for (const r of await waiting()) await layla().reports.cancel.mutate({ id: r.id, version: (await l.owner.query('select version from outgoing where id = $1', [r.id])).rows[0]!.version as number });
+      for (const rule of (await reports()).rules) await layla().reports.stopSchedule.mutate({ id: rule.id, version: rule.version });
+      set = (await layla().reports.schedule.mutate({ itemId: FIXTURE.message('report'), version: null, kind: 'client_progress', audiencePartyId: DEMO.partyClient, language: 'en', templateId: null, every: { n: 2, unit: 'weeks' }, firstOn: FIRST, remindDays: 5 })).ruleId;
+    });
+
+    it('end on the day its facts are of: given ahead of its day, it leaves what comes after to the next one', async () => {
+      const first = await press(FIRST);
+      expect(await paper(first)).toMatchObject({ title: 'Client progress report, 12 August 2027', occursOn: FIRST, date: FIRST, composedOn: '2027-07-28', period: { to: '2027-07-28' } });
+      await send(first, '2027-07-28');
+      const given = await paper(first);
+      // Between that day and the one it was for.
+      l.setToday('2027-08-05');
+      await reach('done');
+      l.setToday('2027-08-23');
+      await l.built.worker.sweepReports();
+      await l.built.worker.drain();
+      const second = (await waiting()).find((r) => r.ruleId === set && r.occursOn === SECOND)!;
+      expect(second.period).toEqual({ from: '2027-07-29', to: '2027-08-23' });
+      expect(await reached(second.id)).toMatch(/^Done/);
+      expect(await paper(first)).toMatchObject({ period: given.period, papers: given.papers });
+      expect(await reached(first)).toBe('Not done yet');
+    });
+
+    it('go on with its facts while it is a draft, up to its own day, and stay once it was given', async () => {
+      const id = (await waiting()).find((r) => r.occursOn === SECOND)!.id;
+      l.setToday(SECOND);
+      expect(await press(SECOND)).toBe(id);
+      expect(await paper(id)).toMatchObject({ title: 'Client progress report, 26 August 2027', composedOn: SECOND, period: { from: '2027-07-29', to: SECOND } });
+      // A day later it still ends on its own.
+      l.setToday('2027-08-27');
+      await layla().reports.composeAgain.mutate({ id, version: (await paper(id)).version });
+      expect(await paper(id)).toMatchObject({ composedOn: '2027-08-27', period: { from: '2027-07-29', to: SECOND } });
+      await send(id, '2027-08-27');
+      l.setToday('2027-08-28');
+      expect((await paper(id)).period).toEqual({ from: '2027-07-29', to: SECOND });
+      expect((await paper(await press(THIRD))).period).toEqual({ from: '2027-08-27', to: '2027-08-28' });
+    });
+
+    it('begin again after one that is given while it waits, unless somebody chose its first day', async () => {
+      l.setToday('2027-08-30');
+      const [third, fourth] = [await press(THIRD), await press(FOURTH)];
+      // Nobody was given the third yet, so the fourth tells of its days as well.
+      expect((await paper(fourth)).period).toEqual({ from: '2027-08-27', to: '2027-08-30' });
+      await send(third, '2027-08-30');
+      expect((await paper(fourth)).period).toEqual({ from: '2027-08-30', to: '2027-08-30' });
+      l.setToday('2027-09-02');
+      expect(await press(FOURTH)).toBe(fourth);
+      expect((await paper(fourth)).period).toEqual({ from: '2027-08-31', to: '2027-09-02' });
+      const choose = async (from: string) => layla().reports.setUp.mutate({ id: fourth, version: (await paper(fourth)).version, period: { from, to: '2027-09-02' } });
+      await choose('2027-08-04');
+      l.setToday('2027-09-03');
+      await press(FOURTH);
+      expect((await paper(fourth)).period).toEqual({ from: '2027-08-04', to: '2027-09-03' });
+      // The day it would begin on by itself is no choice any more.
+      await layla().reports.setUp.mutate({ id: fourth, version: (await paper(fourth)).version, period: { from: '2027-08-31', to: '2027-09-03' } });
+      const { id } = await layla().reports.create.mutate({ projectId: P, kind: 'client_progress', language: 'en' });
+      await send(id, '2027-09-03');
+      expect((await paper(fourth)).period).toEqual({ from: '2027-09-03', to: '2027-09-03' });
+    });
+
+    it('leave no gap after one that was given ahead of its day while a period still ran to that day, and that one stays as it was given', async () => {
+      const id = await press(FOURTH);
+      await send(id, '2027-09-03');
+      for (const on of ['disable', 'enable'] as const) {
+        await l.owner.query(`alter table outgoing ${on} trigger user`);
+        if (on === 'disable') await l.owner.query(`update outgoing set period_to = $2::date, content = jsonb_set(content, '{period,to}', to_jsonb($2::date::text)) where id = $1`, [id, FOURTH]);
+      }
+      l.setToday('2027-09-27');
+      const { id: next } = await layla().reports.create.mutate({ projectId: P, kind: 'client_progress', language: 'en' });
+      expect((await paper(next)).period).toEqual({ from: '2027-09-04', to: '2027-09-27' });
+      expect((await paper(id)).period.to).toBe(FOURTH);
+      await layla().reports.cancel.mutate({ id: next, version: (await paper(next)).version });
+    });
+
+    it('run from the project’s start for a milestone or the whole project, and the sponsor’s one page says what changed since the last', async () => {
+      const made = async (kind: 'milestone_closure' | 'sponsor_summary') => (await layla().reports.create.mutate({ projectId: P, kind, language: 'en' })).id;
+      const given = async (id: string) => {
+        const { version } = await layla().reports.approve.mutate({ id, version: (await paper(id)).version, includeOnPurpose: true });
+        await layla().reportDelivery.markSent.mutate({ id, version, sentOn: '2027-09-27', share: [], recipients: [(await layla().reportDelivery.sendOptions.query({ id })).recipients[0]!.pick] });
+      };
+      const [closure, page] = [await made('milestone_closure'), await made('sponsor_summary')];
+      const changed = async (id: string) => (await paper(id)).papers[0]!.parts.find((p) => p.blocks.includes('changed_since')) ?? null;
+      expect(await changed(page)).toBeNull();
+      await given(closure);
+      await given(page);
+      await reach('not_started');
+      l.setToday('2027-09-30');
+      await reach('done');
+      l.setToday('2027-10-04');
+      expect((await paper(await made('milestone_closure'))).period).toEqual({ from: (await paper(closure)).period.from, to: '2027-10-04' });
+      const next = await made('sponsor_summary');
+      expect((await paper(next)).period).toEqual({ from: '2027-10-04', to: '2027-10-04' });
+      expect(await changed(next)).toMatchObject({ kind: 'rows', rows: [{ id: planId('m3') }] });
+      await reach('not_started');
     });
   });
 });

@@ -101,7 +101,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const { project } = useSession();
   const router = useRouter();
   const tell = useTell();
-  const start = useStartRegisters(() => tell(w.first.drafting));
+  const start = useStartRegisters(() => tell(w.first.drafting.join('. ')));
   const params = useLocalSearchParams<{ show?: string; view?: string; filter?: string; entry?: string; add?: string; task?: string }>();
   const show = showFrom(params);
   const changes = useEntryChanges();

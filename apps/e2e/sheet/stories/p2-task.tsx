@@ -146,7 +146,9 @@ const asking = (): Answers => {
 /** The design document was deleted, today or yesterday by the reader's own clock, and is back in the plan once it is asked for. */
 const deleted = (day: 'today' | 'yesterday', from: Answers, told: Partial<NonNullable<Out['plan']['deletedTask']>> = {}): Answers => {
   const midnight = new Date().setHours(0, 0, 0, 0);
-  const at = day === 'today' ? Math.max(midnight, Date.now() - 2 * 3_600_000) : Math.min(midnight - 60_000, Date.now() - 20 * 3_600_000);
+  // On the hour, so that two readings of the page a minute apart say the same.
+  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).setMinutes(0, 0, 0);
+  const at = day === 'today' ? Math.max(midnight, ago(2)) : Math.min(midnight - 60_000, ago(20));
   const its = from['plan.get'] as Out['plan']['get'];
   let gone = true;
   return {

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Image, View } from 'react-native';
+import { View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { archivePhrase, interpolate, isolateName, organisationPageWords } from '@almodeer/i18n';
 import { brand, corners } from '@almodeer/tokens';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { Act, Acts, Choices, Field, Go, NotSaved, Panel, PickField, useLook, Words } from '../kit';
 import { edge } from '../kit/edge';
+import { Picture } from '../kit/Picture';
 import { apiUrl } from '../lib/config';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSaving } from '../lib/useSaving';
@@ -143,7 +144,7 @@ function LogoOf({ logo, organisation }: { logo: Logo; organisation: string }) {
     <View style={{ gap: 14 }}>
       {logo ? (
         <View style={[{ alignSelf: 'flex-start', padding: 16, borderRadius: corners.field, backgroundColor: brand.white }, edge(c.hair)]}>
-          <Image source={{ uri: `${apiUrl()}${logo.uri}` }} accessibilityLabel={interpolate(old.alt, { organisation: isolateName(locale, organisation) })} style={{ width: Math.round(logo.width * share), height: Math.round(logo.height * share) }} />
+          <Picture said={interpolate(old.alt, { organisation: isolateName(locale, organisation) })} source={{ uri: `${apiUrl()}${logo.uri}` }} style={{ width: Math.round(logo.width * share), height: Math.round(logo.height * share) }} />
         </View>
       ) : (
         <Words weight="500">{old.none}</Words>

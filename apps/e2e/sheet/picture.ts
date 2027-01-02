@@ -94,6 +94,15 @@ async function shows(page: Page, sheet: string, shot: Shot): Promise<void> {
   await page.waitForFunction(() => document.documentElement.dataset.pressing !== 'yes', undefined, { timeout: 60_000 }).catch(() => wrong.push('its presses never came to an end'));
   const lost = await page.evaluate(() => document.documentElement.dataset.pressing);
   if (lost) wrong.push(lost);
+  // Of a page that still stands as it comes every check would pass: no page has more than 126 letters then, and one of which a part comes later has many more.
+  // One that is meant to stand so leaves an answer out by name, or is called so.
+  const there = () =>
+    page.waitForFunction(() => {
+      const { forgotten, meant } = document.documentElement.dataset;
+      const comes = [...document.querySelectorAll('#main [data-testid="loading"]')].some((el) => el.checkVisibility());
+      return !forgotten || !!meant || !comes || document.getElementById('main')!.innerText.trim().length > 200;
+    }, undefined, { timeout: 10_000 });
+  if (!shot.story.endsWith('/loading')) await there().catch(async () => wrong.push(`it still waits, and its story has no answer to ${await page.evaluate(() => document.documentElement.dataset.forgotten)}`));
   // The other language's come once the page has words in it.
   const failed = await page.evaluate(async () => {
     document.body.getBoundingClientRect();

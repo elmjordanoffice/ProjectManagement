@@ -96,7 +96,7 @@ export const BLOCK_RULES: Readonly<Record<ReportBlock, Readonly<Record<ReportAud
 export interface ReportKindInfo {
   defaultAudience: ReportAudience;
   audiences: readonly ReportAudience[];
-  /** The period it covers. */
+  /** The period it covers until its readers were given one: from then on it begins on the day after the last (section 12.2). */
   period: 'week' | 'month' | 'since_previous' | 'on_date' | 'milestone_or_project';
   /** The blocks it offers, in order; each audience gets those its rules allow. */
   blocks: readonly ReportBlock[];

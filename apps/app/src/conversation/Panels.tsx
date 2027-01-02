@@ -6,6 +6,7 @@ import { interpolate, isolate, names, partsWords, removingRecordLine } from '@al
 import { corner, corners } from '@almodeer/tokens';
 import { Brought } from '../drafts/Brought';
 import { Act, Acts, Answers, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField, Second, Target, Tool, useFound, useLook, Words } from '../kit';
+import { Picture } from '../kit/Picture';
 import { apiUrl } from '../lib/config';
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -390,7 +391,7 @@ export function Photo({ file, onClose }: { file: Said['files'][number]; onClose:
       ) : (
         <View style={{ gap: 14 }}>
           <View style={{ aspectRatio: Math.max(ratio, 0.5), borderRadius: corners.choice, ...corner, overflow: 'hidden', backgroundColor: c.quiet }}>
-            {uri ? <Image source={{ uri }} resizeMode="contain" alt={interpolate(w.conversation.files.photo, { name: file.name })} style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors /> : null}
+            {uri ? <Picture said={interpolate(w.conversation.files.photo, { name: file.name })} source={{ uri }} resizeMode="contain" style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors /> : null}
           </View>
           {why ? <NotSaved {...why} /> : null}
           <Acts>

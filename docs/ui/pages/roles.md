@@ -31,7 +31,7 @@ All eighteen are briefs: each answers one question and ends. None is a surface s
 - **On a phone** the first action stands on the first screen, before the drawing when the drawing is long. The fact at the end of the first line is never dropped: it stands under the large thing when both don't fit, and "Managers only" keeps its lock. Tables become one part a row with its facts two by two. The page's one orange action has the page's full width on every phone page.
 - **The large thing comes from fixed forms** in `kit/roles/forms.mjs`: one for trouble, one for good news, one for nothing to do, one for a first day or too little data. A person's own data never chooses the words, only the form and its numbers. `build.mjs` refuses a form that is too long for two lines. A tab or a state that changes the answer changes the large thing.
 - **How old the figures are** stands at the end of the first line where a page is worked out once a day: "Updated today, 09:00", the same time on every page, and the day itself when it was earlier.
-- **When nothing is recorded or the page is still being read**, the kit's empty words, skeleton and *Try again* stand under the page's name, as on every page.
+- **When nothing is recorded**, the page is the one every empty page is (house-style.md section 12): the page's own pale drawing, one sentence and the way to begin. While it is still being read, or didn't load, the kit's skeleton and *Try again* stand under its name.
 - **One orange action, or none.** Where nothing is clearly next (the portfolio, a project in it, Team, Budget, Benefits) there is no orange button; the likeliest way is outlined.
 - **An answer leaves its words behind.** After a press the button becomes a tick with what was done and *Undo*, in the same place. Everything on the page that the answer changes says so too.
 - **Every drawing has its list** behind *Show as a list*, except where the drawing already is one.
@@ -406,7 +406,7 @@ Schedule draws the six contract dates and where they land. Finance draws what th
 
 **The contract's line.** The contract's mark stands on the contract's own day, open once the date was met on another one, and the day it was met has the filled mark: "met 28 Oct, 28 days late".
 
-**States.** `settled`: each question is one line, the question and its answer, with *Change*, and the dates rise to the first screen. Every page then says 22 June, that promise leaves the list and the count is 12, Today's badge falls to 3, and the confirmed fee gives the delay in riyals: SAR 24,000 a week, SAR 480,000 at most. `drafted`: *Read and send*. No contract read yet: *Add the contract* in orange.
+**States.** `settled`: each question is one line, the question and its answer, with *Change*, and the dates rise to the first screen. Every page then says 22 June, that promise leaves the list and the count is 12, Today's badge falls to 3, and the confirmed fee gives the delay in riyals: SAR 24,000 a week, SAR 480,000 at most. `drafted`: *Read and send*. No contract yet: the page's drawing is a line of dates with what stands on each, under it *Add the contract* in orange and *Add by hand* beside it, and then what can follow when its reader is ready (house-style.md section 12).
 
 **Fed by** `dates.view`, `dates.propose`, `dates.fromClause`, `dates.save`, `dates.keepOff`, `contract.setup`, `contract.confirm`, `reading.items`, `reading.findings`, `reading.questions`, `matters.questions`, `matters.answer`, `matters.openAgain`. The hosting question needs a finding behind it for its answer to be kept.
 

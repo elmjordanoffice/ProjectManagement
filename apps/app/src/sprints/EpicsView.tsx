@@ -23,7 +23,7 @@ export function EpicsView({ page, w, area, onOpen, onAdd }: { page: BacklogPage;
   const b = w.backlog.epics;
   const [open, setOpen] = useState<Record<string, boolean>>({});
   useLineKeys(area);
-  if (!epics.length) return <Empty title={b.none.title} words={b.none.words} start={onAdd ? { words: w.backlog.addEpic, onPress: onAdd } : undefined} />;
+  if (!epics.length) return <Empty says={[b.none.title, b.none.words]} go={onAdd ? <Go arrow onPress={onAdd}>{w.backlog.addEpic}</Go> : undefined} />;
   const counted = allCounted(epics);
   const { wide } = usePage();
   const beside = wide && scale < 1.5;

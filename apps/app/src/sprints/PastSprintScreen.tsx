@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
-import { BackTo, Empty, Loading, NotLoaded, NotShared } from '../kit/parts';
+import { BackTo, Empty, Go, Loading, NotLoaded, NotShared } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useAgileNav } from '../shell/nav';
@@ -66,7 +66,7 @@ function Held({ data, rituals, open }: { data: NonNullable<ReturnType<typeof use
   return (
     <View style={{ gap: 36, paddingTop: 8, maxWidth: 1104 }}>
       {yet ? (
-        <Empty title={w.one.emptyYet.title} words={w.one.emptyYet.words} start={plans ? { words: w.of(w.plan, sprint), href: '/run/sprint/next' } : undefined} />
+        <Empty says={[w.one.emptyYet.title, w.one.emptyYet.words]} go={plans ? <Go arrow href={'/run/sprint/next'}>{w.of(w.plan, sprint)}</Go> : undefined} />
       ) : stands ? (
         <View style={{ gap: 4 }}>
           <Words as="title" heading={2}>

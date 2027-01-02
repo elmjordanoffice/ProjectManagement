@@ -12,8 +12,8 @@ import type { ReportAudience, ReportKind } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { replacesAt } from '../delivery/corrected';
 import { organisationLogo } from '../delivery/letterhead';
-import { composeReport, defaultBlocks, periodFor, type ComposeRequest, type Composition } from './compose';
-import { computedOnly, contractDates, languagesOf, parseContent, sameFact, type ContentBlockKey, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReportContent } from './content';
+import { beginsOn, composeReport, defaultBlocks, earlierOf, type ComposeRequest, type Composition } from './compose';
+import { composedDay, computedOnly, contractDates, languagesOf, parseContent, sameFact, type ContentBlockKey, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReportContent } from './content';
 import { freezeContent, milestoneName } from './frozen';
 import { reportTitle, type FigureRow } from './layout';
 import { loadSources, type ReportSources } from './sources';
@@ -162,20 +162,76 @@ export interface NewReport {
   language: 'en' | 'ar' | 'both';
   partyId: string | null;
   milestoneTaskId: string | null;
-  /** The rule and the day that it is made for, when the communication plan owes it. `id` is null where that day had its own before, which was put away. */
-  rule: { id: string | null; on: string; communicationItemId: string | null; templateId: string | null } | null;
+  /** The rule and the day that it is made for, when the communication plan owes it. */
+  rule: { id: string; on: string; communicationItemId: string | null; templateId: string | null } | null;
 }
 
-/** The previous report of the same rule, or of the same kind for the same readers, before a date: its period starts after it. */
-async function previousDate(tx: Tx, r: NewReport, date: string): Promise<string | null> {
+/** Reports that follow one another: those of one kind, for the same readers. */
+type Readers = Pick<NewReport, 'projectId' | 'kind' | 'audience' | 'partyId'>;
+
+const sameReaders = (r: Readers) => sql`o.project_id = ${r.projectId} and rp.kind = ${r.kind}::report_kind and rp.audience = ${r.audience}::report_audience and o.to_party_id is not distinct from ${r.partyId}::uuid`;
+
+/** The last day that a report tells of. One given ahead of its day, while a period still ran to that day, tells of nothing after the day its facts are of. */
+const tellsUpTo = sql`least(o.period_to, (o.content->>'composedOn')::date)`;
+
+/** Up to which day the same readers were given a report of this kind, or null. One that goes past `to` comes after the one that ends there. */
+async function givenUpTo(tx: Tx, r: Readers, to: string): Promise<string | null> {
   const row = (
     await tx.execute<{ on: string | null }>(
-      sql`select max(coalesce(o.occurs_on, o.period_to))::text as on from outgoing o join report rp on rp.outgoing_id = o.id
-          where o.project_id = ${r.projectId} and o.status <> 'cancelled' and coalesce(o.occurs_on, o.period_to) < ${date}::date
-            and ${r.rule?.id ? sql`o.rule_id = ${r.rule.id}` : sql`rp.kind = ${r.kind}::report_kind and rp.audience = ${r.audience}::report_audience and o.to_party_id is not distinct from ${r.partyId}::uuid`}`,
+      sql`select max(${tellsUpTo})::text as on from outgoing o join report rp on rp.outgoing_id = o.id where ${sameReaders(r)} and o.status = 'sent' and ${tellsUpTo} <= ${to}::date`,
     )
   ).rows[0];
   return row?.on ?? null;
+}
+
+/** A report that was given, as the giving knows it: what it holds isn't read again. */
+export type GivenOne = Pick<ReportRow, 'id' | 'project_id' | 'kind' | 'audience' | 'to_party_id'>;
+
+/**
+ * The drafts that tell the same readers again of days that a report which they were given tells of: those that begin there by
+ * themselves, and that nobody outside may have read already, as one that was approved before.
+ */
+export async function draftsTellingAgain(tx: Tx, given: GivenOne): Promise<string[]> {
+  const upTo = sql`(select ${tellsUpTo} from outgoing o where o.id = ${given.id})`;
+  return (
+    await tx.execute<{ id: string }>(
+      sql`select o.id from outgoing o join report rp on rp.outgoing_id = o.id
+          where ${sameReaders({ projectId: given.project_id, kind: given.kind, audience: given.audience, partyId: given.to_party_id })} and rp.kind <> 'milestone_closure'
+            and o.status = 'draft' and o.period_to >= ${upTo} and coalesce((o.content->>'since')::date, o.period_from) <= ${upTo} and o.content->>'startChosen' is null
+            and not exists (select 1 from outgoing_approval a where a.outgoing_id = o.id) order by o.created_at, o.id`,
+    )
+  ).rows.map((r) => r.id);
+}
+
+/** The days that a report tells of, as its content keeps them. */
+type Days = Pick<ReportContent, 'period' | 'startChosen' | 'since' | 'date'>;
+
+/** Whether nobody ended a report's period elsewhere: it ends on the day its facts are of, and never past its own. */
+const endsByItself = (c: ReportContent) => c.period.to === c.date || c.period.to === earlierOf(c.date, composedDay(c));
+
+/**
+ * The day that a report is for, and the last one it tells of, once its facts are of `today`. What a rule asks for keeps the day it
+ * is due; one made by hand is for the day on which it was brought up to date last. A period that somebody ended elsewhere stays.
+ * `asked`: the last day that somebody asks for, today at the latest.
+ */
+export function endsOn({ rule_id, content }: Pick<ReportRow, 'rule_id' | 'content'>, today: string, asked?: string): { date: string; to: string } {
+  if (asked ? asked < today : !endsByItself(content)) return { date: content.date, to: asked ?? content.period.to };
+  const date = rule_id || content.date > today ? content.date : today;
+  return { date, to: asked ?? earlierOf(date, today) };
+}
+
+/**
+ * The days that a report tells of when it ends on a day (section 12.2): from the one that somebody chose, else from the day after the
+ * last one given. Until its readers were given one, what a draft told of since it was made stays in it as it goes on.
+ */
+async function daysOf(tx: Tx, r: Readers, { date, to }: { date: string; to: string }, sources: ReportSources, { chosen = null, held = null }: { chosen?: string | null; held?: string | null } = {}): Promise<Days> {
+  const given = await givenUpTo(tx, r, to);
+  const first = beginsOn(r.kind, to, given, sources.schedule.startsOn);
+  const itself = given === null && held !== null ? earlierOf(held, first) : first;
+  // The sponsor's one page is of a day, and says what changed since the last one.
+  if (r.kind === 'sponsor_summary') return { date, period: { from: to, to }, since: first };
+  if (chosen !== null && chosen !== itself) return { date, period: { from: earlierOf(chosen, to), to }, startChosen: true };
+  return { date, period: { from: itself, to } };
 }
 
 /**
@@ -207,14 +263,14 @@ export async function createReport(tx: Tx, userId: string, pinnedToday: string |
   const sources = await loadSources(tx, r.projectId, userId, pinnedToday);
   if (!sources) return null;
   const date = r.rule?.on ?? sources.today;
-  const previous = await previousDate(tx, r, date);
-  const startsOn = sources.schedule.startsOn;
-  const period = periodFor(r.kind, date, previous, startsOn);
+  const days = await daysOf(tx, r, { date, to: earlierOf(date, sources.today) }, sources);
+  const { period } = days;
   const milestone = r.milestoneTaskId ? (sources.plan.tasks.find((t) => t.id === r.milestoneTaskId)?.name ?? null) : null;
   const request: ComposeRequest = {
     kind: r.kind,
     audience: r.audience,
     period,
+    since: days.since ?? period.from,
     partyId: r.partyId,
     milestoneTaskId: r.milestoneTaskId,
     blocks: defaultBlocks(r.kind, r.audience, r.milestoneTaskId !== null, sources.agile !== null),
@@ -228,8 +284,7 @@ export async function createReport(tx: Tx, userId: string, pinnedToday: string |
     reportKind: r.kind,
     audience: r.audience,
     language: r.language,
-    period,
-    date,
+    ...days,
     composedOn: sources.today,
     milestoneTaskId: r.milestoneTaskId,
     blocks: composition.blocks,
@@ -245,7 +300,7 @@ export async function createReport(tx: Tx, userId: string, pinnedToday: string |
   const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
   await tx.execute(sql`insert into outgoing (id, org_id, project_id, kind, title, language, to_party_id, period_from, period_to, rule_id, occurs_on, content, created_by)
                        values (${id}, app.org_id(), ${r.projectId}, 'report', ${title}, ${r.language}::document_language, ${r.partyId}, ${period.from}::date, ${period.to}::date,
-                               ${r.rule?.id ?? null}::uuid, ${r.rule?.id ? r.rule.on : null}::date, ${JSON.stringify(content)}::jsonb, app.user_id())`);
+                               ${r.rule?.id ?? null}::uuid, ${r.rule?.on ?? null}::date, ${JSON.stringify(content)}::jsonb, app.user_id())`);
   await tx.execute(sql`insert into report (outgoing_id, org_id, project_id, kind, audience, template_id, communication_item_id)
                        values (${id}, app.org_id(), ${r.projectId}, ${r.kind}::report_kind, ${r.audience}::report_audience, ${r.rule?.templateId ?? null}::uuid,
                                ${r.rule?.communicationItemId ?? null}::uuid)`);
@@ -265,44 +320,41 @@ function composedAgain(was: ReportContent, sources: ReportSources, composition: 
   return { ...kept, ...agile, composedOn: sources.today, blocks: composition.blocks, entries: composition.entries };
 }
 
-/** What a draft is set up with: the company it is for, its languages, and the days it covers, as of a day. */
+/** What somebody sets a draft up with: the company it is for, its languages, and the days it covers. */
 export interface SetUp {
-  partyId: string | null;
+  partyId: string;
   language: ReportContent['language'];
   period: ReportContent['period'];
-  date: string;
 }
 
 /**
- * The days of a report made on one day, as of another: it runs to that day, and one that covers a week or a month covers that day's.
- * What a rule asks for keeps the day it is due, and a period that somebody ended elsewhere keeps its end.
+ * Writes what a draft is set up with and the days that it tells of by now, with the title that says its day in its own language; a
+ * title that somebody gave it stays.
  */
-export function daysUpTo({ rule_id, content: { reportKind, period, date } }: Pick<ReportRow, 'rule_id' | 'content'>, today: string): Pick<SetUp, 'period' | 'date'> {
-  if (rule_id || period.to !== date || date >= today) return { period, date };
-  const own = (reportKind === 'weekly_status' || reportKind === 'monthly' || reportKind === 'sponsor_summary') && periodFor(reportKind, date, null, null).from === period.from;
-  return { period: own ? periodFor(reportKind, today, null, null) : { from: period.from, to: today }, date: today };
-}
-
-/** Writes how a draft is set up, with the title that says its day in its own language; a title that somebody gave it stays. */
-async function writeSetUp(tx: Tx, report: ReportRow, version: number, to: SetUp): Promise<ReportRow> {
-  const was = report.content;
-  const content: ReportContent = { ...was, language: to.language, period: to.period, date: to.date };
+async function setUpNow(tx: Tx, sources: ReportSources, report: ReportRow, version: number, to: Partial<SetUp> = {}): Promise<ReportRow> {
+  const { startChosen, since: _since, ...was } = report.content;
+  const partyId = to.partyId ?? report.to_party_id;
+  const language = to.language ?? was.language;
+  const readers: Readers = { projectId: report.project_id, kind: report.kind, audience: report.audience, partyId };
+  const days = await daysOf(tx, readers, endsOn(report, sources.today, to.period?.to), sources, { chosen: to.period?.from ?? (startChosen ? was.period.from : null), held: was.period.from });
+  const content: ReportContent = { ...was, ...days, language };
   const titleOf = (c: ReportContent) => reportTitle(c.language === 'ar' ? 'ar' : 'en', c.reportKind, c.date, milestoneName(c));
-  const title = report.title === titleOf(was) ? titleOf(content) : report.title;
-  await tx.execute(sql`update outgoing set title = ${title}, language = ${to.language}::document_language, to_party_id = ${to.partyId}::uuid, period_from = ${to.period.from}::date, period_to = ${to.period.to}::date
+  const title = report.title === titleOf(report.content) ? titleOf(content) : report.title;
+  const { period } = content;
+  await tx.execute(sql`update outgoing set title = ${title}, language = ${language}::document_language, to_party_id = ${partyId}::uuid, period_from = ${period.from}::date, period_to = ${period.to}::date
                        where id = ${report.id} and version = ${version} and status = 'draft'`);
-  return { ...report, title, language: to.language, to_party_id: to.partyId, period_from: to.period.from, period_to: to.period.to, content };
+  return { ...report, title, language, to_party_id: partyId, period_from: period.from, period_to: period.to, content };
 }
 
 /**
  * "Compose again" (section 12.3): every computed value is brought up to date, each hand edit kept,
  * the blocks the managers added or removed kept as they left them, and the entries they added kept.
- * `to`: set up otherwise in the same step.
+ * Its period goes on with its facts. `to`: set up otherwise in the same step.
  */
 export async function composeAgain(tx: Tx, userId: string, pinnedToday: string | undefined, as: ReportRow, version: number, to: Partial<SetUp> = {}): Promise<number> {
   const sources = await loadSources(tx, as.project_id, userId, pinnedToday, null, customIdsOf(as.content));
   if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
-  const report = Object.keys(to).length ? await writeSetUp(tx, as, version, { partyId: as.to_party_id, language: as.content.language, period: as.content.period, date: as.content.date, ...to }) : as;
+  const report = await setUpNow(tx, sources, as, version, to);
   const { content, specs } = composedOver(sources, report);
   const rows = await writeFigures(tx, { id: report.id, projectId: report.project_id }, specs);
   return writeContent(tx, report.id, version, content, rows);
@@ -325,7 +377,7 @@ export function customIdsOf(content: Pick<ReportContent, 'blocks'>): string[] {
 /** What a report is composed from, as its content says, with the saved custom reports it holds unless others are given. */
 export function requestOf(report: Pick<ReportRow, 'to_party_id'> & { content: ReportContent }, blocks: ContentBlockKey[], addedEntries: string[], custom = customIdsOf(report.content)): ComposeRequest {
   const c = report.content;
-  return { kind: c.reportKind, audience: c.audience, period: c.period, partyId: report.to_party_id, milestoneTaskId: c.milestoneTaskId, blocks, addedEntries, custom, parts: c.parts ?? [] };
+  return { kind: c.reportKind, audience: c.audience, period: c.period, since: c.since ?? c.period.from, partyId: report.to_party_id, milestoneTaskId: c.milestoneTaskId, blocks, addedEntries, custom, parts: c.parts ?? [] };
 }
 
 /** Changes the blocks, the entries or the saved custom reports a draft holds, and composes it again with them. */
@@ -333,13 +385,14 @@ export async function recompose(
   tx: Tx,
   userId: string,
   pinnedToday: string | undefined,
-  report: ReportRow,
+  as: ReportRow,
   version: number,
   change: { blocks: ContentBlockKey[]; addedEntries: string[]; removed: ReportContent['removed']; includedOnPurpose: string[]; custom?: string[]; parts?: ('burndown' | 'forecast')[] },
 ): Promise<number> {
-  const custom = change.custom ?? customIdsOf(report.content);
-  const sources = await loadSources(tx, report.project_id, userId, pinnedToday, null, custom);
+  const custom = change.custom ?? customIdsOf(as.content);
+  const sources = await loadSources(tx, as.project_id, userId, pinnedToday, null, custom);
   if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+  const report = await setUpNow(tx, sources, as, version);
   const parts = change.parts ?? report.content.parts ?? [];
   const composition = composeReport(sources, { ...requestOf(report, change.blocks, change.addedEntries, custom), parts });
   const rows = await writeFigures(tx, { id: report.id, projectId: report.project_id }, composition.figures);

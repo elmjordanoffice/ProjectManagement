@@ -1,4 +1,4 @@
-import { Image } from 'react-native';
+import { Picture } from '../kit/Picture';
 import { useTheme } from '../theme/ThemeProvider';
 import logoAr from '../../assets/brand/logo-ar.png';
 import logoArReverse from '../../assets/brand/logo-ar-reverse.png';
@@ -14,13 +14,5 @@ const SOURCES = {
 export function Logo({ width }: { width: number }) {
   const t = useTheme();
   const s = SOURCES[t.locale];
-  return (
-    <Image
-      source={s[t.appearance]}
-      style={{ width, height: width / s.ratio }}
-      resizeMode="contain"
-      accessibilityLabel={t.m.common.appName}
-      role="img"
-    />
-  );
+  return <Picture said={t.m.common.appName} source={s[t.appearance]} resizeMode="contain" style={{ width, height: width / s.ratio }} />;
 }

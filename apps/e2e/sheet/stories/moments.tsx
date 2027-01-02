@@ -12,6 +12,7 @@ import today from '../answers/p1-today.json';
 import { usePathname, walksTo } from '../router';
 import { served, type Answers } from '../served';
 import { useSay, type Stories } from '../story';
+import { BUDGET } from './p1Living';
 
 /** Both pages of the demo project on 10 March 2027. Here the sidebar's Plan stands for every way from the one to the other. */
 function Both() {
@@ -23,7 +24,7 @@ function Anywhere() {
   walksTo({ '/today': '/today', '/plan': '/plan', '/run': '/run', '/report': '/report' });
   return <Today />;
 }
-const answers = { ...(plan as Answers), ...(today as Answers), 'ask.offered': { offered: true } };
+const answers = { ...(plan as Answers), ...(today as Answers), 'budget.forecast': BUDGET, 'ask.offered': { offered: true } };
 
 /** The Schedule with a server that keeps the days it is sent. */
 function kept(): Answers {

@@ -6,7 +6,7 @@ import type { BacklogMove } from '@almodeer/domain';
 import type { SprintPageWords } from '@almodeer/i18n';
 import { Face, type Side } from '../drawings/marks';
 import { useLook } from '../kit/look';
-import { Act, Acts, Empty, Menu, Tool, Unfolds } from '../kit/parts';
+import { Act, Acts, Empty, Go, Menu, Tool, Unfolds } from '../kit/parts';
 import type { MenuWay } from '../kit/parts/contract';
 import { Words } from '../kit/Words';
 import { placeOf, sizeOf, sprintOf } from '../lib/instant/kinds/backlog';
@@ -107,7 +107,7 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
   useLineKeys(list, { onMove: can.order ? (id, how) => move(byId(id)!, how) : undefined, onInsert: adds ? () => onTyping(true) : undefined });
 
   if (sentence.case === 'empty' && !typing && !lines.refused.length)
-    return <Empty title={b.empty.title} words={b.empty.words} start={adds ? { words: bug ? b.addBug : b.empty.add, onPress: () => onTyping(true) } : undefined} />;
+    return <Empty says={[b.empty.title, b.empty.words]} go={adds ? <Go arrow onPress={() => onTyping(true)}>{bug ? b.addBug : b.empty.add}</Go> : undefined} />;
 
   const open = releases.filter((r) => r.forecast.case !== 'delivered');
   // What holds for the whole list is said once over it: what the numbers are, and who else reads it.
