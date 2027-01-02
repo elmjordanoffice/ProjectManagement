@@ -90,8 +90,18 @@ export function useSave(says: typeof sprintsErrorText = sprintsErrorText) {
     meta: { saysWhy: true },
     onSuccess: (kept, { done, back, then }) => {
       then?.();
-      // The notice outlives what was pressed, so its way back does its own asking, reading again and saying why not.
-      if (done) say.success(done, back && { label: m.plan.undo, run: () => void back(kept).then(refresh, (error: unknown) => say.error(says({ m }, error))) });
+      if (!done) return;
+      // The notice outlives what was pressed, so its way back does its own asking, reading again and saying how it went.
+      const undo = async () => {
+        try {
+          await back!(kept);
+        } catch (error) {
+          return say.error(says({ m }, error));
+        }
+        await refresh();
+        say.success(m.plan.undone);
+      };
+      say.success(done, back && { label: m.plan.undo, run: () => void undo() });
     },
   });
   return {
