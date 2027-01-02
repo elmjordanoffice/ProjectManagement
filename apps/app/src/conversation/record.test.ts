@@ -33,6 +33,13 @@ describe('A record as the conversation shows it', () => {
     expect(recordOpens(request, false)).toBeNull();
   });
 
+  it('opens each paper that was sent where it is read', () => {
+    const paper = (outgoingKind: string, changeRequestId: string | null = null) => ({ open: true, type: 'outgoing', id: 'o1', title: 'Paper', outgoingKind, reportKind: null, sentOn: TODAY, changeRequestId }) as unknown as OpenRecord;
+    expect(['report', 'closure_pack', 'payment_request', 'change_request'].map((kind) => recordOpens(paper(kind), false))).toEqual([{ href: '/report/reports/o1' }, { href: '/report/stages/closure/o1' }, { href: '/plan/documents/outgoing/o1' }, { href: '/plan/documents/outgoing/o1' }]);
+    // The managers read a request for a change on its own page.
+    expect(recordOpens(paper('change_request', 'r1'), true)).toEqual({ href: '/plan/scope/changes/r1' });
+  });
+
   it('puts a message on one line, with each record it names by its title, or its files by their names', () => {
     const file = { name: 'Results.xlsx' } as never;
     expect(lineOf('en', { words: 'It waits.\n\nFor the lab.', records: [], files: [] }, 'closed')).toBe('It waits. For the lab.');

@@ -68,7 +68,9 @@ export function recordOpens(record: Extract<RecordCard | RecordView, { open: tru
     case 'source_document':
       return { href: `/plan/documents/${record.id}` };
     case 'outgoing':
-      return { href: record.outgoingKind === 'report' ? `/report/reports/${record.id}` : `/plan/documents/outgoing/${record.id}` };
+      if (record.outgoingKind === 'report') return { href: `/report/reports/${record.id}` };
+      if (record.outgoingKind === 'closure_pack') return { href: `/report/stages/closure/${record.id}` };
+      return { href: record.changeRequestId ? `/plan/scope/changes/${record.changeRequestId}` : `/plan/documents/outgoing/${record.id}` };
   }
 }
 
