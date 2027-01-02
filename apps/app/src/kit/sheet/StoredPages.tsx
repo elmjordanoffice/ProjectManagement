@@ -7,6 +7,7 @@ import { useLook } from '../look';
 import { useSheet } from '../Paper';
 import { Act } from '../parts/Buttons';
 import { useLanding } from '../parts/landing';
+import { Picture } from '../Picture';
 import { TALL } from './Cover';
 
 export interface StoredPage {
@@ -23,7 +24,7 @@ function Drawn({ page, style, stretch = false }: { page: StoredPage; style: View
   const { appearance } = useLook();
   return (
     <View style={[style, appearance === 'dark' ? { filter: 'brightness(0.9)' } : null]}>
-      <Image source={{ uri: page.uri }} accessibilityLabel={page.said} accessibilityIgnoresInvertColors resizeMode={stretch ? 'stretch' : 'contain'} style={{ width: '100%', height: '100%' }} />
+      <Picture said={page.said} source={{ uri: page.uri }} accessibilityIgnoresInvertColors resizeMode={stretch ? 'stretch' : 'contain'} style={{ width: '100%', height: '100%' }} />
     </View>
   );
 }
