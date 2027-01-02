@@ -160,7 +160,6 @@ export const customReportsEn = {
     name: 'Name',
     needsName: 'Give it a name.',
     saved: 'Saved, for everyone on our side',
-    notSaved: 'It wasn’t saved. Try again.',
   },
   saved: {
     title: 'Saved reports',

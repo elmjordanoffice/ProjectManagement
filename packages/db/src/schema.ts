@@ -20,6 +20,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
+  type Carried,
   CHALLENGE_RESPONSES,
   CONFIDENCE_LEVELS,
   CONTRACT_ITEM_KINDS,
@@ -215,6 +216,8 @@ export const project = pgTable('project', {
   approach: deliveryApproach('approach').notNull().default('predictive'),
   startsOn: date('starts_on', { mode: 'string' }),
   finishesOn: date('finishes_on', { mode: 'string' }),
+  /** The milestone that is go-live, whose date in the contract is the project's finish (0221). */
+  goLiveTaskId: uuid('go_live_task_id'),
   currency: char('currency', { length: 3 }).notNull().default('SAR'),
   deputyAuthority: deputyAuthority('deputy_authority').notNull().default('suggest'),
   workingWeekdays: smallint('working_weekdays').array().notNull().default(sql`'{0,1,2,3,4}'`),
@@ -1291,6 +1294,7 @@ export const changeRequest = pgTable('change_request', {
   fromPersonId: uuid('from_person_id'),
   assessBy: date('assess_by', { mode: 'string' }),
   assessRuleId: uuid('assess_rule_id'),
+  carried: jsonb('carried').$type<Carried>(),
   createdBy: uuid('created_by').notNull(),
   ...versioned,
 });

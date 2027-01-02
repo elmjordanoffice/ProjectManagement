@@ -218,7 +218,21 @@ describe('the stand-up of 10 March 2027', () => {
     // What is left of Sprint 4 is said the day before, beside its day, and its review is a card once it can be recorded.
     const cards = async () => (await read('yousef')).matters.flatMap((m) => (m.kind === 'sprint' && m.card.kind === 'review_and_retrospective' ? [m.card] : []));
     const undone = { amount: 9, unit: 'points' };
-    expect([(await read('yousef')).comingUp.find((r) => r.kind === 'sprint'), await cards()]).toEqual([{ kind: 'sprint', on: '2027-03-11', moment: 'review', number: 4, undone }, []]);
+    expect([(await read('yousef')).comingUp.find((r) => r.kind === 'sprint' && r.moment === 'review'), await cards()]).toEqual([{ kind: 'sprint', on: '2027-03-11', moment: 'review', number: 4, undone }, []]);
+    // Once Sprint 5 has its goal and work in it, nobody is asked to plan it, and its start comes up as a day. Either alone isn't a plan.
+    const asksForPlan = async () => (await api('yousef').sprintMoments.today.query(P())).cards.some((c) => c.kind === 'plan_sprint');
+    const sprint5 = wg.sprints[5]!;
+    const at = async () => (await api('yousef').sprints.planning.query(P())).sprint!;
+    const goal = (await at()).goal;
+    await api('yousef').sprints.setGoal.mutate({ ...P(), sprintId: sprint5, version: (await at()).version, goal: 'A patient chooses where to collect a refill.' });
+    expect(await asksForPlan()).toBe(true);
+    const item = (await api('yousef').backlog.page.query(P())).groups.notInSprint[0]!;
+    const put = await api('yousef').backlog.plan.mutate({ projectId: wg.project, taskId: item.id, version: item.version, sprintId: sprint5 });
+    expect(await asksForPlan()).toBe(false);
+    expect(await days('yousef')).toContainEqual(['start', 5, '2027-03-14']);
+    await api('yousef').backlog.plan.mutate({ projectId: wg.project, taskId: item.id, version: put.version, sprintId: null });
+    await api('yousef').sprints.setGoal.mutate({ ...P(), sprintId: sprint5, version: (await at()).version, goal });
+    expect(await asksForPlan()).toBe(true);
     t.day('2027-03-11');
     expect([await cards(), (await days('yousef')).filter(([kind]) => kind === 'review')]).toEqual([[{ kind: 'review_and_retrospective', number: 4, on: '2027-03-11', undone }], []]);
     // Before the reminder there is no card, and the managers have the day.

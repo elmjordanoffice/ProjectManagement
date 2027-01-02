@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changedDay, dayOrNone, enteredDay, parseDay, westernDigits } from './dates';
+import { changedDay, dayIn, dayOrNone, enteredDay, parseDay, westernDigits } from './dates';
 
 describe('typed dates', () => {
   it('turns Arabic-Indic and Persian digits into Western ones', () => {
@@ -15,6 +15,15 @@ describe('typed dates', () => {
     expect(parseDay('September 21, 2027')).toBe('2027-09-21');
     expect(parseDay('٢١ سبتمبر، ٢٠٢٧')).toBe('2027-09-21');
     expect(parseDay('1 ابريل 2027')).toBe('2027-04-01');
+  });
+
+  it('finds the one whole date that some words have', () => {
+    expect(dayIn('Go-live moves by two weeks, to 14 September 2027.')).toBe('2027-09-14');
+    expect(dayIn('ينتقل الإطلاق إلى ١٤ سبتمبر ٢٠٢٧.')).toBe('2027-09-14');
+    expect(dayIn('To September 14, 2027 (2027-09-14).')).toBe('2027-09-14');
+    // Two days, or one that isn't said whole, are for the person to say.
+    expect(dayIn('From 31 August 2027 to 14 September 2027.')).toBeNull();
+    expect(dayIn('Two weeks later.')).toBeNull();
   });
 
   it('refuses text that is not one calendar day', () => {

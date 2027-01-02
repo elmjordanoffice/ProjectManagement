@@ -39,7 +39,7 @@ export type UploadOutcome =
   /** Refused by its content, with the reasons in both languages. */
   | { ok: false; reasons: { en: string[]; ar: string[] } }
   /** `unanswered`: the line broke before an answer came, so it may have been kept. */
-  | { ok: false; reasons: null; error: 'too_large' | 'not_allowed' | 'failed'; unanswered?: unknown };
+  | { ok: false; reasons: null; error: 'too_large' | 'not_allowed' | 'failed'; unanswered?: unknown; refused?: unknown };
 
 /** Sends a template or the logo to Organisation settings. The server checks the role and the file again. */
 export async function uploadOrganisationFile(kind: 'templates' | 'logo', picked: PickedFile, fields: Record<string, string> = {}): Promise<UploadOutcome> {
@@ -48,11 +48,11 @@ export async function uploadOrganisationFile(kind: 'templates' | 'logo', picked:
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
   try {
-    const { ok, body } = await sendForm<{ name: string; reasons: { en: string[]; ar: string[] } }>(`/api/organisation/${kind}`, form);
+    const { ok, body, refused } = await sendForm<{ name: string; reasons: { en: string[]; ar: string[] } }>(`/api/organisation/${kind}`, form);
     if (ok) return { ok: true, name: body.name ?? null };
     if (body.error === 'refused' && body.reasons) return { ok: false, reasons: body.reasons };
     if (body.error === 'too_large' || body.error === 'not_allowed') return { ok: false, reasons: null, error: body.error };
-    return { ok: false, reasons: null, error: 'failed' };
+    return { ok: false, reasons: null, error: 'failed', refused };
   } catch (unanswered) {
     return { ok: false, reasons: null, error: 'failed', unanswered };
   }

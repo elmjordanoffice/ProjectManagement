@@ -114,7 +114,7 @@ export function SlipLine({ onList, ...props }: SlipLineProps) {
 function changeSaid({ at, plans, shown, goLive, open, apart }: SlipHand): string {
   const { change, lands } = plans[shown]!;
   const [was, gives] = [landingOf(plans[0]!.lands, goLive), landingOf(lands, goLive)];
-  const says = leavesGoLive([...open, ...apart], plans[0]!.lands, change!) ? [slipFixed(at.locale, gives)] : slipTold(at, goLive.due, was, gives);
+  const says = leavesGoLive([...open, ...apart], plans[0]!.lands, change!) ? [slipFixed(at.locale, gives, was)] : slipTold(at, goLive.due, was, gives);
   return slipSentences([change!.words, ...says]);
 }
 
@@ -125,7 +125,7 @@ function Caption({ hand, plan, show }: { hand: SlipHand; plan: number; show: 'bo
   const w = slipWords(at.locale);
   const gives = landingOf(lands, goLive);
   if (!change) return null;
-  const result = leavesGoLive([...open, ...apart], plans[0]!.lands, change) ? [{ words: slipFixed(at.locale, gives) }] : slipResult(at, goLive.due, gives, show);
+  const result = leavesGoLive([...open, ...apart], plans[0]!.lands, change) ? [{ words: slipFixed(at.locale, gives, landingOf(plans[0]!.lands, goLive)) }] : slipResult(at, goLive.due, gives, show);
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 14 }}>
       <Words as="note" weight="600" record="whole">

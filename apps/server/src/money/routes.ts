@@ -16,7 +16,8 @@ import { sha256, type FileStore } from '../files';
 import { log } from '../logger';
 import { renderDocx, renderHtml, withPngs, type PdfRenderer } from '../exports/render';
 import { loadBudget } from '../budget/load';
-import { MAX_FINANCE_BYTES, readFinanceSheet } from '../budget/import';
+import { readApart } from '../apart';
+import { MAX_FINANCE_BYTES } from '../budget/import';
 import { changeItem, readChangeDocs, readChanges } from '../decisions/changes';
 import { listItem, optionsOf, optionView, readDecisions, withReadableCites } from '../decisions/load';
 import { todayOf } from '../living/load';
@@ -131,7 +132,7 @@ export function moneyRoutes({ env, db, pdf, files, session, orgHeader }: Deps) {
       if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
       if (file.size > MAX_FINANCE_BYTES) return refuse(c, 413, 'too_large');
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const sheet = readFinanceSheet(bytes);
+      const sheet = await readApart('finance', bytes);
       if (!sheet.ok) return refuse(c, sheet.error === 'unreadable' ? 415 : 422, sheet.error);
       // Written down first, so that a file nobody then imports is found again and goes (app.expect_import).
       await withContext(db, { userId: who.userId, orgId }, (tx) => tx.execute(sql`select app.expect_import(${projectId}, ${`${orgId}/${sha256(bytes)}`})`));

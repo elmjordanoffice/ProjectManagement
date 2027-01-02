@@ -375,7 +375,7 @@ describe('a matter with no drawing of its own', () => {
     { ...base, kind: 'request', request: { changeId: '1', title: 'Family accounts', assessBy: '2027-03-20' } },
     { ...base, kind: 'decision', decision: { decisionId: '1', question: 'Which review?', decideBy: null } },
     { ...base, kind: 'entry', entry: { entryId: '1', kind: 'risk', label: 'R4', title: 'The service is late', dueOn: '2027-03-04' } },
-    { ...base, kind: 'will_miss', tasks: [{ ...late('t', 'Sami Odeh', 0, 20), due: '2027-03-21', expectedOn: '2027-03-29' }], decisionId: null, by: 'Sami Odeh', holds: 3 },
+    { ...base, kind: 'will_miss', tasks: [{ ...late('t', 'Sami Odeh', 0, 20), due: '2027-03-21', expectedOn: '2027-03-29' }], said: { name: 'Sami Odeh', on: '2027-03-08' }, decisionId: null, holds: 3 },
     { ...base, state: 'open', on: null, kind: 'accepted', milestone },
     { ...base, state: 'open', on: '2027-03-24', kind: 'pack', pack: { id: '1', title: 'Closure pack 1', sentOn: TODAY, answerBy: '2027-03-24' } },
     { ...base, state: 'open', on: null, kind: 'sign', paper: { id: '1', title: 'Change request CR-1', sentOn: TODAY } },
@@ -396,11 +396,15 @@ describe('a matter with no drawing of its own', () => {
       }
   });
 
-  it('says whose word it is that a task will miss its date, the day they gave, and what waits for it', () => {
+  it('says who said that a task will miss its date, and when, the day they gave, and what waits for it', () => {
     const miss = all.find((one): one is Extract<AsideMatter, { kind: 'will_miss' }> => one.kind === 'will_miss')!;
-    const notes = (of: AsideMatter) => asideOf(of, at('en')).note.map(({ words }) => words.replace(/[\u2060-\u206F]/g, '').replace(/\u00A0/g, ' '));
-    expect(notes(miss)).toEqual(['Sami Odeh says 29 March', 'Due 21 March', '3 commitments wait for this']);
-    expect(notes({ ...miss, tasks: [{ ...miss.tasks[0]!, expectedOn: null }], holds: 0 })).toEqual(['Sami Odeh says so', 'Due 21 March']);
+    const notes = (of: AsideMatter, locale: Locale = 'en') => asideOf(of, at(locale)).note.map(({ words }) => words.replace(/[\u2060-\u206F\u200E\u200F]/g, '').replace(/\u00A0/g, ' '));
+    expect(notes(miss)).toEqual(['Sami Odeh said so on 8 March', 'Sami Odeh says 29 March', 'Due 21 March', '3 commitments wait for this']);
+    expect(notes(miss, 'ar')[0]).toBe('بحسب Sami Odeh في 8 مارس');
+    expect(notes({ ...miss, tasks: [{ ...miss.tasks[0]!, expectedOn: null }], holds: 0 })).toEqual(['Sami Odeh said so on 8 March', 'Due 21 March']);
+    // The day is theirs who said so, also where somebody else stands before them on the task.
+    const two = [{ name: 'Lina Haddad', side: 'internal' as const }, ...miss.tasks[0]!.owners];
+    expect(notes({ ...miss, tasks: [{ ...miss.tasks[0]!, owners: two }] })[1]).toBe('Sami Odeh says 29 March');
   });
 
   it('is marked met where it stands when it is an accepted milestone, and says whether the client or the contract accepted it', () => {

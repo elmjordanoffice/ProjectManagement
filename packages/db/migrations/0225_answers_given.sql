@@ -103,14 +103,15 @@ revoke execute on function app.my_requests(uuid) from public;
 grant execute on function app.my_requests(uuid) to almodeer_app;
 
 -- A stand-up that says nothing is no answer: no line for the day, nothing stuck, and no word that day on how sure they are of what
--- they hold in it. That somebody has nothing for the day is an answer once they say so, in their line.
+-- they hold in it. That somebody has nothing for the day is an answer once they say so, in their line. It is told of one's own answer,
+-- and of anybody's to those who read the stand-ups.
 create function app.standup_said(p_answer uuid) returns boolean
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select a.today_line is not null or a.stuck <> '[]' or exists (
     select 1 from public.commitment_checkin k join public.plan_task t on t.id = k.task_id
     where k.project_id = a.project_id and k.person_id = a.person_id and k.checked_on = a.on_day
       and t.backlog_rank is not null and t.sprint_id is not distinct from coalesce(a.sprint_id, t.sprint_id))
-  from public.standup_answer a where a.id = p_answer and a.org_id = app.org_id()
+  from public.standup_answer a where a.id = p_answer and a.org_id = app.org_id() and (app.is_me(a.person_id) or app.reads_team_records(a.project_id))
 $$;
 revoke execute on function app.standup_said(uuid) from public;
 grant execute on function app.standup_said(uuid) to almodeer_app;

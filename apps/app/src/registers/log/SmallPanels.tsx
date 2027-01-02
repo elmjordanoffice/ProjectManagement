@@ -254,23 +254,17 @@ function Gaps({ list, id, w, onOpen }: { list: GapList; id: string | null; w: Ri
   const { m, locale } = useLook();
   const { project } = useSession();
   const tell = useTell();
-  const [failed, setFailed] = useState(false);
   const money = { currency: list.currency, minorDigits: list.minorDigits };
   const [asking, setAsking] = useState<string | null>(null);
   const [why, setWhy] = useState('');
   const [missing, setMissing] = useState(false);
-  const dismiss = useDismissGaps(
-    () => {
-      setAsking(null);
-      setWhy('');
-      tell(w.gaps.done);
-    },
-    () => setFailed(true),
-  );
-  const reopen = useReopenGap(
-    () => undefined,
-    () => setFailed(true),
-  );
+  const dismiss = useDismissGaps(() => {
+    setAsking(null);
+    setWhy('');
+    tell(w.gaps.done);
+  });
+  const reopen = useReopenGap();
+  const failed = dismiss.error ?? reopen.error;
   const open = gapsIn(list, id);
   // A date that has passed comes first, then the same finding of several entries as one.
   const groups = groupGaps([...open.filter((g) => !g.dismissible), ...open.filter((g) => g.dismissible)]);
@@ -279,7 +273,7 @@ function Gaps({ list, id, w, onOpen }: { list: GapList; id: string | null; w: Ri
     const reason = why.trim().slice(0, 500);
     if (!reason) return setMissing(true);
     if (!project || dismiss.isPending) return;
-    setFailed(false);
+    reopen.reset();
     dismiss.mutate({ projectId: project.id, reason, items: items.filter((g) => g.dismissible).map((g) => ({ check: g.check as Exclude<OpenGap['check'], 'risk_review_due' | 'issue_review_due' | 'dependency_overdue'>, key: g.key })) });
   };
   return (
@@ -336,7 +330,7 @@ function Gaps({ list, id, w, onOpen }: { list: GapList; id: string | null; w: Ri
       ) : (
         <Words tone="mute">{w.gaps.none}</Words>
       )}
-      {failed ? <NotSaved /> : null}
+      {failed ? <NotSaved error={failed} /> : null}
       {gone.length ? (
         <View style={{ marginTop: 28 }}>
           <Words as="note" weight="600" heading={3}>
@@ -352,7 +346,7 @@ function Gaps({ list, id, w, onOpen }: { list: GapList; id: string | null; w: Ri
                 <Words as="note" tone="mute">
                   {interpolate(w.gaps.by, { name: w.person(g.answer.by), date: formatDate(locale, g.answer.on) })}
                 </Words>
-                <Act small onPress={() => project && !reopen.isPending && (setFailed(false), reopen.mutate({ projectId: project.id, check: g.check as Parameters<typeof reopen.mutate>[0]['check'], key: g.key }))}>
+                <Act small onPress={() => project && !reopen.isPending && (dismiss.reset(), reopen.mutate({ projectId: project.id, check: g.check as Parameters<typeof reopen.mutate>[0]['check'], key: g.key }))}>
                   {w.gaps.again}
                 </Act>
               </View>

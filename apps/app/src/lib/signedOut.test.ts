@@ -235,3 +235,44 @@ describe('a session that ran out by itself', () => {
     expect(await one.keepFor('layla')).toEqual({ after: false });
   });
 });
+
+describe('a refusal that may be about the person', () => {
+  const ME = [['me', 'get'], { type: 'query' }];
+  const PROJECTS = [['projects', 'list'], { type: 'query' }];
+  const asked = (tab: Tab, key: typeof ME) => tab.queryClient.getQueryState(key)?.isInvalidated;
+  const refuse = async (status: number) => (await import('./refusal')).refusedWith(status);
+  const holds = async () => {
+    const tab = await signedIn('layla');
+    tab.queryClient.setQueryData(ME, { user: { id: 'layla' } });
+    tab.queryClient.setQueryData(PROJECTS, [{ id: 'qpp' }]);
+    return tab;
+  };
+
+  it('has it asked again who is signed in, wherever it came from, and once for a page that is refused all it asks', async () => {
+    const tab = await holds();
+    const asks = vi.spyOn(tab.queryClient, 'invalidateQueries');
+    for (let i = 0; i < 20; i++) await refuse(401);
+    expect(asked(tab, ME)).toBe(true);
+    expect(asked(tab, PROJECTS)).toBe(false);
+    expect(asks).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await refuse(401);
+    expect(asks).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks where they belong too, where what they asked for isn’t theirs', async () => {
+    const tab = await holds();
+    await refuse(403);
+    expect([asked(tab, ME), asked(tab, PROJECTS)]).toEqual([true, true]);
+  });
+
+  it('is nobody’s where nobody’s pages are open, and a fault of the server’s or a conflict says nothing of them', async () => {
+    const tab = await holds();
+    for (const status of [200, 400, 409, 413, 422, 429, 500, 503]) await refuse(status);
+    expect([asked(tab, ME), asked(tab, PROJECTS)]).toEqual([false, false]);
+    const link = await openTab();
+    const asks = vi.spyOn(link.queryClient, 'invalidateQueries');
+    await refuse(401);
+    expect(asks).not.toHaveBeenCalled();
+  });
+});

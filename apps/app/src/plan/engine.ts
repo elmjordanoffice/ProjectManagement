@@ -78,8 +78,8 @@ export function fromToday(snapshot: PlanSnapshot, calendar: Calendar, preview: P
   const found = preview ? undefined : asItIs.get(snapshot);
   if (found) return found;
   const { projectStart, tasks, links } = inputFor(snapshot, calendar, preview ?? undefined);
-  const statusOf = new Map(snapshot.tasks.map((t) => [t.id, t.status]));
-  const { after } = moveUnfinishedWork({ projectStart, calendar, today: snapshot.today, keep: startedIn(snapshot), links, tasks: tasks.map((t) => ({ ...t, status: statusOf.get(t.id)! })) });
+  const recorded = new Map(snapshot.tasks.map(({ id, status, doneOn }) => [id, { status, doneOn }]));
+  const { after } = moveUnfinishedWork({ projectStart, calendar, today: snapshot.today, keep: startedIn(snapshot), links, tasks: tasks.map((t) => ({ ...t, ...recorded.get(t.id)! })) });
   if (!preview) asItIs.set(snapshot, after);
   return after;
 }

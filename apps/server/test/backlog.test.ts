@@ -189,7 +189,7 @@ describe('the client’s product owner (journey F8)', () => {
     await expect(t.api('lina').backlog.ask.mutate({ projectId: t.wg.project, text: 'From the team', language: 'en' })).rejects.toSatisfy(refused);
     await expect(t.api('layla').backlog.ask.mutate({ projectId: t.wg.project, text: 'From the manager', language: 'en' })).rejects.toSatisfy(refused);
 
-    expect(await t.api('layla').backlog.requestState.query({ projectId: t.wg.project, requestId: asked.id })).toEqual({ offered: true, inScope: false, added: null });
+    expect(await t.api('layla').backlog.requestState.query({ projectId: t.wg.project, requestId: asked.id })).toEqual({ offered: true, inScope: false, signed: false, added: null });
     await expect(t.api('layla').backlog.requestToBacklog.mutate({ projectId: t.wg.project, requestId: asked.id })).rejects.toSatisfy(named('notInScope'));
     const change = await t.api('layla').changes.get.query({ projectId: t.wg.project, id: asked.id });
     expect(change.canDecide).toBe(true);
@@ -204,6 +204,25 @@ describe('the client’s product owner (journey F8)', () => {
     const shared = await t.api('reem').backlog.shared.query({ projectId: t.wg.project });
     expect(shared.requests.find((r) => r.id === asked.id)!.state).toBe('added');
     expect(shared.items.map((i) => i.name)).toContain('Show the pharmacist’s name on the refill');
+  });
+
+  it('adds a change that both sides signed to the backlog, and its work is then done', async () => {
+    const [projectId, layla] = [t.wg.project, t.api('layla')];
+    const { id: requestId } = await t.api('reem').backlog.ask.mutate({ projectId, text: 'Remind a patient a day before', language: 'en' });
+    const pageOf = () => layla.changes.get.query({ projectId, id: requestId });
+    const asked = (await pageOf()).decisions.at(-1)!;
+    await layla.decisions.decide.mutate({ id: asked.id, version: asked.version, optionId: 'change', reason: 'Reminders are not in clause 2.1.', agreedWith: [], lookBackOn: null, language: 'en' });
+    const draft = (await pageOf()).document!;
+    const edited = await layla.changes.editDocument.mutate({ id: draft.id, version: draft.version, change: 'A reminder a day before.', effects: { scope: 'One reminder.', dates: 'None.', fee: 'None.' } });
+    const approved = await layla.changes.approve.mutate({ id: draft.id, version: edited.version });
+    const sent = await layla.changes.markSent.mutate({ id: draft.id, version: approved.version, sentOn: '2027-03-10', share: [] });
+    await expect(layla.backlog.requestToBacklog.mutate({ projectId, requestId })).rejects.toSatisfy(named('notInScope'));
+    await layla.changes.outcome.mutate({ id: draft.id, version: sent.version, outcome: 'signed', on: '2027-03-10' });
+
+    expect(await layla.backlog.requestState.query({ projectId, requestId })).toEqual({ offered: true, inScope: false, signed: true, added: null });
+    const item = await layla.backlog.requestToBacklog.mutate({ projectId, requestId });
+    expect(await itemOf(item.id)).toMatchObject({ name: 'Remind a patient a day before', kind: 'story' });
+    expect((await pageOf()).request.parts).toEqual([{ part: 'work', words: 'One reminder.', carried: { as: 'done', on: '2027-03-10' } }]);
   });
 
   it('opens a client request’s decision once, for the product owner who sent it, with the three options code words', async () => {

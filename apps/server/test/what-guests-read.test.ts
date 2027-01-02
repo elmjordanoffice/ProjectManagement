@@ -150,8 +150,8 @@ describe('a client and a vendor', () => {
     expect(rest.length).toBeGreaterThan(20);
     const told = await everythingFor(who);
     expect([...told].flatMap(([route, answer]) => rest.filter((t) => JSON.stringify(answer).includes(t.id)).map((t) => `${route}: ${t.name}`))).toEqual([]);
-    // One count of our work is theirs to know: how many pieces of it come before theirs (docs/ui/pages/roles.md section 3). How many wait behind anything isn't.
-    expect([...told].flatMap(([route, answer]) => countsOfWork(answer, route)).filter((at) => !/^commitments\.(party\.commitments|between\.youOwe)\[\d+\]\.needs$/.test(at))).toEqual([]);
+    // One count of our work is theirs to know: how many pieces of it come before theirs (docs/ui/pages/roles.md section 3), on their commitments and on Today. How many wait behind anything isn't.
+    expect([...told].flatMap(([route, answer]) => countsOfWork(answer, route)).filter((at) => !/^(commitments\.(party\.commitments|between\.youOwe)|today\.project\.guest\.owes)\[\d+\]\.needs$/.test(at))).toEqual([]);
     // How many documents and people the project has is said of those they can open.
     const [{ documentCount, peopleCount }, documents, people] = (['projects.get', 'projects.documents', 'projects.people'] as const).map((route) => told.get(route)) as [{ documentCount: number; peopleCount: number }, unknown[], { parties: { people: unknown[] }[] }];
     expect({ documentCount, peopleCount }).toEqual({ documentCount: documents.length, peopleCount: people.parties.flatMap((p) => p.people).length });

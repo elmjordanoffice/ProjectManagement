@@ -58,7 +58,7 @@ describe('the closure card and what goes in (gate items 1 and 2)', () => {
       [
         'file:Acceptance certificate', 'file:CR-1 signed', 'file:User guide',
         // Payment request 1 is titled by its event, Payment request 2 by the delivery it claims for.
-        'outgoing:Change request 1', 'outgoing:Change request 2', 'outgoing:Milestone and closure report: Go-live', 'outgoing:The agreement was signed.', 'outgoing:Go-live',
+        'outgoing:Change request 1', 'outgoing:Change request 2', 'outgoing:Milestone and closure report: Go-live', 'outgoing:30% of the fee: Signing', 'outgoing:Go-live',
       ].sort(),
     );
     expect(offers.offers.filter((o) => o.offer === 'offered' && !o.picked).map(label).sort()).toEqual(

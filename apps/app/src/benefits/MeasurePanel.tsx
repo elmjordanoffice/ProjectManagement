@@ -16,20 +16,18 @@ const WAYS = ['down', 'up'] as const;
 const EVERY = ['month', 'quarter', 'recorded'] as const;
 
 interface MeasurePanelProps {
-  seen: Pick<BenefitSeen, 'benefit' | 'milestones'>;
+  seen: Pick<BenefitSeen, 'benefit' | 'milestones' | 'goLiveId'>;
   /** Over this version of the benefit. */
   onSave: (change: MeasureChange, version: number) => Promise<void>;
   onClose: () => void;
 }
 
 /** How a benefit is measured: what its figures count and where they come from, which way is better, its target, and from when and how often. */
-export function MeasurePanel({ seen: { benefit, milestones }, onSave, onClose }: MeasurePanelProps) {
+export function MeasurePanel({ seen: { benefit, milestones, goLiveId: live }, onSave, onClose }: MeasurePanelProps) {
   const { locale } = useLook();
   const words = benefitPageWords(locale).measure;
   const w = words.form;
   const { words: written } = benefit;
-  // The contract's own go-live is the one milestone that has a day in it.
-  const live = milestones.find(({ deadline }) => deadline !== null)?.id ?? null;
   const startsWith = (id: string) => (id === live ? w.onLive : interpolate(w.on, { milestone: isolateName(locale, milestones.find((one) => one.id === id)?.name ?? '') }));
   const now = measureForm(locale, benefit, live);
   const form = useWrittenOver<MeasureForm>('benefit', `${benefit.id} measure`, benefit.version, now, {

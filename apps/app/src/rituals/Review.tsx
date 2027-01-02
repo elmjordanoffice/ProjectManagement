@@ -19,7 +19,6 @@ import { OnFoot } from '../kit/sheet/OnFoot';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
-import { usePlanLive } from '../plan/data';
 import { useAgileNav } from '../shell/nav';
 import { Bricks } from '../sprints/Bricks';
 import { useSave, useSprintWords } from '../sprints/useWork';
@@ -42,7 +41,6 @@ export function useSprintNumber(): number | null {
 const MOST = 500;
 
 export function ReviewScreen() {
-  usePlanLive();
   const { m, layout } = useLook();
   const trpc = useTRPC();
   const projectId = useProjectId();

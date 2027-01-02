@@ -175,7 +175,7 @@ const WRITES = new Set([
   // Step 3c: recording the status, clearing "Since you last looked", live links and the logo.
   'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'open_given', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
   // The paper that was given: a manager keeps the first file made of an approval, and whoever holds a link the one made for them; a file's key comes back (reports.test.ts).
-  'keep_report_file', 'keep_linked_file',
+  'keep_report_file', 'keep_linked_file', 'keep_given_file',
   // The code review of 24 December 2026: a manager takes back a delivery made again; it returns the row's version and refuses anyone else.
   'take_back_delivery',
   // Contract facts written down by hand: a manager puts another clause behind one, or none; a count comes back, and anyone else is refused (reading.test.ts).
@@ -359,6 +359,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     status_evidence: one('select * from app.status_evidence($1, $2)', [project, TODAY]),
     // Phase 4a: the progress history, read as the Schedule is, and the outside view, the managers' only (migrations 0100 and 0101).
     progress_at: each('select app.progress_at($1, $2) as r', tasks, [TODAY]),
+    percent_before_done: each('select app.percent_before_done($1) as r', tasks),
     forecast_inputs: one('select app.forecast_inputs($1, $2) as r', [project, TODAY]),
     outside_view: one('select app.outside_view($1) as r', [project]),
     report_rule_dates: one('select app.report_rule_dates($1) as r', [project]),
@@ -378,6 +379,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     report_by_link: one('select * from app.report_by_link($1)', [REPORTS.token]),
     report_corrected: one('select * from app.report_corrected($1)', [REPORTS.monthly]),
     report_file_by_link: one("select * from app.report_file_by_link($1, 'en')", [REPORTS.token]),
+    given_report_file: reports.map((id) => ["select * from app.given_report_file($1, $2, 'en')", [project, id]] as [string, unknown[]]),
     report_rules_to_sweep: one('select * from app.report_rules_to_sweep()'),
     manages_any_project: one('select app.manages_any_project() as r'),
     valid_recipients: one(`select app.valid_recipients('[{"name": "Omar Saleh", "party": "Sarab Systems"}]') as r`),
@@ -411,6 +413,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     works_agile: one('select app.works_agile($1) as r', [WG.project]),
     work_cadence: one('select app.work_cadence($1) as r', [WG.project]),
     records_open: each('select app.records_open($1, $2) as r', Object.values(WG.sprints), [WG.project]).map(([sql, [sprint]]) => [sql, [WG.project, sprint]] as [string, unknown[]]),
+    standup_said: each('select app.standup_said($1) as r', forbidden.standupIds),
     flow_standup_summary: one('select * from app.flow_standup_summary($1, $2)', [WG.project, TODAY]),
     // Step 3h-b: the organisation's lessons, those offered to a project, the Library and its checks.
     tags_ok: one("select app.tags_ok('{hosting}') as r"),
@@ -593,6 +596,7 @@ describe('the sponsor reads no one else’s confidence', () => {
     for (const words of forbidden.teamWords) expect(sharesSixWords(text, words) || text.includes(words), words).toBe(false);
     // The stand-up's summary and the retrospective's notes are the team's: nothing reaches the sponsor.
     expect([results.standup_summary, results.my_retro_notes, results.flow_standup_summary]).toEqual([[], [], []]);
+    expect(results.standup_said!.every((r) => (r as { r: boolean | null }).r === null)).toBe(true);
     // Nor whether Deputy is writing for the managers, whatever is under way.
     expect(results.deputy_at_work!.length).toBeGreaterThan(1);
     expect(results.deputy_at_work!.every((r) => (r as { r: boolean }).r === false)).toBe(true);

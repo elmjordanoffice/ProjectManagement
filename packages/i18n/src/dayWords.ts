@@ -102,7 +102,11 @@ export function dayWords(locale: Locale, today: string) {
     fill: (text: string, values: Record<string, string>) => interpolate(text, values),
     person: (name: string) => personName(locale, name),
     unread: (n: number) => plural(w.foot.unread, n),
-    toCheck: (kind: string, n: number) => interpolate(w.facts.toCheck, { kind, count: String(n) }),
+    /** So many of a kind, "3 milestones", and the same as it is heard. */
+    factsOf: (kind: keyof typeof w.facts.kinds, n: number): Figured & { heard: string } => {
+      const said = figured(locale, n, plural(w.facts.kinds[kind], n));
+      return { ...said, heard: interpolate(w.facts.toCheck, { kind: [said.figure, said.words].filter(Boolean).join(' ') }) };
+    },
     /** Undated work, after its own number: of a plan, or for a milestone or a stage, where it is one's own. */
     laterOf: (kind: keyof typeof w.later, n: number, { plan, milestone, stage }: { plan?: string | undefined; milestone?: string | undefined; stage?: string | undefined } = {}) =>
       plural(w.later[kind], n, { ...(plan ? { plan } : {}), ...(milestone ? { milestone: isolateName(locale, milestone) } : {}), ...(stage ? { stage } : {}) }),
@@ -119,7 +123,7 @@ export interface Figured {
   words: string;
 }
 
-export const figured = (locale: Locale, n: number, words: string): Figured => (locale === 'ar' && n < 3 ? { words } : { figure: formatNumber(locale, n), words });
+export const figured = (locale: Locale, n: number, words: string): Figured => (locale === 'ar' && (n === 1 || n === 2) ? { words } : { figure: formatNumber(locale, n), words });
 
 /** What the page says of itself as tiles. A count whose words stand beside its figure never says the number twice. */
 function tiled(locale: Locale, t: typeof en.day.tiles, date: (on: string) => string) {

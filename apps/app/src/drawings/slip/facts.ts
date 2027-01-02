@@ -14,10 +14,10 @@ const day = (on: Day | null | undefined) => (on ? dayNumber(on) : null);
 const both = ({ plan, pace }: Landing): SlipLanding => [day(plan), day(pace)];
 export const landingOf = (lands: Landings, { id }: Milestone): Landing => lands[id] ?? { plan: null, pace: null };
 
-/** Whether a change gives go-live the days the plan as it is gives it. */
+/** Whether a change gives go-live the days the plan as it is gives it, or none because no work leads to it then. */
 export const leavesGoLive = (milestones: readonly Milestone[], lands: Landings, change: Tried): boolean => {
   const [was, is] = [landingOf(lands, goLiveIn(milestones)), landingOf(change.lands, goLiveIn(milestones))];
-  return was.plan === is.plan && was.pace === is.pace;
+  return !!is.unlinked || (was.plan === is.plan && was.pace === is.pace);
 };
 
 const NONE: readonly Tried[] = [];

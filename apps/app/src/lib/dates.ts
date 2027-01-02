@@ -39,6 +39,13 @@ export function parseDay(input: string): string | null {
   return null;
 }
 
+/** The one whole date that some words have in them, with its year: "moves by two weeks, to 14 September 2027". Null where they have none, or two. */
+export function dayIn(words: string): string | null {
+  const found = westernDigits(words).match(/\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{1,2} \p{L}+ \d{4}|\p{L}+ \d{1,2},? \d{4}/gu) ?? [];
+  const days = new Set(found.map(parseDay).filter((day) => day !== null));
+  return days.size === 1 ? [...days][0]! : null;
+}
+
 export type DayProblem = 'missing' | 'unreadable' | 'future' | 'early';
 
 /**

@@ -521,7 +521,7 @@ describe("audit and live updates", () => {
     });
   });
 
-  it("every committed change tells the servers which project changed, and nothing more", async () => {
+  it("every committed change tells the servers which project changed, by whom and for whom, and nothing of what it holds", async () => {
     const listener = new pg.Client({
       connectionString: roleUrl("app", TEST_DB),
     });
@@ -540,6 +540,8 @@ describe("audit and live updates", () => {
       expect(JSON.parse(await heard)).toEqual({
         org: DEMO.org,
         project: DEMO.project,
+        for: "all",
+        by: U.layla.id,
       });
     } finally {
       await listener.end();

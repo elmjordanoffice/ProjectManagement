@@ -97,7 +97,7 @@ export interface AddFields {
 export type AddResult =
   | { ok: true; id: string }
   /** `unanswered`: the line broke before an answer came, so it may have been kept. */
-  | { ok: false; error: 'description_needed' | 'duplicate' | 'unsupported' | 'too_large' | 'unreadable' | 'password' | 'project_archived' | 'already_replaced' | 'failed'; unanswered?: unknown };
+  | { ok: false; error: 'description_needed' | 'duplicate' | 'unsupported' | 'too_large' | 'unreadable' | 'password' | 'project_archived' | 'already_replaced' | 'failed'; unanswered?: unknown; refused?: unknown };
 
 /** Adds a file, a version or a signed copy to the archive. The server checks the role, the file and the fields again. */
 export async function uploadArchiveFile(projectId: string, picked: PickedFile, f: AddFields): Promise<AddResult> {
@@ -119,10 +119,10 @@ export async function uploadArchiveFile(projectId: string, picked: PickedFile, f
   form.append('roles', JSON.stringify(f.roles));
   form.append('parties', JSON.stringify(f.parties));
   try {
-    const { ok, body } = await sendForm<{ id: string }>(`/api/projects/${projectId}/archive`, form);
+    const { ok, body, refused } = await sendForm<{ id: string }>(`/api/projects/${projectId}/archive`, form);
     if (ok && body.id) return { ok: true, id: body.id };
     const known = ['description_needed', 'duplicate', 'unsupported', 'too_large', 'unreadable', 'password', 'project_archived', 'already_replaced'] as const;
-    return { ok: false, error: known.find((k) => k === body.error) ?? 'failed' };
+    return { ok: false, error: known.find((k) => k === body.error) ?? 'failed', refused };
   } catch (unanswered) {
     return { ok: false, error: 'failed', unanswered };
   }

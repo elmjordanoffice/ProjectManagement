@@ -7,7 +7,7 @@
  * an outgoing document the project manager completes, approves, exports, marks sent and records as
  * signed, declined or withdrawn. The change log's status is read from the decision and the document.
  */
-import { CHANGE_ORIGINS, changeRequestGaps, isIsoDate, latestOf, OUTCOMES_BY_KIND, type OutgoingStatus } from '@almodeer/domain';
+import { CHANGE_ORIGINS, CHANGE_PARTS, changeRequestGaps, isIsoDate, latestOf, OUTCOMES_BY_KIND, type OutgoingStatus } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -21,6 +21,7 @@ import { citationsFor, latestRun, type CitationView } from '../reading/shared';
 import { peopleOf } from '../registers/load';
 import {
   assessmentFor,
+  carryChange,
   changeApprovalMatches as approvalMatches,
   changeDocSource as docSource,
   changeItem,
@@ -384,6 +385,14 @@ export const changesRouter = router({
         await draftMomentLessons(tx, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, doc.project_id, today, { moment: 'change_request', id: doc.id });
       }
       return { version };
+    }),
+  ),
+
+  /** What became of a part of a signed change: the project has it now, it was set aside, or it waits again. Said twice, it is the same. */
+  carry: orgProcedure.input(projectInput.extend({ id: z.uuid(), part: z.enum(CHANGE_PARTS), as: z.enum(['done', 'aside']).nullable() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const on = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      return { version: (await carryChange(tx, input.projectId, input.id, input.part, input.as && { as: input.as, on })).version };
     }),
   ),
 

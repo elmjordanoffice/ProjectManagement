@@ -147,6 +147,22 @@ export function onTheProject(email: string, is: boolean): Promise<void> {
   });
 }
 
+/** Gives a person another role on the project, as one does who takes it over from them. */
+export function roleOnTheProject(email: string, role: string): Promise<void> {
+  return run(async (q) => {
+    const moved = await q('update project_member set role = $3::project_role, updated_at = now(), version = version + 1 where project_id = $1 and user_id = (select id from app_user where email = $2)', [DEMO.project, email, role]);
+    if (moved.rowCount !== 1) throw new Error(`${email} was never on the project`);
+  });
+}
+
+/** Ends every sign-in of a person, as the night does, or signing out on another device. */
+export function signInsEnd(email: string): Promise<void> {
+  return run(async (q) => {
+    const ended = await q('delete from auth.session where user_id = (select id from app_user where email = $1)', [email]);
+    if (!ended.rowCount) throw new Error(`${email} isn't signed in`);
+  });
+}
+
 /** Somebody more on our side of the demo project, with no account and no work yet. Their id. */
 export function newColleague(name: string): Promise<string> {
   return run(async (q) => {

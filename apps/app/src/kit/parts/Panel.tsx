@@ -76,10 +76,11 @@ export function Opened({ onClose: leave, title, named = false, about = title, on
   // For what is pressed in it: a change that fails once somebody has closed it is told by its name.
   const [own] = useState<PanelNow>(() => ({ about, gone: null }));
   useLayoutEffect(() => stands(own, about), [own, about]);
-  const onClose = () => {
+  const goes = (taken?: boolean) => {
     acted();
-    leave();
+    leave(taken);
   };
+  const onClose = () => goes();
   const insets = useContext(SafeAreaInsetsContext);
   const heading = useRef<TextNode>(null);
   const body = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -105,13 +106,13 @@ export function Opened({ onClose: leave, title, named = false, about = title, on
   const letters = styleOf('name', locale, layout).line * growthOf('name', scale);
   const line = Math.max(SHUT, letters);
 
-  const close = useRef(onClose);
+  const taken = useRef(goes);
   useLayoutEffect(() => {
-    close.current = onClose;
+    taken.current = goes;
   });
   // Before anything of it is drawn, so that one that takes another's place is never seen beside it.
   useLayoutEffect(() => {
-    const own = () => close.current();
+    const own = () => taken.current(true);
     current?.();
     current = own;
     return () => {

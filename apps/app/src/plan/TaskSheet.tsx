@@ -2,7 +2,7 @@
  * How any page opens a task: `useTaskSheet().open(id)`. What opens is src/task/TaskPanel.tsx. A link opens one too, with
  * `?task=` and its id on any page of a project, and `&part=order` at what comes before it.
  */
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'expo-router';
 import { useGlobalSearchParams, usePathname } from '../lib/here';
 import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
@@ -11,6 +11,7 @@ import { UndoProvider } from '../state/history';
 import { projectIn } from '../state/address';
 import type { OnAnswered, TaskPart } from '../task/useTask';
 import { InProject, useSession } from '../state/session';
+import { useGoesWith, useGoesWithProject } from '../state/usePlace';
 import { ReadOnlyContext } from '../ui';
 import { PlanActionsProvider } from './actions';
 import { useSeesPlan } from './data';
@@ -32,10 +33,12 @@ const Ctx = createContext<TaskSheetControls | null>(null);
 
 export function TaskSheetProvider({ children }: { children: ReactNode }) {
   const [opened, setOpened] = useState<{ taskId: string; projectId: string | null; part?: TaskPart; onAnswered?: OnAnswered } | null>(null);
+  const close = useCallback(() => setOpened(null), []);
   const controls = useMemo<TaskSheetControls>(
-    () => ({ open: (taskId, projectId, part, onAnswered) => setOpened({ taskId, projectId: projectId ?? null, part, onAnswered }), close: () => setOpened(null), openId: opened?.taskId ?? null }),
-    [opened],
+    () => ({ open: (taskId, projectId, part, onAnswered) => setOpened({ taskId, projectId: projectId ?? null, part, onAnswered }), close, openId: opened?.taskId ?? null }),
+    [opened, close],
   );
+  useGoesWithProject(close);
   useAddressed(controls.open);
   // A task of another project is left out: an address opens one in the project that is open.
   useEffect(() => setOverPage(opened && !opened.projectId ? opened.taskId : null), [opened]);
@@ -82,10 +85,13 @@ function useAddressed(open: TaskSheetControls['open']) {
  */
 function ElsewhereTask({ projectId, controls, children }: { projectId: string; controls: TaskSheetControls; children: ReactNode }) {
   const { projects } = useSession();
+  const project = projects.find((p) => p.id === projectId) ?? null;
+  useGoesWith(project, controls.close);
   const inner = useMemo<TaskSheetControls>(() => ({ ...controls, open: (taskId, other, part, onAnswered) => controls.open(taskId, other ?? projectId, part, onAnswered) }), [controls, projectId]);
+  if (!project) return null;
   return (
     <InProject projectId={projectId}>
-      <ReadOnlyContext.Provider value={!!projects.find((p) => p.id === projectId)?.archivedOn}>
+      <ReadOnlyContext.Provider value={!!project.archivedOn}>
         <UndoProvider>
           <PlanActionsProvider>
             <PersonSheetProvider>

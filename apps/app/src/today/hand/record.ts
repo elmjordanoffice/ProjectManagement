@@ -20,6 +20,8 @@ export function recordOf(matter: Matter): RecordOf | null {
       return { name: matter.pack.words, kind: 'exceptions' };
     case 'request':
       return { name: matter.request.title, kind: 'request' };
+    case 'carry':
+      return { name: matter.change.title, kind: 'carry' };
     case 'will_miss':
       return { name: matter.tasks[0]!.name, kind: 'will_miss' };
     case 'delivery':

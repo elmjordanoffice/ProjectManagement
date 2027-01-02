@@ -13,6 +13,7 @@ import { Field, Go, Panel, PickField } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { toChoose } from '../lib/toChoose';
+import { FromChange, useSignedChange } from '../registers/scope/change/carry';
 import { phaseOf } from '../tasks/phase';
 import { usePlanActions } from './actions';
 import { calendarOf, type PlanSnapshot } from './data';
@@ -31,18 +32,21 @@ interface QuickAddProps {
   snapshot: PlanSnapshot;
   onClose: () => void;
   onAdded: (taskId: string) => void;
+  /** The signed change whose work it is, which the plan then has. */
+  change?: string | null;
 }
 
 export function QuickAddSheet({ open, ...rest }: QuickAddProps & { open: boolean }) {
   return open ? <Opened {...rest} /> : null;
 }
 
-function Opened({ milestone = false, snapshot, onClose, onAdded }: QuickAddProps) {
+function Opened({ milestone = false, snapshot, onClose, onAdded, change: asked = null }: QuickAddProps) {
   const { locale, m } = useLook();
   const q = m.handheld.quickAdd;
   const its = milestone ? q.milestone : q;
   const actions = usePlanActions();
   const say = useSaid();
+  const { change } = useSignedChange(asked, 'work');
   const phases = useMemo(() => snapshot.tasks.filter((x) => x.summary && x.parentId === null), [snapshot.tasks]);
   const from = snapshot.today > snapshot.projectStart ? snapshot.today : snapshot.projectStart;
   // The phase today's work is in, as that is where a task added now most likely belongs.
@@ -50,7 +54,7 @@ function Opened({ milestone = false, snapshot, onClose, onAdded }: QuickAddProps
     const today = todayRow(snapshot.tasks, snapshot.today);
     return (today && phaseOf(snapshot, today)?.id) ?? NONE;
   });
-  const form = useForm('newTask', milestone ? 'milestone' : null, { name: '', phase: usual, person: NONE, due: null as string | null }, {
+  const form = useForm('newTask', asked ?? (milestone ? 'milestone' : null), { name: '', phase: usual, person: NONE, due: null as string | null }, {
     holds: (it) => !!it.name.trim() || it.person !== NONE || it.due !== null,
     // A phase or a person that has left the project since, or a day that has passed, can't be chosen any more.
     brings: (was) => ({
@@ -70,7 +74,7 @@ function Opened({ milestone = false, snapshot, onClose, onAdded }: QuickAddProps
     setTried(true);
     if (!trimmed) return;
     setSaving(true);
-    const id = await actions.addTask({ name: trimmed, milestone, parentId: phase || null, start: from, ...(due ? { deadline: due } : {}), ...(person ? { assignees: [{ personId: person, allocation: 100 }] } : {}) });
+    const id = await actions.addTask({ name: trimmed, milestone, parentId: phase || null, start: from, ...(due ? { deadline: due } : {}), ...(person ? { assignees: [{ personId: person, allocation: 100 }] } : {}), ...(change ? { changeId: change.id } : {}) });
     setSaving(false);
     if (!id) return;
     form.letGo();
@@ -92,6 +96,7 @@ function Opened({ milestone = false, snapshot, onClose, onAdded }: QuickAddProps
       }
     >
       <View style={{ gap: 20 }}>
+        <FromChange change={change} />
         <Brought of={form} />
         <Field label={its.name} value={name} onChange={(to) => form.set({ name: to })} placeholder={its.namePlaceholder} error={tried && !name.trim() ? its.nameNeeded : null} onSubmit={() => void submit()} />
         {phases.length ? <PickField label={q.phase} groups={[phases.map((p) => ({ id: p.id, words: p.name, record: true })), [{ id: NONE, words: q.noPhase }]]} chosen={phase} onChoose={(to) => form.set({ phase: to })} /> : null}

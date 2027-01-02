@@ -619,7 +619,7 @@ A matter is one thing that needs this person. It is counted once, however many r
 | Loading | After 300 ms, blocks in `fill` the size of what is coming, breathing between 60% and 100% every 1.2 s. What the last visit held shows at once, and only what changed fades in |
 | Didn't load | In the place of that part only: "This didn't load", what to do, "Try again". Ink, not red |
 | No connection | One line at the top of the page: "You're offline. Pages you've already opened stay readable." |
-| Not saved | Beside the button that was pressed: "It wasn't saved. Try again." What was typed or chosen stays |
+| Not saved | Beside the button that was pressed: "It wasn't saved." and why, and "Try again." only where trying again can work. What was typed or chosen stays |
 | Nothing in a list | One line on what belongs here, and the one way to start. On a brief the large thing says it |
 | Not shared | "This isn't here, or it isn't shared with you." The same words whether it doesn't exist or isn't theirs |
 | Someone else changed it | The new value fades in; if it was being edited, both values stand as two choices |

@@ -5,10 +5,10 @@
  * record that is not there. `saveErrorText` is its counterpart for a save.
  */
 import { onlineManager } from '@tanstack/react-query';
-import type { Messages } from '@almodeer/i18n';
+import { refusalWords, unfitWords, type Messages, type Unfit } from '@almodeer/i18n';
 import { hadLeft, stayedHere } from './heard';
 import { PartLost } from './part';
-import { errorCode } from './trpc';
+import { errorCode, httpStatus, refused } from './trpc';
 
 type Words = { m: Messages };
 
@@ -20,22 +20,39 @@ const NO_ANSWER = /failed to fetch|load failed|networkerror|network request fail
 /** The one word the server names a refusal with. */
 const NAMED = /^[a-z][a-zA-Z]+$/;
 
+/** What the server calls more than it takes in at once (apps/server/src/requestSize.ts). */
+const TOO_LARGE = 'tooLarge';
+
 /** The word it gives a fault of its own (apps/server/src/trpc.ts). */
 const OURS = 'internal';
 
-/** The server's refusal of an address that names nothing, such as an id with a letter missing: a list of what did not fit. */
-const malformed = (message: string) => /^\s*\[\s*\{/.test(message);
+/** What the server couldn't take as it was sent, where it says so as a list of what didn't fit. */
+function unfit(message: string): Unfit[] | null {
+  if (!/^\s*\[\s*\{/.test(message)) return null;
+  try {
+    return JSON.parse(message) as Unfit[];
+  } catch {
+    return [];
+  }
+}
+
+/** What was sent couldn't be taken as it is, whatever the record is like by now. */
+export const unfitting = (error: unknown): boolean => error instanceof Error && unfit(error.message) !== null;
+
+/** An address that names nothing, such as an id with a letter missing. */
+const namesNothing = (issues: readonly Unfit[]) => issues.every(({ format }) => format === 'uuid');
 
 /** Why a request failed, from the error itself or from the message a page passes on as its detail. */
 export function faultOf(error: unknown): Fault {
   if (error instanceof PartLost) return error.why === 'line' ? 'unreachable' : 'ours';
   const message = typeof error === 'string' ? error : error instanceof Error ? error.message : '';
   const code = errorCode(error) ?? message;
-  if (code === 'notFound' || code === 'NOT_FOUND' || malformed(message)) return 'notFound';
+  const issues = unfit(message);
+  if (code === 'notFound' || code === 'NOT_FOUND' || (issues && namesNothing(issues))) return 'notFound';
   if (code === 'notAllowed' || code === 'notAMember' || code === 'FORBIDDEN') return 'notAllowed';
   if (!onlineManager.isOnline() || NO_ANSWER.test(message)) return 'unreachable';
   // A refusal the server names, such as `signInRequired`, is no fault of ours, and only the page knows its words.
-  if (!message || code === 'UNAUTHORIZED' || (message !== OURS && NAMED.test(message))) return 'unknown';
+  if (!message || issues || code === 'UNAUTHORIZED' || (message !== OURS && NAMED.test(message))) return 'unknown';
   return 'ours';
 }
 
@@ -65,11 +82,37 @@ export function readErrorText(t: Words, error: unknown): ReadError {
   }
 }
 
+/** The word a refusal goes by where the server gave only its kind. */
+const KINDS: Readonly<Record<string, string>> = { UNAUTHORIZED: 'signInRequired', CONFLICT: 'changedElsewhere', TOO_MANY_REQUESTS: 'tooManyAtOnce' };
+
+/**
+ * Why the server took no change, where it refused it: the same change would be refused again, so nobody is asked to try again.
+ * Undefined where it refused nothing: no answer came, or the fault is ours. A record that isn't there, and one that isn't the
+ * person's, are said as everywhere (`faultOf`). Anything else that it refuses without a word we know is about what has changed
+ * since, and the page is read again (`lib/reread.ts`).
+ */
+export function whyRefused(m: Messages, error: unknown): string | undefined {
+  const status = httpStatus(error);
+  if (status === null || status >= 500 || ['notFound', 'notAllowed'].includes(faultOf(error))) return undefined;
+  const issues = unfit((error as Error).message);
+  if (issues) return issues.map((issue) => unfitWords(m, issue)).find((words) => words !== undefined) ?? m.refusals.unfit.other;
+  const code = errorCode(error) ?? '';
+  return refusalWords(m, KINDS[code] ?? code) ?? (refused(error) ? m.refusals.since : undefined);
+}
+
+/**
+ * Why a file wasn't taken: in the page's own words, and in the app's where the server's reason is none of the page's. `failed` is
+ * of a fault that may pass, and `answer` what the server said, where it refused it.
+ */
+export const whyNotTaken = <Why extends string>(m: Messages, words: Record<Why | 'failed', string>, error: Why | 'failed', answer: unknown): string =>
+  error === 'failed' && (httpStatus(answer) ?? 500) < 500 ? saveErrorText({ m }, answer) : words[error];
+
 /**
  * Why a save failed, where a page has no words of its own for it. A save made offline never left the device, also once it is online again;
  * one whose answer was lost on the way may have been kept, so the person is asked to look.
  */
 export function saveErrorText(t: Words, error: unknown): string {
+  if (errorCode(error) === TOO_LARGE) return t.m.common.saveTooLarge;
   switch (faultOf(error)) {
     case 'notFound':
       return t.m.common.notFound;
@@ -79,6 +122,6 @@ export function saveErrorText(t: Words, error: unknown): string {
       if (!hadLeft(error) && !onlineManager.isOnline()) return t.m.common.saveOffline;
       return stayedHere(error) ? t.m.common.saveStayed : t.m.common.saveUnanswered;
     default:
-      return t.m.plan.errors.generic;
+      return whyRefused(t.m, error) ?? t.m.plan.errors.generic;
   }
 }

@@ -81,4 +81,10 @@ describe('a report’s paper for the PDF', () => {
     const arabic = styles(page([client.ar!], {}, { numbered: true })).replace(/[\u2066-\u2069]/g, '');
     expect(arabic).toMatch(/@top-right\{content:"تقرير[\s\S]*@bottom-left\{content:"" counter\(page\) " من " counter\(pages\)/);
   });
+
+  it('prints a word without an end in one go', () => {
+    const spent = process.cpuUsage();
+    expect(body(page([client.en!], { project: 'a'.repeat(100_000) }))).toContain('a'.repeat(100_000));
+    expect(process.cpuUsage(spent).user / 1_000_000).toBeLessThan(5);
+  });
 });

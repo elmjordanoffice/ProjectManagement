@@ -15,7 +15,7 @@ import { EXPORT_FORMATS, signLink } from '../exports/links';
 import { headOf, layoutOutgoing, outgoingText } from '../living/export';
 import { currentFacts, factById, linkFrom, projectCalendar, todayOf, type LiveFact } from '../living/load';
 import { approvalDay, approvalMatches, readOutgoing, readShared, sharedSource, sourceFor, type OutgoingRow } from '../living/outgoing';
-import { composeFromAcceptance, composeFromEvent, instalmentClaimed, methodChoiceFor, recompose, unrequested } from '../living/payments';
+import { composeFromAcceptance, composeFromEvent, instalmentClaimed, methodChoiceFor, recompose, requestTitle, unrequested } from '../living/payments';
 import { refreshLinks } from '../living/prepare';
 import { agreementDaysOf } from '../reading/agreement';
 import { changeApprovalMatches, layoutChangeRequest, readChangeDocs } from '../decisions/changes';
@@ -57,8 +57,8 @@ function renamedTo(row: OutgoingRow): string | null {
   return row.status === 'draft' && row.content.milestone && now && now !== row.content.milestone.label ? now : null;
 }
 
-/** Its line in Documents once it is composed again: the milestone's name follows the plan's, and a name somebody typed stays. */
-const titleOver = (row: OutgoingRow, again: OutgoingContent): string => (row.title === row.content.milestone?.label ? (again.milestone?.label ?? row.title) : row.title);
+/** Its line in Documents once it is composed again: its name follows the plan's and the contract's, and a name somebody typed stays. */
+const titleOver = (row: OutgoingRow, again: OutgoingContent): string => (row.title === requestTitle(row.language, row.content) ? requestTitle(row.language, again) : row.title);
 
 async function requireSourcesHold(tx: Tx, row: OutgoingRow): Promise<void> {
   if (sourceStates(row, await currentFacts(tx, row.project_id)).some((s) => s.state !== 'current')) throw bad('evidenceChanged');
@@ -346,6 +346,8 @@ export const outgoingRouter = router({
         // A percentage and an amount that disagree: both figures, and the project manager's choice if they made one.
         methodChoice: row.status === 'draft' ? await methodChoiceFor(tx, row, facts) : null,
         note: row.content.note,
+        /** What the project manager wrote of the day that released it. The client never reads it, and neither does anyone else it is given to. */
+        kept: row.trigger_note,
         /** The payment period, for a page that says what the due date waits for. */
         due: { days: row.content.due.days, unit: row.content.due.unit },
         actions: actionsFor(row, isManager),
@@ -443,7 +445,10 @@ export const outgoingRouter = router({
     ctx.run(async (tx) => {
       const row = await mustRead(tx, input.id);
       await requireProjectManager(tx, row.project_id);
-      return { version: (await tx.execute<{ v: number }>(sql`select app.reopen_outgoing(${row.id}, ${input.version}) as v`)).rows[0]!.v };
+      const version = (await tx.execute<{ v: number }>(sql`select app.reopen_outgoing(${row.id}, ${input.version}) as v`)).rows[0]!.v;
+      // One approved while a request still held what the project manager wrote of its day lets go of it now.
+      await tx.execute(sql`update outgoing set content = content #- '{event,note}' where id = ${row.id} and content->'event' ? 'note'`);
+      return { version };
     }),
   ),
 

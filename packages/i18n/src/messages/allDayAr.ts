@@ -31,6 +31,7 @@ export const allDayAr = {
     toRecord: 'لم تُسجَّل مراجعتها بعد',
     over: 'انقضت مدة الدورة {number}',
     toClose: 'ما زالت مفتوحة',
+    toStart: 'مخطَّط لها ولم تبدأ',
   },
   act: {
     questions: 'فتح الأسئلة',
@@ -41,6 +42,7 @@ export const allDayAr = {
     facts: 'التحقق من أول معلومة',
     recordReview: 'تسجيل المراجعة',
     planSprint: 'تخطيط الدورة',
+    startSprint: 'بدء الدورة',
     closeSprint: 'إغلاق الدورة',
     about: '{act}: {what}',
   },

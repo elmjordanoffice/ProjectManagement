@@ -5,7 +5,7 @@ import { corners } from '@almodeer/tokens';
 import { useLook, Words } from '../kit';
 import { edge } from '../kit/edge';
 import { pickDocument } from '../lib/files';
-import { saveErrorText } from '../lib/readErrorText';
+import { saveErrorText, whyNotTaken } from '../lib/readErrorText';
 import { uploadOrganisationFile, useRefreshDelivery } from '../reports/delivery/data';
 import { useGoOn } from '../state/goOn';
 import { saidOf } from '../state/useLost';
@@ -42,7 +42,7 @@ export function useUpload(kind: 'templates' | 'logo', types: string[]) {
       // Whether it is there shows on the page.
       return void refresh();
     }
-    const why = { too_large: m.reportFiles.templates.tooLarge, not_allowed: m.reportDelivery.organisation.adminsOnly, failed: m.reportDelivery.organisation[kind].failed }[outcome.error];
+    const why = whyNotTaken(m, { too_large: m.reportFiles.templates.tooLarge, not_allowed: m.reportDelivery.organisation.adminsOnly, failed: m.reportDelivery.organisation[kind].failed }, outcome.error, outcome.refused);
     refuse({ reasons: [why], inFile: false });
   };
   return { busy, refused, upload };

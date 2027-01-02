@@ -1,5 +1,7 @@
 export interface FormAnswer {
   ok: boolean;
+  /** What the server answered with. */
+  status: number;
   /** What the answer holds, or null where it can't be read. */
   body: unknown;
 }
@@ -35,7 +37,7 @@ export const sendByRequest = (url: string, form: FormData, { headers, signal, on
       asks.upload.onprogress = ({ loaded, total }) => (total ? onSent(loaded / total) : undefined);
       asks.upload.onload = () => onSent(1);
     }
-    asks.onload = () => resolve({ ok: asks.status >= 200 && asks.status < 300, body: read(asks.responseText) });
+    asks.onload = () => resolve({ ok: asks.status >= 200 && asks.status < 300, status: asks.status, body: read(asks.responseText) });
     asks.onerror = asks.ontimeout = () => reject(new TypeError('Failed to fetch'));
     asks.onabort = letGo;
     signal?.addEventListener('abort', () => asks.abort());

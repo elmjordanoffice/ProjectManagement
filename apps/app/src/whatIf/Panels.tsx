@@ -244,15 +244,14 @@ export function RenamePanel({ page, option, onClose }: { page: WhatIf; option: O
   const [text, setText] = useState(option.name);
   const [wrong, setWrong] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
   const save = async () => {
     const name = text.trim();
     if (!name) return setWrong(w.menu.nameNeeded);
     setBusy(true);
-    const saved = await rename(option, name);
+    const saved = await rename(option, name, setFailed);
     setBusy(false);
     if (saved) onClose();
-    else setFailed(true);
   };
   return (
     <Panel
@@ -263,7 +262,7 @@ export function RenamePanel({ page, option, onClose }: { page: WhatIf; option: O
       about={option.name}
       foot={
         <>
-          {failed ? <NotSaved /> : null}
+          {failed ? <NotSaved error={failed} /> : null}
           <Go wide waiting={busy} onPress={() => void save()}>
             {w.menu.save}
           </Go>

@@ -1,15 +1,11 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { estimateTextWidth } from '@almodeer/charts/geometry';
 import { bothDays, deliveryWords, dueDays, finishedText, formatDate, ownDay, slipNoDay, slipWords } from '@almodeer/i18n';
 import { LeadLine, Loading, Tile, useLook, Words, type Due } from '../../kit';
-import { useTiled } from '../../kit/tiles/look';
-import { useTileRoom } from '../../kit/tiles/Tile';
-import { web } from '../../ui/web';
 import { useDayPage } from '../day';
 import type { GoLive } from '../standing';
-import { along, labelsUnder, type CalmDate, type Horizon } from './horizon';
+import type { CalmDate, Horizon } from './horizon';
+import { Sky, type SkyDay } from './Sky';
 
 /** What the page says when nothing needs the reader. */
 export interface CalmOf {
@@ -39,7 +35,7 @@ export function Calm({ of }: { of: CalmOf }) {
   const lands = <Lands of={goLive} leads={!next} named={of.named !== false} />;
   return (
     <Tile size="full">
-      <Sky of={of}>
+      <OverDays of={of}>
         <View style={{ flexDirection: phone ? 'column' : 'row', justifyContent: 'space-between', gap: phone ? 0 : 40 }}>
           {next ? (
             <View style={{ flexShrink: 1, gap: 10 }}>
@@ -54,7 +50,7 @@ export function Calm({ of }: { of: CalmOf }) {
           ) : null}
           {phone && next ? null : lands}
         </View>
-      </Sky>
+      </OverDays>
       {phone && next ? <View style={{ marginTop: 4 }}>{lands}</View> : null}
     </Tile>
   );
@@ -120,100 +116,23 @@ function Lands({ of, leads, named }: { of: GoLive | null; leads: boolean; named:
   );
 }
 
-/** How light falls off: no rim anywhere, the last of it is nothing. */
-const FALLS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map((at) => [at, (1 - at) ** 2.4] as const);
-/** The light of the day: near the sun, and wide around it. */
-const LIGHT = { light: { near: '#ffa05c', far: '#d5c6ff', strong: 0.72, faint: 0.4 }, dark: { near: '#ff6a24', far: '#7a5cff', strong: 0.55, faint: 0.26 } } as const;
-const SUN = ['#ff8a4a', '#ff5a12'] as const;
-const LABEL = 14;
-
-const diamond = (x: number, y: number, r: number) => `M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`;
-
-/** The line lies under the words like a horizon, from one edge of the tile to the other. However high the words stand, it is at their foot. */
-function Sky({ of: { line, dates, next, ours }, children }: { of: CalmOf; children: ReactNode }) {
-  const { appearance, c, layout, locale, rtl, scale } = useLook();
-  const { hand, today } = useDayPage();
-  const { space } = useTiled();
-  const room = useTileRoom();
-  const phone = layout === 'phone';
-  const { over, under } = HIGH[phone ? 'phone' : 'wide'];
-  const { pad, radius } = space;
-  const width = room.width + pad * 2;
-  const foot = under * Math.max(1, Math.min(scale, 1.6));
-  // The light goes on over the words, however many lines they take.
-  const y = over * 2;
+/** The project's line with the next date, go-live and every other date on it. */
+function OverDays({ of: { line, dates, next, ours }, children }: { of: CalmOf; children: ReactNode }) {
+  const { layout, locale } = useLook();
+  const { hand } = useDayPage();
   const { contract, ends } = line;
-  const [from, to] = [pad + (phone ? 4 : 10), width - pad - (phone ? 18 : 40)];
-  const at = (on: string) => {
-    const x = from + along(line, on) * (to - from);
-    return rtl ? width - x : x;
-  };
-  const here = at(today);
-  const sun = phone ? 40 : 58;
-  const glow = phone ? 250 : 470;
-  const start = rtl ? width : 0;
-  const light = LIGHT[appearance];
   const late = ends > contract;
   const short = (on: string) => formatDate(locale, on, 'short');
   const both = (on: string, or: string | null | undefined) => bothDays(locale, on, or, { day: short });
-  const asked = [
-    ...(next ? [{ id: 'next', on: ownDay(next.due), words: both(ownDay(next.due), next.due.or) }] : []),
-    ...(late ? [{ id: 'ends', on: ends, words: short(ends) }] : []),
-    { id: 'contract', on: contract, words: late ? hand.calmContract(short(contract)) : short(contract) },
-    ...dates.map((d) => ({ id: d.id, on: d.on, words: both(d.on, d.or) })),
+  const days: SkyDay[] = [
+    ...(next ? [{ id: 'next', on: ownDay(next.due), words: both(ownDay(next.due), next.due.or), tone: 'ink' as const }] : []),
+    ...(late ? [{ id: 'ends', on: ends, words: short(ends), tone: 'lateInk' as const }] : []),
+    { id: 'contract', on: contract, words: late ? hand.calmContract(short(contract)) : short(contract), tone: late ? 'mute' : 'ink' },
+    ...dates.map((d) => ({ id: d.id, on: d.on, words: both(d.on, d.or), tone: 'mute' as const })),
   ];
-  const labels = labelsUnder(asked.map(({ id, on, words }) => ({ id, words, x: at(on) })), { width, edge: pad, rtl, widthOf: (words) => estimateTextWidth(words, LABEL * scale) });
-  const lookOf = (id: string) => (id === 'ends' ? ({ weight: '600', tone: 'lateInk' } as const) : id === 'next' || (id === 'contract' && !late) ? ({ weight: '600', tone: 'ink' } as const) : ({ tone: 'mute' } as const));
   return (
-    <View style={{ marginTop: -pad, marginHorizontal: -pad, paddingHorizontal: pad, paddingTop: pad, minHeight: over + foot, paddingBottom: foot + 24, marginBottom: phone ? 0 : -pad }}>
-      <View
-        role="img"
-        aria-label={hand.calmSaid(line.first, line.last, dates)}
-        pointerEvents="none"
-        style={{ position: 'absolute', top: 0, bottom: 0, start: 0, width, overflow: 'hidden', borderTopStartRadius: radius, borderTopEndRadius: radius, ...(phone ? null : { borderBottomStartRadius: radius, borderBottomEndRadius: radius }) }}
-      >
-        <View style={{ position: 'absolute', bottom: 0, start: 0, width, height: y + foot }}>
-          <Svg width={width} height={y + foot}>
-            <Defs>
-              <RadialGradient id="calm-near" gradientUnits="userSpaceOnUse" cx={here} cy={y} rx={glow} ry={glow * 0.55} fx={here} fy={y}>
-                {FALLS.map(([stop, of]) => (
-                  <Stop key={stop} offset={stop} stopColor={light.near} stopOpacity={of * light.strong} />
-                ))}
-              </RadialGradient>
-              <RadialGradient id="calm-far" gradientUnits="userSpaceOnUse" cx={here} cy={y} rx={glow * 1.9} ry={glow * 0.9} fx={here} fy={y}>
-                {FALLS.map(([stop, of]) => (
-                  <Stop key={stop} offset={stop} stopColor={light.far} stopOpacity={of * light.faint} />
-                ))}
-              </RadialGradient>
-              <LinearGradient id="calm-sun" gradientUnits="userSpaceOnUse" x1={here} x2={here} y1={y - sun} y2={y}>
-                <Stop offset="0" stopColor={SUN[0]} />
-                <Stop offset="1" stopColor={SUN[1]} />
-              </LinearGradient>
-              <ClipPath id="calm-over">
-                <Rect x={0} y={0} width={width} height={y} />
-              </ClipPath>
-            </Defs>
-            <G clipPath="url(#calm-over)">
-              <Rect x={0} y={0} width={width} height={y} fill="url(#calm-far)" />
-              <Rect x={0} y={0} width={width} height={y} fill="url(#calm-near)" />
-              <Circle cx={here} cy={y} r={sun} fill="url(#calm-sun)" />
-            </G>
-            <Line x1={here} x2={at(contract > today ? contract : today)} y1={y} y2={y} stroke={c.planned} strokeWidth={1.5} />
-            {late ? <Line x1={at(contract > today ? contract : today)} x2={at(ends)} y1={y} y2={y} stroke={c.late} strokeWidth={2.5} strokeDasharray="6 5" /> : null}
-            <Line x1={start} x2={here} y1={y} y2={y} stroke={c.ink} strokeWidth={3} />
-            {line.marks.map((d) => (
-              <Path key={d.id} d={diamond(at(d.on), y, (next && d.on === ownDay(next.due)) || d.on === contract ? 6.5 : 4.5)} fill={d.done ? c.ink : c.paper} stroke={ours && !d.done && d.on < today ? c.late : c.ink} strokeWidth={1.75} />
-            ))}
-            {late ? <Circle cx={at(ends)} cy={y} r={6} fill={c.late} /> : null}
-          </Svg>
-          {labels.map(({ id, words, align, edge, width: wide }) => (
-            <Words key={id} as="note" hidden align={align} {...lookOf(id)} style={[{ position: 'absolute', top: y + (phone ? 14 : 16), width: wide, start: rtl ? width - edge - wide : edge }, web({ whiteSpace: 'nowrap' })]}>
-              {words}
-            </Words>
-          ))}
-        </View>
-      </View>
+    <Sky line={line} said={hand.calmSaid(line.first, line.last, dates)} days={days} large={[...(next ? [ownDay(next.due)] : []), contract]} ours={ours} high={HIGH[layout === 'phone' ? 'phone' : 'wide']}>
       {children}
-    </View>
+    </Sky>
   );
 }

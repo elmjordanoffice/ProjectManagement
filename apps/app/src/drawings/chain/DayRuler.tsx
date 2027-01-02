@@ -52,8 +52,10 @@ export function DayRuler({ today, value, was, onChange, onClear, label, first, b
   const ends = useMemo(() => ({ first: bounds.first, last: bounds.last }), [bounds.first, bounds.last]);
   const isOff = (day: number) => !calendar.isWorkday(isoOfDay(day));
   const near = (day: number) => day - bounds.today;
-  const far = (day: number) => (says ? says(isoOfDay(day)) : say.ruler.from(near(day)));
-  const said = (day: number | null) => (day === null ? (was ? `${say.date(was.on)} ${was.words}` : say.ruler.none) : says ? `${say.date(isoOfDay(day))}${say.comma}${says(isoOfDay(day))}` : say.ruler.value(isoOfDay(day), near(day)));
+  /** A day nobody works on is named: what ends or starts on it does so on another. */
+  const off = (day: number) => (isOff(day) ? `${say.comma}${say.ruler.off}` : '');
+  const far = (day: number) => `${says ? says(isoOfDay(day)) : say.ruler.from(near(day))}${off(day)}`;
+  const said = (day: number | null) => (day === null ? (was ? `${say.date(was.on)} ${was.words}` : say.ruler.none) : says ? `${say.date(isoOfDay(day))}${say.comma}${far(day)}` : `${say.ruler.value(isoOfDay(day), near(day))}${off(day)}`);
   const give = (day: number) => {
     const held = withinRuler(day, bounds);
     // The same day too: whoever gives it means that day, even where the one shown moves a moment later.

@@ -17,6 +17,13 @@ describe('a tick, drawn before the server has answered', () => {
     expect(withProgress({ ...done, waitingOn: ['b'] }, { taskId: 'a', status: 'not_started' }, today).waiting).toBe(true);
   });
 
+  it('taken up again after a slip of the finger, has the share of it that was done before', () => {
+    const done = withProgress(task('a', { status: 'in_progress', percentComplete: 40 }), { taskId: 'a', status: 'done' }, today);
+    expect(withProgress(done, { taskId: 'a', status: 'in_progress' }, today)).toMatchObject({ status: 'in_progress', percentComplete: 40 });
+    const read = task('a', { status: 'done', percentComplete: 100, shareBefore: 60 });
+    expect(withProgress(read, { taskId: 'a', status: 'in_progress' }, today)).toMatchObject({ status: 'in_progress', percentComplete: 60 });
+  });
+
   it('on work its party accepted records that it is done', () => {
     const accepted = task('a', { status: 'done', percentComplete: 100, recorded: { status: 'in_progress', percent: 40 } });
     expect(withProgress(accepted, { taskId: 'a', status: 'done' }, today).recorded).toBeNull();

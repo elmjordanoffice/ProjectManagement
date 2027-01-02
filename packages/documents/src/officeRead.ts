@@ -6,7 +6,8 @@
  * language and direction, no field left in braces, and each chart the exact drawing it was given.
  * Contracts are read for their clauses by `readDocx` instead.
  */
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8 } from 'fflate';
+import { openPackage } from './openPackage';
 import { ancestor, childElements, descendants, firstChild, parseXml, type XmlElement } from './xmlTree';
 
 export interface ReadRun {
@@ -109,7 +110,7 @@ function picture(pic: XmlElement, files: Record<string, Uint8Array>, rels: Retur
 
 /** The slides of a deck in their order, each with its text, tables and pictures. */
 export function readPptx(bytes: Uint8Array): ReadSlide[] {
-  const files = unzipSync(bytes);
+  const files = openPackage(bytes);
   const presentation = 'ppt/presentation.xml';
   const rels = readRels(files, presentation);
   const pres = parseXml(strFromU8(files[presentation]!));
@@ -193,7 +194,7 @@ function wordTable(table: XmlElement): ReadTable {
 
 /** A Word file's paragraphs with their direction, its headers and footers, its pictures and its tables. */
 export function readDocxLayout(bytes: Uint8Array): ReadDocxLayout {
-  const files = unzipSync(bytes);
+  const files = openPackage(bytes);
   const main = 'word/document.xml';
   const rels = readRels(files, main);
   const root = parseXml(strFromU8(files[main]!));

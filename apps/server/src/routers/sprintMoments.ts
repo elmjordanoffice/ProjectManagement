@@ -52,7 +52,7 @@ export const sprintMomentsRouter = router({
       const moments = sprintMoments({
         today,
         calendar,
-        sprints: records.sprints.map((s) => ({ ...s, reviewRecorded: records.reviews.has(s.id), retrospectiveRecorded: records.retrospectives.has(s.id) })),
+        sprints: records.sprints.map((s) => ({ ...s, reviewRecorded: records.reviews.has(s.id), retrospectiveRecorded: records.retrospectives.has(s.id), planned: !!s.goal?.trim() && records.items.some((i) => i.sprintId === s.id) })),
         backlog: records.items.filter((i) => i.sprintId === null && i.category !== 'done' && i.rank !== null).map((i) => ({ estimateTenths: i.estimateTenths })),
         averageTenths: average,
         activeLeft: left && left.now !== null ? { left: left.now, unit: left.unit } : null,

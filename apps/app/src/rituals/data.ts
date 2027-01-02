@@ -7,6 +7,7 @@ import type { Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useLook } from '../kit/look';
 import { puttingBack, standsAgain } from '../lib/putBack';
+import { whyRefused } from '../lib/readErrorText';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useSaid } from '../plan/said';
 import { useRefreshSprints } from '../sprints/data';
@@ -46,7 +47,7 @@ export function ritualsErrorText(m: Messages, error: unknown): string {
   if (code === 'notAllowed' || code === 'FORBIDDEN') return m.common.notAllowed;
   if (code === 'notFound' || code === 'NOT_FOUND') return m.common.notFound;
   const own = m.rituals.errors as Record<string, string>;
-  return (code && own[code]) || m.rituals.errors.failed;
+  return (code && own[code]) || (whyRefused(m, error) ?? m.rituals.errors.failed);
 }
 
 /** The same, as `useSave` asks for it. */

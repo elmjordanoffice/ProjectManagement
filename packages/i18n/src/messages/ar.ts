@@ -43,6 +43,7 @@ import { organisationPageAr } from './organisationPageAr';
 import { portfolioPageAr } from './portfolioPageAr';
 import { newProjectPageAr } from './newProjectPageAr';
 import { settingsPageAr } from './settingsPageAr';
+import { refusalsAr } from './refusalsAr';
 import { signInAr } from './signInAr';
 import { feelAr } from './feelAr';
 import { ritualsAr } from './ritualsAr';
@@ -136,6 +137,7 @@ export const ar: Messages = {
     other: 'مستند',
   },
   signIn: signInAr,
+  refusals: refusalsAr,
   overview: {
     guestNothingYet: 'لا شيء مطلوب منكم بعد.',
     noProjectsBody: 'تظهر هنا المشاريع التي تُدعى إليها. كل مشروع يبدأ من عقده.',
@@ -288,7 +290,7 @@ export const ar: Messages = {
   riskReasons: troubleAr.reasons,
   today: {
     comingUpTitle: 'المواعيد القادمة',
-    comingUpNone: 'لا موعد قادمًا في العقد.',
+    comingUpNone: 'لا موعد مؤكدًا قادمًا في العقد.',
     comingUpSeeAll: 'عرض كل مواعيد العقد',
     prepareMeeting: 'التحضير لاجتماع',
   },
@@ -781,7 +783,6 @@ export const ar: Messages = {
     start: 'بدء السجلات',
     started: 'بدأت السجلات، والمسودات المؤلَّفة من العقد وقائمة الفريق جاهزة للتأكيد.',
     startedDeputy: 'بدأت السجلات، ويصوغ النائب الباقي.',
-    startFailed: 'لم تبدأ السجلات. حاول مرة أخرى.',
     drafting: 'يصوغ النائب مسودات السجلات',
     failed: 'توقف النائب قبل أن ينهي الصياغة، وبقي ما ألّفه «المدير».',
     waitingTitle: 'مسودات للتأكيد',
@@ -859,6 +860,7 @@ export const ar: Messages = {
     approved: 'اعتُمد في {date} · {name}',
     sent: 'أُرسل في {date}',
     milestone: 'المَعلَم',
+    shareOf: '{percent} من الأتعاب: {releases}',
     event: 'ما حدث',
     eventOn: 'في {date}',
     acceptedInApp: 'قُبل عبر «المدير» في {date} · {name}',
@@ -1107,7 +1109,7 @@ export const ar: Messages = {
     feeNone: 'لا شيء من هذه هو الأتعاب',
     vatNotStated: 'لا يذكر العقد ذلك',
     vatBasis: { excluded: 'غير شامل ضريبة القيمة المضافة', included: 'شامل ضريبة القيمة المضافة' },
-    noPayment: 'لا شرط دفع مؤكَّد يحدد أيام السداد.',
+    noPayment: 'لم تُقرأ في العقد جملة تحدد أيام السداد. ينبغي مراجعته قبل كتابتها.',
     paymentNone: 'لا شيء من هذه',
     typedTerm: 'السداد بعد استلام العميل للفاتورة',
   },
@@ -1148,6 +1150,7 @@ export const ar: Messages = {
     },
     happenedOn: 'وقع في',
     note: 'ما حدث',
+    noteFor: 'لإدارة المشروع وحدها، ولا يقرؤها العميل.',
     noteNeeded: 'اذكر ما حدث.',
     prepare: 'جهّز',
     prepared: 'أُعدّ طلب الدفعة.',

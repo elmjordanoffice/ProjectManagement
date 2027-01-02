@@ -5,12 +5,12 @@
  * under the reader's own access, from the items `app.archive_items` gives them.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { ChangeRequestContent, ClosurePackContent, groupKindOf, isRegisterPlan, paperCover, parsePlanContent, type PackItem, type MatrixRow, type PlanContent, type PlanKind, type RegisterPlanKind, type ReportPapers, type TableRow } from '@almodeer/domain';
+import { ChangeRequestContent, ClosurePackContent, groupKindOf, isRegisterPlan, paperCover, parsePlanContent, type PackItem, type MatrixRow, type OutgoingContent, type PlanContent, type PlanKind, type RegisterPlanKind, type ReportPapers, type TableRow } from '@almodeer/domain';
 import { formatDate, formatMoneyMinor, formatNumber, interpolate, messages, pluralise, wordRequest, type Locale } from '@almodeer/i18n';
 import type { ExportBlock } from '../exports/render';
 import { layoutPack } from '../closure/layout';
 import type { WordRequestContent } from '../foresight/wordRequestExport';
-import type { LaidOutContent } from '../living/export';
+import { laidOut, type LaidOutContent } from '../living/export';
 import { languagesOf, parseContent } from '../reports/content';
 import { titleIn } from '../reports/frozen';
 import { layoutReport } from '../reports/layout';
@@ -174,7 +174,7 @@ function ofRequest(o: SentRow, from: string): Cover {
       { as: 'title', text: interpolate(m.outgoingDoc.paymentRequest, { number: formatNumber(language, o.sequence) }) },
       on,
       { as: 'large', text: formatMoneyMinor(language, sum.minor, sum.digits, sum.currency) },
-      { as: 'text', text: c.milestone?.label ?? c.event?.note ?? '' },
+      { as: 'text', text: c.milestone?.label ?? c.event?.what ?? '' },
       { as: 'text', text: c.note },
     ], head('payment_request'));
     return { ...page, sum };
@@ -224,7 +224,8 @@ async function ofOutgoing(tx: Tx, projectId: string, from: string, rows: readonl
         : sql`select id, kind::text as kind, sequence, title, language::text as language, content from app.shared_outgoing(${projectId}) where id = any(${ids}::uuid[])`,
     )
   ).rows;
-  return found.map((o) => [o.id, ofRequest({ ...o, on: rows.find((r) => r.id === o.id)!.dated_on }, from)]);
+  const read = (o: (typeof found)[number]) => (who.manages && o.kind === 'payment_request' ? laidOut(o.content as OutgoingContent) : o.content);
+  return found.map((o) => [o.id, ofRequest({ ...o, content: read(o), on: rows.find((r) => r.id === o.id)!.dated_on }, from)]);
 }
 
 async function drawn(tx: Tx, projectId: string, rows: readonly Drawn[]): Promise<Record<string, Cover>> {

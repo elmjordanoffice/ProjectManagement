@@ -11,6 +11,7 @@
  */
 import { blockedChains, canBeAsked, lateOrder, mergeChains, type Commitment, type Confidence, type MeetingWith } from './commitments';
 import type { DayOff } from './dayOff';
+import type { ChangePart } from './decisions';
 import { calendarDaysBetween } from './workCalendar';
 import type { DecisionOption, RaidKind } from './registers';
 import type { Stage } from './path';
@@ -40,7 +41,7 @@ export const MATTER_KINDS = [
   'own', 'asked', 'decide', 'answer', 'pack', 'sign', 'given',
   'chain', 'late', 'will_miss', 'unassigned',
   'questions', 'delivery', 'sponsor', 'asked_back', 'exceptions',
-  'facts', 'request', 'decision', 'entry', 'past_contract', 'unlinked', 'replan', 'sprint', 'value', 'accepted',
+  'facts', 'request', 'carry', 'decision', 'entry', 'past_contract', 'unlinked', 'replan', 'sprint', 'value', 'accepted',
   'look_back',
 ] as const;
 export type MatterKind = (typeof MATTER_KINDS)[number];
@@ -139,8 +140,11 @@ export type Matter =
   | (MatterBase<'chain'> & { tasks: MatterTask[]; holds: number; next: { taskId: string; name: string }[] })
   /** Late work that can move and that nothing waits on. */
   | (MatterBase<'late'> & { tasks: MatterTask[] })
-  /** An owner says it will miss its day, which has not come yet. */
-  | (MatterBase<'will_miss'> & { tasks: MatterTask[]; decisionId: string | null; /** Whose word it is, and how many commitments wait for it. */ by: string | null; holds: number })
+  /**
+   * An owner says it will miss its day, which has not come yet: who said so last, and on which day, and how many commitments wait
+   * for it. Once a decision has answered that, it is no matter.
+   */
+  | (MatterBase<'will_miss'> & { tasks: MatterTask[]; said: { name: string; on: string } | null; decisionId: string | null; holds: number })
   /** Work that is to be done by now and that nobody has, all of it together. */
   | (MatterBase<'unassigned'> & { work: WorkWithNobody[] })
   | (MatterBase<'questions'> & { for: QuestionFor | null; questions: OpenQuestion[] })
@@ -154,6 +158,8 @@ export type Matter =
   | (MatterBase<'exceptions'> & { pack: PackExceptions })
   | (MatterBase<'facts'> & { count: number })
   | (MatterBase<'request'> & { request: RequestToCheck })
+  /** A change that both sides signed, with what the project hasn't taken from it yet. */
+  | (MatterBase<'carry'> & { change: ChangeToCarry })
   | (MatterBase<'decision'> & { decision: DecisionToMake })
   /** A risk, an issue or a dependency past its day. */
   | (MatterBase<'entry'> & { entry: EntryPastItsDay })
@@ -188,6 +194,8 @@ export interface DecisionToMake { decisionId: string; question: string; decideBy
 /** What a party accepted a closure pack with, in its own words. */
 export interface PackExceptions { packId: string; party: string; words: string; acceptedOn: string }
 export interface RequestToCheck { changeId: string; title: string; assessBy: string | null }
+/** A signed change, and the parts of it that are neither done nor set aside. */
+export interface ChangeToCarry { changeId: string; title: string; signedOn: string | null; parts: ChangePart[] }
 export interface EntryPastItsDay { entryId: string; kind: 'dependency' | 'risk' | 'issue'; label: string | null; title: string; dueOn: string }
 /** What the contract says of a milestone that nothing leads to: its date, and the second while two are open, or its own day where that is a day off. */
 export interface MilestoneWithoutWork { taskId: string; name: string; due: string; otherDue: string | null; off?: DayOff; source: string | null; goLive: boolean }
@@ -221,7 +229,7 @@ export interface DecisionToLookBackOn { decisionId: string; question: string; lo
 export interface Replan extends TodayMoveUnfinished { week: string }
 
 export interface ManagerSources {
-  /** The project manager; a co-manager is not given what is theirs alone: unanswered deliveries and decisions to make. */
+  /** The project manager; a co-manager is not given what is theirs alone: unanswered deliveries, signed changes to carry out and decisions to make. */
   pm: boolean;
   today: string;
   /** Facts of the reading that nobody has checked, and which reading they are from. */
@@ -232,7 +240,7 @@ export interface ManagerSources {
   people: ReadonlyMap<string, { name: string; side: MatterPerson['side']; account: boolean; here: boolean }>;
   /** The late commitments asked about, while the ask stands. */
   asked: ReadonlyMap<string, { on: string }>;
-  slips: readonly { id: string; taskId: string | null }[];
+  slips: readonly { id: string; taskId: string | null; raisedOn: string; open: boolean }[];
   questions: readonly OpenQuestion[];
   /** Who can answer the questions the contract leaves open: the client. */
   questionsFor: QuestionFor | null;
@@ -241,6 +249,8 @@ export interface ManagerSources {
   sponsorAsks: readonly (DecisionToMake & { askedBack: SponsorAskedBack | null })[];
   exceptions: readonly PackExceptions[];
   requests: readonly RequestToCheck[];
+  /** The signed changes that have something left. */
+  toCarry: readonly ChangeToCarry[];
   decisions: readonly DecisionToMake[];
   entries: readonly EntryPastItsDay[];
   /** `withNobody` of the plan. */
@@ -401,7 +411,12 @@ export function managerMatters(s: ManagerSources): Matter[] {
   if (late.length > 0) out.push({ kind: 'late', key: 'late', state: 'late', on: earliest(late.map((t) => t.due)), parts: late.map((t) => part(`late:${t.taskId}`)), tasks: late.sort(byPath) });
   for (const c of s.commitments) {
     if (c.kept || c.overdue || c.confidence !== 'will_miss' || !has(c)) continue;
-    out.push({ kind: 'will_miss', ...oneOf(`will_miss:${c.taskId}`, 'open'), on: c.due, tasks: [taskOf(c)], decisionId: s.slips.find((d) => d.taskId === c.taskId)?.id ?? null, by: s.people.get(c.owners.find((o) => o.confidence === 'will_miss')?.personId ?? '')?.name ?? null, holds: c.downstream });
+    const slips = s.slips.filter((d) => d.taskId === c.taskId);
+    const open = slips.find((d) => d.open);
+    const miss = c.owners.flatMap((o) => (o.confidence === 'will_miss' && o.checkedOn !== null ? [{ of: s.people.get(o.personId), on: o.checkedOn }] : [])).sort((a, b) => b.on.localeCompare(a.on))[0];
+    // What was said before a slip was raised is what it answered. Said again since, it opens another (composeSlips).
+    if (!open && miss && slips.some((d) => d.raisedOn >= miss.on)) continue;
+    out.push({ kind: 'will_miss', ...oneOf(`will_miss:${c.taskId}`, 'open'), on: c.due, tasks: [taskOf(c)], said: miss?.of ? { name: miss.of.name, on: miss.on } : null, decisionId: open?.id ?? null, holds: c.downstream });
   }
   // Late work is asked about above, which takes somebody to ask. Where nobody has it, it is counted here.
   if (s.unassigned.length > 0) {
@@ -430,6 +445,8 @@ export function managerMatters(s: ManagerSources): Matter[] {
   // What our side has to check, decide or plan again.
   if (s.factsToCheck > 0) out.push({ kind: 'facts', key: 'facts', state: 'open', on: null, parts: [part(`facts:${s.reading ?? ''}`)], count: s.factsToCheck });
   for (const r of s.requests) out.push({ kind: 'request', ...oneOf(`request:${r.changeId}`, stateOn(r.assessBy, s.today)), on: r.assessBy, request: r });
+  // The dates and the fee of the contract, and what a change adds to the work, are the project manager's own to change.
+  if (s.pm) for (const c of s.toCarry) out.push({ kind: 'carry', key: `carry:${c.changeId}`, state: 'open', on: null, parts: c.parts.map((p) => part(`carry:${c.changeId}:${p}`)), change: c });
   const held = new Set(asks.flatMap((q) => [...q.entries.map((e) => e.id), ...(q.decisionId ? [q.decisionId] : [])]));
   if (s.pm) {
     for (const d of s.decisions) if (!held.has(d.decisionId)) out.push({ kind: 'decision', ...oneOf(`decision:${d.decisionId}`, stateOn(d.decideBy, s.today)), on: d.decideBy, decision: d });
@@ -575,7 +592,7 @@ function saidBy(matters: readonly Matter[]): { tasks: Set<string>; records: Set<
     if (m.kind === 'questions') for (const q of m.questions) for (const e of q.entries) records.add(e.id);
     if (m.kind === 'decision' || m.kind === 'sponsor' || m.kind === 'asked_back' || m.kind === 'look_back') records.add(m.decision.decisionId);
     if (m.kind === 'delivery') records.add(m.delivery.id);
-    if (m.kind === 'sprint' && m.card.kind === 'plan_sprint') records.add(`start:${m.card.number}`);
+    if (m.kind === 'sprint' && (m.card.kind === 'plan_sprint' || m.card.kind === 'start_sprint')) records.add(`start:${m.card.number}`);
     if (m.kind === 'sprint' && m.card.kind === 'review_and_retrospective') records.add(`review:${m.card.number}`);
   }
   return { tasks, records };

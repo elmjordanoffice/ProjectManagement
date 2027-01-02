@@ -70,6 +70,8 @@ export interface SprintMoment {
   on: string;
   remindFrom: string;
   state: MomentState;
+  /** On a sprint's planning: its plan is `made` once it has its goal and its work, and it is then `to_start` from its first day, once no other runs. */
+  plan: 'wanted' | 'made' | 'to_start' | null;
   /** The readiness check, where the moment has one: ready, or why not. */
   ready: { ready: boolean; unestimated: number } | null;
   warning: MomentWarning | null;
@@ -81,8 +83,8 @@ export interface SprintMoment {
 export interface MomentsInput {
   today: string;
   calendar: WorkCalendar;
-  /** The project's sprints, each with whether its review and retrospective are recorded. */
-  sprints: readonly (Pick<SprintRow, 'id' | 'number' | 'startsOn' | 'endsOn' | 'state'> & { reviewRecorded: boolean; retrospectiveRecorded: boolean })[];
+  /** The project's sprints, each with whether its review and retrospective are recorded, and whether it is planned: its goal is written and there is work in it. */
+  sprints: readonly (Pick<SprintRow, 'id' | 'number' | 'startsOn' | 'endsOn' | 'state'> & { reviewRecorded: boolean; retrospectiveRecorded: boolean; planned: boolean })[];
   /** The backlog's items not done and not in a sprint, in order, with their estimates, for planning's readiness. */
   backlog: readonly { estimateTenths: number | null }[];
   /** The last three closed sprints' average in whole tenths; null before three have closed. */
@@ -118,6 +120,7 @@ export function sprintMoments(input: MomentsInput): SprintMoment[] {
       on,
       remindFrom,
       state: stateOf(on, remindFrom, closed, today),
+      plan: null,
       ready: null,
       warning: null,
       prepared: PREPARED[kind],
@@ -135,7 +138,7 @@ export function sprintMoments(input: MomentsInput): SprintMoment[] {
     const ready = first ? { ready: first.filled && first.unestimated === 0, unestimated: first.unestimated } : null;
     const inWindow = remind(next.startsOn, 'planning') <= today;
     const warning: MomentWarning | null = first && first.unestimated > 0 && inWindow ? { key: 'planning_unestimated', number: next.number, on: next.startsOn, unestimated: first.unestimated, options: ['estimate', 'plan_without'] } : null;
-    moment('planning', next, null, next.startsOn, false, { ready, warning });
+    moment('planning', next, null, next.startsOn, false, { plan: !next.planned ? 'wanted' : !active && next.startsOn <= today ? 'to_start' : 'made', ready, warning });
   }
 
   if (active) {
@@ -179,6 +182,8 @@ export type SprintCard =
   | { kind: 'standup_summary'; asked: number; answered: number; stuck: number }
   /** `unestimated`: how many of the backlog's first items have no estimate, where any has none. */
   | { kind: 'plan_sprint'; number: number; on: string; unestimated?: number }
+  /** A planned sprint whose first day has come. */
+  | { kind: 'start_sprint'; number: number; on: string }
   /** `undone`: what is left of the sprint, where anything is. */
   | { kind: 'review_and_retrospective'; number: number; on: string; undone?: Undone }
   | { kind: 'close_sprint'; number: number }
@@ -200,7 +205,10 @@ export function sprintCards(
   if (standup && who.hasItemInSprint && !who.answeredToday) out.push({ kind: 'standup' });
   if (standup && who.teamLead) out.push({ kind: 'standup_summary', asked: counts.asked, answered: counts.answered, stuck: counts.stuck });
   if (who.runsSprints) {
-    for (const m of open('planning')) out.push({ kind: 'plan_sprint', number: m.number, on: m.on, ...(m.warning?.key === 'planning_unestimated' ? { unestimated: m.warning.unestimated } : {}) });
+    for (const m of open('planning')) {
+      if (m.plan === 'to_start') out.push({ kind: 'start_sprint', number: m.number, on: m.on });
+      if (m.plan === 'wanted') out.push({ kind: 'plan_sprint', number: m.number, on: m.on, ...(m.warning?.key === 'planning_unestimated' ? { unestimated: m.warning.unestimated } : {}) });
+    }
     const review = open('review').find((m) => m.state === 'window');
     if (review) out.push({ kind: 'review_and_retrospective', number: review.number, on: review.on, ...(review.warning?.key === 'review_left' ? { undone: { amount: review.warning.left, unit: review.warning.unit } } : {}) });
     for (const m of open('close')) out.push({ kind: 'close_sprint', number: m.number });

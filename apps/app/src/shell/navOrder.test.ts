@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agileNav, type ApproachChoice, type ProjectRole } from '@almodeer/domain';
-import { ALL_TODAY, isLanding, LANDING, isFirstPage, landingFor, namesOrganisation, needsProject, outsideProjects, PAGE_HREF, heldIn, phoneParent, PORTFOLIO, sectionFor, spaceHomeOf, spaceOf, spacesFor, todayHref, type NavFacts, type NavRole, type Section, type Space, type TodayFacts } from './navOrder';
+import { ALL_TODAY, isLanding, LANDING, isFirstPage, landingFor, mayOpen, namesOrganisation, needsProject, outsideProjects, PAGE_HREF, heldIn, phoneParent, PORTFOLIO, sectionFor, spaceHomeOf, spaceOf, spacesFor, todayHref, type NavFacts, type NavRole, type Section, type Space, type TodayFacts } from './navOrder';
 
 const reads = { readsDocuments: true };
 const readsNone = { readsDocuments: false };
@@ -34,8 +34,9 @@ const BY_ROLE: Record<NavRole, string[]> = {
   team: ['today', 'plan: schedule, documents, plans, team', 'run: tasks, commitments, conversation', 'report: stages'],
   // The sponsor is assigned no work, so their Run holds Commitments alone.
   sponsor: ['today', 'plan: schedule, documents, plans, team', 'run: commitments', 'report: stages'],
-  client_rep: ['today', 'plan: documents, team', 'run: commitments', 'report: stages'],
-  vendor_rep: ['today', 'plan: documents, team', 'run: commitments', 'report: stages'],
+  // Of the stages a client or vendor would read one word, so Report comes with the first report sent to them.
+  client_rep: ['today', 'plan: documents, team', 'run: commitments'],
+  vendor_rep: ['today', 'plan: documents, team', 'run: commitments'],
   // No Run for an observer until step 3d gives them Meetings.
   observer: ['today', 'plan: documents, team', 'report: stages'],
   // Owners, admins and portfolio leads without a project role see readiness, so they have Stages too.
@@ -51,10 +52,9 @@ const LEADS_TO: Record<NavRole, Partial<Record<Space, string>>> = {
   // Run's home answers with the work bar, which the sponsor reads, counted from dated reasons only. The sponsor's Today is their
   // own home. Their Report opens on the same page before a report is given to them as after.
   sponsor: { today: '/sponsor', plan: '/plan', run: '/run', report: '/report' },
-  // A guest's Run holds their Commitments alone, and their party's list cannot say what has started. Their
-  // Report's home says how many reports their party has been sent.
-  client_rep: { today: '/today', plan: '/plan', run: '/run/commitments', report: '/report' },
-  vendor_rep: { today: '/today', plan: '/plan', run: '/run/commitments', report: '/report' },
+  // A guest's Run holds their Commitments alone, and their party's list cannot say what has started.
+  client_rep: { today: '/today', plan: '/plan', run: '/run/commitments' },
+  vendor_rep: { today: '/today', plan: '/plan', run: '/run/commitments' },
   observer: { today: '/today', plan: '/plan', report: '/report' },
   none: { today: '/today', plan: '/plan', report: '/report/stages' },
 };
@@ -79,9 +79,16 @@ describe('the four spaces, for each role (docs/spaces-and-registers.md section 3
 
   it('offer Reports to the managers always, and to everyone else who reads reports once one is sent or shared to them (step 3c)', () => {
     const sent = { ...reads, readsReports: true };
-    for (const role of ['team', 'sponsor', 'client_rep', 'vendor_rep', 'observer'] as const) {
-      expect(spacesFor(role, sent).find((s) => s.key === 'report')?.pages, role).toEqual(['reports', 'stages']);
-      expect(spacesFor(role, { ...reads, readsReports: false }).find((s) => s.key === 'report')?.pages, role).toEqual(['stages']);
+    const report = (role: ProjectRole | null, facts: NavFacts) => spacesFor(role, facts).find((s) => s.key === 'report');
+    for (const role of ['team', 'sponsor', 'observer'] as const) {
+      expect(report(role, sent)?.pages, role).toEqual(['reports', 'stages']);
+      expect(report(role, { ...reads, readsReports: false })?.pages, role).toEqual(['stages']);
+    }
+    // A client's or vendor's Report is their reports and nothing else: it opens on them, and until one is sent no line leads to it.
+    for (const role of ['client_rep', 'vendor_rep'] as const) {
+      expect(report(role, sent), role).toMatchObject({ href: '/report/reports', home: false, pages: ['reports'] });
+      for (const readsReports of [false, null]) expect(report(role, { ...reads, readsReports }), role).toBeUndefined();
+      expect(phoneParent('/report/reports', spacesFor(role, sent)), role).toBeNull();
     }
     // The organisation's leaders without a project role read no report.
     expect(spacesFor(null, sent).find((s) => s.key === 'report')?.pages).toEqual(['stages']);
@@ -127,7 +134,7 @@ describe('the four spaces, for each role (docs/spaces-and-registers.md section 3
 
   it('offer Documents only to someone who can read the text of a document', () => {
     expect(outline('none', readsNone)).toEqual(['today', 'plan: team', 'report: stages']);
-    expect(outline('client_rep', readsNone)).toEqual(['today', 'plan: team', 'run: commitments', 'report: stages']);
+    expect(outline('client_rep', readsNone)).toEqual(['today', 'plan: team', 'run: commitments']);
     expect(pagesFor('team', readsNone)).not.toContain('documents');
     // The managers add the documents and read every one, whatever has loaded.
     expect(pagesFor('manager', readsNone)).toContain('documents');
@@ -207,7 +214,7 @@ describe('the lines of the menu (docs/spaces-and-registers.md section 3.3)', () 
     }
     // Whoever reads no Contract has Documents as a line of its own.
     expect(menu('team')).toEqual(['today', 'plan: schedule, documents, plans, team', 'run: tasks, commitments, conversation', 'report: stages']);
-    expect(menu('client_rep')).toEqual(['today', 'plan: documents, team', 'run: commitments', 'report: stages']);
+    expect(menu('client_rep')).toEqual(['today', 'plan: documents, team', 'run: commitments']);
     expect(menu('none')).toEqual(BY_ROLE.none);
   });
 
@@ -437,7 +444,7 @@ describe('Backlog and Sprint, by approach and by role', () => {
     ]);
     expect(outline('team', facts('sprints', 'team'))).toEqual(['today', 'plan: schedule, backlog, documents, plans, team', 'run: sprint, tasks, commitments, conversation', 'report: stages']);
     expect(outline('sponsor', facts('sprints', 'sponsor'))).toEqual(['today', 'plan: schedule, backlog, documents, plans, team', 'run: sprint, commitments', 'report: stages']);
-    expect(outline('client_rep', facts('sprints', 'client_rep', { sharedWithParty: true }))).toEqual(['today', 'plan: backlog, documents, team', 'run: commitments', 'report: stages']);
+    expect(outline('client_rep', facts('sprints', 'client_rep', { sharedWithParty: true }))).toEqual(['today', 'plan: backlog, documents, team', 'run: commitments']);
     expect(outline('client_rep', facts('sprints', 'client_rep'))).toEqual(BY_ROLE.client_rep);
     expect(outline('observer', facts('sprints', 'observer'))).toEqual(BY_ROLE.observer);
     expect(PAGE_HREF.backlog).toBe('/plan/backlog');
@@ -604,5 +611,14 @@ describe('someone whose projects couldn’t be read', () => {
   it('reads what is the same without them, and is told on every other page', () => {
     for (const path of ['/organisation', '/organisation/projects', '/organisation/projects/p1', '/knowledge', '/knowledge/library/new', '/settings', '/projects/new']) expect(outsideProjects(path), path).toBe(true);
     for (const path of ['/', '/today', '/today/all', '/plan', '/run/tasks', '/report/stages', '/sponsor', '/settings/project', '/my-tasks', '/documents/d1']) expect(outsideProjects(path), path).toBe(false);
+  });
+
+  it('are left by whoever has another role by now, where that one has no such page', () => {
+    for (const path of ['/plan/budget', '/plan/contract', '/plan/rehearsal/r1', '/report/health']) expect(mayOpen(path, 'team'), path).toBe(false);
+    for (const path of ['/plan', '/plan/schedule', '/run/tasks', '/report/reports/r1', '/today', '/today/all', '/organisation', '/knowledge/library/k1']) expect(mayOpen(path, 'team'), path).toBe(true);
+    // Their Today is another page, and an observer has no Run at all.
+    expect(mayOpen('/today', 'sponsor')).toBe(false);
+    expect(mayOpen('/run', 'observer')).toBe(false);
+    expect(mayOpen('/plan/schedule', null)).toBe(false);
   });
 });

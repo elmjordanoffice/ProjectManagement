@@ -7,7 +7,7 @@ function input(today: string, over: Partial<MomentsInput> = {}): MomentsInput {
   return {
     today,
     calendar: wgCalendar,
-    sprints: SPRINT_DATES.map((d, i) => ({ id: `sprint${i + 1}`, number: i + 1, ...d, state: i < 3 ? 'closed' : i === 3 ? 'active' : 'planned', reviewRecorded: i < 3, retrospectiveRecorded: i < 3 })),
+    sprints: SPRINT_DATES.map((d, i) => ({ id: `sprint${i + 1}`, number: i + 1, ...d, state: i < 3 ? 'closed' : i === 3 ? 'active' : 'planned', reviewRecorded: i < 3, retrospectiveRecorded: i < 3, planned: false })),
     backlog: [{ estimateTenths: 50 }, { estimateTenths: 80 }, { estimateTenths: null }, { estimateTenths: 50 }],
     averageTenths: 160,
     activeLeft: { left: 9, unit: 'points' },
@@ -52,6 +52,22 @@ describe('the Scrum moments', () => {
     expect(sprintMoments(input('2027-03-10', { standup: { asked: 4, answered: 4 } })).find((m) => m.kind === 'standup')).toMatchObject({ closed: true, state: 'closed' });
     const closed = input('2027-03-15', { sprints: input('2027-03-15').sprints.map((s) => (s.number === 4 ? { ...s, state: 'closed' as const, reviewRecorded: true, retrospectiveRecorded: false } : s.number === 5 ? { ...s, state: 'active' as const } : s)) });
     expect(sprintMoments(closed).filter((m) => m.sprintId === 'sprint4').map((m) => [m.kind, m.state])).toEqual([['retrospective', 'passed']]);
+  });
+
+  it('ask no more for a plan once the next sprint has its goal and its work, and on its first day ask for it to be started', () => {
+    const planned = (today: string, over: Partial<MomentsInput['sprints'][number]> = {}) =>
+      sprintCards(
+        sprintMoments(input(today, { sprints: input(today).sprints.map((s) => (s.number === 4 && today > '2027-03-11' ? { ...s, state: 'closed' as const, reviewRecorded: true, retrospectiveRecorded: true } : s.number === 5 ? { ...s, planned: true, ...over } : s)) })),
+        { runsSprints: true, teamLead: false, productOwner: false, hasItemInSprint: false, answeredToday: true },
+        { asked: 4, answered: 4, stuck: 0, waitingForAcceptance: 0 },
+      ).filter((c) => c.kind === 'plan_sprint' || c.kind === 'start_sprint');
+    expect(planned('2027-03-10')).toEqual([]);
+    expect(planned('2027-03-12')).toEqual([]);
+    expect(planned('2027-03-14')).toEqual([{ kind: 'start_sprint', number: 5, on: '2027-03-14' }]);
+    expect(planned('2027-03-16')).toEqual([{ kind: 'start_sprint', number: 5, on: '2027-03-14' }]);
+    expect(planned('2027-03-14', { planned: false })).toEqual([{ kind: 'plan_sprint', number: 5, on: '2027-03-14', unestimated: 1 }]);
+    // Its start comes up as before.
+    expect(comingUpMoments(sprintMoments(input('2027-03-10', { sprints: input('2027-03-10').sprints.map((s) => ({ ...s, planned: s.number === 5 })) }))).map((m) => m.key)).toContain('sprint:sprint5:planning');
   });
 
   it('become Today’s cards by who reads them, and the moments of "Coming up"', () => {

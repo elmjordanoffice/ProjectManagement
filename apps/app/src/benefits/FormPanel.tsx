@@ -20,7 +20,7 @@ export interface FormPanelProps {
   answerers: readonly Answerer[];
   /** Over this version of it. */
   onSave: (input: BenefitInput, version: number) => Promise<void>;
-  onClose: () => void;
+  onClose: (taken?: boolean) => void;
 }
 
 /** What is written in the panel. The day stays as it was typed; what is sent is the day it says. */

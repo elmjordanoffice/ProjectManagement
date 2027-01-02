@@ -5,7 +5,7 @@ import { usePathname } from '../lib/here';
 import { useLook } from '../kit/look';
 import { tellLost, type Lost, type Standing } from '../lib/fromPanel';
 import { queryClient } from '../lib/query';
-import { faultOf, saveErrorText } from '../lib/readErrorText';
+import { faultOf, saveErrorText, whyRefused } from '../lib/readErrorText';
 import { httpStatus } from '../lib/trpc';
 import { useToast } from '../ui/Toast';
 import { isWeb } from '../ui/web';
@@ -19,7 +19,9 @@ export function lostWords({ m, locale }: Pick<ReturnType<typeof useLook>, 'm' | 
   const w = partsWords(locale);
   if (saved === 'unknown') return m.common.saveUnanswered;
   if (httpStatus(error) === 409) return w.lost.changed;
-  return ['unreachable', 'notFound', 'notAllowed'].includes(faultOf(error)) ? saveErrorText({ m }, error) : w.notSaved;
+  if (['unreachable', 'notFound', 'notAllowed'].includes(faultOf(error))) return saveErrorText({ m }, error);
+  const why = whyRefused(m, error);
+  return why ? `${w.notSaved} ${why}` : w.notSaved;
 }
 
 /**

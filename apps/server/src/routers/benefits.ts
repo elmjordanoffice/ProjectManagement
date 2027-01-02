@@ -25,7 +25,7 @@ import {
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { requireManager } from '../access';
-import { dueToMe, mayRecord, readBenefits, userNames, type BenefitReading } from '../benefits/load';
+import { dueToMe, goLiveOf, mayRecord, readBenefits, userNames, type BenefitReading } from '../benefits/load';
 import { readBenefitSheet } from '../benefits/import';
 import { myPerson } from '../commitments/load';
 import { todayOf } from '../living/load';
@@ -230,7 +230,7 @@ export const benefitsRouter = router({
       ].sort((x, y) => y.at.localeCompare(x.at));
       const manages = role === 'manager';
       const milestones = manages
-        ? (await tx.execute<{ id: string; name: string; deadline: string | null }>(sql`select id, name, deadline::text from plan_task where project_id = ${projectId} and duration = 0 and kind = 'task' order by position`)).rows
+        ? (await tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where project_id = ${projectId} and duration = 0 and kind = 'task' order by position`)).rows
         : [];
       const latestVerdict = verdicts.at(-1);
       return {
@@ -243,6 +243,7 @@ export const benefitsRouter = router({
         measureSet: MEASURE_FIELDS.flatMap((f) => (set[f] ? [{ field: f, on: set[f]!.on, by: name(set[f]!.by) }] : [])),
         history,
         milestones,
+        goLiveId: manages ? await goLiveOf(tx, projectId) : null,
       };
     }),
   ),

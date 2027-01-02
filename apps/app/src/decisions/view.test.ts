@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DecisionItem } from '../money/data';
-import { aheadOf, groupsOf, headlineOf, logHeadline, ownOptions, replacedOf, stageOf, waitingHeadline } from './view';
+import { aheadOf, groupsOf, headlineOf, logHeadline, ownOptions, replacedOf, stageOf, waitingHeadline, workLeft } from './view';
 
 const TODAY = '2027-03-10';
 const at = { locale: 'en', today: TODAY } as const;
@@ -9,6 +9,32 @@ const said = (h: { lines: readonly string[] }) => h.lines.join(' ').replaceAll('
 const open = { status: 'open', outcome: null, toLookBack: false } as const;
 const decided = { status: 'decided', outcome: null, toLookBack: false } as const;
 const asked = { askedAt: '2027-03-09T08:00:00Z', mine: false };
+
+describe('what a slip leaves to do in the Schedule once it is decided', () => {
+  // Sunday to Thursday are worked: 19 and 20 March 2027 are a Friday and a Saturday.
+  const calendar = { isWorkday: (on: string) => ![5, 6].includes(new Date(`${on}T00:00:00Z`).getUTCDay()) };
+  const moved = (newDueOn: string) => ({ chosen: { id: 'move_date' } as never, newDueOn, outcome: null });
+  const task = (finish: string, over = {}) => ({ finish, status: 'in_progress', byDate: true, ...over });
+
+  it('a new date is moved to there, on the working day before it where it is a day off', () => {
+    expect(workLeft(moved('2027-03-18'), task('2027-03-16'), calendar)).toEqual({ is: 'move', to: '2027-03-18', from: '2027-03-16' });
+    expect(workLeft(moved('2027-03-20'), task('2027-03-16'), calendar)).toEqual({ is: 'move', to: '2027-03-18', from: '2027-03-16' });
+    expect(workLeft(moved('2027-03-20'), task('2027-03-18'), calendar)).toEqual({ is: 'moved' });
+  });
+
+  it('work in a sprint has no day of its own to move, and a plan to change is opened', () => {
+    expect(workLeft(moved('2027-03-18'), task('2027-03-16', { byDate: false }), calendar)).toEqual({ is: 'plan' });
+    expect(workLeft({ ...moved('2027-03-18'), chosen: { id: 'change_plan' } as never, newDueOn: null }, task('2027-03-16'), calendar)).toEqual({ is: 'plan' });
+  });
+
+  it('nothing is left of a slip that is accepted, of work that is done or planned later since, or once it is said how it turned out', () => {
+    expect(workLeft({ chosen: { id: 'accept_slip' } as never, newDueOn: null, outcome: null }, task('2027-03-16'), calendar)).toBeNull();
+    expect(workLeft(moved('2027-03-18'), task('2027-03-16', { status: 'done' }), calendar)).toBeNull();
+    expect(workLeft(moved('2027-03-18'), task('2027-03-25'), calendar)).toBeNull();
+    expect(workLeft({ ...moved('2027-03-18'), outcome: 'worse' }, task('2027-03-16'), calendar)).toBeNull();
+    expect(workLeft(moved('2027-03-18'), null, calendar)).toBeNull();
+  });
+});
 
 describe('which face of a decision a reader meets', () => {
   it('a question the sponsor was asked is theirs to answer, and everyone else reads that it waits', () => {

@@ -1,20 +1,21 @@
 /** What the pages on screen ask for again after a change, whichever page it was made on (lib/query.ts). */
 import type { MutationKey, Query, QueryClient } from '@tanstack/react-query';
-import { httpStatus } from './trpc';
+import { UNSEEN } from './felt';
+import { unfitting } from './readErrorText';
+import { httpStatus, refused } from './trpc';
+
+/** What a refusal says of what was sent, and not of the record: nobody is signed in, the file is too large or of another kind, or it was too much at once. */
+const OF_WHAT_WAS_SENT: readonly number[] = [401, 413, 415, 429];
 
 /**
- * A change refused because someone changed the record meanwhile (CONFLICT, "changedElsewhere"): the
- * pages on screen read again, so they show what changed and the person's next try starts from it,
- * as the refusal's words promise ("It now shows as it is."). Any other refusal leaves them as they are.
+ * A change that the server refused: what the page shows isn't so any more, or it wouldn't have offered it. So the pages on screen
+ * read again and show what is, as the refusal's words promise ("It now shows as it is."), and the person's next try starts from
+ * there. What they have typed stays. Nothing is read again where the refusal is about what was sent, and for a change that nobody
+ * pressed for: a page that makes one as it reads would never come to rest.
  */
-export function rereadAfterConflict(qc: QueryClient, error: unknown): Promise<void> | undefined {
-  return httpStatus(error) === 409 ? qc.invalidateQueries() : undefined;
-}
-
-/** The server heard the question and said no: the record is gone, or it is no longer theirs to read. */
-export function refused(error: unknown): boolean {
-  const status = httpStatus(error);
-  return status !== null && status >= 400 && status < 500 && status !== 408 && status !== 429;
+export function rereadAfterRefusal(qc: QueryClient, error: unknown, change = ''): Promise<void> | undefined {
+  if (!refused(error) || OF_WHAT_WAS_SENT.includes(httpStatus(error)!) || unfitting(error) || UNSEEN.has(change)) return undefined;
+  return qc.invalidateQueries();
 }
 
 /** The question of who is signed in, and what is theirs (`state/who.ts`). */

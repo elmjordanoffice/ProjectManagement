@@ -13,7 +13,8 @@ await build({ entryPoints: ['src/node-env.ts'], outfile: 'dist/node-env.js', pla
 
 await build({
   ...bundled,
-  entryPoints: ['src/index.ts', 'src/start.ts'],
+  // apart.js is the thread that files are read in (src/apart/index.ts).
+  entryPoints: { index: 'src/index.ts', start: 'src/start.ts', apart: 'src/apart/thread.ts' },
   outdir: 'dist',
   plugins: [
     {

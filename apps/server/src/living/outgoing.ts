@@ -6,7 +6,7 @@
 import { dayOnCalendar, PaymentRequestContent, type OutgoingContent, type OutgoingOutcome, type OutgoingStatus } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { calendarOf } from '../plan/snapshot';
-import type { LaidOutContent, OutgoingSource, QuoteView } from './export';
+import { laidOut, type LaidOutContent, type OutgoingSource, type QuoteView } from './export';
 
 export type OutgoingRow = {
   id: string;
@@ -134,7 +134,7 @@ export async function sourceFor(tx: Tx, row: OutgoingRow, today: string): Promis
     organisation,
     client: row.to_party_name,
     sentBy: null,
-    content: row.content,
+    content: laidOut(row.content),
     quotes: await quotesFor(tx, row.content),
   };
 }
