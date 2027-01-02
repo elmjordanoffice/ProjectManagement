@@ -232,7 +232,8 @@ function CorrectDay({ which, page, steps: { correct, why }, onClose }: { which: 
           { which, on },
           {
             onSuccess: ({ dueOn }) => {
-              tell(dueOn ? interpolate(w.told.due, { date: date(dueOn) }) : w.told.corrected);
+              // When it is due says nothing of one that was paid.
+              tell(dueOn && page.outcome !== 'paid' ? interpolate(w.told.due, { date: date(dueOn) }) : w.told.corrected);
               onClose();
             },
           },
