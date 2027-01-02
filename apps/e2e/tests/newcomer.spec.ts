@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { contractPageWords, contractPaperWords, firstContractWords, formatDate, handWords, interpolate, newProjectPageWords, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { drawn, expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
+import { darkTile, drawn, expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
 
 /**
  * The first five minutes with a contract (docs/delivery-and-agile.md section 4.2), in both languages, for somebody who is on no project
@@ -31,6 +31,20 @@ async function open(browser: Browser, { locale, appearance }: (typeof LOOKS)[num
   await signInAs(page, USERS.lina.email, at);
   return page;
 }
+
+/** How far the dark tile's first action on a phone lies under the last words over it. */
+const emptyOverAction = (page: Page): Promise<number> =>
+  darkTile(page).evaluate((tile) => {
+    const over = [...tile.querySelectorAll('a[href], button, [role="button"]')].find((one) => one.getBoundingClientRect().width > 280)!.getBoundingClientRect().top;
+    const words = document.createTreeWalker(tile, NodeFilter.SHOW_TEXT);
+    let last = 0;
+    for (const range = document.createRange(); words.nextNode(); ) {
+      range.selectNodeContents(words.currentNode);
+      const { bottom } = range.getBoundingClientRect();
+      if (bottom <= over) last = Math.max(last, bottom);
+    }
+    return over - last;
+  });
 
 for (const look of LOOKS) {
   test(`${look.locale}: from Today without a project to the contract's dates, their open days, the details and the project`, async ({ browser }) => {
@@ -108,6 +122,12 @@ for (const look of LOOKS) {
     const runs = handWords(locale, at.today);
     await expect(page.getByRole('heading', { name: runs.beganRuns('2027-04-05', '2027-08-30') })).toBeVisible();
     await expectAccessible(page);
+    // On a phone the dark tile under that is as high as what it says: nothing lies empty over its first action.
+    const wide = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect.poll(() => emptyOverAction(page)).toBeLessThan(40);
+    await expect(page.getByRole('heading', { name: runs.beganRuns('2027-04-05', '2027-08-30') })).toBeVisible();
+    await page.setViewportSize(wide);
     await page.getByRole('main').getByRole('link', { name: runs.beganOpen(1) }).click();
     // What was answered stands on its Contract, and what was left open is asked there, whatever Deputy has found by then.
     await expect(page).toHaveURL(/\/plan\/contract$/);
