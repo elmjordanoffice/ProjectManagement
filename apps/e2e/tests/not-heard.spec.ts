@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmDates, confirmFacts, confirmRegisters, ensureReading, expectAccessible, expectPage, finishDesigns, holdReads, mainNav, presetLook, setLanguage, signInAs, startRegisters, trpc, trpcStatus, viewOf } from './helpers';
+import { DEMO, USERS, confirmDates, confirmFacts, confirmRegisters, ensureReading, expectAccessible, expectPage, finishDesigns, holdReads, mainNav, managersOnly, presetLook, setLanguage, signInAs, startRegisters, trpc, trpcStatus, viewOf } from './helpers';
 import { moveDay } from './wadi-ghaim';
 import { resetDatabase } from '../global-setup';
 
@@ -238,7 +238,7 @@ test('F7: no one but the managers is offered Not heard yet, and a direct call is
     expect(await trpcStatus(page.request, 'notHeard.list', { projectId: DEMO.project }, 'query')).toBe(403);
   }
   await signInAs(page, USERS.yousef.email, '/run/not-heard');
-  await expect(page).not.toHaveURL(/not-heard/);
+  await expect(managersOnly(page)).toBeVisible();
   // The co-manager reads the same lines.
   await signInAs(page, USERS.hana.email, null);
   const lines = await trpc<{ lines: unknown[] }>(page.request, 'notHeard.list', { projectId: DEMO.project }, 'query');

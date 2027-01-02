@@ -363,7 +363,7 @@ test.describe('C5: the live link', () => {
     await mine(page, DESIGN).click();
     const panel = panelOf(page, DESIGN);
     await setState(page, panel, 'Done');
-    await expect(panel.getByText(/^Met on 10\sMarch$/)).toBeVisible();
+    await expect(panel.getByText(/^Met on 10\sMarch, 3\sdays\slate$/)).toBeVisible();
 
     await outside(browser, async (reader) => {
       await reader.goto(`/r/${ids.token}`);
