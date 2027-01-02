@@ -106,7 +106,7 @@ function TheSilences({ list, name }: { list: List; name: string }) {
       <Matters all={all} page={page} leads={leads} />
       <Band>
         {next.length ? (
-          <View style={{ maxWidth: 860 }}>
+          <>
             <Heading>{w.next.title}</Heading>
             <Rows label={w.next.title}>
               {next.map((e) => (
@@ -120,7 +120,7 @@ function TheSilences({ list, name }: { list: List; name: string }) {
                 />
               ))}
             </Rows>
-          </View>
+          </>
         ) : null}
         <View style={{ maxWidth: 760, marginTop: next.length ? 24 : 0, gap: 6 }}>
           <Words as="note" tone="mute">
