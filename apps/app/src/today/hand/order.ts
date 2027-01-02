@@ -53,7 +53,12 @@ export function handOf<A extends { key: string }>(waits: readonly Queued[], { wa
 }
 
 /**
- * Whether the first two behind it stand one over the other beside it. What takes little room would be nearly empty there alone, as
- * high as what is in hand; beside something as short as they are, two of them would stretch that instead.
+ * Which of the next ones stand beside it, and which under both, in their order. Tiles in a row share a height, so beside it is the
+ * first that is as high as it is: what takes little room would be nearly empty beside anything higher, and would itself be stretched
+ * by that. Where the first two take little room, they stand there one over the other.
  */
-export const sharesPlace = (inHand: { short?: boolean } | null, [first, second]: readonly { short?: boolean }[]): boolean => !!inHand && !inHand.short && !!first?.short && !!second?.short;
+export function placesOf<T extends { short?: boolean }>(inHand: { short?: boolean } | null, next: readonly T[]): { beside: T[]; under: T[] } {
+  const low = !!inHand?.short;
+  const beside = !low && next.length > 1 && next.slice(0, 2).every((one) => one.short) ? next.slice(0, 2) : [next.find((one) => !!one.short === low) ?? next[0]].filter((one) => one !== undefined);
+  return { beside, under: next.filter((one) => !beside.includes(one)) };
+}

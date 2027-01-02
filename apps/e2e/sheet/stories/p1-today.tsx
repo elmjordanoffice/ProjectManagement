@@ -216,7 +216,9 @@ export default {
   /** Two that are no more than their record, behind late work: they share the place beside it, and what has a drawing is under it. */
   asidesBehind: page(living({ ...matters, matters: [...only('chain'), ...asides.slice(1, 3), ...only('replan', 'look_back')] })),
   lookedBackBehind: page(living({ ...matters, matters: [...only('chain', 'look_back'), asides[5]!] })),
-  lookedBackFirst: page(living({ ...matters, matters: [...only('look_back'), ...asides.slice(3, 5)] })),
+/** One alone among others, which stand in the order of what fits: what is as high as the thing in hand beside it, and the rest under both. */
+  asideBehind: page(living({ ...matters, matters: [...only('chain'), asides[1]!, ...only('replan', 'look_back')] })),
+  lookedBackFirst: page(living({ ...matters, matters: [...only('look_back'), ...only('replan'), asides[3]!] })),
   /** A matter that has a row to itself: how a decision turned out, the late dates to move, one with its record alone, and several in one tile. */
   alone: page(living({ ...matters, matters: only('chain', 'replan', 'look_back') })),
   aloneMoves: page(living({ ...matters, matters: only('chain', 'questions', 'replan') })),

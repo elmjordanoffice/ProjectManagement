@@ -130,7 +130,7 @@ export function useWaits(): { matters: Matter[]; waits: Waiting[] } {
       hand: () => inHand(matter),
       tile: (size) => behind(matter, size),
       high: matter.kind === 'questions' || matter.kind === 'replan' || matter.kind === 'facts',
-      short: isAside(matter) || matter.kind === 'look_back',
+      short: isAside(matter),
       words: record?.name ?? spoken(says(matter)),
       by: [kind, day?.words].filter(Boolean).join(' · ') || null,
       late: day?.late ?? false,

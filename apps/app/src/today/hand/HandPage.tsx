@@ -8,7 +8,7 @@ import { useDayPage } from '../day';
 import type { Standing } from '../Stands';
 import { DoneLine } from './DoneLine';
 import type { DoneThing } from './done';
-import { handOf, sharesPlace, type Hand } from './order';
+import { handOf, placesOf, type Hand } from './order';
 import { StandsFirst } from './Parts';
 import { Kept, line, Passes } from './Passes';
 
@@ -23,7 +23,7 @@ export interface Waiting {
   tile: (size: TileSize) => ReactNode;
   /** Its tile is as high as the thing in hand, so nothing stands under it there. */
   high?: boolean;
-  /** It takes little room, so two of these may share the place beside the thing in hand. */
+  /** It takes little room, in hand and as a tile, which says what stands beside it. */
   short?: boolean;
   words: string;
   /** Under its words as a line: what kind of record it is, and by when. */
@@ -96,9 +96,8 @@ export function HandPage({ waits, done, quiet, line: first, title, height, head,
   const beside = alone ? (chosen ?? stands.of.find((one) => !one.waits) ?? null) : null;
   const group = beside ? stands.of.filter((one) => one.key !== beside.key) : stands.of;
   const size: TileSize = group.length === 1 ? 'full' : group.length === 3 ? 'third' : 'half';
-  const near = tiles.slice(0, sharesPlace(held, tiles) ? 2 : 1);
+  const { beside: near, under } = placesOf(held, tiles);
   const stacked = alone || near.length === 2 || (tiles.length === 1 && !!next && !tiles[0]!.high);
-  const under = tiles.slice(near.length);
   const hand = held ? (
     <Kept key="hand" id={held.key} as="hand">
       <StandsFirst value={!before}>{shows(held.hand())}</StandsFirst>
@@ -131,7 +130,7 @@ export function HandPage({ waits, done, quiet, line: first, title, height, head,
             {quiet.tile}
           </Kept>
         ) : null}
-        {stacked && (tiles[0] || beside || next) ? (
+        {stacked && (near.length || beside || next) ? (
           <TileStack key="beside" size="beside" fills>
             {near.length ? (
               near.map((one) => (
@@ -150,9 +149,9 @@ export function HandPage({ waits, done, quiet, line: first, title, height, head,
               </Kept>
             ) : null}
           </TileStack>
-        ) : tiles[0] ? (
-          <Kept key={tiles[0].key} id={tiles[0].key}>
-            {shows(tiles[0].tile('beside'))}
+        ) : near[0] ? (
+          <Kept key={near[0].key} id={near[0].key}>
+            {shows(near[0].tile('beside'))}
           </Kept>
         ) : null}
         {under.map((one) => (
