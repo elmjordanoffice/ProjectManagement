@@ -61,7 +61,13 @@ const Name = ({ align, children }: { align?: 'center' | 'end'; children: string 
   </Words>
 );
 
-const useDashes = (): ViewStyle => ({ borderWidth: 1.5, borderStyle: 'dashed', borderColor: useLook().c.control });
+/** The line what is to come is drawn with. In light it is half as strong as an edge that can be pressed, so the eye goes to the words and the button first. */
+function useLine(): string {
+  const { appearance, c } = useLook();
+  return appearance === 'light' ? `${c.control}80` : c.control;
+}
+
+const useDashes = (): ViewStyle => ({ borderWidth: 1.5, borderStyle: 'dashed', borderColor: useLine() });
 
 /** A place where one thing will stand: the shape of its words, and the name of what it will say. */
 function Box({ name, at, least, fills = true, style }: { name?: string; at: number; least: number; /** It shares the row it stands in, and isn't only as tall as what is in it. */ fills?: boolean; style?: ViewStyle }) {
@@ -96,6 +102,7 @@ const DIAMOND = 13;
 /** The line the dates will stand on, each under a flag with what it says; on a low phone the line and the names alone. */
 function Dates({ names, width }: { names: readonly string[]; width: number }) {
   const { c } = useLook();
+  const line = useLine();
   const { scale, phone, low, gap, pad, box } = useSizes();
   const shown = names.slice(0, across(width, scale, phone ? 130 : 170, gap, names.length));
   const inset = low ? DIAMOND / 2 : pad;
@@ -112,11 +119,11 @@ function Dates({ names, width }: { names: readonly string[]; width: number }) {
         </Row>
       )}
       <View style={{ height: DIAMOND + 8, justifyContent: 'center' }}>
-        <View style={{ height: 0, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: c.control }} />
+        <View style={{ height: 0, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: line }} />
         <Row gap={gap} style={{ position: 'absolute', start: 0, end: 0 }}>
           {shown.map((name) => (
             <View key={name} style={{ flex: 1 }}>
-              <View style={{ width: DIAMOND, height: DIAMOND, marginStart: inset - DIAMOND / 2 + 0.75, borderRadius: 2, borderWidth: 1.5, borderColor: c.control, backgroundColor: c.paper, transform: [{ rotate: '45deg' }] }} />
+              <View style={{ width: DIAMOND, height: DIAMOND, marginStart: inset - DIAMOND / 2 + 0.75, borderRadius: 2, borderWidth: 1.5, borderColor: line, backgroundColor: c.paper, transform: [{ rotate: '45deg' }] }} />
             </View>
           ))}
         </Row>
@@ -159,7 +166,7 @@ function Board({ names, width }: { names: readonly string[]; width: number }) {
 
 /** A question, the ways there are to answer it, and the reason that stays with the one that was chosen. */
 function Choice({ question, ways, why, width }: Extract<OutlineOf, { as: 'choice' }> & { width: number }) {
-  const { c } = useLook();
+  const line = useLine();
   const { scale, phone, low, gap, box } = useSizes();
   const beside = width / scale >= 620;
   const way = (name: string, i: number) => <Box key={name} name={name} at={i + 1} least={beside ? box : 72} />;
@@ -170,13 +177,13 @@ function Choice({ question, ways, why, width }: Extract<OutlineOf, { as: 'choice
         <Row gap={gap}>{ways.map(way)}</Row>
       </View>
     );
-  const line = <View style={{ width: gap * 2, height: 0, alignSelf: 'center', borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: c.control }} />;
+  const leads = <View style={{ width: gap * 2, height: 0, alignSelf: 'center', borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: line }} />;
   return (
     <Row gap={0}>
       <Box name={question} at={0} least={box} style={{ alignSelf: 'center' }} />
-      {line}
+      {leads}
       <View style={{ flex: 1, gap }}>{ways.map(way)}</View>
-      {line}
+      {leads}
       <Box name={why} at={5} least={box} style={{ alignSelf: 'center' }} />
     </Row>
   );
