@@ -563,6 +563,8 @@ const DEAD_ENDS = [
   'Not shared with you',
   'Its words aren’t shared with you',
   'This isn’t here, or it isn’t shared with you.',
+  'This page is for whoever manages the project.',
+  'Nothing here is yours to read yet.',
   'No task has your name on it yet',
   'You aren’t on this project’s team',
 ];

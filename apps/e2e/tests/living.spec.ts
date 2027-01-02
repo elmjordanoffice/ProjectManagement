@@ -30,7 +30,7 @@ import {
   darkTile,
   leads,
   tile,
-  notShared,
+  managersOnly,
 } from './helpers';
 import { asShown, line, openPhase, openTask as pressTask, panelOf, setState } from './plan-pages';
 
@@ -599,6 +599,8 @@ test('a date of the contract opens its milestone, which takes the place of the d
   await date.getByRole('button', { name: 'Open it in the Schedule' }).click();
   await expect(panelOf(page, 'Go-live').getByText('A milestone promised to Qamar Health Cluster')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(1);
+  // The milestone stands over the end of the page, where the list is asked for.
+  await panelOf(page, 'Go-live').getByRole('button', { name: 'Close', exact: true }).click();
   // Closed by hand, a date goes back to the list, as before.
   await (await openDate(page, /August 2027|Later/, /Go-\u2060?live/, 'Go-live')).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Dates in the contract' })).toBeVisible();
@@ -914,7 +916,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await page.goto('/plan/schedule');
   await line(page, M2).click();
   await panelOf(page, M2).getByRole('button', { name: 'Mark it met', exact: true }).click();
-  await expect(panelOf(page, M2).getByText(/^Met on 10\sMarch$/)).toBeVisible();
+  await expect(panelOf(page, M2).getByText(/^Met on 10\sMarch, 3\sdays\slate$/)).toBeVisible();
   await expect.poll(toMark).toEqual([]);
   await page.goto('/today');
   await expect(darkTile(page)).toBeVisible();
@@ -1240,10 +1242,10 @@ test('J3: the co-manager stops a rule and confirms one in its place; keeping a f
 
 test('J3: only the managers see the contract’s dates', async ({ page }) => {
   for (const who of ['yousef', 'omar'] as const) {
-    // Asked for the contract's dates, by their address or by the old one, they read that it isn't theirs, and Plan offers no Contract.
+    // Asked for the contract's dates, by their address or by the old one, they read that it is for whoever manages the project, and Plan offers no Contract.
     for (const path of ['/plan/contract?view=dates', '/commitments?view=dates']) {
       await switchTo(page, who, path);
-      await expect(notShared(page)).toBeVisible();
+      await expect(managersOnly(page)).toBeVisible();
       await expect(page.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Contract', exact: true })).toHaveCount(0);
       await expect(page.getByText(M2)).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Show as a list' })).toHaveCount(0);

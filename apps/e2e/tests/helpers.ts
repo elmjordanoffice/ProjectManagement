@@ -82,6 +82,9 @@ export function heading(page: Page, name: string | RegExp) {
 /** A page that isn't this person's, which says so under its own name and shows nothing of itself. */
 export const notShared = (page: Page, locale: 'en' | 'ar' = 'en') =>
   page.getByRole('main').getByRole('heading', { level: 2, name: asWritten(locale === 'ar' ? 'هذا العنصر غير موجود، أو لم يُشارَك معك.' : 'This isn’t here, or it isn’t shared with you.') });
+/** A page that every project has and that is the managers' alone, which says so to anybody else. */
+export const managersOnly = (page: Page, locale: 'en' | 'ar' = 'en') =>
+  page.getByRole('main').getByRole('heading', { level: 2, name: asWritten(locale === 'ar' ? 'هذه الصفحة لإدارة المشروع.' : 'This page is for whoever manages the project.') });
 
 /**
  * The page of that name is open and has said what it has to say. A page's heading is its name or, where the page is headed
