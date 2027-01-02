@@ -26,6 +26,7 @@ import { z } from 'zod';
 import { expectUpdated, requireManager, requireProjectManager } from '../access';
 import { myPerson } from '../commitments/load';
 import { orgProcedure, router } from '../trpc';
+import { deputyHasTime } from '../deputyDay';
 import { todayOf } from '../living/load';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { peopleOf, personRef, registerRole } from '../registers/load';
@@ -477,6 +478,7 @@ export const decisionsRouter = router({
       // A client request's and a slip's options are worded by code alone (docs/living-plans.md section 10.2).
       if (row.kind !== 'general') throw bad('optionsByCode');
       if (!ctx.ai().available) throw bad('deputyOff');
+      await deputyHasTime(tx, ctx.config);
       await queueDecisionJob(tx, ctx.orgId, 'decision_options', row.id, input.language);
       return { ok: true as const };
     }),

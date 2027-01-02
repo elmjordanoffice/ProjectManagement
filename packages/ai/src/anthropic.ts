@@ -13,7 +13,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import { AiError, type AiProvider, type AiRequest, type AiResponse } from './provider';
+import { AiError, type AiProvider, type AiRequest, type AiResponse, type Usage } from './provider';
 
 export const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
@@ -55,30 +55,25 @@ export class AnthropicProvider implements AiProvider {
       throw toAiError(error);
     }
 
-    if (message.stop_reason === 'refusal') throw new AiError('refused', message.stop_details?.category ?? undefined);
-    if (message.stop_reason === 'max_tokens') throw new AiError('truncated', request.task);
+    const usage: Usage = {
+      inputTokens: message.usage.input_tokens,
+      outputTokens: message.usage.output_tokens,
+      cacheReadTokens: message.usage.cache_read_input_tokens ?? 0,
+      cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
+    };
+    if (message.stop_reason === 'refusal') throw new AiError('refused', message.stop_details?.category ?? undefined, usage);
+    if (message.stop_reason === 'max_tokens') throw new AiError('truncated', request.task, usage);
     const text = message.content.map((block) => (block.type === 'text' ? block.text : '')).join('');
     let json: unknown;
     try {
       json = JSON.parse(text);
     } catch {
-      throw new AiError('invalid_output', request.task);
+      throw new AiError('invalid_output', request.task, usage);
     }
     const parsed = request.schema.safeParse(json);
-    if (!parsed.success) throw new AiError('invalid_output', request.task);
+    if (!parsed.success) throw new AiError('invalid_output', request.task, usage);
 
-    const usage = message.usage;
-    return {
-      output: parsed.data,
-      model: message.model,
-      usage: {
-        inputTokens: usage.input_tokens,
-        outputTokens: usage.output_tokens,
-        cacheReadTokens: usage.cache_read_input_tokens ?? 0,
-        cacheWriteTokens: usage.cache_creation_input_tokens ?? 0,
-      },
-      replayed: false,
-    };
+    return { output: parsed.data, model: message.model, usage, replayed: false };
   }
 }
 

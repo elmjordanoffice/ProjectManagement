@@ -32,6 +32,7 @@ export const readingEn = {
     errors: {
       unavailable: 'Deputy couldn’t be reached for too long. Try again in a few minutes.',
       not_configured: 'Deputy isn’t set up here any more.',
+      day_done: 'Deputy has done all it may do for your organisation today. Ask it again tomorrow.',
       refused: 'Deputy couldn’t read these files. Check that they are the right ones.',
       truncated: 'The files were too long to be read in one go. Try once more.',
       invalid_output: 'What came back couldn’t be checked, so it wasn’t kept. Try again.',

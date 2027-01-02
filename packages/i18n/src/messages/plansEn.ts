@@ -327,6 +327,7 @@ export const plansEn = {
       needs_charter: 'The charter was no longer approved when Deputy started. Approve it and draft again.',
       email_sent: 'The email was marked as sent before Deputy finished, so it wasn’t changed.',
       not_configured: 'Deputy isn’t set up here. What was there is unchanged, and it can be written by hand.',
+      day_done: 'Deputy has done all it may do for your organisation today. What was there is unchanged. Ask it again tomorrow, or write it by hand.',
       unavailable: 'Deputy couldn’t be reached for too long. What was there is unchanged. Try again in a few minutes.',
       refused: 'Deputy declined to write this. What was there is unchanged. Try again, or write it by hand.',
       truncated: 'Deputy’s answer was too long and was cut off, so nothing was kept. Try again.',

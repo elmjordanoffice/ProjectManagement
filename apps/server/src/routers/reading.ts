@@ -25,6 +25,7 @@ import {
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
+import { deputyHasTime } from '../deputyDay';
 import { expectUpdated, requireManager } from '../access';
 import { lookThrough } from '../apart';
 import { todayOf } from '../living/load';
@@ -150,6 +151,7 @@ export const readingRouter = router({
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
       if (!ctx.ai().available) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'aiNotConfigured' });
+      await deputyHasTime(tx, ctx.config);
       const queued = await queueReading(tx, ctx.orgId, input.projectId);
       if ('refused' in queued) {
         throw new TRPCError(queued.refused === 'readingInProgress' ? { code: 'CONFLICT', message: 'readingInProgress' } : { code: 'PRECONDITION_FAILED', message: 'noDocuments' });

@@ -25,6 +25,7 @@ import { logoFor, logoIn, organisationLogo } from '../delivery/letterhead';
 import { frozenLogo } from '../delivery/load';
 import { fault, log } from '../logger';
 import { orgProcedure, publicProcedure, router } from '../trpc';
+import { deputyHasTime } from '../deputyDay';
 import { apart } from '../living/apart';
 import { todayOf } from '../living/load';
 import { dayOrNone, projectClock } from '../plan/clock';
@@ -516,6 +517,7 @@ export const closurePackRouter = router({
     ctx.run(async (tx) => {
       const pack = await draftOf(tx, input.id);
       if (!ctx.ai().available) throw bad('deputyOff');
+      await deputyHasTime(tx, ctx.config);
       return { queued: await queueHandoverLetter(tx, pack.id) };
     }),
   ),

@@ -71,7 +71,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   const files = options.files ?? fileStoreFrom(env);
   const fromEnv = aiFromEnv(process.env);
   const ai = options.ai ?? (() => fromEnv);
-  const worker = new Worker(db, files, ai, () => env.ALMODEER_TODAY);
+  const worker = new Worker(db, files, ai, () => env.ALMODEER_TODAY, undefined, env.ALMODEER_DEPUTY_DAY_LIMIT);
   const events = new LiveUpdates(pools.app);
   const pdf = new PdfRenderer(env.CHROMIUM_PATH);
   const app = new Hono<{ Bindings: Partial<HttpBindings> }>();
