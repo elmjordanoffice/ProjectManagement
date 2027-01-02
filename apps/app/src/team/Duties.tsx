@@ -383,7 +383,7 @@ function Drafts({ of, me, w, acts, onAside }: { of: DutiesRead; me: string; w: T
     confirm.mutate(of, { onSuccess: () => tell(d.confirmed) });
   };
   return (
-    <View style={{ maxWidth: 820 }}>
+    <View>
       <Heading
         end={
           drafts.length > 1 ? (

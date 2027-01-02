@@ -74,27 +74,45 @@ export function ChosenChip({ children }: ChosenChipProps) {
   );
 }
 
-/** The quiet ways on at a page's foot. */
-export function FootLinks({ ways, note }: FootLinksProps) {
-  const { c, layout, rtl } = useLook();
+/** The quiet ways on at a page's foot, in one line: two kinds of them stand at its two ends. */
+export function FootLinks({ name, ways, end = [], note }: FootLinksProps) {
+  const { layout } = useLook();
   const phone = layout === 'phone';
   return (
-    <View style={{ width: '100%', flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', columnGap: 26, paddingTop: 6, paddingHorizontal: 6 }}>
-      {ways.map(({ words, said, icon: _, ...to }) => (
-        <Target {...OFF_PAPER} key={words} to={to as Press} aria-label={said} style={{ minHeight: 44, maxWidth: '100%', justifyContent: 'center', alignSelf: 'flex-start', borderRadius: corners.full }}>
-          {({ hovered }) => (
-            // Under them the line that every link has: what is said below in the same colour can't be pressed.
-            <Words weight="500" tone={hovered ? 'ink' : 'mute'} style={[{ textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: rtl ? '7px' : '5px' })]}>
-              {words}
-            </Words>
-          )}
-        </Target>
-      ))}
+    <View style={{ width: '100%', flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 26, paddingTop: 6, paddingHorizontal: 6 }}>
+      {ways.length ? <Ways name={name} ways={ways} /> : null}
+      {end.length ? <Ways ways={end} /> : null}
       {note ? (
         <Words as="note" tone="mute" style={{ width: '100%', paddingTop: 6 }}>
           {note}
         </Words>
       ) : null}
+    </View>
+  );
+}
+
+function Ways({ name, ways }: Pick<FootLinksProps, 'name' | 'ways'>) {
+  const { c, layout, rtl } = useLook();
+  const phone = layout === 'phone';
+  return (
+    <View {...(name ? { role: 'group' as const, 'aria-label': name } : null)} style={{ maxWidth: '100%', flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', columnGap: 22 }}>
+      {name ? (
+        <View style={{ minHeight: phone ? undefined : 44, justifyContent: 'center' }}>
+          <Words as="note" weight="600" hidden>
+            {name}
+          </Words>
+        </View>
+      ) : null}
+      {ways.map(({ words, said, icon: _, ...to }) => (
+        <Target {...OFF_PAPER} key={words} to={to as Press} aria-label={said} style={{ minHeight: 44, maxWidth: '100%', justifyContent: 'center', alignSelf: 'flex-start', borderRadius: corners.full }}>
+          {({ hovered }) => (
+            // Under them the line that every link has: what is said below in the same colour can't be pressed.
+            <Words as="note" weight="500" tone={hovered ? 'ink' : 'mute'} style={[{ textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: rtl ? '7px' : '5px' })]}>
+              {words}
+            </Words>
+          )}
+        </Target>
+      ))}
     </View>
   );
 }

@@ -4,7 +4,7 @@
  * throughout, a milestone and a date of the contract masculine, and nothing guesses a person's gender.
  */
 import { dayOffText } from './dayOff';
-import { formatNumber, formatPercent, interpolate, intlTag, isolate, pluralise, type Locale, type Plural } from './format';
+import { formatNumber, formatPercent, formatTime, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { taskPanelAr } from './messages/taskPanelAr';
 import { taskPanelEn } from './messages/taskPanelEn';
 import { isolateName, names as nameList, personName } from './names';
@@ -44,7 +44,7 @@ export function taskPanelWords(locale: Locale, today: string) {
     names: (list: readonly string[]) => nameList(locale, list),
     /** Who deleted a task and when, by the reader's own clock, and until when it can come back: that is a day, so it was today or yesterday. */
     deletedBy: ({ by, mine, at, today }: { by: string | null; mine: boolean; at: string; today: boolean }): string => {
-      const time = new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(at));
+      const time = formatTime(locale, at);
       const { mine: own, by: other, nobody } = w.deleted;
       const text = (mine ? own : by === null ? nobody : other)[today ? 'today' : 'yesterday'];
       return fill(text, { time, name: personName(locale, by ?? '') });

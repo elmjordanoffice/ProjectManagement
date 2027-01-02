@@ -24,10 +24,11 @@ export function DatesTile({ home }: { home: SponsorHome }) {
   const { open, over, say: words, shut, today } = useDayPage();
   const say = useSponsorWords();
   const lands = landsWords(locale, today);
-  const dates = otherDates(home.milestones, say.dates.pace, unlinkedItsWords(locale).title);
+  // What they rest on is said once, under the name. Where some have no day at the pace, each of those says that it rests on the plan.
+  const rests = home.milestones.some((m) => !m.key && m.due && m.atPace) ? 'pace' : 'plan';
+  const dates = otherDates(home.milestones, rests === 'pace' ? say.dates.plan : null, unlinkedItsWords(locale).title);
   const every = everyDate(home.milestones);
-  // Those that rest on the plan say so once, under the name; one that rests on the pace says it itself.
-  const planned = dates.some((d) => d.lands && !d.note);
+  const landing = dates.some((d) => d.lands && !d.note);
   const cards = nextDates(dates, DATES)
     .map((d): DayCardsProps['cards'][number] => {
       const { words: stands, late } = lands.dateStands({ due: d.due, lands: d.lands, met: d.met, metOn: d.metOn, delivered: d.delivered });
@@ -39,7 +40,7 @@ export function DatesTile({ home }: { home: SponsorHome }) {
     })
     .sort((a, b) => a.on.localeCompare(b.on));
   return (
-    <Tile size="full" name={say.dates.title} under={planned ? say.dates.plan : undefined} open={every && every.milestones.length > cards.length ? { words: say.dates.all, onPress: () => open('dates') } : undefined}>
+    <Tile size="full" name={say.dates.title} under={landing ? say.dates[rests] : undefined} open={every && every.milestones.length > cards.length ? { words: say.dates.all, onPress: () => open('dates') } : undefined}>
       <DayCards cards={cards} none="" />
       {every ? <EveryDate of={every} today={today} open={over === 'dates'} onClose={shut} /> : null}
     </Tile>

@@ -12,14 +12,16 @@ export const reportsPageEn = {
     give: plural({ one: '1 approved report is still with you', other: '{count} approved reports are still with you' }),
     next: 'The next report is due on {date}',
     today: 'A report is due today',
-    none: 'No report has its day yet',
+    none: 'No report is due yet',
     /** For whoever a report is given to. */
     readers: plural({ one: '1 report for you', other: '{count} reports for you' }),
     noneForYou: 'No report for you yet',
     /** A closure pack that whoever reads this answers for the client. */
     answer: plural({ one: 'A closure pack waits for your answer', other: '{count} closure packs wait for your answer' }),
   },
-  line: 'Reports. None goes out until the project manager approves it.',
+  line: 'Reports. Nothing goes out until you approve it.',
+  /** To whoever isn't the one that approves them. */
+  lineOther: 'Reports. None goes out until the project manager approves it.',
   lineReader: 'Reports. A report comes here once it has been given to you.',
   /** The report that leads. */
   lead: {
@@ -111,7 +113,8 @@ export const reportsPageEn = {
     ask: 'Ask in your own words, and it becomes a table that you can keep.',
     /** Without Deputy, and while the kept ones couldn't be read. */
     choose: 'Choose what it counts, and it becomes a table that you can keep.',
-    go: 'Make one',
+    go: 'Write it',
+    goChoose: 'Make it',
     all: 'See the reports kept',
     reader: 'Tables that the project manager kept for the team.',
     by: 'Kept by {name}',
@@ -123,7 +126,7 @@ export const reportsPageEn = {
   /** The pack that the client answers: by which day, and the way to it. */
   answer: { by: 'Answer by {date}', was: 'An answer was asked for by {date}', go: 'Read and answer', reports: 'Reports for you' },
   groups: { out: 'What went out, and what comes', time: 'When you have time' },
-  foot: { communication: 'Communication plan', documents: 'Documents', health: 'Project health' },
+  foot: { communication: 'Communication plan', documents: 'Documents' },
   /** The panel that prepares one. */
   create: {
     title: 'A new report',

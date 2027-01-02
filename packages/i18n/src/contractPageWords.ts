@@ -75,7 +75,7 @@ export interface PenaltyForWords {
 
 /**
  * What a delay costs, in the parts that the page stands its clauses between: "0.5% of the fee for each week after
- * 31 August", ", up to 10%", and what that comes to. Null where the contract gives no rate that code can say.
+ * 31 August", " up to 10%", and what that comes to. Null where the contract gives no rate that code can say.
  */
 export function penaltyWords(locale: Locale, today: string, p: PenaltyForWords, on: string | null): { rate: string; cap: string | null; sum: string | null } | null {
   const w = contractPageWords(locale).late;

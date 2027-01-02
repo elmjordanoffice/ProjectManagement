@@ -21,7 +21,7 @@ describe('what is said of the project’s reports', () => {
     expect(said({ waiting: [row('c', { status: 'approved' })] })).toBe('1 approved report is still with you');
     expect(said({ rules: [rule({ next: '2027-03-24' })] })).toBe('The next report is due on 24 March');
     expect(said({ rules: [rule({ next: '2027-03-10' })] })).toBe('A report is due today');
-    expect(said({})).toBe('No report has its day yet');
+    expect(said({})).toBe('No report is due yet');
   });
 
   it('is only what was sent, for whoever is sent one: not what is late, waits or comes', () => {

@@ -63,19 +63,15 @@ export interface Over {
   /** The days a week has, where every week has the same. */
   days: number | null;
   most: number;
-  /** The first day of the first week with the most. */
-  on: string;
 }
 
 const same = (days: readonly number[]): number | null => (days.length && days.every((d) => d === days[0]) ? days[0]! : null);
 /** The days a week has, where all of these have the same: a week with a day off has its own. */
 export const daysIn = (weeks: readonly { workdays: number }[]): number | null => same(weeks.map((w) => w.workdays));
 
-export function overOf(weeks: readonly LoadWeek[], starts: readonly string[]): Over | null {
-  const over = weeks.map((week, i) => ({ week, i })).filter(({ week }) => daysOver(week) > 0);
-  if (!over.length) return null;
-  const most = over.reduce((a, b) => (b.week.days > a.week.days ? b : a));
-  return { weeks: over.length, days: same(over.map(({ week }) => week.line)), most: most.week.days, on: starts[most.i]! };
+export function overOf(weeks: readonly LoadWeek[]): Over | null {
+  const over = weeks.filter((week) => daysOver(week) > 0);
+  return over.length ? { weeks: over.length, days: same(over.map(({ line }) => line)), most: Math.max(...over.map(({ days }) => days)) } : null;
 }
 
 /** Late work of theirs that no week counts, the latest first, with how late it is where it was owed on a day. */
@@ -165,15 +161,14 @@ export function teamHeadline(at: HeadlineAt, parties: readonly Party[], waits: {
 }
 
 /** Whose weeks hold more work than days, in the order the page names them: never by how much. */
-export function tooMuch(parties: readonly Party[], load: Pick<Workload, 'people' | 'weeks'> | null): { person: Member; over: Over }[] {
-  const starts = load?.weeks.map((w) => w.start) ?? [];
+export function tooMuch(parties: readonly Party[], load: Pick<Workload, 'people'> | null): { person: Member; over: Over }[] {
   const of = new Map(load?.people.map((p) => [p.personId, p]));
   return parties
     .filter((p) => p.kind === 'internal')
     .flatMap((p) => inOrder(stillOn(p)))
     .flatMap((person) => {
       const has = of.get(person.id);
-      const over = has ? overOf(weeksOf(has), starts) : null;
+      const over = has ? overOf(weeksOf(has)) : null;
       return over ? [{ person, over }] : [];
     });
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layMoveBars, lateTicks, MOST_MOVES, moveBarsHeight, MOST_STONES, partWidths, stonesAcross, trackWidth, waitStones, type MoveBarInput } from '.';
+import { layMoveBars, lateTicks, MOST_MOVES, moveBarsHeight, MOST_STONES, countRows, partWidths, stonesAcross, trackWidth, waitStones, type MoveBarInput } from '.';
 import { layPins } from './pins';
 
 /** The figures are the sample project's, on 10 March 2027. */
@@ -10,7 +10,19 @@ const GO_LIVE = { today: '2027-03-10', pins: [{ id: 'contract', on: '2027-08-31'
 
 describe('counting stones', () => {
   it('stand fourteen to a row, and twenty once there are more than four rows of them', () => {
-    expect([1, 14, 28, 56, 57, MOST_STONES].map(stonesAcross)).toEqual([14, 14, 14, 14, 20, 20]);
+    expect([1, 14, 28, 56, 57, MOST_STONES].map((count) => stonesAcross(count, 250))).toEqual([14, 14, 14, 14, 20, 20]);
+  });
+
+  it('stand two rows in one where the tile has the room', () => {
+    expect([250, 560, 600, 1100].map((width) => stonesAcross(28, width))).toEqual([14, 14, 28, 28]);
+    expect([600, 1100].map((width) => stonesAcross(80, width))).toEqual([20, 40]);
+  });
+
+  it('never leave their tile, and are as large in a wide one as in the next', () => {
+    const all = (n: number) => Array.from({ length: n }, () => 'open' as const);
+    for (const width of [150, 250, 500, 1100]) for (const n of [1, 5, 14, 28, 57, 100]) expect(countRows(all(n), width).width, `${n} in ${width}`).toBeLessThanOrEqual(width);
+    expect(countRows(all(5), 500).height).toBe(countRows(all(5), 1100).height);
+    expect(countRows(all(28), 250).height).toBeGreaterThan(countRows(all(14), 250).height);
   });
 });
 

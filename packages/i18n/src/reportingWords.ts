@@ -9,7 +9,7 @@
 import { eitherOf } from './bothDays';
 import { clauseLabel } from './clauseLabel';
 import { dayOffInFull, dueInside, type OffDay } from './dayOff';
-import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
+import { formatDate, formatNumber, formatTime, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { currencyName, formatMoneyMinor } from './moneyFormat';
@@ -100,8 +100,7 @@ export function behindUpdatedLine(locale: Locale, at: Date | string, timeZone: s
 function whenOf(locale: Locale, at: Date | string, timeZone: string, day?: string): { date: string; time: string } {
   const when = typeof at === 'string' ? new Date(at) : at;
   const date = day ? longDate(locale, day) : new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'long', year: 'numeric', timeZone }).format(when);
-  const time = new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(when);
-  return { date, time };
+  return { date, time: formatTime(locale, when, timeZone) };
 }
 
 /** "Counts from 24 March 2027 if it still holds: 3 of 10 working days so far.", under a reason the managers see under "Not counting yet". Before its first working day is over, only the day. */

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import type { Finish } from '@almodeer/domain';
@@ -39,6 +39,7 @@ import { useSession } from '../state/session';
 import { useManages } from '../status/data';
 import { beginTry } from '../whatIf/store';
 import { saidOn, type PlanReads } from './facts';
+import { useLineInSight } from './inSight';
 import type { ContractLine, PlanLine } from './line';
 import type { Tried, Tries } from './tries';
 import type { FirstAct, Stands } from './view';
@@ -86,10 +87,14 @@ const MOST = 5;
 /** Up to this many pages stand in one tile. */
 const FEW = 5;
 
+/** Where a part stands on the page. */
+type At = RefObject<ComponentRef<typeof View> | null>;
+
 export function PlanView(props: PlanViewProps) {
   const { w, contract, stands, finish, tries, failed, dates, start, waits, lost, pages, lines, reads, moved, children } = props;
   const phone = useLook().layout === 'phone';
   const [chosen, setChosen] = useState<string | null>(null);
+  const sight = useLineInSight(setChosen);
   const tried = tries?.changes.find(({ id }) => id === chosen) ?? null;
   const head = stands.head.is === 'pace' && tried ? { ...stands.head, tried: true } : stands.head;
   const due = contract.line?.milestones.at(-1)?.due ?? (finish?.key && finish.contract ? { on: finish.contract.date, off: finish.contract.off } : null);
@@ -100,14 +105,14 @@ export function PlanView(props: PlanViewProps) {
         // On a phone what waits in the whole of the plan stands in the head, and says what it is of.
         head={<PageHead title={w.title(head)} line={w.under({ due, plan: finish?.restToPlan?.on ?? null, title: head, days: !table }) || undefined} below={phone && waits.length ? <Waits ways={waits} /> : undefined} />}
       >
-        <Lead {...props} tried={tried} />
+        <Lead {...props} tried={tried} at={sight.line} />
         {phone ? <OnPhone w={w} pages={pages} lines={lines} reads={reads} /> : null}
         {failed ? (
           <Tile size="full" name={w.changes.title}>
             <NotLoaded error={failed.error} onRetry={failed.retry} />
           </Tile>
         ) : table ? (
-          <Trying w={w} {...table} tried={tried} onChoose={setChosen} />
+          <Trying w={w} {...table} tried={tried} at={sight.changes} onChoose={sight.onChoose} />
         ) : null}
         {dates ? <Dates today={reads.today} {...dates} silent={head.is === 'written'} /> : null}
         {!phone && lines.length > FEW ? <GroupHeading end={waits.length ? <Waits ways={waits} /> : undefined}>{w.rests.title}</GroupHeading> : null}
@@ -136,7 +141,7 @@ const Waits = ({ ways }: { ways: readonly Way[] }) => (
 );
 
 /** When go-live lands against the contract, the page's one action, and the line the contract draws. */
-function Lead({ w, contract: { line, others }, stands: { head, days, met, why }, finish, plan, owed, act, wait, phaseBefore, onMethod, tried }: PlanViewProps & { tried: Tried | null }) {
+function Lead({ w, contract: { line, others }, stands: { head, days, met, why }, finish, plan, owed, act, wait, phaseBefore, onMethod, tried, at }: PlanViewProps & { tried: Tried | null; at: At }) {
   const { locale, layout } = useLook();
   const manages = useManages();
   const [listed, setListed] = useState(false);
@@ -197,7 +202,7 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
         </View>
       )}
       {line ? (
-        <View style={{ marginTop: phone ? 20 : 26 }}>
+        <View ref={at} style={{ marginTop: phone ? 20 : 26 }}>
           <SlipLine {...line} tried={tried} onList={() => setListed(true)} />
           {phone && line.milestones.some(({ apart }) => apart) ? (
             <View style={{ marginTop: 18 }}>
@@ -252,7 +257,7 @@ function useAfter(w: PlanHomeWords, today: string, others: ContractLine['others'
 }
 
 /** The changes tried, or what a first one would do. Choosing one bends the line over them, and nothing in the plan changes. */
-function Trying({ w, line, tries, tried, onChoose }: { w: PlanHomeWords; line: PlanLine; tries: Tries; tried: Tried | null; onChoose: (id: string | null) => void }) {
+function Trying({ w, line, tries, tried, at, onChoose }: { w: PlanHomeWords; line: PlanLine; tries: Tries; tried: Tried | null; at: At; onChoose: (id: string | null) => void }) {
   const { layout } = useLook();
   const { project } = useSession();
   const router = useRouter();
@@ -283,7 +288,7 @@ function Trying({ w, line, tries, tried, onChoose }: { w: PlanHomeWords; line: P
           <ShortSlip {...line} tried={tried} changes={tries.changes} />
         </View>
       ) : null}
-      <View style={{ marginTop: 10 }}>
+      <View ref={at} style={{ marginTop: 10 }}>
         <Changes {...line} changes={tries.changes} chosen={tried?.id ?? null} onChoose={onChoose} label={kept ? undefined : w.changes.ideas} under={phone ? under : undefined} />
       </View>
       {phone ? null : under}

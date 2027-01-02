@@ -379,7 +379,7 @@ const lately = (say: Say): FoundGroup[] => [
       { id: 'a1', name: say('Add a risk', 'إضافة خطر'), mark: { icon: WarningIcon }, open },
       { id: 'a2', name: say('Add a question to decide', 'إضافة سؤال للبتّ فيه'), mark: { icon: ScalesIcon }, open },
       { id: 'a3', name: say('Add someone', 'إضافة شخص'), mark: { icon: UserPlusIcon }, open },
-      { id: 'a4', name: say('Every action', 'كل الإجراءات'), mark: { icon: ListBulletsIcon }, note: say('Add task, Add milestone, Add a document and 8 other actions', 'إضافة مهمة وإضافة مَعلَم وإضافة مستند و8 إجراءات أخرى'), open },
+      { id: 'a4', name: say('Every action', 'كل الإجراءات'), mark: { icon: ListBulletsIcon }, note: say('Add a task, Add a milestone, Add a document and 8 other actions', 'إضافة مهمة وإضافة مَعلَم وإضافة مستند و8 إجراءات أخرى'), open },
     ],
   },
 ];

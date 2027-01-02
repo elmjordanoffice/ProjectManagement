@@ -84,7 +84,7 @@ function Decisions({ offered }: { offered: readonly Register[] }) {
 const stoneOf = (d: DecisionItem) => (d.status === 'open' ? (d.late ? 'late' : 'open') : 'done');
 
 function DecisionTable({ log, offered }: { log: DecisionLog; offered: readonly Register[] }) {
-  const { m, layout } = useLook();
+  const { locale, m, layout } = useLook();
   const router = useRouter();
   const client = useTRPCClient();
   const { project } = useSession();
@@ -96,7 +96,7 @@ function DecisionTable({ log, offered }: { log: DecisionLog; offered: readonly R
   const kinds = m.money.decisions.kinds;
   return (
     <>
-      <Framed at="log" offered={offered} {...(rows.length ? { count: w.countOf(rows.length), onExport: () => setExporting(true) } : null)}>
+      <Framed at="log" offered={offered} {...(rows.length ? { count: formatNumber(locale, rows.length), onExport: () => setExporting(true) } : null)}>
         {rows.length ? (
           <FullTable
             label={w.table}

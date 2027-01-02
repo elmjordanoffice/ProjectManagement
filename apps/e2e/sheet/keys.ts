@@ -1977,7 +1977,7 @@ const checks: Check[] = [
     run: async (page, lang) => {
       const main = page.locator('main');
       const write = main.getByRole('button', { name: pick(lang, /^Write to Dana$/, /^رسالة إلى .?Dana.?$/) });
-      const letter = page.getByRole('dialog', { name: pick(lang, 'Message', 'رسالة'), exact: true });
+      const letter = page.getByRole('dialog', { name: pick(lang, 'Write to Dana Yassin', /^رسالة إلى .?Dana Yassin.?$/), exact: true });
       const on = async () => asWritten((await focused(page)).name).replace(/[\u2066-\u2069]/g, '');
       await write.focus();
       await page.keyboard.press('Enter');
@@ -3048,7 +3048,7 @@ const checks: Check[] = [
       const risk = pick(lang, 'Make it a risk', 'تحويله إلى خطر');
       const list = page.getByRole('dialog', { name: all, exact: true });
       const panel = page.getByRole('dialog', { name: risk, exact: true });
-      await page.getByRole('main').getByRole('button', { name: lang === 'ar' ? /^درسان آخران/ : /^Two more/ }).click();
+      await page.getByRole('main').getByRole('button', { name: pick(lang, '3 past lessons', '3 دروس سابقة') }).click();
       await list.getByRole('button', { name: risk, exact: true }).first().click();
       await panel.getByRole('textbox').first().waitFor({ timeout: 3000 });
       await panel.getByRole('button', { name: all, exact: true }).click();

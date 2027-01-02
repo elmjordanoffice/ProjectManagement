@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { layLoad, worstRun, type LoadWeek } from '@almodeer/charts';
-import { healthPageWords, interpolate, overWeeks, weekOver } from '@almodeer/i18n';
+import { layLoad, type LoadWeek } from '@almodeer/charts';
+import { healthPageWords, interpolate, teamPageWords, weekOver } from '@almodeer/i18n';
 import { Drawing, Face, Shapes } from '../drawings';
 import { useLook, Words } from '../kit';
 import { PARTY_SIDE } from '../lib/partySide';
+import { overOf } from '../team/view';
 import { initialsOf } from '../ui/initials';
 import type { Load } from './contract';
 
@@ -36,10 +37,8 @@ export function Held({ today, load, people }: HeldProps) {
       <View role="list" style={{ gap: 20 }}>
         {people.map((person) => {
           const held: LoadWeek[] = person.cells.map(({ assignedDays, capacityDays }) => ({ days: assignedDays, line: capacityDays }));
-          const over = held.filter(({ days, line }) => days > line).length;
-          const run = worstRun(held);
-          const worst = run && { days: held[run.from]!.days, line: held[run.from]!.line, starts: weeks[run.from]!.start };
-          const said = overWeeks({ locale, today }, over, worst) ?? '';
+          const over = overOf(held);
+          const said = over ? teamPageWords(locale, today).overOf(over) : '';
           return (
             <View key={person.personId} role="listitem">
               <Beside

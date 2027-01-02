@@ -94,7 +94,7 @@ describe('the words of Scope and quality', () => {
 describe('the words of a request', () => {
   it('lead with the requests that wait for an answer', () => {
     expect(plain(changesHeadline(EN, { total: 3, waiting: 1 }).lines.join(' '))).toBe('One request waits for your answer');
-    expect(plain(changesHeadline(EN, { total: 3, waiting: 0 }).lines.join(' '))).toBe('Every request has its answer');
+    expect(plain(changesHeadline(EN, { total: 3, waiting: 0 }).lines.join(' '))).toBe('No request is waiting');
     expect(plain(changesHeadline(EN, { total: 0, waiting: 0 }).lines.join(' '))).toBe('No change asked for yet');
   });
 

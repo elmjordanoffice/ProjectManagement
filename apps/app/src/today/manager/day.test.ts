@@ -331,9 +331,7 @@ describe('dated and undated rows', () => {
     const rows = [{ id: 'task:a' }, { id: 'entry:b' }];
     expect(comingBeside(rows, 'task:a')).toEqual([{ id: 'entry:b' }]);
     expect(comingBeside(rows, null)).toEqual(rows);
-    expect(comingBeside([{ id: 'task:a' }], 'task:a')).toBeNull();
-    // A day with nothing ahead still says so.
-    expect(comingBeside([], 'task:a')).toEqual([]);
+    expect(comingBeside([{ id: 'task:a' }], 'task:a')).toEqual([]);
   });
 
   it('let the rehearsal’s offer be put away, and hold its place for the way back until the page is left', () => {
@@ -396,6 +394,18 @@ describe('a matter with no drawing of its own', () => {
       }
   });
 
+  it('says what is to be done with a sprint and its day as Today over several projects does', () => {
+    const said = (card: object) => {
+      const { words, note } = asideOf({ ...base, kind: 'sprint', card } as unknown as AsideMatter, at('en'));
+      return [words, ...note.map((n) => n.words.replaceAll('\u00a0', ' '))];
+    };
+    expect(said({ kind: 'plan_sprint', number: 5, on: '2027-03-14', unestimated: 1 })).toEqual(['Plan Sprint 5', 'Starts on Sunday', '1 of the first items has no estimate']);
+    expect(said({ kind: 'start_sprint', number: 5, on: '2027-03-10' })).toEqual(['Start Sprint 5', 'Starts today']);
+    expect(said({ kind: 'review_and_retrospective', number: 4, on: '2027-03-11' })).toEqual(['Record the review of Sprint 4', 'Ends tomorrow']);
+    expect(said({ kind: 'close_sprint', number: 4 })).toEqual(['Close Sprint 4', 'Its days are over']);
+    expect(said({ kind: 'standup' })).toEqual([null]);
+  });
+
   it('says who said that a task will miss its date, and when, the day they gave, and what waits for it', () => {
     const miss = all.find((one): one is Extract<AsideMatter, { kind: 'will_miss' }> => one.kind === 'will_miss')!;
     const notes = (of: AsideMatter, locale: Locale = 'en') => asideOf(of, at(locale)).note.map(({ words }) => words.replace(/[\u2060-\u206F\u200E\u200F]/g, '').replace(/\u00A0/g, ' '));
@@ -418,8 +428,8 @@ describe('a matter with no drawing of its own', () => {
   it('warns under a sprint’s moment of what may still be changed, and of nothing else', () => {
     const noteOf = (card: object) => asideOf({ ...base, kind: 'sprint', sprint: 4, card } as AsideMatter, at('en')).note;
     const review = { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' };
-    expect(noteOf({ ...review, undone: { amount: 9, unit: 'points' } })).toEqual([{ words: '9 points left', late: false }]);
-    expect(noteOf(review)).toEqual([]);
+    expect(noteOf({ ...review, undone: { amount: 9, unit: 'points' } })).toEqual([{ words: 'Ends tomorrow', late: false }, { words: '9 points left', late: false }]);
+    expect(noteOf(review)).toEqual([{ words: 'Ends tomorrow', late: false }]);
   });
 
   it('says a day in red only once it has passed', () => {

@@ -217,14 +217,9 @@ describe('the board and the ceremonies', () => {
 });
 
 describe('the Scrum moments', () => {
-  it('give Today’s cards', () => {
-    expect(both((l) => sprintCardText(l, { kind: 'plan_sprint', number: 5, on: '2027-03-14' }))).toEqual(['Plan Sprint 5, which starts on 14 March 2027.', 'خطّط للدورة 5، التي تبدأ في 14 مارس 2027.']);
-    expect(both((l) => sprintCardText(l, { kind: 'review_and_retrospective', number: 4, on: '2027-03-11' }))).toEqual([
-      'Sprint 4 ends on 11 March 2027: record its review and retrospective.',
-      'تنتهي الدورة 4 في 11 مارس 2027: سجّل مراجعتها ووقفة التحسين.',
-    ]);
-    expect(both((l) => sprintCardText(l, { kind: 'start_sprint', number: 5, on: '2027-03-14' }))).toEqual(['Start Sprint 5, planned from 14 March 2027.', 'ابدأ الدورة 5، المخطَّط لها من 14 مارس 2027.']);
-    expect(both((l) => sprintCardText(l, { kind: 'close_sprint', number: 4 }))).toEqual(['Close Sprint 4.', 'أغلق الدورة 4.']);
+  it('give Today’s cards that are about no one sprint', () => {
+    expect(both((l) => sprintCardText(l, { kind: 'choose_approach' }))).toEqual(['Choose how the work will run.', 'اختر طريقة العمل.']);
+    expect(both((l) => sprintCardText(l, { kind: 'items_to_accept', count: 4 }))).toEqual(['4 items wait for your acceptance.', 'بانتظار قبولك: 4 بنود.']);
   });
 
   it('warn beside a card, or a release’s date, of what may still be changed, and say nothing where nothing is', () => {

@@ -4,7 +4,7 @@
  * entries and decisions; the one person they ever name is the project manager, as who to ask.
  */
 import { benefitsStatesSentence, type BenefitStateForWords } from './benefitWords';
-import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale } from './format';
+import { formatDate, formatNumber, formatTime, interpolate, pluralise, type Locale } from './format';
 import { en } from './messages/en';
 import { ar } from './messages/ar';
 
@@ -13,8 +13,7 @@ const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'lon
 
 /** "Worked out on 10 March 2027, 09:00.", in the project's time zone, on the project's day it was worked out for. */
 export function workedOutLine(locale: Locale, at: string, timeZone: string, day: string): string {
-  const time = new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(new Date(at));
-  return interpolate(words(locale).workedOut, { date: longDate(locale, day), time });
+  return interpolate(words(locale).workedOut, { date: longDate(locale, day), time: formatTime(locale, at, timeZone) });
 }
 
 /** The bar's text equivalent: "1 done, 3 on time, 2 at risk and 2 late, counted by their dates only." */

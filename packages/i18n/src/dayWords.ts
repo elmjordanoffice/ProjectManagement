@@ -1,8 +1,7 @@
 /**
  * What a project's Today says to the people who run it (docs/ui/house-style.md section 8): every line that counts, names
  * or dates something, filled by code from messages/dayEn.ts and dayAr.ts. A date says its year only where it isn't the
- * project's own. On an Arabic page a Latin name never stands inside an address to the reader: the greeting goes without
- * it, and the client is «العميل».
+ * project's own. On an Arabic page a client whose name is in Latin letters is «العميل».
  */
 import { askDateWords } from './askDateWords';
 import { chainWords } from './chainWords';
@@ -58,7 +57,7 @@ export function dayWords(locale: Locale, today: string) {
     greet: (hour: number, name: string): string => {
       const greeting = hour >= 4 && hour < 12 ? w.greeting.morning : hour >= 12 && hour < 17 ? w.greeting.afternoon : w.greeting.evening;
       const first = firstName(name);
-      return first && inOwnLetters(locale, first) ? interpolate(w.greeting.named, { greeting, name: first }) : greeting;
+      return first ? interpolate(w.greeting.named, { greeting, name: isolateName(locale, first) }) : greeting;
     },
     /** "Wednesday 10 March", «الأربعاء 10 مارس». */
     day: (on: string) => `${weekday(on)} ${date(on)}`,
@@ -165,11 +164,12 @@ function tiled(locale: Locale, t: typeof en.day.tiles, date: (on: string) => str
     currency: (code: string, figure?: string) => currencyName(locale, code, figure),
     pinContract: (on: string) => interpolate(t.pinContract, { date: formatDate(locale, on, 'short').replaceAll(' ', NB) }),
     /** The commitments by how each stands: the one that leads, the key's words, and all of it in a sentence. */
-    commitmentsAre: ({ done, late, risk, due }: { done: number; late: number; risk: number; due: number }) => {
+    commitmentsAre: (counts: { done: number; late: number; risk: number; due: number }) => {
+      const { done, late, risk, due } = counts;
       const all = done + late + risk + due;
       const [n, forms, tone] = late ? ([late, t.lateOf, 'late'] as const) : risk ? ([risk, t.riskOf, 'risk'] as const) : ([done, t.doneOf, 'ink'] as const);
-      const parts = { done: key(done, t.doneOf), late: key(late, t.lateOf), risk: key(risk, t.riskOf) };
-      const told = [...(['done', 'late', 'risk'] as const).flatMap((is) => ({ done, late, risk })[is] ? [parts[is]] : []), ...(due ? [plural(t.notDue, due)] : [])];
+      const parts = { done: key(done, t.doneOf), late: key(late, t.lateOf), risk: key(risk, t.riskOf), due: plural(t.toCome, due) };
+      const told = (['done', 'late', 'risk', 'due'] as const).flatMap((is) => (counts[is] ? [parts[is]] : []));
       const said = plural(t.counted, all, { parts: joinList(locale, told) });
       // With all of them done there is one thing to say, and one kind of stone, which needs no key.
       if (all && done === all) return { value: formatNumber(locale, all), words: plural(t.allDone, all), tone, note: '', parts: null, said };

@@ -54,16 +54,16 @@ describe('what the sponsor sees', () => {
   const first = { status: 'on_track', shown: null, noStatus: 'no_schedule', forecast: empty().forecast as StatusView['forecast'] } as const;
 
   it('is the status, whatever it is', () => {
-    expect(said({})).toEqual(['The sponsor sees At risk', 'since']);
-    expect(said({ status: 'off_track', shown: 'off_track' })).toEqual(['The sponsor sees Off track', 'since']);
-    expect(said(track)).toEqual(['The sponsor sees On track', 'since']);
+    expect(said({})).toEqual(['The sponsor sees “At risk”', 'since']);
+    expect(said({ status: 'off_track', shown: 'off_track' })).toEqual(['The sponsor sees “Off track”', 'since']);
+    expect(said(track)).toEqual(['The sponsor sees “On track”', 'since']);
   });
 
   it('is the latest report while all is well and nothing has changed since it went to the sponsor', () => {
     expect(said(track, [{ audience: 'sponsor', sentOn: '2027-03-08' }])).toEqual(['The sponsor has the latest report', 'status']);
     expect(said(track, [{ audience: 'sponsor', sentOn: '2027-03-07' }])[1]).toBe('since');
     expect(said(track, [{ audience: 'client', sentOn: '2027-03-09' }])[1]).toBe('since');
-    expect(said({}, [{ audience: 'sponsor', sentOn: '2027-03-09' }])).toEqual(['The sponsor sees At risk', 'since']);
+    expect(said({}, [{ audience: 'sponsor', sentOn: '2027-03-09' }])).toEqual(['The sponsor sees “At risk”', 'since']);
   });
 
   it('is no status at all before there is a plan', () => {
@@ -81,7 +81,7 @@ describe('what the sponsor sees', () => {
 
   it('says nothing of the reports that were sent while they could not be read', () => {
     expect(said(first, null)).toEqual(['Too early to say how it is going', 'none']);
-    expect(said(track, null)).toEqual(['The sponsor sees On track', 'since']);
+    expect(said(track, null)).toEqual(['The sponsor sees “On track”', 'since']);
   });
 
   it('is how the project stands where nobody is named as the sponsor', () => {

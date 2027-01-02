@@ -579,7 +579,7 @@ Use these words in the product, in both languages. No PMI process numbers or jar
 | Ask | طرح السؤال | A question answered only from records the person may read, each sentence with its quote (owner decision 5) |
 | All my projects, This project | كل مشاريعي، هذا المشروع | Where search and Ask look. All my projects is also Today's scope across every project the person holds a role on (E133) |
 | Your projects | مشاريعك | The person's projects on All my projects, worst first, as the sponsor's short list names them |
-| Changes since your last visit | تغييرات منذ زيارتك الأخيرة | The mark on a project's row on All my projects while its "Since you last looked" holds a line not yet opened |
+| Changes on one project | تغييرات في مشروع واحد | The way, at the foot of All my projects, to what changed since the last visit, while any project's "Since you last looked" holds a line not yet opened |
 | Conversation | المحادثة | The page in Run for what people say about the work, on its way to the records (step 3g). Never «دردشة» |
 | Team channel, Shared channel | قناة الفريق، قناة مشتركة مع {party} | The project's one channel for our own side; a channel with one client or vendor, opened by the project manager |
 | Message, Reply | رسالة (رسائل)، رد (ردود) | What someone writes in a channel, and an answer to it |

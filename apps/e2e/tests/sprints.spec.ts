@@ -128,13 +128,12 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each
     expect(agileIn(planHome), `${row.who}: Plan's home`).toEqual(row.plan);
     if (row.plan.length && planHome.includes('Schedule')) expect(planHome.indexOf('Backlog'), row.who).toBe(planHome.indexOf('Schedule') + 1);
     expect(agileIn(await namesIn(mainNav(page), 'link')), `${row.who}: sidebar under Plan`).toEqual(row.plan);
-    // Run: a tile of its home opens Sprint, or, for a representative, Run is their Commitments and holds no Sprint.
+    // Run: the sidebar opens Sprint, or, for a representative, Run is their Commitments and holds no Sprint.
     if ((await mainNav(page).getByRole('link', { name: 'Run', exact: true }).count()) > 0) {
       await openSpace(page, 'Run');
       // Run has opened before anything is read from it: for someone offered no Sprint there is nothing else to wait for.
       await expect(page, row.who).toHaveURL(/\/run/);
       await expect(mainNav(page).getByRole('link', { name: 'Sprint', exact: true }), row.who).toHaveCount(row.run.length);
-      await expect(page.getByRole('main').getByRole('link', { name: 'Open Sprint', exact: true }), `${row.who}: Run's home`).toHaveCount(row.run.length);
       // The sidebar shows Run's pages once Plan's have folded away.
       await expect.poll(async () => agileIn(await namesIn(mainNav(page), 'link')), { message: `${row.who}: sidebar under Run` }).toEqual(row.run);
     }

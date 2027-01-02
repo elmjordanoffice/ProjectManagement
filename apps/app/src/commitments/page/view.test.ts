@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { commitmentPageWords } from '@almodeer/i18n';
 import type { PlanTask } from '../../plan/data';
 import type { Commitment, CommitmentsData } from '../data';
-import { countOf, isShown, landsLate, listLines, listState, piecesOf, standing, type Bit } from './view';
+import { countOf, isShown, landsLate, listLines, listsOf, listState, piecesOf, standing, type Bit } from './view';
 
 const TODAY = '2027-03-10';
 const owner = (personId: string, said: Partial<Commitment['owners'][number]> = {}) => ({ personId, confidence: null, checkedOn: null, note: null, expectedOn: null, stale: false, recordedBy: null, ...said }) as Commitment['owners'][number];
@@ -56,6 +56,20 @@ const en = commitmentPageWords('en', TODAY);
 const ar = commitmentPageWords('ar', TODAY);
 const read = (bits: readonly Bit[]) => bits.map((bit) => bit.words).join('');
 const one = (facts: Partial<Commitment>, plan: Partial<PlanTask> = {}, reader = manager, me = 'layla') => piecesOf(data([commitment('build', facts)], me), [task('build', plan)], reader).byId.get('build')!;
+
+describe('whose lists the page shows', () => {
+  const of = (sponsor: boolean, me: string, asked: string | null = null) => listsOf(piecesOf(data([commitment('build')], me), [task('build')], manager), { sponsor, managerPersonId: 'layla', asked });
+
+  it('names the reader first, also where they have promised nothing', () => {
+    expect(of(false, 'layla')).toEqual({ own: 'layla', who: 'layla', cast: ['layla', 'tariq'] });
+    expect(of(false, 'tariq')).toEqual({ own: 'tariq', who: 'tariq', cast: ['tariq'] });
+  });
+
+  it("gives a sponsor the project manager's, and whoever asks for somebody else's those", () => {
+    expect(of(true, 'salma')).toEqual({ own: 'layla', who: 'layla', cast: ['layla', 'tariq'] });
+    expect(of(false, 'layla', 'tariq').who).toBe('tariq');
+  });
+});
 
 describe('what the page reads of the record', () => {
   const worried = { reasons: ['at_risk'] as Commitment['reasons'], owners: [owner('tariq', { confidence: 'at_risk', checkedOn: '2027-03-01', note: 'We need the hardware.' })] };

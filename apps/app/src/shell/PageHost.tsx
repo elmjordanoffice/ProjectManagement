@@ -14,12 +14,13 @@ import { InvitationLines, useInvitationsHere } from '../invited/Lines';
 import { inKnowledge, KNOWLEDGE_HOME } from '../knowledge/place';
 import { ORGANISATION_HOME, orgPageOf } from '../organisation/pages';
 import { useSession } from '../state/session';
-import { PageSkeleton, useDocumentTitle, web } from '../ui';
-import { stayHere, useComing, usePageCode } from './ahead';
+import { useDocumentTitle, web } from '../ui';
+import { stayHere, useComing, useHeading, usePageCode } from './ahead';
 import { Coming } from './Coming';
 import { PageMissing } from './Missing';
 import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK, useAllProjectsShown } from './nav';
 import { inOrganisation, LANDING, needsProject, NEW_PROJECT, outsideProjects, spaceHomeOf } from './navOrder';
+import { shapeAt } from './pages';
 import { usePagePlace } from './usePlaces';
 
 /** The one column every list and working page sits in on a wide screen (UX-61). */
@@ -81,6 +82,7 @@ export function PageHost({ scroller, beside, children }: {
   const { project, projectsFailed, projectsLoading } = useSession();
   const pathname = usePathname();
   const coming = useComing(pathname);
+  const heading = useHeading();
   const code = usePageCode(pathname);
   const told = usePageInFrame();
   const archived = useArchivedLine() !== null;
@@ -142,9 +144,7 @@ export function PageHost({ scroller, beside, children }: {
             )}
             <View style={told || fills ? whole : { width: '100%', maxWidth: readingWidth(pathname) }}>
               {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
-              {projectsLoading ? (
-                <PageSkeleton rows={3} />
-              ) : projectsFailed && !outsideProjects(pathname) ? (
+              {projectsLoading ? null : projectsFailed && !outsideProjects(pathname) ? (
                 // Nobody is told that they have no project, or sent elsewhere for it, because the list didn't come.
                 <NotLoaded error={projectsFailed.error} onRetry={projectsFailed.retry} />
               ) : !project && needsProject(pathname) ? (
@@ -158,7 +158,7 @@ export function PageHost({ scroller, beside, children }: {
           </UnderTheBar>
         </View>
       </ScrollView>
-      {coming && !projectsLoading ? <Coming over={host} of={ground} room={{ ...room, paddingTop: phone ? under + space[2] : space[8] }} onBack={coming === 'press' ? stayHere : null} /> : null}
+      {coming || projectsLoading ? <Coming over={host} of={shapeAt(heading)} above={under} onBack={coming === 'press' && !projectsLoading ? stayHere : null} /> : null}
     </Ground>
   );
 }

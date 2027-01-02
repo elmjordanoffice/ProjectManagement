@@ -9,7 +9,8 @@ import { domProps } from '../ui/web';
 import { useShell } from './ShellContext';
 import { useLastPages } from './useLastPages';
 
-const WIDE = 480;
+/** As wide as the field on a page that has one. */
+const FIELD = 480;
 
 /** An address that is no page of Almodeer: what looks for it, and the last pages this person had open. */
 export function Nowhere() {
@@ -23,8 +24,10 @@ export function Nowhere() {
     <Brief
       top={<LargeThing says={says} />}
       first={
-        <View style={{ maxWidth: WIDE * scale, gap: 32 }}>
-          <LooksLikeSearch onPress={openSearch}>{w.search}</LooksLikeSearch>
+        <View style={{ gap: 32 }}>
+          <View style={{ maxWidth: FIELD * scale }}>
+            <LooksLikeSearch onPress={openSearch}>{w.search}</LooksLikeSearch>
+          </View>
           {last.length ? (
             <View>
               <Words as="note" tone="mute" heading={2}>

@@ -40,17 +40,17 @@ export function useOwed(reads = true) {
   return { items, kept, questions, promised, rhythms, nothing: !!items.data && !!questions.data && !promised.length && !rhythms.length };
 }
 
-/** Nothing is owed: one line across the page, with the way to where it would be promised. */
+/** Nothing is owed: one line in the tile of the reports, with the way to where it would be promised. */
 export function NothingOwed() {
   const { locale } = useLook();
   const { owed: w } = reportsPageWords(locale);
   return (
-    <Tile tone="client" size="full">
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 24, rowGap: 4 }}>
-        <Words style={{ flexShrink: 1 }}>{w.none}</Words>
-        <Act href="/plan/stakeholders?view=communication">{w.plan}</Act>
-      </View>
-    </Tile>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 24, rowGap: 4 }}>
+      <Words tone="mute" style={{ flexShrink: 1 }}>
+        {w.none}
+      </Words>
+      <Act href="/plan/stakeholders?view=communication">{w.plan}</Act>
+    </View>
   );
 }
 

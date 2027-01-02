@@ -14,10 +14,13 @@ export interface AreaTileProps {
   size: TileSize;
 }
 
-export const IS = { late: 'late', attention: 'risk', fine: 'done', no_data: 'due' } as const satisfies Record<string, PartState>;
+export const IS = { late: 'late', attention: 'risk', fine: 'done', no_data: 'none' } as const satisfies Record<string, PartState>;
 
-/** A mark for each of an area's measures, the worst first, and one line for how they stand. What is fine is on the area's own page. */
-const Checks = ({ area }: { area: Area }) => <CountStones none="" tells said={area.said} parts={tallyOf(area.checks).map(({ state, n }) => ({ is: IS[state], count: n }))} />;
+/**
+ * A mark for each of an area's measures, the worst first, and one line for how they stand. What is fine is on the area's own page,
+ * and where nothing is recorded the area's one reason has said so.
+ */
+const Checks = ({ area }: { area: Area }) => <CountStones none="" tells={area.checks.some(({ state }) => state !== 'no_data')} said={area.said} parts={tallyOf(area.checks).map(({ state, n }) => ({ is: IS[state], count: n }))} />;
 
 /** What an area's one reason is about, where it has a colour: what is owed to the client, and a decision that waits. */
 const toneOf = ({ lead }: Area): TileTone => (lead?.key === 'owed_to_client_at_risk' ? 'client' : lead?.key === 'decisions_late' ? 'risk' : 'plain');

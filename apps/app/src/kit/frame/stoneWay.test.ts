@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lasts } from './smooth';
-import { flight, flown, flownAt, resting, type Spot } from './stoneWay';
+import { clearOf, flight, flown, flownAt, resting, type Spot } from './stoneWay';
 
 const button: Spot = { x: 34, y: 800, w: 24 };
 const title: Spot = { x: 1010, y: 48, w: 22 };
@@ -45,6 +45,17 @@ describe('the way of Deputy’s stone', () => {
     // It still goes on for a moment the way it went.
     expect(flownAt(back, 8).x.way).toBeGreaterThan(now.x.way);
     expect(flown(back).at(-1)).toEqual(button);
+  });
+
+  it('is clear of the name beside it before the name is seen, also where it comes from the far side of it', () => {
+    const field: Spot = { x: 1110, y: 60, w: 22 };
+    const letters = { from: 1031, to: 1090, top: 37, foot: 59 };
+    const way = flown(flight(resting(field), title, 'out', false));
+    const clear = clearOf(way, letters);
+    expect(clear).toBeGreaterThan(0);
+    expect(clear).toBeLessThan(way.length);
+    expect(clearOf(way.slice(clear), letters)).toBe(0);
+    expect(clearOf([button], letters)).toBe(0);
   });
 
   it('comes up with the sheet it belongs to, however short its own way is', () => {

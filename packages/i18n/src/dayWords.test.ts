@@ -7,9 +7,9 @@ const ar = dayWords('ar', TODAY);
 const plain = (text: string) => text.replaceAll('\u00a0', ' ').replace(/[\u2066-\u2069]/g, '');
 
 describe('Today’s words', () => {
-  it('greets by the reader’s own clock, and by name only in the name’s own letters', () => {
+  it('greets by the reader’s own clock and by name, in either language', () => {
     expect([4, 11, 12, 16, 17, 23, 3].map((hour) => en.greet(hour, 'Layla Haddad'))).toEqual(['Good morning, Layla', 'Good morning, Layla', 'Good afternoon, Layla', 'Good afternoon, Layla', 'Good evening, Layla', 'Good evening, Layla', 'Good evening, Layla']);
-    expect(ar.greet(9, 'Layla Haddad')).toBe('صباح الخير');
+    expect(plain(ar.greet(9, 'Layla Haddad'))).toBe('صباح الخير، Layla');
     expect(ar.greet(9, 'ليلى حداد')).toContain('ليلى');
   });
 

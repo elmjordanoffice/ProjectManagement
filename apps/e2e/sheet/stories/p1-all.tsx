@@ -153,7 +153,7 @@ const tooSoon = there['status.finishes'].map((one) => ({ ...one, status: 'on_tra
 const LETTER: readonly Name[] = [['Write to Dana', 'رسالة إلى Dana']];
 
 /** The first one is something that worked, so what may happen here is asked of one of the others. */
-const LESSON_RISK: readonly Name[] = [/^(Two more|درسان آخران)/, ['Make it a risk', 'تحويله إلى خطر']];
+const LESSON_RISK: readonly Name[] = [['3 past lessons', '3 دروس سابقة'], ['Make it a risk', 'تحويله إلى خطر']];
 
 export default {
   day: manager(),

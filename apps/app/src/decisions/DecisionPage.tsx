@@ -8,7 +8,7 @@
 import { useEffect, useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { formatDate, interpolate, pluralise, type DecisionPageWords } from '@almodeer/i18n';
+import { interpolate, pluralise, slipDay, type DecisionPageWords } from '@almodeer/i18n';
 import { BackTo, Band, Brief, Col, Cols, Heading, Loading, Menu, NotLoaded, NotShared, Row, Rows, Tool, useInFrame, useLanding, useLook, usePage, usePlace, useTell, Words } from '../kit';
 import { httpStatus } from '../lib/trpc';
 import { SaidOf, useSaidOf } from '../conversation/SaidOf';
@@ -245,7 +245,7 @@ function Slip({ of, w }: { of: Page; w: DecisionPageWords }) {
   const f = of.slip!;
   // What waited on it waits no more once it is done.
   const closed = of.decision.status === 'closed';
-  const day = (on: string) => formatDate(locale, on, 'long');
+  const day = (on: string) => slipDay({ locale, today: of.today }, on);
   const lines = [
     f.saidBy && f.saidOn ? w.slipSaid(f.saidBy, f.saidOn) : null,
     closed ? null : f.waiting > 0 ? pluralise(locale, say.slipWaiting, f.waiting) : say.slipNoneWaiting,

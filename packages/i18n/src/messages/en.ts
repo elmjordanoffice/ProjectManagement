@@ -346,8 +346,8 @@ export const en = {
     critical: plural({ one: '1 critical task left', other: '{count} critical tasks left' }),
     readOnly: 'You can see the plan. The project manager and co-manager change it.',
     updated: 'The plan was updated.',
-    addTask: 'Add task',
-    addMilestone: 'Add milestone',
+    addTask: 'Add a task',
+    addMilestone: 'Add a milestone',
     indent: 'Indent',
     outdent: 'Outdent',
     moveUp: 'Move up',
@@ -664,9 +664,9 @@ export const en = {
   },
   /** Drafting the registers for the project manager (docs/spaces-and-registers.md section 8). */
   drafting: {
-    startTitle: 'The registers are empty',
-    startBody: 'Almodeer composes now what comes straight from the contract and the team list, and Deputy drafts the rest when it is set up. Nothing counts until a manager confirms it.',
-    startBodyNoDeputy: 'Almodeer composes now what comes straight from the contract and the team list. Deputy isn’t set up on this server, so the rest is yours to add.',
+    startTitle: 'No risks written down yet',
+    startBody: 'Deputy can draft the first ones from the contract, with what is to be delivered and who is involved. Nothing counts until you confirm it.',
+    startBodyNoDeputy: 'What is to be delivered and who is involved can come from the contract and the team list now. The risks are yours to add.',
     start: 'Start the registers',
     started: 'The registers are started. The drafts composed from the contract and the team list are ready to confirm.',
     startedDeputy: 'The registers are started. Deputy is drafting the rest.',
@@ -805,13 +805,13 @@ export const en = {
   dates: {
     weekdayRange: '{first} to {last}',
     groups: {
-      passed: 'Passed and not marked',
+      passed: 'Past, and not marked as done',
       coming_up: 'Coming up',
       later: 'Later',
       earlier: 'Earlier',
     },
     nonWorking: '(a {weekday}, not a working day)',
-    passed: 'Passed and not marked',
+    passed: 'Past, and not marked as done',
     source: {
       clause: 'Clause {clause}',
       contract: 'The contract',
@@ -1668,7 +1668,7 @@ export const en = {
       everywhere: 'Everywhere',
       plan: 'Schedule',
       lists: 'Lists',
-      search: 'Search or jump to anything',
+      search: 'Search, or ask',
       deputy: 'Open or close Deputy',
       sidebar: 'Fold or unfold the sidebar',
       help: 'Show these shortcuts',

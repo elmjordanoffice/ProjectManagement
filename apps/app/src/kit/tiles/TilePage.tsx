@@ -1,17 +1,15 @@
 import { useMemo, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { estimateTextWidth } from '@almodeer/charts/geometry';
-import { corner, FIGURE_GROWS, growthOf, styleOf, tilePlace, tilesFrom, tilesMost, WIDE } from '@almodeer/tokens';
+import { corner, FIGURE_GROWS, growthOf, LINE_MOST, styleOf, TILES_MOST, WIDE } from '@almodeer/tokens';
 import { formatDate, formatNumber, tileWords } from '@almodeer/i18n';
 import { DeputyStone } from '../../ui/DeputyStone';
 import { domProps, OFF_PAPER } from '../../ui/web';
 import { PageArea, usePage, type Page } from '../Page';
 import { PageGround } from '../PageGround';
 import { edge } from '../edge';
-import { DEPUTY_KEYS } from '../frame/DeputyButton';
 import { slides } from '../frame/useAside';
 import { FrameTop, useScroller } from '../frame/FrameTop';
-import { Keys } from '../frame/Keys';
 import { useKeptClear } from '../frame/room';
 import { stoneMark } from '../frame/stoneMark';
 import { useLook } from '../look';
@@ -22,6 +20,7 @@ import type { PageHeadProps, TilePageProps } from './contract';
 import { Digits } from './Figure';
 import { useTiled } from './look';
 import { TileGrid } from './Tile';
+import { useEdges } from './useEdges';
 import { useRealWidth } from './useRealWidth';
 
 /** A page of tiles. It fills the window under the bars, holds its light in the corners while it scrolls, and is never wider than its tiles can be read across. */
@@ -34,25 +33,33 @@ export function TilePage(props: TilePageProps) {
 }
 
 function Whole({ head, children, scrollRef }: TilePageProps) {
-  const { frame, layout, scale, window } = useLook();
-  const { start, end } = tilePlace[frame];
+  const phone = useLook().layout === 'phone';
   const scroller = useScroller(scrollRef);
   const kept = useKeptClear();
-  const phone = layout === 'phone';
-  const most = tilesMost(window.width);
-  const room = window.width - start - end;
-  const from = tilesFrom(window.width, room);
-  const { width, ...measured } = useRealWidth(Math.min(most, room));
+  return (
+    <ScrollView ref={scroller} style={[{ flex: 1 }, kept]} contentContainerStyle={{ flexGrow: 1, paddingBottom: phone ? 128 : 48 }}>
+      <AsTiles above={phone ? <FrameTop inset={6} /> : null}>
+        {head}
+        <TileGrid>{children}</TileGrid>
+      </AsTiles>
+    </ScrollView>
+  );
+}
+
+/** From where a page of tiles starts, and as wide as its tiles are read across. `above`: what stands over it, from edge to edge. */
+export function AsTiles({ above, children }: { above?: ReactNode; children: ReactNode }) {
+  const { scale, window } = useLook();
+  const { start, end } = useEdges();
+  const { width, ...measured } = useRealWidth(Math.min(TILES_MOST, window.width - start - end));
   const page = useMemo<Page>(() => ({ width, wide: width / scale >= WIDE, pad: 24 }), [width, scale]);
   return (
     <PageArea page={page}>
-      <ScrollView ref={scroller} style={[{ flex: 1 }, kept]} contentContainerStyle={{ flexGrow: 1, paddingStart: start, paddingEnd: end, paddingBottom: phone ? 128 : 48 }}>
-        {phone ? <FrameTop inset={6} /> : null}
-        <View {...measured} {...slides} style={{ width: '100%', maxWidth: most, ...(from === null ? { alignSelf: 'center' } : { marginStart: from }) }}>
-          {head}
-          <TileGrid>{children}</TileGrid>
+      <View style={{ paddingStart: start, paddingEnd: end }}>
+        {above}
+        <View {...measured} {...slides} style={{ width: '100%', maxWidth: TILES_MOST }}>
+          {children}
         </View>
-      </ScrollView>
+      </View>
     </PageArea>
   );
 }
@@ -60,8 +67,6 @@ function Whole({ head, children, scrollRef }: TilePageProps) {
 /** In a window this narrow for its text, a title that grew as far as it may has no room for a word like "commitments". */
 const NARROW = 170;
 
-/** The widest a line of words is read with ease. */
-const LINE = 720;
 /** Words somebody wrote that are more than this take more than about four lines of a title, and have the next size. */
 const MOST = { phone: 90, other: 190 };
 
@@ -112,7 +117,7 @@ export function HeadRow({ on, title, record = false, stands, line, awaits = fals
           {title}
         </Words>
         {stands || line ? (
-          <Words tone="mute" balance style={{ marginTop: 3, maxWidth: LINE * scale }}>
+          <Words tone="mute" balance style={{ marginTop: 3, maxWidth: LINE_MOST * scale }}>
             {stands ? (
               <Words tone="ink" weight="500">
                 {stands}
@@ -148,7 +153,7 @@ export function RoundDate({ on }: { on: string }) {
   );
 }
 
-/** Looks like the field it opens: Deputy's panel, with the cursor in its own. */
+/** Looks like the field it opens: Deputy's panel, with the cursor in its own. The keys open what waits, so its button in the frame names them. */
 function AskPill({ onAsk, width }: { onAsk: () => void; width: number }) {
   const { c, locale } = useLook();
   const { line, softHover } = useTiled();
@@ -156,7 +161,7 @@ function AskPill({ onAsk, width }: { onAsk: () => void; width: number }) {
     <Target
       {...OFF_PAPER}
       to={{ onPress: onAsk }}
-      {...domProps({ 'aria-haspopup': 'dialog', 'aria-keyshortcuts': DEPUTY_KEYS })}
+      {...domProps({ 'aria-haspopup': 'dialog' })}
       style={({ hovered }) => [{ minHeight: 52, width, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 8, borderRadius: 26, ...corner, backgroundColor: hovered && !line ? softHover : c.paper }, line ? edge(line) : null]}
     >
       <View {...stoneMark('home')}>
@@ -165,7 +170,6 @@ function AskPill({ onAsk, width }: { onAsk: () => void; width: number }) {
       <Words tone="mute" style={{ flex: 1 }}>
         {tileWords(locale).ask}
       </Words>
-      <Keys of={DEPUTY_KEYS} />
     </Target>
   );
 }

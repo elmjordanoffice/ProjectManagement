@@ -64,12 +64,12 @@ export function reasonsOf(locale: Locale, status: SponsorHome['status'], say: Pi
 /** The day the contract gives for it. */
 export const dueOf = (m: SponsorHome['milestones'][number]): Due => dueDay({ due: m.due!, otherDue: m.other?.date ?? null, ...(m.off ? { off: m.off } : {}) });
 
-/** Each date of the contract but go-live, soonest first, with where it lands, or that no work leads to it yet. One that rests on the pace alone says so, since the others rest on the plan. */
-export function otherDates(milestones: SponsorHome['milestones'], paceWords: string, noWork: string): ContractDay[] {
+/** Each date of the contract but go-live, soonest first, with where it lands, or that no work leads to it yet: at the pace so far, as the rest of the page counts. One that rests on the plan alone says so, in `planWords`. */
+export function otherDates(milestones: SponsorHome['milestones'], planWords: string | null, noWork: string): ContractDay[] {
   return milestones
     .filter((m) => !m.key && m.due)
     .sort((a, b) => a.due!.localeCompare(b.due!) || a.name.localeCompare(b.name))
-    .map((m) => ({ id: m.id, name: m.name, due: dueOf(m), lands: m.restToPlan ?? m.atPace, met: m.done, metOn: m.doneOn, delivered: m.delivered ?? null, note: m.unlinked ? noWork : !m.done && !m.delivered && !m.restToPlan && m.atPace ? paceWords : null }));
+    .map((m) => ({ id: m.id, name: m.name, due: dueOf(m), lands: m.atPace ?? m.restToPlan, met: m.done, metOn: m.doneOn, delivered: m.delivered ?? null, note: m.unlinked ? noWork : !m.done && !m.delivered && !m.atPace && m.restToPlan ? planWords : null }));
 }
 
 /** The dates that stand on the page: the next ones that aren't met, and beside them the last that were while there is room. */

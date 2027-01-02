@@ -5,10 +5,14 @@
  */
 import { pressed } from '../pressed';
 import { lasts, LEAVING } from './smooth';
-import { flight, flown, flownAt, resting, type Flight, type Flying, type Spot } from './stoneWay';
+import { clearOf, flight, flown, flownAt, resting, type Flight, type Flying, type Spot } from './stoneWay';
 
 const HOME = '[data-stone="home"]';
 const HERE = '[data-stone="here"]';
+/** The name of the panel, beside its stone. */
+const NAME = 'h1, h2, [role="heading"]';
+/** How long the name takes to come once the stone is clear of its letters. */
+const NAMED = 120;
 /** Over a panel and what dims the page behind it. */
 const OVER = '60';
 /** A finger that takes the sheet while the stone is on its way: it is in its place in this time. */
@@ -64,7 +68,19 @@ export class StoneGoing {
     const { run } = this;
     if (!run) return;
     run.playing.push(here.animate([{ opacity: 0 }, { opacity: 0 }], { duration: Number(run.playing[0]!.effect!.getComputedTiming().duration) }));
+    this.names(here);
     if (phone) window.addEventListener('pointerdown', this.gives, true);
+  }
+
+  /** A stone that comes from the far side of its name would pass over the letters: they come after it. */
+  private names(here: Element): void {
+    const { run } = this;
+    const name = here.closest('[data-over="deputy"]')?.querySelector(NAME);
+    if (!run || !name) return;
+    const { x, y, width, height } = name.getBoundingClientRect();
+    const way = flown(run.of);
+    const clear = clearOf(way, { from: x, to: x + width, top: y, foot: y + height });
+    if (clear) run.playing.push(name.animate([{ opacity: 0 }, { opacity: 1 }], { delay: (lasts(way.length) * clear) / way.length, duration: NAMED, easing: 'linear', fill: 'backwards' }));
   }
 
   /** The panel has been let go of, and leaves by itself. */

@@ -103,7 +103,10 @@ function withBreaks(text: string): ReactNode {
   return parts.length === 1 ? text : parts.flatMap((part, i) => (i ? [createElement('wbr', { key: i }), part] : [part]));
 }
 
-/** The words themselves, each run in its own letters. */
+/** A number in an Arabic sentence, with its comma, its point and its sign. */
+const NUMBER = /(\d(?:[\d,.]*\d)?%?)/;
+
+/** The words themselves, each run in its own letters. An Arabic page writes its numbers in the same letters as its figures: a browser by what each face is for (`theme/faces.web.ts`), an app here. */
 function useRuns(as: StyleName, weight: StyleWeight, piece: boolean) {
   const look = useLook();
   const set = (children: ReactNode): ReactNode =>
@@ -118,7 +121,17 @@ function useRuns(as: StyleName, weight: StyleWeight, piece: boolean) {
             {onWeb ? withBreaks(run.text) : isolate(run.text)}
           </Text>
         ) : (
-          withBreaks(run.text)
+          onWeb || look.locale !== 'ar'
+            ? withBreaks(run.text)
+            : run.text.split(NUMBER).map((part, at) =>
+                at % 2 ? (
+                  <Text key={at} style={{ fontFamily: look.letters(as, { weight, script: 'en' }).fontFamily }}>
+                    {part}
+                  </Text>
+                ) : (
+                  part
+                ),
+              )
         ),
       );
     });

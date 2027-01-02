@@ -264,9 +264,7 @@ function Checking({ name, back, data, written, facts, adding }: { name: string; 
           </View>
           {dates || open ? (
             <View role="region" aria-label={w.dates.title} style={{ marginTop: phone ? 28 : 36 }}>
-              <Words as="title" heading={2}>
-                {w.dates.title}
-              </Words>
+              <Heading>{w.dates.title}</Heading>
               {written ? <LeftOpen written={written} today={today} says={readOnly ? null : saysDay} except={(d) => !byItself(d)} /> : null}
               {/* Once everything is checked, there is nothing to keep out of the way of. */}
               {dates ? <Group {...group(dates)} folds={waits > 0} /> : null}
@@ -277,9 +275,7 @@ function Checking({ name, back, data, written, facts, adding }: { name: string; 
     >
       {rest.length ? (
         <Band>
-          <Words as="title" heading={2}>
-            {dates ? w.rest.title : w.rest.all}
-          </Words>
+          <Heading>{dates ? w.rest.title : w.rest.all}</Heading>
           <View style={{ marginTop: 14 }}>
             {rest.map((of) => (
               <View key={of.kind} ref={spot(of.kind)} role="region" aria-label={w.kinds[of.kind]}>

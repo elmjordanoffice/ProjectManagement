@@ -48,6 +48,13 @@ export interface TargetProps extends Omit<PressableProps, 'style' | 'children' |
 /** In a table's row whatever is pressed is reached with the arrow keys, and only the row itself with Tab. */
 export const ByArrows = createContext(false);
 
+/**
+ * Whether a press turns it over: the place a person is in, or the choice they made. Its ground and its words change together then, at
+ * once: a ground that came after its words would leave them on their own colour, and what was pressed couldn't be read for a moment.
+ */
+const TURNS = ['aria-current', 'aria-pressed', 'aria-checked', 'aria-selected'] as const;
+const turnsOver = (said: object): boolean => TURNS.some((state) => state in said);
+
 type Click = GestureResponderEvent & { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number };
 
 /** A click meant for the browser itself: a new tab, a new window, a download. */
@@ -81,6 +88,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     if (isWeb && inWords) (node.current as unknown as HTMLElement | null)?.setAttribute('role', 'button');
   }, [inWords]);
   const near = useNear(off ? undefined : to.href);
+  const turns = turnsOver(rest) ? 0 : movement.quick;
   const read = (s: PressableStateCallbackType): TargetState => {
     const on = s as PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
     const [over, focused] = [(on.hovered ?? false) && !off, (on.focused ?? false) && keyboard];
@@ -115,7 +123,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
             cursor: off ? 'default' : 'pointer',
             outlineStyle: 'none',
             transitionProperty: 'background-color, color, box-shadow, opacity, transform',
-            transitionDuration: still ? '0ms' : `${movement.quick}ms, ${movement.quick}ms, ${movement.quick}ms, ${movement.quick}ms, ${movement.press}ms`,
+            transitionDuration: still ? '0ms' : `${turns}ms, ${turns}ms, ${movement.quick}ms, ${movement.quick}ms, ${movement.press}ms`,
           }),
           corner,
           inWords ? web({ display: 'inline' }) : null,

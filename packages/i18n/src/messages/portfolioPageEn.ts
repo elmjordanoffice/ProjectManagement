@@ -70,7 +70,7 @@ export const portfolioPageEn = {
         late: plural({ one: '1 late', other: '{count} late' }),
         risk: plural({ one: '1 at risk', other: '{count} at risk' }),
         done: plural({ one: '1 done', other: '{count} done' }),
-        due: plural({ one: '1 not due yet', other: '{count} not due yet' }),
+        due: plural({ one: '1 to come', other: '{count} to come' }),
       },
       /** Under the stones: dates of the contract that nothing says will be met. */
       unlinked: plural({ one: '1 of those not due yet has no work leading to it', other: '{count} of those not due yet have no work leading to them' }),
@@ -109,6 +109,8 @@ export const portfolioPageEn = {
     for: 'For {client}',
     stands: 'How it stands',
     rest: 'What else is recorded',
+    /** Over the names of what nothing is recorded of, each with that said. */
+    nothing: 'Nothing yet',
     ask: { name: 'Who to ask', manager: '{name} manages this project', none: 'This project has no project manager', open: 'Open the project' },
     registers: { name: 'In the registers', none: 'No register entry is confirmed yet', open: 'Open its risks and issues' },
     decisions: 'Open its decisions',

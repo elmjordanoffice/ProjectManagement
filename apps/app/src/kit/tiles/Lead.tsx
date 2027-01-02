@@ -83,7 +83,8 @@ function useShort(): boolean {
 
 /**
  * The one or two late things a lead tile is about: who has it, what it is, and how late, a tick for each day. On a phone
- * the days stand after the person's name, and their number says what the ticks did.
+ * the days stand after the person's name, and their number says what the ticks did. Where the tile beside it is taller, they
+ * share out the room that leaves, so that none of it stands empty in the middle of the dark.
  */
 export function LateRows({ rows }: { rows: readonly LateRow[] }) {
   const { layout, scale } = useLook();
@@ -91,9 +92,9 @@ export function LateRows({ rows }: { rows: readonly LateRow[] }) {
   const short = useShort();
   const wide = width / scale >= 480;
   return (
-    <View role="list" style={{ marginTop: short ? 2 : layout === 'phone' ? 8 : 14 }}>
+    <View role="list" style={{ marginTop: short ? 2 : layout === 'phone' ? 8 : 14, flexGrow: 1 }}>
       {rows.map((row) => (
-        <View key={row.id} role="listitem">
+        <View key={row.id} role="listitem" style={{ flexGrow: 1, justifyContent: 'center' }}>
           <Late row={row} wide={wide} />
         </View>
       ))}
@@ -139,7 +140,7 @@ function Late({ row: { id, who, name, days, late, note, since, asked, open }, wi
           {wide ? null : said}
         </View>
       </View>
-      {wide && late ? <DayTicks of={id} days={days} /> : null}
+      {wide && late && days ? <DayTicks of={id} days={days} /> : null}
       {wide ? said : null}
     </>
   );
@@ -193,7 +194,7 @@ export function LeadFoot({ children, done, behind }: LeadFootProps) {
         </View>
       ))}
       {rest.length ? (
-        <View {...settles('each')} style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, did.length ? { marginTop: 8 } : null]}>
+        <View {...settles('each')} style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 8 }, did.length ? { marginTop: 8 } : null]}>
           {children}
         </View>
       ) : null}
