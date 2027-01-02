@@ -32,8 +32,8 @@ export const useChangesGoing = (): boolean => useSyncExternalStore(watch, change
 let landedAt = -Infinity;
 /** What the server says of this tab's own changes comes within this of their answers. */
 const LATELY_MS = 3_000;
-/** Whether this tab changed something a moment ago. */
-export const sentLately = (): boolean => going > 0 || Date.now() - landedAt < LATELY_MS;
+/** When what this tab changed a moment ago had its answer: now, where one is still on its way. Null where it changed nothing. */
+export const sentLately = (): number | null => (going > 0 ? Date.now() : Date.now() - landedAt < LATELY_MS ? landedAt : null);
 
 function count(by: 1 | -1): void {
   going += by;

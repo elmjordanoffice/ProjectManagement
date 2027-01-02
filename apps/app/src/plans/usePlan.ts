@@ -186,7 +186,7 @@ export function usePlanChanges(desk: Desk, refresh: () => Promise<unknown>) {
       onSettled: refresh,
       ...quiet,
     }),
-    start: useMutation({ mutationFn: () => client.plans.newVersion.mutate({ documentId: page.documentId ?? '' }), ...quiet }),
+    start: useMutation({ mutationFn: () => client.plans.newVersion.mutate({ documentId: page.documentId ?? '' }), onSettled: refresh, ...quiet }),
     dates: useMutation({
       mutationFn: async () => {
         if (await desk.flush()) await client.plans.refreshMilestones.mutate({ versionId: version.id, rowVersion: desk.rowVersion() });

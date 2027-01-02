@@ -574,6 +574,7 @@ test('when readiness doesn’t load, the project manager is told and can try aga
   await alert.getByRole('button', { name: 'Try again' }).click();
   await expect(alert).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'The project’s stages' }).getByRole('img', { name: /^[A-Z][a-z ]+, \d+ of \d+ ready, the management stage now$/ })).toBeVisible();
+  await page.unrouteAll({ behavior: 'wait' });
 });
 
 test('the team reads the approved plans without changing them', async ({ page }) => {

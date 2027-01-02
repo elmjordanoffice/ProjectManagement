@@ -231,6 +231,7 @@ test('when the facts or the points do not load, the page says so and tries again
   await alert.getByRole('button', { name: 'Try again' }).click();
   await expect(heading(page, 'The contract names 10 dates')).toBeVisible();
   await expect(alert).toHaveCount(0);
+  await page.unrouteAll({ behavior: 'wait' });
 });
 
 test('the project manager adds a Word file, which is processed into passages, and downloads the original', async ({ page }) => {
@@ -390,7 +391,9 @@ test('a rule says that the facts and the plan are on their way, or that they did
   await page.keyboard.press('Escape');
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
 
-  // The facts wait to be checked again, as the journeys that follow find them.
+  // The facts wait to be checked again, as the journeys that follow find them. The open page learns of each and reads again, which
+  // is the server's to answer and not this test's any more.
+  await page.unrouteAll({ behavior: 'wait' });
   for (const f of (await facts()).filter((x) => unchecked.has(x.id))) await trpc(page.request, 'reading.review', { action: 'reopen', itemId: f.id, version: f.version }, 'mutation');
   expect((await facts()).filter((f) => f.reviewStatus === 'proposed')).toHaveLength(unchecked.size);
 });
