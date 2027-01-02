@@ -55,6 +55,8 @@ export const slipEn = {
   fixed: 'Go-live doesn’t move',
   /** Said in its place while no work leads to go-live: no change of the work could move it. */
   fixedUnlinked: finishEn.unlinked.title,
+  /** A change that leaves no work before go-live: it gives it no day. */
+  cutOff: 'No work would lead to go-live',
   goLive: 'Go-live',
   /** To whoever can't read the clause that gives the day: nothing says that a contract does. */
   goLiveOn: 'Go-live {date}',

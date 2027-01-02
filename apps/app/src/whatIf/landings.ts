@@ -9,8 +9,9 @@ import type { Day } from '../kit/hand';
 /** The end date's own name in a list of landings, where no milestone ends the project. */
 const END = 'end';
 
-/** When each date lands, by its task, and the end date with them. */
-export const landsIn = ({ milestones, key }: Pick<ChangeDates, 'milestones' | 'key'>): Landings => ({
+/** When each date lands, by its task, and the end date with them. One that no work leads to lands on no day. */
+export const landsIn = ({ milestones, unlinked, key }: Pick<ChangeDates, 'milestones' | 'unlinked' | 'key'>): Landings => ({
+  ...Object.fromEntries([...unlinked, ...(key.unlinked ? [key.unlinked] : [])].map(({ taskId }) => [taskId, { plan: null, pace: null, unlinked: true }])),
   ...Object.fromEntries(milestones.map((m) => [m.taskId, { plan: m.dates.earliest, pace: m.dates.likely }])),
   [key.taskId ?? END]: { plan: key.dates.earliest, pace: key.dates.likely },
 });
