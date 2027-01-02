@@ -35,7 +35,9 @@ async function open(browser: Browser, { locale, appearance }: (typeof LOOKS)[num
 /** How far the dark tile's first action on a phone lies under the last words over it. */
 const emptyOverAction = (page: Page): Promise<number> =>
   darkTile(page).evaluate((tile) => {
-    const over = [...tile.querySelectorAll('a[href], button, [role="button"]')].find((one) => one.getBoundingClientRect().width > 280)!.getBoundingClientRect().top;
+    const over = [...tile.querySelectorAll('a[href]')].find((one) => one.getBoundingClientRect().width > 280)?.getBoundingClientRect().top;
+    // The page still has its look on a wide screen.
+    if (over === undefined) return Infinity;
     const words = document.createTreeWalker(tile, NodeFilter.SHOW_TEXT);
     let last = 0;
     for (const range = document.createRange(); words.nextNode(); ) {

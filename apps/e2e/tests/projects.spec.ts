@@ -142,7 +142,10 @@ test('F1: Layla starts Wadi Ghaim refill app from its contract, whose dates come
   // Plan has the same day, and says what makes it one to plan from.
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(/^29\sJuly is in the contract$/);
   await expect(page.getByRole('main').getByText('No confirmed date in the contract is coming up.')).toHaveCount(0);
+  // Layla has two projects now, and Today reads both. On the new one's own it is there no more.
   await openSpace(page, 'Today');
+  await expectPage(page, 'All my projects');
+  await mainNav(page).getByRole('button', { name: 'Wadi Ghaim refill app', exact: true }).click();
   await expectPage(page, 'Today');
   await expect(runs).toHaveCount(0);
   await page.goto('/plan/contract');
@@ -245,7 +248,11 @@ test('F1 on a 390-wide phone: a page of its own with its main action at its foot
   await expect(page.getByRole('button', { name: 'Set the contract date' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Takes part in the sprints' })).toHaveAttribute('aria-checked', 'false');
   await page.getByRole('button', { name: 'Start the project' }).click();
-  await expect(page).toHaveURL(/\/plan\/contract$/);
+  // It opens on Today, which asks for the contract. What else can follow stands on its Contract.
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.getByRole('main').getByRole('heading', { name: 'No contract added yet' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Add the contract' })).toBeVisible();
+  await page.goto('/plan/contract');
   await expect(heading(page, 'No contract added yet')).toBeVisible();
   await page.getByRole('list', { name: 'When you are ready' }).getByRole('link', { name: 'Set the first sprint' }).click();
   await expect(page).toHaveURL(/\/run\/sprint/);
@@ -338,8 +345,8 @@ test('F1, left before it is through: the project that is open stays open, the ne
   // It is one press away, with the contract that waited for it.
   await page.getByRole('button', { name: 'Open the project' }).click();
   await expect(projectButton(page, 'Wadi Ghaim kiosks')).toBeVisible();
-  await expect(page).toHaveURL(/\/plan\/contract$/);
-  await expect(page.getByRole('main').getByText('29 July 2027').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.getByRole('heading', { name: /^Your project runs from\s3\sJanuary to\s29\sJuly$/ })).toBeVisible({ timeout: 30_000 });
   // The next one begins anew.
   await page.goto('/projects/new');
   await expect(step(page, 'Start with the contract')).toBeVisible();
