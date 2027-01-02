@@ -15,6 +15,7 @@ import { CLIENT_ADDRESS, clientAddress, proxiesFrom } from './clientAddress';
 import { signInWays, type Env } from './env';
 import type { ServerFileStore } from './files';
 import { fileStoreFrom } from './fileStore';
+import { LOOKS_SUM } from './first';
 import { fault, log } from './logger';
 import { Health, healthRoutes } from './health';
 import { appRouter } from './router';
@@ -79,7 +80,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     secureHeaders({
       contentSecurityPolicy: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
+        scriptSrc: ["'self'", LOOKS_SUM],
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:', 'blob:'],
         fontSrc: ["'self'", 'data:'],
