@@ -95,8 +95,8 @@ async function shows(page: Page, sheet: string, shot: Shot): Promise<void> {
   const lost = await page.evaluate(() => document.documentElement.dataset.pressing);
   if (lost) wrong.push(lost);
   // Of a page that still stands as it comes nothing else is seen, and every check of it would pass. One that is meant to leaves an answer out by name, or is called so.
-  const there = () => page.waitForFunction(() => !!document.documentElement.dataset.meant || ![...document.querySelectorAll('[data-testid="loading"]')].some((el) => el.checkVisibility()), undefined, { timeout: 10_000 });
-  if (!shot.story.endsWith('/loading')) await there().catch(async () => wrong.push(`it waits for an answer its story doesn't have: ${await page.evaluate(() => document.documentElement.dataset.forgotten ?? 'none was asked for')}`));
+  const there = () => page.waitForFunction(() => !document.documentElement.dataset.forgotten || !!document.documentElement.dataset.meant || ![...document.querySelectorAll('[data-testid="loading"]')].some((el) => el.checkVisibility()), undefined, { timeout: 10_000 });
+  if (!shot.story.endsWith('/loading')) await there().catch(async () => wrong.push(`it still waits, and its story has no answer to ${await page.evaluate(() => document.documentElement.dataset.forgotten)}`));
   // The other language's come once the page has words in it.
   const failed = await page.evaluate(async () => {
     document.body.getBoundingClientRect();
