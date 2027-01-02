@@ -55,7 +55,7 @@ export function allDayWords(locale: Locale, today: string) {
     /** Where that puts go-live in the plan. */
     movesOf: ({ before, after }: { before: string; after: string }) => interpolate(after === before ? w.moves.stays : w.moves.to, { date: date(after) }),
     /** What is to be done with a sprint: "Record the review of Sprint 4". */
-    sprintOf: (act: 'review' | 'plan' | 'close', number: number) => interpolate(w.sprint[act], { number: String(number) }),
+    sprintOf: (act: 'review' | 'plan' | 'start' | 'close', number: number) => interpolate(w.sprint[act], { number: String(number) }),
     ends: (on: string) => moment(w.sprint.ends, on),
     starts: (on: string) => moment(w.sprint.starts, on),
     aboutOf: (act: string, what: string) => interpolate(w.act.about, { act, what }),

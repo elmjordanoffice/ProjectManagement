@@ -15,7 +15,7 @@ import { Coming, useLook, useInFrame } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { useDecisionLog } from '../money/data';
 import { optionLabel, questionOf } from '../money/decisionWords';
-import { usePlan, usePlanLive, type PlanSnapshot } from '../plan/data';
+import { usePlan, type PlanSnapshot } from '../plan/data';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { usePrepareRegisters } from '../registers/data';
 import { LANDING, useNav, type PageItem } from '../shell/nav';
@@ -48,7 +48,6 @@ function Home(pages: Pages) {
   const { m } = useLook();
   const list = useCommitments();
   const plan = usePlan();
-  usePlanLive();
   // Opening Run keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
   usePrepareRegisters();
   useInFrame({ name: m.nav.spaces.run });

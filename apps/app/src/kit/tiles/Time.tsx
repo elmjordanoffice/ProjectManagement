@@ -164,20 +164,25 @@ function Bars({ y, thick, was, now, from, to }: { y: number; thick: number; was:
 /** The most a card by itself is wide: what the narrower of two tiles on a computer has inside it. */
 const ALONE = 410;
 
-/** What comes next: a card a day, beside each other where a name has room, else under each other. */
+/** Three to a row need this much each for a name of a dozen words to stand in three lines, and this much is a row's own, with its day before its name. */
+const BESIDE = 240;
+const IN_ROW = 380;
+
+/** What comes next: a card a day, beside each other where a long name has room, else a row a day. */
 export function DayCards({ cards, none }: DayCardsProps) {
   const { scale } = useLook();
   const room = useTileRoom();
   if (!cards.length) return <None>{none}</None>;
-  const row = room.width / scale >= 168 * cards.length;
+  const row = room.width / scale >= BESIDE * cards.length;
+  const before = !row && room.width / scale >= IN_ROW;
   // One day by itself fills a narrow tile and no more: drawn wider it is a field of colour with a line of words in it.
   const alone = cards.length === 1 ? ALONE * scale : undefined;
   return (
     <View role="list" style={{ flexDirection: row ? 'row' : 'column', gap: 10, marginTop: 12, flexGrow: 1 }}>
       {cards.map(({ id, ...card }) => (
-        <View key={id} role="listitem" style={row ? { flex: 1, minWidth: 0, maxWidth: alone } : null}>
+        <View key={id} role="listitem" style={row ? { flex: 1, minWidth: 0, maxWidth: alone } : { flexGrow: 1 }}>
           <OnTile tone={card.tone} within="card">
-            <DayCard {...card} />
+            <DayCard {...card} before={before} />
           </OnTile>
         </View>
       ))}
@@ -185,17 +190,20 @@ export function DayCards({ cards, none }: DayCardsProps) {
   );
 }
 
-function DayCard({ on, tone, name, note, open }: Omit<DayCardsProps['cards'][number], 'id'>) {
+/** The day with its month is as wide before every name, so the names begin on one line. */
+const DAY = 112;
+
+function DayCard({ on, tone, name, note, open, before }: Omit<DayCardsProps['cards'][number], 'id'> & { /** The day stands before the name, not over it. */ before: boolean }) {
   const { appearance, c, layout, locale, scale } = useLook();
   const { space, timeInk, agreedInk, line } = useTiled();
   const ink = { risk: c.riskInk, time: timeInk, late: c.lateInk, agreed: agreedInk }[tone];
   // The figure of the day and its month, in the order both languages write them.
   const day = String(Number(on.slice(8, 10)));
   const month = formatDate(locale, on, 'dayMonth').replace(/[\d\u0660-\u0669]+/, '').trim();
-  const style = { flexGrow: 1, borderRadius: space.card - 2, ...corner, paddingHorizontal: 16, paddingVertical: layout === 'phone' ? 14 : 16, backgroundColor: toneGround(appearance, tone, 'card') } as const;
+  const style = { flexGrow: 1, borderRadius: space.card - 2, ...corner, paddingHorizontal: 16, paddingVertical: before ? 12 : layout === 'phone' ? 14 : 16, backgroundColor: toneGround(appearance, tone, 'card') } as const;
   const inside = (
-    <Ground of="paper" style={{ flexGrow: 1, gap: 6 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+    <Ground of="paper" style={before ? { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 12 } : { flexGrow: 1, gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, minWidth: before ? DAY * scale : undefined }}>
         <Digits size="day" colour={ink}>
           {day}
         </Digits>
@@ -203,15 +211,17 @@ function DayCard({ on, tone, name, note, open }: Omit<DayCardsProps['cards'][num
           {month}
         </Words>
       </View>
-      {/* Beside others a card is narrow and as high as they are, so a long name has the lines to stand whole. */}
-      <Words weight="600" record={recordLines(scale) + 4} tight style={{ marginTop: 2 }}>
-        {name}
-      </Words>
-      {note ? (
-        <Words as="small" weight="400" tone="mute" style={{ marginTop: 'auto' }}>
-          {note}
+      <View style={before ? { flex: 1, minWidth: 0, gap: 2 } : { flexGrow: 1, gap: 6 }}>
+        {/* Beside others a card is narrow and as high as they are, so a long name has the lines to stand whole. */}
+        <Words weight="600" record={recordLines(scale) + (before ? 1 : 4)} tight style={before ? null : { marginTop: 2 }}>
+          {name}
         </Words>
-      ) : null}
+        {note ? (
+          <Words as="small" weight="400" tone="mute" style={before ? null : { marginTop: 'auto' }}>
+            {note}
+          </Words>
+        ) : null}
+      </View>
     </Ground>
   );
   return open ? (

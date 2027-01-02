@@ -293,7 +293,7 @@ export interface MoveBarsProps {
   said: string;
 }
 
-/** `DayCards`: what comes next, a card a day, three to a row. */
+/** `DayCards`: what comes next, a card a day: three beside each other on a wide tile, a row each on a narrower one. */
 export interface DayCardsProps {
   cards: readonly { id: string; on: Day; /** `risk` waits for a decision, `time` is a day that comes. */ tone: 'risk' | 'time' | 'late' | 'agreed'; name: string; note: string; open?: Press }[];
   /** What stands there while no day comes. */

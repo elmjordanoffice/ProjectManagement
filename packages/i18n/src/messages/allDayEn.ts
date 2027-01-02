@@ -33,6 +33,7 @@ export const allDayEn = {
     review: 'Record the review of Sprint {number}',
     ends: { today: 'Ends today', tomorrow: 'Ends tomorrow', on: 'Ends on {day}', past: 'Ended on {day}' },
     plan: 'Plan Sprint {number}',
+    start: 'Start Sprint {number}',
     starts: { today: 'Starts today', tomorrow: 'Starts tomorrow', on: 'Starts on {day}', past: 'Was to start on {day}' },
     close: 'Close Sprint {number}',
     over: 'Its days are over',
@@ -46,6 +47,7 @@ export const allDayEn = {
     facts: 'Check the first fact',
     recordReview: 'Record the review',
     planSprint: 'Plan the sprint',
+    startSprint: 'Start the sprint',
     closeSprint: 'Close the sprint',
     /** What a button is about, for whoever hears the list's buttons one after the other. */
     about: '{act}: {what}',

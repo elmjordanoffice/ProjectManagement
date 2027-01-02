@@ -6,17 +6,13 @@ import { parseDay } from '../../lib/dates';
 import type { PlanSnapshot } from '../../plan/data';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { Held, Section } from '../Section';
-import { AgreedChange } from './AgreedChange';
+import { AgreedChange, type AskedFor } from './AgreedChange';
 import { Changing } from './Changing';
 import { useProjectChanges, type Project } from './data';
 import type { One } from './useOne';
 
-/** The milestone the contract's date is for: the last planned of those due on it, as the forecast picks it. */
-export const keyMilestone = (snapshot: PlanSnapshot | undefined, finishesOn: string | null) =>
-  finishesOn ? snapshot?.tasks.filter((t) => t.milestone && !t.summary && t.deadline === finishesOn).sort((a, b) => b.finish.localeCompare(a.finish))[0] : undefined;
-
 /** The project's start, and the date in its contract. Neither moves the plan before the person has seen what it moves. */
-export function Dates({ project, snapshot, one }: { project: Project; snapshot: PlanSnapshot | undefined; one: One }) {
+export function Dates({ project, snapshot, one, asked }: { project: Project; snapshot: PlanSnapshot | undefined; one: One; asked: AskedFor }) {
   const { locale, c } = useLook();
   const { dates: w } = settingsPageWords(locale);
   const { startsOn, keyDate, can } = project;
@@ -48,8 +44,8 @@ export function Dates({ project, snapshot, one }: { project: Project; snapshot: 
       <Unfolds open={one.at === 'finish'}>
         <ContractDate project={project} one={one} />
       </Unfolds>
-      <Unfolds open={one.at === 'agreed'}>
-        <AgreedChange project={project} one={one} />
+      <Unfolds open={one.at === 'agreed' && can.editDetails && !over}>
+        <AgreedChange project={project} one={one} asked={asked} />
       </Unfolds>
       {keyDate?.doneOn ? (
         <Words as="note" tone="mute" style={{ paddingTop: 8 }}>
@@ -64,7 +60,7 @@ export function Dates({ project, snapshot, one }: { project: Project; snapshot: 
 function Contract({ project: { finishesOn, agreedFinish, keyDate, can }, snapshot, one }: { project: Project; snapshot: PlanSnapshot | undefined; one: One }) {
   const { locale } = useLook();
   const { dates: w } = settingsPageWords(locale);
-  const key = keyMilestone(snapshot, finishesOn);
+  const key = snapshot?.keyDate ?? null;
   const long = (iso: string) => formatDate(locale, iso, 'long');
   const milestone = key ? isolateName(locale, key.name) : null;
   const name = agreedFinish
@@ -72,7 +68,7 @@ function Contract({ project: { finishesOn, agreedFinish, keyDate, can }, snapsho
     : milestone
       ? interpolate(w.finish, { milestone })
       : w.finishPlain;
-  const source = agreedFinish ? agreedFinish.contract.source : (key?.deadlineSource ?? null);
+  const source = agreedFinish ? agreedFinish.contract.source : (key?.source ?? null);
   const note = [agreedFinish ? interpolate(w.contractSays, { date: long(agreedFinish.contract.on) }) : null, source ? clauseLabel(locale, source) : null].filter((said) => said !== null);
   const busy = one.at === 'finish' || one.at === 'agreed';
   return (

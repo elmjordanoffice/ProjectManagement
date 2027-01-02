@@ -9,12 +9,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { interpolate, type Messages } from '@almodeer/i18n';
-import { readBeside } from '../lib/beside';
 import { usePathname } from '../lib/here';
+import { keepLasting } from '../lib/instant/lasting';
 import { undoing } from '../lib/instant/naming';
 import { useChanges } from '../lib/instant/Provider';
+import { backAndForth, turning } from '../lib/instant/turn';
 import type { DrawnPath, Kind, Outcome } from '../lib/instant/types';
-import { UndoHistory, type KeptStep, type UndoStep } from '../lib/instant/undo';
+import { UndoHistory, type UndoStep } from '../lib/instant/undo';
 import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { freshenFromPlan } from '../plan/refresh';
@@ -25,12 +26,6 @@ import { sectionFor } from '../shell/navOrder';
 import { useTheme } from '../theme/ThemeProvider';
 import { isWeb } from '../ui/web';
 import { useSession } from './session';
-
-/** An undo (or redo) the server refused, or that found the record no longer as the change left it. */
-const REFUSED = new Set(['changedElsewhere', 'notFound', 'duplicate', 'wouldLoop', 'summaryLink', 'summaryRollsUp', 'noLongerValid', 'invalid']);
-
-/** Thrown by a step that finds it can't be undone any more, with why in words where it knows. */
-export class UndoRefused extends Error {}
 
 interface Steps {
   /** Keeps a step for a change made here, and gives its id; null once another project is open. */
@@ -65,7 +60,7 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
   const qc = useQueryClient();
   const trpc = useTRPC();
   const say = useSaid();
-  const { org, project } = useSession();
+  const { me, org, project } = useSession();
   // One history per project in one organisation: switching either starts a new one.
   const scope = `${org.id}:${project?.id ?? ''}`;
   const [history] = useState(() => new UndoHistory());
@@ -80,50 +75,15 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
   }, [page]);
 
   const steps = useMemo<Steps>(() => {
-    const words = (step: KeptStep, named: string, plain: string) => (step.words ? interpolate(named, { words: step.words }) : plain);
-    /** Why a step couldn't be taken back or made again: `gone` where the record isn't as it was left. */
-    const why = (error: unknown, gone: string) => (error instanceof UndoRefused ? error.message || gone : REFUSED.has(errorCode(error) ?? '') ? gone : saveErrorText({ m }, error));
-
-    /** The pages read again beside the turns: the next one waits for what the server answers to this change, and for no reading, the step's own neither. */
-    const reread = () => void freshenFromPlan(qc, trpc);
-
-    const back = async (step: KeptStep) => {
-      try {
-        if (step.drawn) {
-          const landing = step.revert(step.after);
-          history.reverted(scope, step, null);
-          say.success(words(step, m.feel.undone, m.plan.undone));
-          const now = await landing;
-          if (now) history.landedAgain(step.id, 'before', now);
-          return;
-        }
-        history.reverted(scope, step, await readBeside(() => step.revert(step.after)));
-        say.success(words(step, m.feel.undone, m.plan.undone));
-      } catch (error) {
-        history.drop(step.id);
-        say.error(why(error, m.plan.cannotUndo));
-      }
-      reread();
-    };
-
-    const forth = async (step: KeptStep) => {
-      try {
-        const landing = step.drawn ? step.reapply!(step.before) : readBeside(() => step.reapply!(step.before));
-        if (step.drawn) {
-          history.reapplied(scope, step, null);
-          say.success(words(step, m.feel.redone, m.plan.redone));
-          const again = await landing;
-          if (again) history.landedAgain(step.id, 'after', again);
-          return;
-        }
-        history.reapplied(scope, step, await landing);
-        say.success(words(step, m.feel.redone, m.plan.redone));
-      } catch (error) {
-        history.drop(step.id);
-        say.error(why(error, m.plan.cannotRedo));
-      }
-      reread();
-    };
+    const turn = turning({
+      m,
+      history,
+      scope,
+      success: say.success,
+      // It waits to be undone once more, from these words too. What is made again has no such press: Ctrl+Y and the Redo of the toolbar find it.
+      error: (said, again) => say.error(said, again && history.look(scope, again.id) ? { label: m.plan.undo, run: () => void undo(again.id) } : undefined),
+      reread: () => void freshenFromPlan(qc, trpc),
+    });
 
     /** Runs at once when it is drawn and nothing before it has still to land; otherwise in its turn. */
     const inTurn = (drawn: boolean, run: () => Promise<void> | void): Promise<void> => {
@@ -148,13 +108,13 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
           say.ask(elsewhere(m, step.page), { label: m.feel.undoIt, run: () => void undo(step.id) });
           return;
         }
-        return back(history.take(scope, step.id)!);
+        return turn('undo', history.take(scope, step.id)!);
       });
 
     const redo: Steps['redo'] = () =>
       inTurn(!!history.lookRedo(scope)?.drawn, () => {
         const step = history.takeRedo(scope);
-        return step?.reapply ? forth(step) : say.success(m.plan.nothingToRedo);
+        return step?.reapply ? turn('redo', step) : say.success(m.plan.nothingToRedo);
       });
 
     return {
@@ -169,6 +129,7 @@ export function UndoProvider({ keys = false, children }: { keys?: boolean; child
     };
   }, [history, scope, turns, qc, trpc, m, say]);
 
+  useEffect(() => (project ? keepLasting(history, scope, me.user.id, project.id) : undefined), [history, scope, me.user.id, project]);
   useUndoKeys(keys, steps);
   const value = useMemo(() => ({ history, steps }), [history, steps]);
   return <HistoryCtx.Provider value={value}>{children}</HistoryCtx.Provider>;
@@ -228,13 +189,9 @@ export function useInstant(): <I extends object, O, P extends DrawnPath>(kind: K
     (kind, input, saw) => {
       const first = changes.make(kind, input, saw);
       const record = kind.record(input);
-      let last = first;
-      let stands = true;
+      const { turn: turned, stands } = backAndForth(first);
       const turn = async () => {
-        stands = !stands;
-        last = last.back!();
-        const end = await last.done;
-        if (end.standing === 'refused') throw end.error;
+        const end = await turned();
         return end.standing === 'saved' ? { id: record, version: end.reached } : null;
       };
       const id = first.back ? steps.keep({ drawn: true, before: null, after: null, revert: turn, reapply: turn }) : null;
@@ -244,7 +201,7 @@ export function useInstant(): <I extends object, O, P extends DrawnPath>(kind: K
         if (id !== null) history.drop(id);
         say.error(kind.refusals(m)[errorCode(end.error) ?? ''] ?? saveErrorText({ m }, end.error));
       });
-      return { undo: steps.undoOf(id), done: first.done, stands: () => stands };
+      return { undo: steps.undoOf(id), done: first.done, stands };
     },
     [changes, history, steps, say, m],
   );

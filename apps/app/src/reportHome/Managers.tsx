@@ -71,7 +71,7 @@ export function Managers({ stage }: { stage: Stage }) {
   return (
     <>
       <TilePage head={<PageHead title={sees.says.lines.join(' ')} line={sees.under === 'none' ? noStatusSaid(locale, view.sponsorName, { drawn: lanes.length > 0, why: view.noStatus === 'no_schedule' ? null : whyLines(locale, view).map(({ text }) => text).join(' ') }) : lineOf(at, sees.under, view, warning.data ?? null)} />}>
-        <Against status={view} lanes={lanes} budget={budget} sums={areas && <Sums at={areas} seen={seen} />}>
+        <Against status={view} lanes={lanes} budget={budget} written={project?.finishesOn} sums={areas && <Sums at={areas} seen={seen} />}>
           {archived ? null : (
             <Go arrow landing="new-report" onPress={() => setWriting(true)}>
               {w.write}

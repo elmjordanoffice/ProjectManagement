@@ -43,12 +43,14 @@ export type Step =
   | { at: 'letter'; id: string }
   | { at: 'link'; id: string }
   | { at: 'addLink' }
+  /** The day it is to end on, as a decision gave it, before it is kept. */
+  | { at: 'day'; on: string }
   | { at: 'deliver' | 'again' | 'record' | 'count' | 'undeliver' };
 
 /** What is said in the panel, with when it was asked for: null where that wasn't noted, and nothing where it is the plan's word on the last change. */
 export type TaskSaid = PlanSaid & { askedAt?: number | null };
-/** Where a task can be opened at from elsewhere: `who`, to give it to somebody; `order`, to choose what comes before it; the party's answer to its delivery, or its silence counted as one. */
-export type TaskPart = 'who' | 'order' | 'record' | 'count';
+/** Where a task can be opened at from elsewhere: `who`, to give it to somebody; `order`, to choose what comes before it; the party's answer to its delivery, or its silence counted as one; or the day a decision moves it to. */
+export type TaskPart = 'who' | 'order' | 'record' | 'count' | { day: string };
 /** What a party answered to a delivery, as it was written down, with the delivery's version since. */
 export interface PartyAnswer {
   id: string;
@@ -129,7 +131,8 @@ export function useTaskPage(): TaskPage {
 
 const NONE: ReadonlySet<FoldId> = new Set();
 /** What stands open at each part: the way back from choosing leads to the order it is part of. */
-const AT: Record<TaskPart, { step: Step; open: ReadonlySet<FoldId> }> = { who: { step: { at: 'who' }, open: NONE }, order: { step: { at: 'addLink' }, open: new Set(['order']) }, record: { step: { at: 'record' }, open: NONE }, count: { step: { at: 'count' }, open: NONE } };
+const AT: Record<Exclude<TaskPart, object>, { step: Step; open: ReadonlySet<FoldId> }> = { who: { step: { at: 'who' }, open: NONE }, order: { step: { at: 'addLink' }, open: new Set(['order']) }, record: { step: { at: 'record' }, open: NONE }, count: { step: { at: 'count' }, open: NONE } };
+const opensAt = (part: TaskPart | undefined) => (!part ? { step: { at: 'task' } as Step, open: NONE } : typeof part === 'object' ? { step: { at: 'day', on: part.day } as Step, open: new Set<FoldId>(['dates']) } : AT[part]);
 /** What was said by the panel itself, and in which part of it. */
 type Own = TaskSaid & { at: string };
 const QUIET: readonly Own[] = [];
@@ -145,8 +148,8 @@ export function useTask(taskId: string, { see, close, part, onAnswered, hears = 
   const manages = useManages();
   const readOnly = useContext(ReadOnlyContext);
   const actions = usePlanActions();
-  const [step, setStep] = useState<Step>(part ? AT[part].step : { at: 'task' });
-  const [open, setOpen] = useState(part ? AT[part].open : NONE);
+  const [step, setStep] = useState<Step>(() => opensAt(part).step);
+  const [open, setOpen] = useState(() => opensAt(part).open);
   const [heard, letGo] = useHeard(hears);
   const [own, setOwn] = useState(QUIET);
   const [saidAt, setSaidAt] = useState<string | null>(null);

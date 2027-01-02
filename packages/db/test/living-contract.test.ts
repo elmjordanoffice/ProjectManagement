@@ -264,7 +264,7 @@ interface Content {
   kind: 'payment_request';
   milestone: { taskId: string; label: string } | null;
   acceptance: { id: string; status: string; on: string | null; evidence: string; answeredBy: string | null; silenceCitationIds: string[] } | null;
-  event: { on: string; note: string } | null;
+  event: { on: string } | null;
   basis: {
     method: string;
     percentage: number | null;
@@ -335,7 +335,7 @@ async function paymentContent(q: Query, claim: Claim, figures: Figures = {}): Pr
     kind: 'payment_request',
     milestone,
     acceptance,
-    event: claim.triggerOn ? { on: claim.triggerOn, note: '' } : null,
+    event: claim.triggerOn ? { on: claim.triggerOn } : null,
     basis: {
       method,
       percentage,
@@ -870,6 +870,25 @@ describe('what people who are not managers read (docs/living-plans.md 7 and 13)'
     });
   });
 
+  it('a payment that no delivery releases reaches its reader with what released it in the contract’s words, never with what a manager wrote of it', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const f = await facts(q);
+      await confirmContract(q);
+      const id = await compose(q, { triggerOn: '2027-01-10', instalment: f.signature });
+      await q("update outgoing set trigger_note = 'Salma told me on the phone' where id = $1", [id]);
+      await approve(q, id, 1);
+      await markSent(q, id, 2, ['sponsor']);
+      for (const role of ['sponsor', 'client'] as const) {
+        await actAsRole(q, role);
+        const [row] = (await q('select * from app.shared_outgoing($1) where id = $2', [DEMO.project, id])) as { content: Record<string, unknown> }[];
+        expect([role, row!.content.event]).toEqual([role, { on: '2027-01-10', what: f.signature.label }]);
+        expect([role, JSON.stringify(row).includes('on the phone')]).toEqual([role, false]);
+        expect([role, (await q("select id from app.search_memory($1, 'phone')", [DEMO.project])).length]).toEqual([role, 0]);
+      }
+    });
+  });
+
   it('a delivery reaches its party’s representative once they are asked, without its rule, instalment or criterion', async () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
       const w = await world(q);
@@ -1307,7 +1326,7 @@ describe('approving an outgoing document', () => {
         ['evidenceChanged', { ...right, acceptance: { ...right.acceptance!, on: '2027-03-11' } }],
         ['evidenceChanged', { ...right, acceptance: { ...right.acceptance!, id: OTHER.acceptance } }],
         ['evidenceChanged', { ...right, milestone: { ...right.milestone!, taskId: planId('m3') } }],
-        ['evidenceChanged', { ...right, event: { on: TODAY, note: '' } }],
+        ['evidenceChanged', { ...right, event: { on: TODAY } }],
         ['evidenceChanged', { ...right, due: { ...right.due, days: 44 } }],
         ['evidenceChanged', { ...right, due: { ...right.due, unit: 'months' } }],
         ['amountMismatch', { ...right, basis: { ...right.basis, instalment: { ...right.basis.instalment, id: f.signature.id } } }],
@@ -1437,7 +1456,7 @@ describe('approving an outgoing document', () => {
     });
   });
 
-  it('states the event as the project manager entered it, note included', async () => {
+  it('states the day the project manager entered, and is refused while it holds what they wrote of it', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       const f = await facts(q);
@@ -1445,10 +1464,13 @@ describe('approving an outgoing document', () => {
       const claim = { triggerOn: '2027-01-10', instalment: f.signature };
       const id = await compose(q, claim);
       await q("update outgoing set trigger_note = 'Signed at the Riyadh office', version = version + 1 where id = $1", [id]);
-      await expect(approve(q, id, 2)).rejects.toThrow(/evidenceChanged/);
       const right = await paymentContent(q, claim);
-      await setContent(q, id, { ...right, event: { on: '2027-01-10', note: 'Signed at the Riyadh office' } });
-      expect((await approve(q, id, 3))[0]!.v).toBe(4);
+      for (const event of [{ on: '2027-01-10', note: 'Signed at the Riyadh office' }, { on: '2027-01-10', note: '' }, { on: '2027-01-11' }]) {
+        await setContent(q, id, { ...right, event });
+        await expect(approve(q, id, await version(q, 'outgoing', id))).rejects.toThrow(/evidenceChanged/);
+      }
+      await setContent(q, id, right);
+      expect((await approve(q, id, await version(q, 'outgoing', id)))[0]!.v).toBe(7);
     });
   });
 

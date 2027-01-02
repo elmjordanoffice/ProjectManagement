@@ -4,7 +4,8 @@
  * releases, the people and the keys earlier imports brought in. And the file, read again from the
  * store under its fingerprint.
  */
-import { readJira, type JiraFile } from '@almodeer/documents';
+import type { JiraFile } from '@almodeer/documents';
+import { readApart } from '../apart';
 import { sql, type Tx } from '@almodeer/db';
 import type { ColumnCategory } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
@@ -50,7 +51,7 @@ export async function jiraProject(tx: Tx, projectId: string): Promise<JiraProjec
 
 /** The Jira file this organisation stored, read again: it was read once when uploaded, so a refusal here means it changed in the store. */
 export async function storedJira(files: FileStore, orgId: string, file: StoredFile): Promise<JiraFile> {
-  const read = readJira(await storedBytes(files, orgId, file));
+  const read = await readApart('jira', await storedBytes(files, orgId, file));
   if (!read.ok) throw new TRPCError({ code: 'BAD_REQUEST', message: 'unreadable' });
   return read.file;
 }

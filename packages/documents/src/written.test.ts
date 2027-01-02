@@ -134,3 +134,15 @@ describe('what looks like a date', () => {
       expect([text, writtenDates(text).map((d) => text.slice(...d.at))]).toEqual([text, []]);
   });
 });
+
+it('are looked for in one go, however long a paragraph is and whatever it repeats', () => {
+  // The time it takes grows with the length of the words, never with its square: one small file would keep the server busy for hours.
+  const time = (words: string) => {
+    const began = performance.now();
+    expect(writtenDates(words)).toEqual([]);
+    return performance.now() - began;
+  };
+  for (const word of ['end ', 'by the end of the month ', 'قبل ', 'نهاية شهر ', 'من عام ', '12 ', 'March ', '1/', '. ', 'a']) expect([word, time(word.repeat(Math.ceil(100_000 / word.length))) < 2500]).toEqual([word, true]);
+  expect(writtenDates('The report is due by the end of the month of March 2027.')).toMatchObject([{ open: 'no_day' }]);
+  expect(writtenDates('يسلَّم قبل نهاية شهر مارس من عام 2027.')).toMatchObject([{ open: 'no_day' }]);
+}, 30_000);

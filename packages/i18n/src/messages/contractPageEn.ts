@@ -156,7 +156,7 @@ export const contractPageEn = {
     days: plural({ one: '1 day', other: '{count} days' }),
     workingDays: plural({ one: '1 working day', other: '{count} working days' }),
     toChoose: plural({ one: '1 found, to choose', other: '{count} found, to choose' }),
-    notFound: 'not found in the contract',
+    notFound: 'not read from the contract',
     confirm: 'Confirm these four',
     save: 'Save',
     choose: 'Choose what isn’t clear',

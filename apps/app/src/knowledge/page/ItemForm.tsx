@@ -16,6 +16,7 @@ import { Act, Acts, DayField, Field, Loading, useLanding, useLook, useRest, useT
 import { Chosen, DropPlace } from '../../kit/sheet';
 import { changedDay, dayOrNone } from '../../lib/dates';
 import { pickDocument, type PickedFile } from '../../lib/files';
+import { whyNotTaken } from '../../lib/readErrorText';
 import { useTRPC } from '../../lib/trpc';
 import { useStands, type Named as NamedFields, type Stands } from '../../registers/Stands';
 import { useCorrection } from '../../registers/useCorrection';
@@ -183,14 +184,15 @@ function TemplateFile({ form }: { form: ItemForm }) {
   const land = useLanding();
   const tell = useTell();
   const [sending, setSending] = useState<string | null>(null);
-  const [error, setError] = useState<'tooLarge' | 'noFile' | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const send = async (picked: PickedFile | null) => {
     if (!picked) return;
     setError(null);
     setSending(picked.name);
-    const kept = await uploadTemplate(picked);
+    const sent = await uploadTemplate(picked);
     setSending(null);
-    if (typeof kept === 'string') return setError(kept);
+    if ('error' in sent) return setError(whyNotTaken(m, { tooLarge: w.tooLarge, failed: w.noFile }, sent.error, sent.refused));
+    const { kept } = sent;
     // It may take a while: a name given meanwhile stays.
     form.type((now) => ({ file: kept, ...(now.title.trim() ? null : { title: kept.fileName.replace(/\.[a-z0-9]+$/i, '') }) }));
     tell(kept.fileName);
@@ -218,7 +220,7 @@ function TemplateFile({ form }: { form: ItemForm }) {
       {error ? (
         <View role="alert">
           <Words as="note" tone="lateInk">
-            {w[error]}
+            {error}
           </Words>
         </View>
       ) : null}

@@ -73,7 +73,7 @@ describe('something nobody foresaw', () => {
     const away = createPool('postgres://almodeer_auth:x@127.0.0.1:1/none');
     const { app: cutOff } = createApp(loadEnv(baseEnv), { app: pools.app, auth: away });
     expect(await client(cutOff, cookie, null).me.get.query().catch(message)).toBe('internal');
-    const res = await cutOff.fetch(new Request(`http://localhost:8787/api/projects/${DEMO.project}/events?org=${DEMO.org}`, { headers: { cookie } }));
+    const res = await cutOff.fetch(new Request(`http://localhost:8787/api/live?org=${DEMO.org}`, { headers: { cookie } }));
     expect([res.status, await res.text()]).toEqual([500, '{"error":"internal"}']);
     await away.end();
     expect(printed).not.toMatch(WORDS);

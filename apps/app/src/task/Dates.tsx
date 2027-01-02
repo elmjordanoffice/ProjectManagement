@@ -17,8 +17,11 @@ import { datesOf, useFinish } from '../plan/finish';
 import { durationToFinish, parseDuration } from '../plan/format';
 import { dayNumber, isoOf } from '../plan/scale';
 import { useWrittenOver } from '../registers/Stands';
+import { useProject } from '../screens/hooks';
 import type { Correcting } from '../registers/useCorrection';
+import { canBeTask } from '../schedule/cells';
 import { NewDaysHere } from '../schedule/NewDaysBar';
+import { agreedChangeHref, PAGE_HREF } from '../shell/navOrder';
 import { MinusIcon, PlusIcon } from '../ui/icons';
 import { Comes, Fact, Fold, Said } from './parts';
 import { useTaskPage } from './useTask';
@@ -110,10 +113,10 @@ function Day({ label, value, onChange, first }: { label: string; value: string |
   return <DayRuler today={today} value={value} onChange={onChange} label={label} first={first ?? snapshot.projectStart} before={first ? undefined : w.fill(w.dates.before, { date: w.long(snapshot.projectStart) })} last={isoOf(dayNumber(today) + FAR)} says={(on) => formatDate(locale, on, 'full')} calendar={calendar} notes={[]} />;
 }
 
-function StartEdit({ onDone, at }: { onDone: () => void; at: string }) {
+function StartEdit({ onDone, at, to = null }: { onDone: () => void; at: string; to?: string | null }) {
   const { w, task } = useTaskPage();
   // Until a day is chosen it is the plan's own, which another change may still move.
-  const [chosen, setOn] = useState<string | null>(null);
+  const [chosen, setOn] = useState(to);
   const on = chosen ?? task.start;
   const endsOn = useEnds();
   const { save, busy } = useSave(at, task.start, on, onDone);
@@ -135,9 +138,9 @@ function StartEdit({ onDone, at }: { onDone: () => void; at: string }) {
   );
 }
 
-function FinishEdit({ onDone, at }: { onDone: () => void; at: string }) {
+function FinishEdit({ onDone, at, to = null }: { onDone: () => void; at: string; to?: string | null }) {
   const { w, task, calendar } = useTaskPage();
-  const [chosen, setOn] = useState<string | null>(null);
+  const [chosen, setOn] = useState(to);
   const on = chosen ?? task.finish;
   const endsOn = useEnds();
   const { save, busy } = useSave(at, task.finish, on, onDone);
@@ -169,7 +172,7 @@ function LengthEdit({ onDone, at }: { onDone: () => void; at: string }) {
   const { layout } = useLook();
   const { w, task } = useTaskPage();
   const [written, setText] = useState<string | null>(null);
-  const text = written ?? String(task.duration);
+  const text = written ?? (task.milestone ? '' : String(task.duration));
   const endsOn = useEnds();
   const { save, busy } = useSave(at, task.duration, text, onDone);
   const days = parseDuration(text);
@@ -182,8 +185,13 @@ function LengthEdit({ onDone, at }: { onDone: () => void; at: string }) {
   const by = (n: number) => setText(String(Math.max(1, Math.min(LONGEST, (good ? days : task.duration) + n))));
   return (
     <>
+      {task.milestone ? (
+        <Words as="note" tone="mute">
+          {w.dates.toTask}
+        </Words>
+      ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-        <Round icon={MinusIcon} label={w.dates.shorter} ringed off={good && days <= 1} onPress={() => by(-1)} />
+        <Round icon={MinusIcon} label={w.dates.shorter} ringed off={good ? days <= 1 : task.milestone} onPress={() => by(-1)} />
         <View style={{ flex: 1 }}>
           <Field label={w.dates.length} unlabelled kind="number" value={text} onChange={setText} onSubmit={send} typesOn focused={layout !== 'phone'} end={w.order.units.d} error={text.trim() && !good ? w.dates.badLength : null} />
         </View>
@@ -248,11 +256,19 @@ function PlacedEdit({ onDone, at }: { onDone: () => void; at: string }) {
   );
 }
 
+/** Whether it is the project's go-live, whose date in the contract is the whole project's. */
+const useGoLive = () => {
+  const { task, snapshot } = useTaskPage();
+  return snapshot.keyDate?.taskId === task.id;
+};
+
 /** The day the contract gives it, where the contract says so, and a second one while it gives two. What is begun here is kept, and what a colleague changed since stands under it. */
 function ContractEdit({ onDone, at }: { onDone: () => void; at: string }) {
   const { locale } = useLook();
   const { w, task } = useTaskPage();
   const d = w.dates;
+  const goLive = useGoLive();
+  const mayMove = useProject().data?.can.editDetails ?? false;
   const alt = task.altDeadline;
   const now = { on: task.deadline, source: task.deadlineSource ?? '', other: '', otherSource: '' };
   const own = useWrittenOver('contractDate', task.id, task.version, now, {
@@ -294,23 +310,36 @@ function ContractEdit({ onDone, at }: { onDone: () => void; at: string }) {
   }
   const second = parseDay(other);
   const changed = on !== task.deadline || source.trim() !== (task.deadlineSource ?? '');
+  const asks = goLive && on !== null && on !== task.deadline;
   return (
     <>
       <Words as="note" tone="mute">
-        {d.contractNote}
+        {goLive ? (mayMove ? d.goLive.note : `${d.goLive.note} ${d.goLive.who}`) : d.contractNote}
       </Words>
       <Brought of={own} changed={own.clashes.length > 0} />
-      <Day label={d.contract} value={on} onChange={(day) => own.set({ on: day })} />
+      {goLive && !mayMove ? null : <Day label={d.contract} value={on} onChange={(day) => own.set({ on: day })} />}
       {own.under('on')}
       <Field label={d.source} placeholder={d.sourceLike} help={own.help('source')} value={source} onChange={(words) => own.set({ source: words.slice(0, 80) })} />
       {own.under('source', true)}
+      {asks ? (
+        <Words as="note" weight="600">
+          {w.fill(d.goLive.ask, { date: w.long(on) })}
+        </Words>
+      ) : null}
       <Acts>
-        {changed && on ? (
+        {asks ? (
+          <>
+            <Second href={agreedChangeHref(on)}>{d.goLive.agreed}</Second>
+            <Second waiting={busy} onPress={() => void save({ deadline: on, deadlineSource: source.trim() || null, correction: true }, kept(on), { on, source })}>
+              {d.goLive.copied}
+            </Second>
+          </>
+        ) : changed && on ? (
           <Second waiting={busy} onPress={() => void save({ ...(on === task.deadline ? null : { deadline: on }), deadlineSource: source.trim() || null }, kept(on), { on, source })}>
             {on === task.deadline ? d.save : w.fill(d.saveDay, { date: w.long(on) })}
           </Second>
         ) : null}
-        {task.deadline ? (
+        {task.deadline && !goLive ? (
           <Act small onPress={() => void save({ deadline: null }, d.saved, { on, source })}>
             {d.remove}
           </Act>
@@ -352,6 +381,13 @@ function PromisedEdit({ onDone, at }: { onDone: () => void; at: string }) {
   );
 }
 
+/** The day it ends on, or stands on, opened at the one a decision gave it. What it does to the plan is read before it is kept. */
+export function MovesTo({ on }: { on: string }) {
+  const { task, go } = useTaskPage();
+  const Edit = task.milestone ? StartEdit : FinishEdit;
+  return <Edit at={task.milestone ? 'dates start' : 'dates finish'} to={on} onDone={() => go({ at: 'task' })} />;
+}
+
 type Which = 'start' | 'finish' | 'length' | 'placed' | 'contract' | 'promised';
 const EDIT: Record<Which, (props: { onDone: () => void; at: string }) => ReactNode> = { start: StartEdit, finish: FinishEdit, length: LengthEdit, placed: PlacedEdit, contract: ContractEdit, promised: PromisedEdit };
 
@@ -376,6 +412,26 @@ export function DatesFold({ first = false }: { first?: boolean }) {
   );
 }
 
+/** What the contract itself says of go-live, once both sides agreed to another day. */
+function FirstSaid() {
+  const { locale } = useLook();
+  const { w } = useTaskPage();
+  const goLive = useGoLive();
+  const agreed = useProject().data?.agreedFinish;
+  if (!goLive || !agreed) return null;
+  const said = w.fill(w.dates.goLive.first, { date: w.long(agreed.contract.on) });
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', columnGap: 12, marginTop: -8, marginBottom: 4 }}>
+      <Words as="note" tone="mute" align="end">
+        {agreed.contract.source ? `${said}${w.comma}${clauseLabel(locale, agreed.contract.source)}` : said}
+      </Words>
+      <Act small href={`${PAGE_HREF.decisions}/${agreed.decisionId}`}>
+        {w.dates.goLive.decision}
+      </Act>
+    </View>
+  );
+}
+
 /** How far its finish stands from the first plan, or null where it stands on it or there is none. */
 const varianceOf = (task: PlanTask, w: TaskPanelWords): string | null => {
   const days = task.variance?.finishDays ?? 0;
@@ -384,7 +440,7 @@ const varianceOf = (task: PlanTask, w: TaskPanelWords): string | null => {
 
 function Facts({ task, started, dates }: { task: PlanTask; started: string | null; dates: MilestoneDates }) {
   const { m } = useLook();
-  const { w, canEdit, data } = useTaskPage();
+  const { w, canEdit, data, snapshot } = useTaskPage();
   const [open, setOpen] = useState<Which | null>(null);
   const opened = useRef<Which | null>(null);
   const see = (which: Which | null) => {
@@ -407,12 +463,14 @@ function Facts({ task, started, dates }: { task: PlanTask; started: string | nul
           ? { id: 'start' as const, name: task.milestone ? d.on : d.start, value: w.long(task.start), can: dated }
           : { id: 'start' as const, name: d.planned, value: w.span(task.start, task.finish), can: false },
         task.milestone || !dated ? null : { id: 'finish' as const, name: d.finish, value: w.long(task.finish), can: dated },
-        task.milestone ? null : { id: 'length' as const, name: d.length, value: w.count(d.days, task.duration), can: dated },
+        task.milestone
+          ? dated && canBeTask(task, snapshot) && { id: 'length' as const, name: d.length, value: d.milestone, can: true }
+          : { id: 'length' as const, name: d.length, value: w.count(d.days, task.duration), can: dated },
         task.summary || task.sprintDated ? null : { id: 'placed' as const, name: d.placed, value: placed, can: own },
         { id: 'contract' as const, name: d.contract, value: contract ? w.due(contract) : d.none, can: canEdit },
         task.summary ? null : { id: 'promised' as const, name: d.promised, value: party ? isolate(party.name) : d.team, can: canEdit && data !== null },
-      ].filter((x) => x !== null),
-    [task, w, d, dated, own, canEdit, placed, contract, party, data],
+      ].filter((x) => !!x),
+    [task, snapshot, w, d, dated, own, canEdit, placed, contract, party, data],
   );
   // The days it is expected on, each with its basis, where they say more than the plan's own day does.
   const expected = [
@@ -455,6 +513,7 @@ function Facts({ task, started, dates }: { task: PlanTask; started: string | nul
               />
             </Fact>
             <Said at={at} />
+            {row.id === 'contract' ? <FirstSaid /> : null}
             {row.id === (task.milestone || !dated ? 'start' : 'finish') ? (
               <>
                 {expected.map((x) => (

@@ -190,6 +190,8 @@ const WRITES = new Set([
   'remove_line', 'put_line_back',
   // The new pages: a manager takes back their own answer to the rehearsal, the same day; anyone else reads no and is refused (foresight.test.ts).
   'take_back_rehearsal_answer', 'may_take_back_rehearsal_answer',
+  // Whoever changes their own name: the entries tied to their account follow it. It takes no name and no person, and a count of their own comes back (team.test.ts).
+  'take_my_name_along',
   // A contract before its project: only the caller's own files, where they may start projects, opened, held and moved into the project they make (new-project-files.test.ts).
   'open_new_project_files', 'hold_new_project_files', 'move_new_project_files',
   // Step 3f: creating projects and adding their people, the organisation's members and templates, how the work runs, the
@@ -357,6 +359,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     status_evidence: one('select * from app.status_evidence($1, $2)', [project, TODAY]),
     // Phase 4a: the progress history, read as the Schedule is, and the outside view, the managers' only (migrations 0100 and 0101).
     progress_at: each('select app.progress_at($1, $2) as r', tasks, [TODAY]),
+    percent_before_done: each('select app.percent_before_done($1) as r', tasks),
     forecast_inputs: one('select app.forecast_inputs($1, $2) as r', [project, TODAY]),
     outside_view: one('select app.outside_view($1) as r', [project]),
     report_rule_dates: one('select app.report_rule_dates($1) as r', [project]),

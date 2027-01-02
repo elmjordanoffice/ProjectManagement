@@ -110,4 +110,13 @@ describe('the parts of a line in the other language', () => {
     expect(show(scriptRuns('en', `${isolate('العقد')} is signed`))).toBe('[ar العقد] is signed');
     expect(scriptRuns('en', '')).toEqual([]);
   });
+
+  it('go through a word without an end once, not again from each of its letters', () => {
+    const spent = process.cpuUsage();
+    for (const long of ['a'.repeat(100_000), `${'a'.repeat(100_000)}!-`, `${'a'.repeat(100_000)}!@`]) {
+      expect(keepTogether(long)).toBe(long);
+      expect(addressParts(long).join('')).toBe(long);
+    }
+    expect(process.cpuUsage(spent).user / 1_000_000).toBeLessThan(5);
+  });
 });

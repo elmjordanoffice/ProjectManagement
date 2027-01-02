@@ -1,6 +1,6 @@
 /**
- * What the app fetches again when the plan's channel says the project changed (usePlanLive), kept
- * apart from the hooks so it can be checked without a screen.
+ * What the app fetches again after the person changed the plan, kept apart from the hooks so it can be checked without a screen.
+ * What somebody else changed is heard of in `lib/catchUp.ts`.
  */
 import type { QueryClient, QueryFilters } from '@tanstack/react-query';
 import { freshen } from '../lib/freshen';
@@ -33,6 +33,7 @@ const readFromPlan = (trpc: ReturnType<typeof useTRPC>): readonly QueryFilters[]
   trpc.deputy.actions.pathFilter(),
   // The registers announce their changes on the same channel: their checks and the drafts waiting move with them.
   trpc.registers.pathFilter(),
+  trpc.changes.pathFilter(),
   trpc.gaps.pathFilter(),
   trpc.drafting.pathFilter(),
   // The status, its note and comments, and the sponsor's home: the rule runs again on every change (docs/reports-and-sponsor.md section 9.5).

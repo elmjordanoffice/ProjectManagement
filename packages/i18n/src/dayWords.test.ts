@@ -59,6 +59,18 @@ describe('a tile’s words', () => {
     for (const n of [1, 2, 3, 11, 100]) for (const of of [en.waitsOn(n, 3), en.factsToCheck(n), en.lateTasks(n)]) expect(of.words).not.toContain(`${n}`);
   });
 
+  it('count each kind of fact in the form its number takes, in both languages', () => {
+    const of = (w: typeof en, kind: Parameters<typeof en.factsOf>[0]) => [0, 1, 2, 3, 10, 11, 100].map((n) => said(w.factsOf(kind, n)));
+    expect(of(en, 'obligation')).toEqual(['0 promises', '1 promise', '2 promises', '3 promises', '10 promises', '11 promises', '100 promises']);
+    expect(of(ar, 'obligation')).toEqual(['0 التزام', 'التزام واحد', 'التزامان', '3 التزامات', '10 التزامات', '11 التزامًا', '100 التزام']);
+    expect(of(ar, 'milestone')).toEqual(['0 مَعلَم', 'مَعلَم واحد', 'مَعلَمان', '3 معالم', '10 معالم', '11 مَعلَمًا', '100 مَعلَم']);
+    for (const kind of ['scope', 'deliverable', 'acceptance_criterion', 'milestone', 'payment_term', 'penalty', 'obligation', 'party', 'agreement'] as const) {
+      expect(en.factsOf(kind, 1).words).not.toBe(en.factsOf(kind, 2).words);
+      expect(new Set([1, 2, 3, 11].map((n) => ar.factsOf(kind, n).words)).size).toBe(4);
+    }
+    expect([en.factsOf('party', 2).heard, ar.factsOf('party', 2).heard, ar.factsOf('party', 3).heard]).toEqual(['2 parties, to check', 'طرفان، بانتظار المراجعة', '3 أطراف، بانتظار المراجعة']);
+  });
+
   it('hold one and two in the noun itself in Arabic, with no figure beside it', () => {
     for (const of of [(n: number) => ar.waitsOn(n, 2), ar.lateTasks, ar.factsToCheck, ar.dateMet]) {
       expect([1, 2].map((n) => of(n).figure)).toEqual([undefined, undefined]);

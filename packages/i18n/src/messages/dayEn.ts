@@ -16,6 +16,7 @@ export const dayEn = {
     delivery: { one: 'A delivery', two: 'is still unanswered' },
     sponsor: { one: 'The sponsor’s answer', two: 'is past its date' },
     request: { one: 'A change request', two: 'to check' },
+    carry: { one: 'A signed change', two: 'to carry out' },
     decision: { one: 'A decision', two: 'to make' },
     entry: {
       dependency: { one: 'A dependency', two: 'is past its date' },
@@ -26,6 +27,7 @@ export const dayEn = {
       standup: { one: 'Your stand-up', two: 'for today' },
       standup_summary: { one: 'The stand-up', two: 'so far' },
       plan_sprint: { one: 'A sprint', two: 'to plan' },
+      start_sprint: { one: 'A sprint', two: 'to start' },
       review_and_retrospective: { one: 'A sprint review', two: 'to record' },
       close_sprint: { one: 'A sprint', two: 'to close' },
       items_to_accept: { one: 'Finished work', two: 'to accept' },
@@ -107,12 +109,18 @@ export const dayEn = {
     answerStandup: 'Answer the stand-up',
     acceptItems: 'Look at them',
     says: '{name} says {date}',
+    /** Of work that will miss its date: who said it will, and when. */
+    saidSo: '{name} said so on {date}',
     due: 'Due {date}',
     delivered: 'Delivered {date}',
     reviewEnded: 'Its review ended {date}',
     decideBy: 'Decide by {date}',
     askedFor: 'Its answer was needed by {date}',
     assessBy: 'Check by {date}',
+    signed: 'Signed {date}',
+    /** What a signed change still has to change in the project. */
+    left: 'Still to do: {list}',
+    leftParts: { dates: 'the contract’s date', fee: 'the fee', work: 'the work' },
     was: 'Its date was {date}',
     accepted: 'Accepted {date}',
     deemed: 'Counted as accepted on {date}',
@@ -123,9 +131,9 @@ export const dayEn = {
     first: 'Check the first fact',
     contract: 'Read the contract',
     note: 'Planning uses only what you confirm.',
-    /** Each after its own number. */
+    /** What they are, each after its own number. */
     kinds: {
-      scope: plural({ one: 'point of scope', other: 'points of scope' }),
+      scope: plural({ one: 'line of the scope', other: 'lines of the scope' }),
       deliverable: plural({ one: 'deliverable', other: 'deliverables' }),
       acceptance_criterion: plural({ one: 'acceptance test', other: 'acceptance tests' }),
       milestone: plural({ one: 'milestone', other: 'milestones' }),
@@ -133,10 +141,10 @@ export const dayEn = {
       penalty: plural({ one: 'penalty', other: 'penalties' }),
       obligation: plural({ one: 'promise', other: 'promises' }),
       party: plural({ one: 'party', other: 'parties' }),
-      agreement: plural({ one: 'term of the agreement', other: 'terms of the agreement' }),
+      agreement: plural({ one: 'fact about the agreement', other: 'facts about the agreement' }),
     },
-    /** After a number and its kind, as they are drawn. */
-    toCheck: '{count} {kind}, to check',
+    /** What is heard of a kind and its number. */
+    toCheck: '{kind}, to check',
   },
   met: { request: 'Prepare the payment request', acceptance: 'Read the acceptance', milestone: 'Open the milestone' },
   contract: { add: 'Add the contract', note: 'Planning starts from the dates and promises in it, once you confirm them.' },

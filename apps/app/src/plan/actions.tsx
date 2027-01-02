@@ -2,8 +2,7 @@
  * Every change to the plan goes through here: it is saved, the plan is fetched again, a refusal
  * reads as a plain sentence, and most changes can be undone (Ctrl+Z, the toolbar, or the toast of
  * that change) and then made again (Ctrl+Shift+Z or Ctrl+Y, or the toolbar). Saving a baseline and
- * changing the working days cannot be undone, nor can indenting or outdenting that removed links or
- * took tasks below along. An undo reverts a change only while the task or link is still as that
+ * changing the working days cannot be undone. An undo reverts a change only while the task or link is still as that
  * change left it, and a redo makes it again only while it is still as the undo left it (the app's
  * one history, in state/history.tsx and lib/instant/undo.ts). How far a task is, ticked or set, is on
  * screen in the press itself, before the server has answered (lib/instant), and so are the days a bar is
@@ -19,24 +18,26 @@
  * from indenting, outdenting and moving, they are saved against the rows as the plan on screen
  * shows them.
  */
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { interpolate, pluralise, type Messages } from '@almodeer/i18n';
 import { progress as progressKind } from '../lib/instant/kinds/progress';
 import { taskDates } from '../lib/instant/kinds/taskDates';
 import { taskName } from '../lib/instant/kinds/taskName';
 import { useChanges } from '../lib/instant/Provider';
-import type { Ref, UndoStep } from '../lib/instant/undo';
+import { lastingOf } from '../lib/instant/lasting';
+import { goingOn, UndoRefused } from '../lib/instant/turn';
+import type { Ref, Rows, UndoStep } from '../lib/instant/undo';
 import { vibrate } from '../kit/vibrate';
 import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
-import { UndoRefused, useInstant, useSteps } from '../state/history';
+import { useCanUndo, useInstant, useSteps } from '../state/history';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { calendarOf, recordedProgress, refreshFromPlan, type PlanLink, type PlanSnapshot, type PlanTask } from './data';
 import { readPredecessors } from './format';
 import { meets } from './recorded';
-import { outdentKeepsRows, sequenceLinks, shiftedStarts, tasksIn, topMost } from './selection';
+import { sequenceLinks, shiftedStarts, tasksIn, topMost } from './selection';
 import type { ImportPlan } from './transferFiles';
 import { useSaid } from './said';
 import { OwnLists } from './versions';
@@ -48,6 +49,9 @@ type Status = PlanTask['status'];
 type IncomingLink = Pick<PlanLink, 'predecessorId' | 'type' | 'lag' | 'lagUnit'>;
 type Assignee = PlanTask['assignees'][number];
 type Versioned = { taskId: string; version: number };
+/** What a change of level took from the plan besides the row's own place: links between it and its summary tasks, and the rows that went along under it. */
+type Took = { links: Pick<PlanLink, 'predecessorId' | 'successorId' | 'type' | 'lag' | 'lagUnit'>[]; below: string[] };
+type Outlined = { version: number; removed?: Took['links']; below?: string[] };
 
 /** What a predecessors cell holds on to from when its edit began. */
 export interface PredecessorsEdit {
@@ -68,6 +72,8 @@ export interface TaskPatch {
   deadline?: string | null;
   /** Where the contract sets the deadline. */
   deadlineSource?: string | null;
+  /** The day go-live had was copied wrongly. What both sides agreed is said where the project's own date is changed. */
+  correction?: boolean;
   /** A second date the contract gives for the deadline, open with the client; null settles it. */
   altDeadline?: { date: string; source: string | null } | null;
   notes?: string | null;
@@ -97,6 +103,8 @@ export interface PlanActions {
       start?: string;
       deadline?: string;
       assignees?: Assignee[];
+      /** The signed change whose work it is: it is done with the task, and waits again once the task is taken back. */
+      changeId?: string;
     },
     refused?: (error: unknown) => void,
     added?: (id: string) => void,
@@ -199,13 +207,24 @@ export function incomingLinks(links: readonly PlanLink[], taskId: string): Incom
   return links.filter((l) => l.successorId === taskId).map(({ predecessorId, type, lag, lagUnit }) => ({ predecessorId, type, lag, lagUnit }));
 }
 
+/** The step of a change that brought rows into the plan: they go out together, and only while nobody has changed one since. */
+const broughtIn = (client: ReturnType<typeof useTRPCClient>, projectId: string, rows: () => Rows): UndoStep => ({
+  before: null,
+  after: null,
+  rows,
+  revert: async () => {
+    await client.transfer.undoImport.mutate({ projectId, tasks: rows() });
+    return null;
+  },
+});
+
 export function PlanActionsProvider({ children }: { children: ReactNode }) {
   const t = useTheme();
   const trpc = useTRPC();
   const client = useTRPCClient();
   const qc = useQueryClient();
   const toast = useSaid();
-  const { project } = useSession();
+  const { me, project } = useSession();
   const projectId = project?.id ?? '';
   const { keep, undoOf, undo, redo } = useSteps();
   const instant = useInstant();
@@ -213,6 +232,13 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
   const { own } = changes;
   const [people] = useState(() => new OwnLists<Assignee>((a) => `${a.personId}|${a.allocation}`));
   const [predecessors] = useState(() => new OwnLists<IncomingLink>((l) => `${l.predecessorId}|${l.type}|${l.lag}|${l.lagUnit}`));
+
+  // The page was loaded again after an import: it is still the last change, and can still be undone.
+  const { undo: undoable } = useCanUndo();
+  useEffect(() => {
+    const last = undoable ? null : lastingOf(me.user.id, projectId);
+    if (last) keep({ ...broughtIn(client, projectId, () => last.rows), words: last.words, page: last.page });
+  }, [undoable, client, keep, me.user.id, projectId]);
 
   // The plan as it is on screen, with the changes the server hasn't answered yet.
   const latest = useCallback(() => {
@@ -259,6 +285,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       if (patch.name !== undefined) back.name = task.name;
       if (patch.duration !== undefined) back.duration = task.duration;
       if (patch.deadline !== undefined) back.deadline = task.deadline;
+      if (patch.correction) back.correction = true;
       // A deadline taken away takes its source and second date with it, so undoing puts them back.
       if (patch.deadline !== undefined || patch.deadlineSource !== undefined || patch.altDeadline !== undefined) {
         if (task.deadline) {
@@ -373,36 +400,32 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
 
     /**
      * Runs one outline change (indent, outdent, move) on each task in turn, then keeps one step that
-     * runs the opposite change on each in reverse order. `exact` is false when the change cannot be
-     * put back exactly; nothing is kept then. A refusal part way stops there: what was done is kept
-     * as one step. Like `change`, each task's change waits for the changes to it still on their way
+     * runs the opposite change on each in reverse order, with what each took from the plan to put back:
+     * links that made no sense any more, and rows below that went along. A refusal part way stops
+     * there: what was done is kept as one step. Like `change`, each task's change waits for the changes to it still on their way
      * and is saved past the ones made here.
      */
     const outline = async (
       tasks: PlanTask[],
-      forward: (taskId: string, version: number) => Promise<{ version: number; removedLinks?: number }>,
-      backward: (taskId: string, version: number) => Promise<{ version: number }>,
-      exact: boolean,
+      forward: (at: Versioned) => Promise<Outlined>,
+      backward: (at: Versioned & Took) => Promise<{ version: number }>,
     ): Promise<boolean> => {
       // Every call notes the version it left the task at as one of the person's own.
-      const ahead = async (taskId: string, version: number) => {
-        const result = await forward(taskId, version);
-        own.record(taskId, result.version);
-        return result;
+      const ahead = async (taskId: string, version: number): Promise<Versioned & Took> => {
+        const { version: now, removed = [], below = [] } = await forward({ taskId, version });
+        own.record(taskId, now);
+        return { taskId, version: now, links: removed, below };
       };
-      const behind = async (taskId: string, version: number) => {
-        const result = await backward(taskId, version);
-        own.record(taskId, result.version);
-        return result;
+      const behind = async (at: Versioned & Took): Promise<Versioned> => {
+        const { version } = await backward(at);
+        own.record(at.taskId, version);
+        return { taskId: at.taskId, version };
       };
-      const done: Versioned[] = [];
-      let removed = 0;
+      const done: (Versioned & Took)[] = [];
       let failed: unknown = null;
       for (const task of tasks) {
         try {
-          const result = await own.inTurn(task.id, () => ahead(task.id, own.rebase(task.id, task.version)));
-          removed += result.removedLinks ?? 0;
-          done.push({ taskId: task.id, version: result.version });
+          done.push(await own.inTurn(task.id, () => ahead(task.id, own.rebase(task.id, task.version))));
         } catch (error) {
           failed = error;
           break;
@@ -410,23 +433,13 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       }
       if (failed !== null) toast.error(whyNot(t.m, failed));
       await (failed === null ? refresh() : readAgain());
-      if (removed > 0) toast.success(pluralise(t.locale, t.m.plan.removedLinks, removed));
-      else if (exact && done.length > 0)
-        keep(
-          manyStep(
-            done,
-            async (now) => {
-              const back: Versioned[] = [];
-              for (const v of [...now].reverse()) back.unshift({ taskId: v.taskId, version: (await behind(v.taskId, v.version)).version });
-              return back;
-            },
-            async (now) => {
-              const again: Versioned[] = [];
-              for (const v of now) again.push({ taskId: v.taskId, version: (await ahead(v.taskId, v.version)).version });
-              return again;
-            },
-          ),
-        );
+      if (done.length > 0) {
+        const allBack = goingOn(behind);
+        const allAgain = goingOn((at: Versioned) => ahead(at.taskId, at.version));
+        const id = keep(manyStep(done, async (now) => (await allBack([...now].reverse())).reverse(), allAgain));
+        const removed = done.reduce((n, v) => n + v.links.length, 0);
+        if (removed > 0) say(pluralise(t.locale, t.m.plan.removedLinks, removed), id);
+      }
       return failed === null;
     };
 
@@ -455,16 +468,23 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
           const one = await client.plan.addTask.mutate({ projectId, ...input });
           // Undoing keeps the task aside for a day, so a redo brings back the same task with what was added to it since.
           let trashId = '';
+          let back: Versioned | null = null;
+          const ofChange = async (as: 'done' | null) => input.changeId && (await client.changes.carry.mutate({ projectId, id: input.changeId, part: 'work', as }));
           keep({
             before: null,
             after: { id: one.id, version: one.version },
+            // Pressed again after the second request got no answer, neither sends the first once more.
             revert: async (expected) => {
-              trashId = (await client.plan.deleteTasks.mutate({ projectId, tasks: [{ taskId: expected!.id, version: expected!.version }] })).trashId;
+              trashId ||= (await client.plan.deleteTasks.mutate({ projectId, tasks: [{ taskId: expected!.id, version: expected!.version }] })).trashId;
+              await ofChange(null);
               return null;
             },
             reapply: async () => {
-              const back = (await client.plan.restoreTasks.mutate({ trashId })).tasks[0]!;
-              return { id: back.taskId, version: back.version };
+              back ??= (await client.plan.restoreTasks.mutate({ trashId })).tasks[0]!;
+              await ofChange('done');
+              const now = { id: back.taskId, version: back.version };
+              [trashId, back] = ['', null];
+              return now;
             },
           });
           added?.(one.id);
@@ -514,22 +534,17 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       indent: (tasks) =>
         outline(
           topMost(snapshotTasks(), new Set(tasks.map((x) => x.id))),
-          (taskId, version) => client.plan.indent.mutate({ taskId, version }),
-          (taskId, version) => client.plan.outdent.mutate({ taskId, version }),
-          true,
+          (at) => client.plan.indent.mutate(at),
+          ({ taskId, version, links }) => client.plan.outdent.mutate({ taskId, version, links }),
         ),
 
-      // From the bottom up, so a task's own chosen rows below it have gone before it moves; undo is exact only when none takes rows along.
-      outdent: (tasks) => {
-        const all = snapshotTasks();
-        const tops = topMost(all, new Set(tasks.map((x) => x.id)));
-        return outline(
-          [...tops].reverse(),
-          (taskId, version) => client.plan.outdent.mutate({ taskId, version }),
-          (taskId, version) => client.plan.indent.mutate({ taskId, version }),
-          outdentKeepsRows(all, tops),
-        );
-      },
+      // From the bottom up, so a task's own chosen rows below it have gone before it moves.
+      outdent: (tasks) =>
+        outline(
+          topMost(snapshotTasks(), new Set(tasks.map((x) => x.id))).reverse(),
+          (at) => client.plan.outdent.mutate(at),
+          (at) => client.plan.indent.mutate(at),
+        ),
 
       // Moving up goes from the top so a run of rows keeps its order; moving down goes from the bottom.
       move: (tasks, direction) => {
@@ -537,9 +552,8 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         const other = direction === 'up' ? 'down' : 'up';
         return outline(
           direction === 'up' ? tops : [...tops].reverse(),
-          (taskId, version) => client.plan.move.mutate({ taskId, version, direction }),
-          (taskId, version) => client.plan.move.mutate({ taskId, version, direction: other }),
-          true,
+          (at) => client.plan.move.mutate({ ...at, direction }),
+          ({ taskId, version }) => client.plan.move.mutate({ taskId, version, direction: other }),
         );
       },
 
@@ -738,15 +752,16 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         // The new tasks go together: the server takes them out only while nobody has changed them since. A redo adds them again.
         const done = await sent(
           () => client.transfer.applyImport.mutate({ projectId, plan, afterTaskId }),
-          (result) =>
-            manyStep(
-              result.tasks,
-              async (tasks) => {
-                await client.transfer.undoImport.mutate({ projectId, tasks });
-                return tasks;
+          (result) => {
+            let rows = result.tasks;
+            return {
+              ...broughtIn(client, projectId, () => rows),
+              reapply: async () => {
+                rows = (await client.transfer.applyImport.mutate({ projectId, plan, afterTaskId })).tasks;
+                return null;
               },
-              async () => (await client.transfer.applyImport.mutate({ projectId, plan, afterTaskId })).tasks,
-            ),
+            };
+          },
         );
         if (!done) return null;
         return { saved: saved(done.id), imported: done.result.imported };

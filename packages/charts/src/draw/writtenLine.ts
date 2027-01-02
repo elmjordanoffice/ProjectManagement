@@ -1,11 +1,11 @@
 import { monthStarts } from '../time';
-import { nameSteps } from './nameSteps';
+import { flags, type Flown } from './flags';
 import { across, box, dayScale, down, evenly, type Shape } from './shapes';
 
 /**
  * The days a contract writes, on the line of time as soon as they are known (docs/delivery-and-agile.md section 4.2). Each
- * is a tick; those that have room carry their name, the next of them before all others. With no days it is the line of the
- * months to come, so that what comes onto it moves nothing.
+ * is a tick; those that have room carry their day and under it their name, the next of them before all others. With no days it is
+ * the line of the months to come, so that what comes onto it moves nothing.
  */
 export interface WrittenFacts {
   today: number;
@@ -17,13 +17,15 @@ export interface WrittenRoom {
   width: number;
   /** The reader's text size. */
   scale: number;
-  /** How wide a day's words come out on one line. */
-  name: (i: number) => number;
+  /** How tall a line of words is, and how wide the gap between two of them. */
+  line: number;
+  space: number;
+  /** How wide a day is as it is said, and each word of its name. None where it has no name, or no room for any. */
+  day: (i: number) => number;
+  name: (i: number) => readonly number[];
   /** How wide a month's name is, and a year's. */
   month: number;
   year: number;
-  /** How many steps the names may take, one over the other. */
-  steps: number;
 }
 
 export interface WrittenDrawn {
@@ -36,7 +38,7 @@ export interface WrittenDrawn {
   ticks: { x: number; reach: number }[];
   /** From each day up to its name. */
   stems: Shape[];
-  names: { i: number; s: number; y: number; w: number; end: boolean }[];
+  names: (Pick<Flown, 'i' | 's' | 'w' | 'h' | 'end'> & { y: number; /** The words of its name, line by line. */ lines: Flown['lines'][number] })[];
   months: { on: number; s: number; y: number; year: boolean }[];
   today: { s: number; y: number };
 }
@@ -45,7 +47,6 @@ export interface WrittenDrawn {
 const AHEAD = 240;
 /** More names than these are no longer read as one line. */
 const NAMED = 12;
-const STEP = 25;
 
 /** The ticks of the days while they set out from Today to their places, `t` from 0 to 1. */
 export function ticksAt(ticks: readonly { x: number; reach: number }[], y: number, from: number, t: number): string {
@@ -54,25 +55,6 @@ export function ticksAt(ticks: readonly { x: number; reach: number }[], y: numbe
 }
 
 const january = (day: number) => new Date(day * 86_400_000).getUTCMonth() === 0;
-
-/** Which days carry their name: the next and the last of them, then one after another while there is room. */
-function named(at: readonly number[], next: number, room: WrittenRoom, wide: (i: number) => { start: number; width: number }): { i: number; step: number }[] {
-  const last = at.length - 1;
-  const order = [...new Set([next, last, ...at.map((_, i) => i).filter((i) => i > next), ...at.map((_, i) => i).filter((i) => i < next).reverse()])];
-  let held: number[] = [];
-  let steps: number[] = [];
-  for (const i of order) {
-    if (held.length === NAMED) break;
-    // In a narrow window with large letters a day in the middle may have room for its words on neither side.
-    if (wide(i).start < 0) continue;
-    const wanted = [...held, i].sort((a, b) => a - b);
-    const found = nameSteps(wanted.map((one) => ({ x: at[one]!, ...wide(one) })));
-    if (Math.max(...found) >= room.steps) continue;
-    held = wanted;
-    steps = found;
-  }
-  return held.map((i, n) => ({ i, step: steps[n]! }));
-}
 
 export function writtenLine({ today, days }: WrittenFacts, room: WrittenRoom): WrittenDrawn {
   const { width: w, scale: k } = room;
@@ -83,21 +65,21 @@ export function writtenLine({ today, days }: WrittenFacts, room: WrittenRoom): W
   const X = dayScale(from, to, 0, w);
   const at = days.map(X.at);
   const next = days.findIndex((day) => day >= today);
-  // A name that would run past the end stands before its stem.
-  const turned = (i: number) => at[i]! + 9 + room.name(i) > w;
-  const names = days.length ? named(at, next < 0 ? days.length - 1 : next, room, (i) => ({ start: turned(i) ? at[i]! - room.name(i) - 9 : at[i]! + 9, width: room.name(i) })) : [];
-  const step = STEP * k;
-  const Y = Math.max(0, ...names.map((n) => n.step + 1)) * step + 26;
+  const soon = next < 0 ? days.length - 1 : next;
+  const { of, tall } = flags(
+    at.map((x, i) => ({ x, head: room.day(i), after: [room.name(i)], first: i === soon || i === days.length - 1, rather: i >= soon })),
+    { width: w, scale: k, line: room.line, space: room.space, most: NAMED },
+  );
+  const Y = Math.max(tall + 2, 26);
   const T = X.at(today);
 
   const stems: Shape[] = [];
   const under: Shape[] = [{ d: across(0, w, Y), line: 'planned', width: 1.5 }];
   const over: Shape[] = [];
   if (T > 2) over.push({ d: box(0, Y - 2.5, T, 5, 2.5), fill: 'ink' });
-  const placed = names.map(({ i, step: up }) => {
-    const y = Y - 22 - (up + 1) * step + 4;
-    stems.push({ d: down(at[i]!, y + 6, Y), line: 'planned', width: 1.25 });
-    return { i, s: turned(i) ? at[i]! - 9 : at[i]! + 9, y, w: room.name(i) + 8, end: turned(i) };
+  const names = of.map(({ i, up, lines, ...one }) => {
+    stems.push({ d: down(at[i]!, Y - up + 3, Y), line: 'planned', width: 1.25 });
+    return { ...one, i, y: Y - up, lines: lines[0] ?? [] };
   });
   // One with its name under it stands a little taller than those that only have their place.
   const ticks = at.map((x, i) => ({ x, reach: names.some((n) => n.i === i) ? 9 : 6 }));
@@ -110,9 +92,10 @@ export function writtenLine({ today, days }: WrittenFacts, room: WrittenRoom): W
   // Over many years the months are too close to be told apart, and the years are named instead.
   const long = starts.length > 30;
   const all = starts.filter(({ on }) => !long || january(on)).map((one) => ({ ...one, w: !long && january(one.on) ? Math.max(room.month, room.year) : long ? room.year : room.month }));
-  const months = evenly(all).filter(({ x, w: own }) => x < w - own - 8);
-  under.push(...months.map(({ x }): Shape => ({ d: down(x, by + 3, by + 3 + 11 * k), line: 'planned', width: 1 })));
+  // One whose name would stand under Today is left out with its mark.
   const near = (x: number, own: number) => x > T - own - 10 && x < T + 52 * k;
+  const months = evenly(all).filter(({ x, w: own }) => x < w - own - 8 && !near(x, own));
+  under.push(...months.map(({ x }): Shape => ({ d: down(x, by + 3, by + 3 + 11 * k), line: 'planned', width: 1 })));
   return {
     height: by + 20 * k,
     under,
@@ -120,8 +103,8 @@ export function writtenLine({ today, days }: WrittenFacts, room: WrittenRoom): W
     y: Y,
     ticks,
     stems,
-    names: placed,
-    months: months.filter((m) => !near(m.x, m.w)).map(({ on, x }) => ({ on, s: x + 5, y: by, year: long || january(on) })),
+    names,
+    months: months.map(({ on, x }) => ({ on, s: x + 5, y: by, year: long || january(on) })),
     today: { s: mark + 6, y: by },
   };
 }

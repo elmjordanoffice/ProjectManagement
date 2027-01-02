@@ -31,6 +31,8 @@ describe('the dates a contract writes', () => {
     expect(nameIn(at('Go-live shall take place no later than 31 August 2027.', '31 August 2027'))).toBe('Go-live');
     expect(nameIn(at('يقدّم الطرف الثاني الخطة التدريبية التفصيلية في موعد أقصاه ٣١ يناير ٢٠٢٧، متضمنةً محاور البرنامج.', '٣١ يناير ٢٠٢٧'))).toBe('تقديم الخطة التدريبية التفصيلية');
     expect(nameIn(at('31 May 2027: end of the pilot.', '31 May 2027'))).toBe('end of the pilot');
+    expect(nameIn(at('The Supplier shall deliver two (2) design concepts by 31 May 2027.', '31 May 2027'))).toBe('Delivery of two design concepts');
+    expect(nameIn(at('يقدّم المورّد نموذجين (٢) للتصميم قبل 31 مايو 2027.', '31 مايو 2027'))).toBe('تقديم نموذجين للتصميم');
   });
 
   it('are named by what is to be done, not by the clause’s whole sentence', () => {

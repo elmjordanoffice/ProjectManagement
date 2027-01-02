@@ -8,7 +8,7 @@ export const settingsPageAr: typeof settingsPageEn = {
   you: {
     title: 'بياناتك',
     name: 'الاسم',
-    nameHelp: 'يظهر مع تعليقاتك واعتماداتك ودعواتك',
+    nameHelp: 'يظهر في مشاريعك، ومع تعليقاتك واعتماداتك ودعواتك',
     nameNeeded: 'يلزم اسم لك. وحتى ذلك يبقى {name}.',
     signIn: 'بهذا البريد تسجّل الدخول',
   },

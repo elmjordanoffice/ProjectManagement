@@ -101,7 +101,9 @@ const refused = new Refused('INTERNAL_SERVER_ERROR');
 const [en, ar] = [whatIfPageWords('en', today), whatIfPageWords('ar', today)];
 const its = (of: (w: WhatIfPageWords) => string): Name => [bare(of(en)), bare(of(ar))];
 const TRY = its((w) => w.try);
-const still = (n: number) => its((w) => w.count(w.rest.still, n));
+const MONEY = its((w) => w.money.title);
+/** The contract's dates, which unfold in the list of what the change does. */
+const missed = (n: number): Name => new RegExp(`^(${[en, ar].map((w) => bare(w.count(w.answer.missed, n))).join('|')})`);
 const part = (of: (w: WhatIfPageWords) => string, name: string | ((w: WhatIfPageWords) => string)) => its((w) => `${of(w)}: ${typeof name === 'string' ? name : name(w)}`);
 
 const stories: Stories = {
@@ -109,6 +111,8 @@ const stories: Stories = {
   later: alone(four.overlap.name, later),
   pace: page('overlap', { press: [its((w) => w.answer.pace)] }),
   holidays: page('holidays'),
+  dates: page('overlap', { press: [missed(3)] }),
+  holidaysDates: page('holidays', { press: [missed(6)] }),
   after: page('messaging'),
   hosting: page('hosting'),
   longest: alone('Start the training of the reception teams while the materials are being written', [{ kind: 'start', taskId: taskOf('Prepare the training materials'), on: '2027-05-02' }]),
@@ -129,10 +133,10 @@ const stories: Stories = {
   shares: page('overlap', { press: [part((w) => w.choose.share, (w) => w.percent(50))] }),
   pair: page('overlap', { press: [part((w) => w.choose.task, 'Build appointment booking')] }),
   arrives: page('hosting', { press: [part((w) => w.hold.arrives, (w) => w.long('2027-05-03'))] }),
-  misses: page('overlap', { press: [still(21)] }),
+  misses: page('overlap', { press: [its((w) => w.count(w.answer.late, 21, { all: 24 }))] }),
   tasks: page('overlap', { press: [its((w) => w.count(w.rest.tasks, 14))] }),
-  money: page('overlap', { of: counted, press: [its((w) => w.money.see)] }),
-  penalty: page('overlap', { press: [its((w) => w.money.see)] }),
+  money: page('overlap', { of: counted, press: [MONEY] }),
+  penalty: page('overlap', { press: [MONEY] }),
   more: page('overlap', { press: [its((w) => w.more)] }),
   unpaid: page('overlap', { of: unpaid }),
   noPace: page('overlap', { of: slow }),

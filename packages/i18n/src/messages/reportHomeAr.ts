@@ -13,6 +13,8 @@ export const reportHomeAr: typeof reportHomeEn = {
   },
   undated: 'لا التزام بموعد محدد بعد',
   undatedNote: 'بعد تأكيد موعد التشغيل في العقد يُرسم هنا مع الوقت المتبقي.',
+  written: 'موعد العقد {date}',
+  writtenNote: 'بعد تأكيده يُرسم هنا الوقت المتبقي.',
   write: 'كتابة تقرير',
   latest: 'قراءة أحدث تقرير',
   since: 'منذ {date}',

@@ -695,7 +695,8 @@ export interface QuestionProps {
 /** `Panel`: one at a time, at the end of the window; a sheet on a phone, which can be pulled down to close it and up to the whole screen. It opens on its heading and gives the keyboard back. */
 export interface PanelProps {
   open: boolean;
-  onClose: () => void;
+  /** `taken`: another panel has come in its place, so a page that goes back to a list from here leaves the list where it is. */
+  onClose: (taken?: boolean) => void;
   title: string;
   /** The title is the name a person gave the thing: it keeps its own language, and is never cut. */
   named?: boolean;

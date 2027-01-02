@@ -7,9 +7,10 @@ import { Brought } from '../../drafts/Brought';
 import { useForm } from '../../drafts/useDraft';
 import { Act, Acts, Choices, DayField, Field, Go, Loading, NotSaved, useLook, Words } from '../../kit';
 import { Label } from '../../approach/Label';
-import { parseDay } from '../../lib/dates';
+import { dayIn, parseDay } from '../../lib/dates';
 import { useSaving } from '../../lib/useSaving';
 import { errorCode, useTRPC } from '../../lib/trpc';
+import { FromChange, useSignedChange, type SignedChange } from '../../registers/scope/change/carry';
 import { useWhatIfPlan } from '../../whatIf/data';
 import { Card } from './Changing';
 import { useProjectChanges, type Project } from './data';
@@ -18,11 +19,31 @@ import type { One } from './useOne';
 
 const SOMEONE = 'someone';
 
+/** What it was opened for from elsewhere: the day a task was to have, or the signed change that gives another one. */
+export interface AskedFor {
+  day: string | null;
+  change: string | null;
+}
+
 /**
  * A new date for the contract, by what both sides agreed: the date, who agreed for the client, and what was agreed and where.
  * It is kept as a decision, with the contract's own date in it, so it isn't undone with a press.
  */
-export function AgreedChange({ project: { id, clientName, startsOn, finishesOn }, one }: { project: Project; one: One }) {
+export function AgreedChange({ project, one, asked }: { project: Project; one: One; asked: AskedFor }) {
+  const { locale } = useLook();
+  const { change, coming } = useSignedChange(asked.change, 'dates');
+  const { title, note } = settingsPageWords(locale).agreed;
+  if (coming)
+    return (
+      <Card place="agreed" name={title} note={note}>
+        <Loading blocks={[{ kind: 'rows', count: 3 }]} />
+      </Card>
+    );
+  return <Agreeing key={change?.id ?? asked.day ?? ''} project={project} one={one} day={change ? dayIn(change.words) : asked.day} change={change} />;
+}
+
+/** From a signed change, the day its words name and the words themselves are written already; who agreed for the client isn't in them, and is asked. */
+function Agreeing({ project: { id, clientName, startsOn, finishesOn }, one, day: asked, change }: { project: Project; one: One; day: string | null; change: SignedChange | null }) {
   const { locale } = useLook();
   const { agreed: w, moves, changedElsewhere } = settingsPageWords(locale);
   const trpc = useTRPC();
@@ -30,7 +51,12 @@ export function AgreedChange({ project: { id, clientName, startsOn, finishesOn }
   const { busy, error, save } = useSaving();
   const read = useQuery(trpc.projects.people.queryOptions({ projectId: id }));
   const people = read.data?.parties.filter((p) => p.kind === 'client').flatMap((p) => p.people) ?? [];
-  const form = useForm('agreedChange', id, { typed: '', who: null as string | null, name: '', said: '' });
+  const form = useForm('agreedChange', change || asked ? `${id} ${change?.id ?? asked}` : id, {
+    typed: asked ? formatDate(locale, asked) : '',
+    who: null as string | null,
+    name: '',
+    said: change ? `${change.says}: ${change.words}` : '',
+  });
   const { typed, who, name, said } = form.written;
   const day = parseDay(typed);
   const wrong = day && day === finishesOn ? w.sameDate : day && startsOn && day < startsOn ? interpolate(w.beforeStart, { date: formatDate(locale, startsOn, 'long') }) : null;
@@ -45,9 +71,10 @@ export function AgreedChange({ project: { id, clientName, startsOn, finishesOn }
       </Card>
     );
   }
-  const asked = interpolate(w.who, { client: isolateName(locale, clientName) });
+  const askWho = interpolate(w.who, { client: isolateName(locale, clientName) });
   return (
     <Card place="agreed" name={w.title} note={w.note}>
+      <FromChange change={change} />
       <Brought of={form} />
       <DayField label={w.date} value={typed} onChange={(day) => form.set({ typed: day })} error={wrong} />
       {day && !wrong ? <Lands on={day} /> : null}
@@ -55,9 +82,9 @@ export function AgreedChange({ project: { id, clientName, startsOn, finishesOn }
         {read.isLoading ? <Loading blocks={[{ kind: 'rows', count: 2 }]} /> : null}
         {people.length ? (
           <>
-            <Label>{asked}</Label>
+            <Label>{askWho}</Label>
             <Choices
-              label={asked}
+              label={askWho}
               choices={[...people.map((p) => ({ id: p.id, words: isolateName(locale, p.name), note: p.roleTitle ?? undefined })), { id: SOMEONE, words: w.someone }]}
               chosen={who}
               onChoose={(id) => form.set({ who: id })}
@@ -66,7 +93,7 @@ export function AgreedChange({ project: { id, clientName, startsOn, finishesOn }
         ) : null}
         {named && !read.isLoading ? (
           <View style={{ marginTop: people.length ? 14 : 0 }}>
-            <Field label={people.length ? w.name : asked} value={name} onChange={(words) => form.set({ name: words.slice(0, 200) })} />
+            <Field label={people.length ? w.name : askWho} value={name} onChange={(words) => form.set({ name: words.slice(0, 200) })} />
           </View>
         ) : null}
       </View>
@@ -78,7 +105,7 @@ export function AgreedChange({ project: { id, clientName, startsOn, finishesOn }
           notYet={day && !wrong && by && said.trim() ? null : w.needs}
           onPress={() =>
             save(async () => {
-              await changes.agree({ finishesOn: day!, agreedBy: by!, said: said.trim(), language: locale });
+              await changes.agree({ finishesOn: day!, agreedBy: by!, said: said.trim(), ...(change ? { changeId: change.id } : {}), language: locale });
               form.letGo();
               one.made('finish', w.done);
             })

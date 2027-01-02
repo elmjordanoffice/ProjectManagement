@@ -116,7 +116,7 @@ export function EventPanel({ factId, label, was, signed = null, today, onClose }
             error={!day.ok && day.problem === 'future' ? m.contractErrors.dateInFuture : isStart && madeOn ? interpolate(w.starts, { date: long(starts.on), made: long(madeOn.on) }) : null}
           />
           {isStart && !madeOn ? <Ask label={interpolate(w.startsToo, { date: long(starts.on) })} answers={(['same', 'other'] as const).map((id) => ({ id, words: w[id] }))} chosen={onStart} onAnswer={setOnStart} error={onStart === 'other' ? m.contractErrors.dayItStarts : null} /> : null}
-          <Field label={p.note} kind="lines" value={note} onChange={(words) => form.set({ note: words.slice(0, 500) })} />
+          <Field label={p.note} kind="lines" value={note} help={p.noteFor} onChange={(words) => form.set({ note: words.slice(0, 500) })} />
           {problem ? (
             <View role="alert">
               <Words weight="600">{p.problems[problem]}</Words>

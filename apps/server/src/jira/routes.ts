@@ -8,7 +8,8 @@
  */
 import { Hono, type Context as HonoContext } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { MAX_JIRA_BYTES, readJira } from '@almodeer/documents';
+import { MAX_JIRA_BYTES } from '@almodeer/documents';
+import { readApart } from '../apart';
 import { sql, withContext, type Db } from '@almodeer/db';
 import type { Env } from '../env';
 import { sha256, type FileStore } from '../files';
@@ -55,7 +56,7 @@ export function jiraRoutes({ env, db, files, session, orgHeader }: Deps) {
       if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
       if (file.size > MAX_JIRA_BYTES) return refuse(c, 413, 'too_large');
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const read = readJira(bytes);
+      const read = await readApart('jira', bytes);
       if (!read.ok) {
         if (read.reason === 'tooLarge') return refuse(c, 413, 'too_large');
         return refuse(c, read.reason === 'notJira' ? 415 : 422, read.reason);

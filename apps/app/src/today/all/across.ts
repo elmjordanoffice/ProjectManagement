@@ -72,6 +72,7 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
     const until = (day: string, on: string) => [{ words: warning && on >= today ? warning : day }];
     if (card.kind === 'review_and_retrospective') return said(until(all.ends(card.on), card.on), all.sprintOf('review', card.number));
     if (card.kind === 'plan_sprint') return said(until(all.starts(card.on), card.on), all.sprintOf('plan', card.number));
+    if (card.kind === 'start_sprint') return said([{ words: all.starts(card.on) }], all.sprintOf('start', card.number));
     if (card.kind === 'close_sprint') return said([{ words: all.sprint.over }], all.sprintOf('close', card.number));
     return said(card.kind === 'standup' ? [] : [{ words: sprintCardText(locale, card) }]);
   }
@@ -166,6 +167,7 @@ export function rowActs(matter: Matter, { locale, m, say, today, all }: RowAt, r
   if (matter.kind === 'sprint') {
     const { card } = matter;
     if (card.kind === 'review_and_retrospective') return [{ words: w.recordReview, opens: { href: `${PAGE_HREF.sprint}/${card.number}/review` } }];
+    if (card.kind === 'start_sprint') return [{ words: w.startSprint, opens: { href: `${PAGE_HREF.sprint}/next` } }];
     if (card.kind === 'plan_sprint' || card.kind === 'close_sprint') return [{ words: card.kind === 'plan_sprint' ? w.planSprint : w.closeSprint, opens: { href: PAGE_HREF.sprint } }];
   }
   if (isAside(matter)) return asideOf(matter, { locale, m, say, today }).acts.slice(0, 1);

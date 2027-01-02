@@ -299,7 +299,7 @@ function DayEnd({ on, today }: { on: string; today: string }) {
 }
 
 /** One promise: the clause it stands in, what would date it, and the ways to date it or to leave it out. */
-export function PromisePanel({ promise, rhythm, readOnly, canKeepOff, clauses, onSetRule, onClose }: { promise: UndatedPromise; rhythm: boolean; readOnly: boolean; canKeepOff: boolean; clauses: FactClauses; onSetRule: () => void; onClose: () => void }) {
+export function PromisePanel({ promise, rhythm, readOnly, canKeepOff, clauses, onSetRule, onClose }: { promise: UndatedPromise; rhythm: boolean; readOnly: boolean; canKeepOff: boolean; clauses: FactClauses; onSetRule: () => void; onClose: (taken?: boolean) => void }) {
   const { m, locale } = useLook();
   const words = contractPageWords(locale);
   const w = words.day;

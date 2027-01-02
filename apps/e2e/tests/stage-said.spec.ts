@@ -3,7 +3,7 @@ import { DEMO, presetLook, setLanguage, signInAs, tile, USERS } from './helpers'
 
 /**
  * The stage a project is in is what its manager set, and every page that prints it prints the same one, as the management
- * stage (decision E167): Stages, Report's home, the portfolio, and Today for an observer and for the client. Reads only.
+ * stage (decision E167): Stages, Report's home, the portfolio, and Today for whoever follows the project. Reads only.
  */
 const WORDS = {
   en: { stated: /Management stage: ([^.\n]+)/, name: 'Management stage', stages: 'Stages' },
@@ -20,7 +20,7 @@ async function open(browser: Browser, who: keyof typeof USERS, at: string, local
 // Signing in keeps the language of the page on the account, and the journeys after these read English.
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage();
-  for (const who of ['layla', 'maha', 'salma', 'noura'] as const) {
+  for (const who of ['layla', 'maha', 'noura'] as const) {
     await signInAs(page, USERS[who].email, null);
     await setLanguage(page.request, 'en');
   }
@@ -39,11 +39,9 @@ for (const locale of ['en', 'ar'] as const) {
     await manager.goto('/report');
     await expect(tile(manager, w.stages).getByText(stated, { exact: true })).toBeVisible();
 
-    for (const who of ['maha', 'salma'] as const) {
-      const today = await open(browser, who, '/today', locale);
-      await expect(today.getByRole('main').getByRole('link', { name: stated, exact: true }), who).toBeVisible();
-      await today.context().close();
-    }
+    const today = await open(browser, 'maha', '/today', locale);
+    await expect(today.getByRole('main').getByRole('link', { name: stated, exact: true })).toBeVisible();
+    await today.context().close();
 
     const leader = await open(browser, 'noura', `/organisation/projects/${DEMO.project}`, locale);
     await expect(leader.getByRole('heading', { name: w.name, exact: true })).toBeVisible({ timeout: 30_000 });

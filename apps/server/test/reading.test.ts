@@ -322,12 +322,12 @@ describe('reading the documents', () => {
     await owner.query('update extraction_run set document_ids = $2 where id = $1', [state.run!.id, all!.document_ids.slice(0, 1)]);
     expect((await api(layla).reading.state.query({ projectId: DEMO.project })).run).toMatchObject({ documentCount: 1, whole: false });
     await owner.query('update extraction_run set document_ids = $2 where id = $1', [state.run!.id, all!.document_ids]);
-    expect(state.counts).toEqual({ proposed: 4, confirmed: 0, corrected: 0, rejected: 0, needsConfirmation: 1, findingsOpen: 1, questionsOpen: 1 });
+    expect(state.counts).toEqual({ proposed: 4, confirmed: 0, corrected: 0, rejected: 0, needsConfirmation: 0, findingsOpen: 1, questionsOpen: 1 });
 
     const items = await api(layla).reading.items.query({ projectId: DEMO.project });
     expect(items.map((i) => i.kind)).toEqual(['deliverable', 'milestone', 'payment_term', 'obligation']);
     const milestone = items.find((i) => i.kind === 'milestone')!;
-    expect(milestone.needsConfirmation).toBe('date_not_in_quote');
+    expect(milestone).toMatchObject({ needsConfirmation: null, citations: [{ quote: 'M4 Release for user acceptance testing: 22 June 2027' }] });
     const deliverable = items[0]!;
     const c = deliverable.citations[0]!;
     expect(c).toMatchObject({ documentTitle: 'Services agreement: Qamar patient portal', clauseRef: '4.3', page: 2 });

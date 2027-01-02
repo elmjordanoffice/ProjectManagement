@@ -15,7 +15,7 @@ import { Coming, useLook, useInFrame, type Way } from '../kit';
 import { SLOW, useWaited } from '../kit/longWait';
 import { useDatesView } from '../living/data';
 import { guestPlanSentence, ownedPlanSentence, teamPlanSentence } from '../overview/answers';
-import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../plan/data';
+import { usePlan, useSeesPlan, type PlanSnapshot } from '../plan/data';
 import { useGoLiveWaits } from '../plan/waits';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useDraftingState, useGaps, usePrepareRegisters, useProposals } from '../registers/data';
@@ -55,7 +55,6 @@ function Home(of: OfPlan) {
   const { m } = useLook();
   const { project } = useSession();
   const sees = useSeesPlan();
-  usePlanLive();
   // Opening Plan keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
   usePrepareRegisters();
   useInFrame({ name: m.nav.spaces.plan });
@@ -117,6 +116,7 @@ interface LoadedProps extends OfPlan {
 function Loaded({ w, plan, status, reads, pages, lines, tries, failed, over, moved }: LoadedProps) {
   const { layout, locale, m } = useLook();
   const manages = useManages();
+  const { project } = useSession();
   const router = useRouter();
   const sheet = useTaskSheet();
   const goLiveWaits = useGoLiveWaits(plan);
@@ -158,9 +158,10 @@ function Loaded({ w, plan, status, reads, pages, lines, tries, failed, over, mov
     w,
     plan,
     contract,
-    stands: standsOf(finish),
+    stands: standsOf(finish, project?.finishesOn ?? null),
     finish,
-    owed: ownedPlanSentence(m, locale, { client, tasks: plan.tasks }),
+    // Before anything is planned nobody knows yet what is owed.
+    owed: plan.counts.tasks ? ownedPlanSentence(m, locale, { client, tasks: plan.tasks }) : null,
     act: act === 'order' ? (finish?.key ? { is: act, onPress: () => sheet.open(finish.key!.taskId, undefined, 'order') } : null) : act && { is: act },
     wait: act === 'order' ? (goLiveWaits?.wait ?? null) : null,
     phaseBefore: act === 'order' && phaseBefore(plan, finish?.key?.taskId),
