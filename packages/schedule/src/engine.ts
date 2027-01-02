@@ -151,12 +151,10 @@ export function scheduleWithBoundaries(input: ScheduleInput): { result: Schedule
   const constraintStart = new Array<number>(n).fill(0);
   const constraintFinish = new Array<number>(n).fill(0);
   const deadline = new Array<number>(n).fill(Infinity);
-  const summaryIssues: Issue[] = [];
 
   tasks.forEach((task, i) => {
     if (task.deadline) assertDate(task.deadline);
     if (summary[i]) {
-      if (task.constraint.type !== 'ASAP') summaryIssues.push({ code: 'summary_constraint', taskId: task.id });
       return;
     }
     if (!Number.isInteger(task.duration) || task.duration < 0) {
@@ -464,6 +462,13 @@ export function scheduleWithBoundaries(input: ScheduleInput): { result: Schedule
     .filter((v) => critical[v])
     .sort((a, b) => start[a]! - start[b]! || a - b)
     .map((v) => entries[v]!.id);
+
+  // A phase has the dates of its tasks, so a rule of its own counts no more. That is said of every rule but the day it starts no
+  // earlier than, which a task has from where it was put: of that one only while the day is still ahead and its tasks start before it.
+  const summaryIssues = tasks.flatMap(({ id, constraint: { type, date } }, i): Issue[] => {
+    const counts = type === 'SNET' ? date !== null && date > statusDate && shown.start[i]! < date : type !== 'ASAP';
+    return summary[i] && counts ? [{ code: 'summary_constraint', taskId: id }] : [];
+  });
 
   const conflictIssues: Issue[] = [];
   conflicts.forEach((linkIds, i) => {
