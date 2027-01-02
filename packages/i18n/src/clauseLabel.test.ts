@@ -15,6 +15,13 @@ describe('a contract reference in the reader’s language', () => {
     }
   });
 
+  it('names a clause numbered within its annex as a clause, when its annex isn’t named beside it', () => {
+    for (const ref of ['B.3', 'Clause B.3', 'البند B.3']) {
+      expect(clauseLabel('en', ref)).toBe('Clause B.3');
+      expect(clauseLabel('ar', ref)).toBe(`البند ${FSI}B.3${PDI}`);
+    }
+  });
+
   it('writes its number alone in the digits of every other number, for a sentence of its own', () => {
     expect(['٢-١', '5.3', ' ١٢.١(b) ', 'B.3'].map(clauseNumber)).toEqual(['2-1', '5.3', '12.1(b)', 'B.3']);
   });
