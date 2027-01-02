@@ -832,7 +832,7 @@ describe('live updates', () => {
   it('asks a proxy in front to pass a stream on as it comes, and lets every browser go when the server stops', async () => {
     const other = createApp(loadEnv({ ...baseEnv, ALMODEER_TODAY: TODAY }), pools);
     const res = await listen('yousef', undefined, other.app);
-    expect([res.headers.get('content-type'), res.headers.get('cache-control'), res.headers.get('x-accel-buffering')]).toEqual(['text/event-stream', 'no-cache, no-transform', 'no']);
+    expect([res.headers.get('content-type'), res.headers.get('cache-control'), res.headers.get('x-accel-buffering')]).toEqual(['text/event-stream', 'no-store, no-transform', 'no']);
     const reader = res.body!.getReader();
     await readUntil(reader, /event: presence/);
     other.events.endStreams();

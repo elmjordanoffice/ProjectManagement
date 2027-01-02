@@ -5,11 +5,13 @@ import { HTTPException } from 'hono/http-exception';
 import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
 import { trpcServer } from '@hono/trpc-server';
+import { TRPCError } from '@trpc/server';
 import { TRPC_ERROR_CODES_BY_KEY } from '@trpc/server/rpc';
 import superjson from 'superjson';
 import path from 'node:path';
 import type pg from 'pg';
 import { createDb, DEMO } from '@almodeer/db';
+import { CALLS_AT_ONCE } from '@almodeer/domain';
 import { aiFromEnv, type AiSetup } from '@almodeer/ai';
 import { createAuth } from './auth';
 import { CLIENT_ADDRESS, clientAddress, proxiesFrom } from './clientAddress';
@@ -107,6 +109,13 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.use('/api/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER], exposeHeaders: ['content-disposition'] }));
   app.use('/trpc/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER, NOBODY_WAITS] }));
 
+  // What the server answers is somebody's own: no browser writes it to its disk, where it would still lie after they signed out. The app keeps its own copy, and clears it then.
+  for (const answers of ['/api/*', '/trpc/*'])
+    app.use(answers, async (c, next) => {
+      await next();
+      if (!c.res.headers.has('cache-control')) c.header('cache-control', 'private, no-store');
+    });
+
   // What a request queues, a file to read above all, is taken up at once and not at the worker's next look.
   app.use('*', async (c, next) => {
     await next();
@@ -120,7 +129,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.use('/api/live', async (c, next) => {
     await next();
     if (!c.res.headers.get('content-type')?.startsWith('text/event-stream')) return;
-    c.header('cache-control', 'no-cache, no-transform');
+    c.header('cache-control', 'no-store, no-transform');
     c.header('x-accel-buffering', 'no');
   });
 
@@ -223,14 +232,17 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     trpcServer({
       endpoint: '/trpc',
       router: appRouter,
+      maxBatchSize: CALLS_AT_ONCE.person,
       // A route logs its own (trpc.ts). Finding out who asks comes before any route.
       onError: ({ error, path }) => {
         if (path === undefined && error.code === 'INTERNAL_SERVER_ERROR') log('error', 'api.error', fault(error.cause));
       },
-      createContext: async (_opts, c) => {
+      createContext: async ({ info }, c) => {
         // That question alone: one asked in the same request as another is found out as any is.
         const { headers } = c.req.raw;
         const userId = await (c.req.path === '/trpc/conversation.newer' ? asksAgain.who(headers) : userOf(headers));
+        // Said as every route says it, so that a page whose session has ended goes to sign-in.
+        if (!userId && info.calls.length > CALLS_AT_ONCE.nobody) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'signInRequired' });
         const org = c.req.header(ORG_HEADER);
         return {
           db,
