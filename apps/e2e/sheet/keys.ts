@@ -1977,7 +1977,7 @@ const checks: Check[] = [
     run: async (page, lang) => {
       const main = page.locator('main');
       const write = main.getByRole('button', { name: pick(lang, /^Write to Dana$/, /^رسالة إلى .?Dana.?$/) });
-      const letter = page.getByRole('dialog', { name: pick(lang, 'Write to Dana Yassin', /^رسالة إلى .?Dana Yassin.?$/), exact: true });
+      const letter = page.getByRole('dialog', { name: pick<string | RegExp>(lang, 'Write to Dana Yassin', /^رسالة إلى .?Dana Yassin.?$/), exact: true });
       const on = async () => asWritten((await focused(page)).name).replace(/[\u2066-\u2069]/g, '');
       await write.focus();
       await page.keyboard.press('Enter');
