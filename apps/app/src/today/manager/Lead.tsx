@@ -103,14 +103,21 @@ function KindsSaid() {
   return (
     <View style={{ marginTop: 14 }}>
       <Facts
-        of={factsByKind(data).map(({ kind, count }) => (
-          <Words key={kind} as="note" tone="mute" piece>
-            <Words weight="600" tone="ink" figures>
-              {String(count)}
-            </Words>{' '}
-            {say.facts.kinds[kind]}
-          </Words>
-        ))}
+        of={factsByKind(data).map(({ kind, count }) => {
+          const { figure, words } = say.factsOf(kind, count);
+          return figure ? (
+            <Words key={kind} as="note" tone="mute" piece>
+              <Words weight="600" tone="ink" figures>
+                {figure}
+              </Words>{' '}
+              {words}
+            </Words>
+          ) : (
+            <Words key={kind} as="note" weight="600" piece>
+              {words}
+            </Words>
+          );
+        })}
       />
     </View>
   );
@@ -128,16 +135,19 @@ function Kinds() {
   return (
     <View role="list" style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 18, rowGap: 4 }}>
       {factsByKind(read.data).map(({ kind, count }) => {
-        const heard = heardAs(say.toCheck(say.facts.kinds[kind], count));
+        const { figure, words, heard: said } = say.factsOf(kind, count);
+        const heard = heardAs(said);
         return (
           <View key={kind} role="listitem" style={{ width: `${100 / beside}%`, paddingEnd: 12 }}>
             <Target to={go({ href: `${PAGE_HREF.documents}/review` })} aria-label={heard.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
               {heard.words}
-              <Words weight="600" figures hidden={heard.hidden}>
-                {String(count)}
-              </Words>
-              <Words as="note" tone="mute" hidden={heard.hidden} style={{ flexShrink: 1 }}>
-                {say.facts.kinds[kind]}
+              {figure ? (
+                <Words weight="600" figures hidden={heard.hidden}>
+                  {figure}
+                </Words>
+              ) : null}
+              <Words as="note" weight={figure ? undefined : '600'} tone={figure ? 'mute' : 'ink'} hidden={heard.hidden} style={{ flexShrink: 1 }}>
+                {words}
               </Words>
             </Target>
           </View>
