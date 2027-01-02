@@ -973,8 +973,8 @@ describe('writing leaves no trace', () => {
         'let_removed_files_go',
         // A report's replaced file goes the way a removed comment's does: its key is written down for the sweep, and nothing is read (migration 0210).
         'keep_linked_file', 'keep_report_file', 'let_report_file_go',
-        // And so does that of a request or a closure pack (migration 0216).
-        'keep_paper',
+        // And so does that of a request or a closure pack (migration 0216), and a report's made for whoever it was given to (migration 0223).
+        'keep_paper', 'keep_given_file',
         // So do those of a project that was never started (migration 0211).
         'let_new_project_file_go',
       ].sort();

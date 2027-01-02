@@ -317,8 +317,9 @@ describe('deleting tasks in one change', () => {
       ]);
       // A rule stays when the task it counts from goes, so only which task it counted from is saved and put back. So do a budget line, a
       // decision and an issue: which task, check-in or delivery they pointed at is saved and put back. From step 3f so do a release, a
-      // sprint, a feedback line and a retrospective note, for the milestone, phase or item they pointed at.
-      const repointed = new Set(['due_rule', 'budget_line', 'decision', 'register_entry', 'release', 'sprint', 'review_feedback', 'retro_note']);
+      // sprint, a feedback line and a retrospective note, for the milestone, phase or item they pointed at. A project has its go-live again
+      // (migration 0221), and a closure pack the task that was made of what it was accepted with (migration 0225).
+      const repointed = new Set(['due_rule', 'budget_line', 'decision', 'register_entry', 'release', 'sprint', 'review_feedback', 'retro_note', 'project', 'closure_pack']);
       // Phase 4b: a private review keeps its milestone's name in its frozen facts, so the milestone going takes nothing from it.
       const frozen = new Set(['private_review']);
       // A payment request keeps the delivery it was made for: the deletion is refused instead.
