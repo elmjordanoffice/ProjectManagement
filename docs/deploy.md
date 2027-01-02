@@ -187,7 +187,13 @@ App Runner, which older guides name, [takes no new customers](https://docs.aws.a
 
 ## Keeping it safe
 
+- **When somebody leaves,** remove them in Almodeer: *Organisation*, then *Members*. Blocking them at your sign-in provider keeps them from signing in again, but a browser they are signed in with already goes on for up to 14 days.
+- **Somebody lost a phone or a laptop:** in their own *Settings* they can sign out on all their other devices at once.
+- **Links that open without an account** work for whoever has them, and their addresses begin with `/r/` or `/p/`. Almodeer writes no such address in its own log. A load balancer or another front may write every address in its log: keep that log from others, and only for as long as you need it. A link can be withdrawn at any time where it was made.
+- **Many requests from one place.** Almodeer limits sign-ins by address and heavy work by person, and no other requests by address. On a public address, set such a limit at your load balancer or at the host's own protection, if it has one.
+- **The other secrets.** A new `BETTER_AUTH_SECRET` signs everybody out. A new `FILE_SIGNING_SECRET` ends the download links that are open, which last five minutes. Nothing else changes with either.
 - **On a shared computer,** open Almodeer in a private window. Signing out clears what the app keeps, but a browser can leave traces of it in its own files for a while.
+- **Have somebody from outside try to break in** before people outside your organisation are let in, on the real host. What we test ourselves, we test on our own machine.
 
 ## Moving
 
