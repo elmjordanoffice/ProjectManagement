@@ -144,8 +144,8 @@ test('T1: a row is answered over the list or opens its page in its own project, 
   await page.goto('/today/all');
   await allReady(page);
   // A WGR row makes WGR the project open, so Plan, Run and Report show WGR; Today keeps its scope.
-  await rows.filter({ hasText: 'Its review is still to record' }).getByRole('button', { name: /^Record the review/ }).click();
-  await expect(page).toHaveURL(/\/run\/sprint\/4\/review$/);
+  await rows.filter({ hasText: 'Sprint 5 starts' }).getByRole('button', { name: /^Plan the sprint/ }).click();
+  await expect(page).toHaveURL(/\/run\/sprint$/);
   await expect(projectButton(page, 'Wadi Ghaim refill app')).toBeVisible();
   await expect(mainNav(page).getByRole('link', { name: /^Today/ })).toHaveAttribute('href', '/today/all');
   await mainNav(page).getByRole('link', { name: /^Plan/ }).click();

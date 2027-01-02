@@ -35,6 +35,9 @@ const words = {
       vendor_rep: 'You see only what the project team shares with your company.',
       observer: 'You read what is shared with you, and change nothing.',
     },
+    /** The same in one line, over the page somebody opens the app on: who, to what and as what. */
+    line: '{name} invites you to {what}, {as}.',
+    answer: 'Read and answer',
     join: 'Join the project',
     joinOrganisation: 'Join the organisation',
     joinOf: 'Join {name}',
@@ -80,6 +83,8 @@ const words = {
       vendor_rep: 'الاطلاع على ما يشاركه فريق المشروع مع شركتك فقط.',
       observer: 'الاطلاع على ما يُشارَك معك، دون تعديل.',
     },
+    line: 'دعوة من {name} إلى {what}، {as}.',
+    answer: 'القراءة والرد',
     join: 'الانضمام إلى المشروع',
     joinOrganisation: 'الانضمام إلى المؤسسة',
     joinOf: 'الانضمام إلى {name}',
@@ -103,6 +108,8 @@ export function invitedPageWords(locale: Locale) {
   return {
     ...w,
     invitesYou: (name: string) => interpolate(w.invites, { name: personName(locale, name) }),
+    waits: ({ invitedByName, projectName, projectRole, orgName, orgRole }: { invitedByName: string; projectName: string | null; projectRole: keyof (typeof words.en)['as'] | null; orgName: string; orgRole: keyof (typeof words.en)['asIn'] }) =>
+      interpolate(w.line, { name: personName(locale, invitedByName), what: isolateName(locale, projectName ?? orgName), as: projectName && projectRole ? w.as[projectRole] : w.asIn[orgRole] }),
     ofOrganisation: (organisation: string) => interpolate(w.of, { organisation: isolateName(locale, organisation) }),
     joinTo: (name: string) => interpolate(w.joinOf, { name: isolateName(locale, name) }),
     untilDay: (on: Date) => interpolate(w.until, { date: formatDate(locale, on, 'long') }),

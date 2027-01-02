@@ -26,6 +26,7 @@ const week = 0;
 
 const item = (extra: Partial<Filterable> = {}): Filterable => ({
   people: ['tariq'],
+  nobody: false,
   parties: ['internal'],
   phase: 'build',
   status: 'in_progress',
@@ -89,7 +90,7 @@ describe('what the filter keeps', () => {
   it('keeps work by any one of the people chosen, or with nobody on it', () => {
     expect(keeps(item(), with_({ people: ['dana', 'tariq'] }), today, week)).toBe(true);
     expect(keeps(item(), with_({ people: ['dana'] }), today, week)).toBe(false);
-    expect(keeps(item({ people: [] }), with_({ people: [NOBODY] }), today, week)).toBe(true);
+    expect(keeps(item({ people: [], nobody: true }), with_({ people: [NOBODY] }), today, week)).toBe(true);
     expect(keeps(item(), with_({ people: [NOBODY] }), today, week)).toBe(false);
   });
 

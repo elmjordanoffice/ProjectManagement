@@ -275,7 +275,7 @@ describe('the client’s product owner (journey F8)', () => {
     // Reem reads that she asked, and nothing of the rule, the date or the decision.
     expect(dated).toEqual({ id: dated.id });
     const mine = (await t.api('reem').backlog.shared.query({ projectId: t.wg.project })).requests.find((r) => r.id === dated.id)!;
-    expect(mine).toEqual({ id: dated.id, number: expect.any(Number), request: 'Warn me when two medicines clash', received_on: '2027-03-10', state: 'looking' });
+    expect(mine).toEqual({ id: dated.id, number: expect.any(Number), request: 'Warn me when two medicines clash', received_on: '2027-03-10', state: 'looking', answered_on: null });
     await expect(t.api('reem').changes.get.query({ projectId: t.wg.project, id: dated.id })).rejects.toSatisfy(refused);
     await expect(t.api('reem').dates.view.query({ projectId: t.wg.project })).rejects.toSatisfy(refused);
     const db = createDb(t.pools.app);
@@ -333,6 +333,19 @@ describe('the product owner’s answers', () => {
     const board = await t.api('yousef').sprints.board.query({ projectId: t.wg.project });
     expect(board.columns.find((c) => c.preset === 'in_progress')!.items.map((i) => i.name)).toContain('Pay on pick-up or online');
     await expect(t.api('reem').backlog.accept.mutate({ projectId: t.wg.project, taskId: t.wg.items.s4e!, outcome: 'accepted', reason: null })).rejects.toSatisfy(named('notDone'));
+  });
+
+  it('lets Reem take back an acceptance that was a slip, and the item waits for an answer again', async () => {
+    const { s4b } = t.wg.items;
+    const accept = () => t.api('reem').backlog.accept.mutate({ projectId: t.wg.project, taskId: s4b!, outcome: 'accepted', reason: null });
+    const takeBack = (who: 'reem' | 'layla', id: string) => t.api(who).backlog.takeBackAcceptance.mutate({ projectId: t.wg.project, id });
+    const { id } = (await t.owner.query('select id from item_acceptance where task_id = $1', [s4b])).rows[0];
+    await expect(takeBack('layla', id)).rejects.toSatisfy(named('notFound'));
+    await takeBack('reem', id);
+    expect((await itemOf(s4b!)).answer).toBeNull();
+    await expect(takeBack('reem', id)).rejects.toSatisfy(named('notFound'));
+    await accept();
+    expect((await itemOf(s4b!)).answer).toMatchObject({ outcome: 'accepted' });
   });
 
   it('refuses everyone else, the project manager included while a product owner is named', async () => {

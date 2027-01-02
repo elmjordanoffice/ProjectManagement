@@ -16,7 +16,7 @@ import type { MenuWay } from '../../kit/parts/contract';
 import { useSaidPanel } from '../../conversation/SaidOf';
 import { useShut } from '../../state/goOn';
 import { DotsThreeIcon } from '../../ui/icons';
-import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
+import { useOpenedPaper, useProjectManager } from '../../living/outgoing/useOutgoingPage';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useSession } from '../../state/session';
 import { Talk } from '../../status/Talk';
@@ -36,6 +36,7 @@ import { Given, LinksPanel } from './Given';
 import { AddPanel, CancelPanel, DownloadPanel, FigurePanel, FiguresPanel, WordsPanel } from './panels';
 import { ApprovePanel, Meanwhile } from './Meanwhile';
 import { ReportSheet, type Opens } from './ReportSheet';
+import { useTakeGiven } from './takeFile';
 import { useReportSteps, type BlockKey, type LinksThen, type ReportSteps } from './useReportSteps';
 
 /** The same report with today's figures has an address of its own, so going back leads to the copy. */
@@ -85,6 +86,8 @@ function ToRead({ page, name, laid, paper, languages, onLanguage }: { page: Extr
   const { org, project, projectRole } = useSession();
   const tasks = useTaskSheet();
   const [talk, setTalk] = useState(false);
+  const take = useTakeGiven(project?.id ?? '', page.id);
+  useOpenedPaper(page.id);
   const conversation = useSaidPanel({ type: 'outgoing', id: page.id });
   const date = slipDay({ locale, today: page.today }, page.sentOn);
   const figures = figuresOf(laid);
@@ -95,6 +98,7 @@ function ToRead({ page, name, laid, paper, languages, onLanguage }: { page: Extr
   // Whoever reads the schedule opens a task from its date; nothing else of the project is theirs to open from here.
   const opens: Opens | undefined = projectRole === 'team' || projectRole === 'sponsor' ? { can: (key) => taskOf(key) !== null, open: (key) => { const task = taskOf(key); if (task) tasks.open(task); } } : undefined;
   const speaks = page.commentReaders.team || page.commentReaders.sponsor;
+  const file = () => take.mutate(laid.language);
   return (
     <>
       <Paper
@@ -104,10 +108,16 @@ function ToRead({ page, name, laid, paper, languages, onLanguage }: { page: Extr
         label={paper.title}
         end={
           <>
+            {layout === 'phone' ? null : (
+              <Act waiting={take.isPending} onPress={file}>
+                {take.isPending ? words.download.preparing : words.menu.download}
+              </Act>
+            )}
             {tight ? null : <InLanguage label={words.language} language={laid.language} languages={languages} onLanguage={onLanguage} />}
-            <PaperMore groups={[tight ? inLanguages(locale, { language: laid.language, languages, onLanguage }) : [], [...(speaks && opens ? [{ words: words.menu.talk, onPress: () => setTalk(true) }] : []), ...conversation.ways]]} />
+            <PaperMore groups={[tight ? inLanguages(locale, { language: laid.language, languages, onLanguage }) : [], [...(layout === 'phone' ? [{ words: words.menu.download, onPress: file }] : []), ...(speaks && opens ? [{ words: words.menu.talk, onPress: () => setTalk(true) }] : []), ...conversation.ways]]} />
           </>
         }
+        above={take.error ? <NotSaved asked="file" error={take.error} /> : undefined}
         aside={
           <View>
             <Words as="name" weight="600" heading={2}>

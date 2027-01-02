@@ -8,10 +8,10 @@ import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import {
+  answeredBy,
   byHandWords,
   clauseLine,
   clauseNumber,
-  contractPageWords,
   contractPaperWords,
   factLine,
   feeLine,
@@ -52,7 +52,8 @@ import { TwoDays, useSaysDate } from '../OpenDates';
 import { AnswerWays, WriteAnswer, type Answered } from '../Points';
 import { milestoneOf } from '../terms';
 import { useWritten } from '../WrittenDates';
-import { useRefreshContract, type ContractData, type SettledPoint } from '../useContract';
+import type { SettledPoint } from '../settled';
+import { useOpenAgain, useRefreshContract, type ContractData } from '../useContract';
 import { isOpen, pointHere, type BesideClause, type Fact, type FactHere, type Passage, type PaperDocument } from './beside';
 
 export interface CardOf {
@@ -306,17 +307,7 @@ function Aside({ asked, onClose, onDone }: { asked: AskedQuestion; onClose: () =
 function SettledPart({ of, settled }: { of: CardOf; settled: SettledPoint }) {
   const { locale } = useLook();
   const w = contractPaperWords(locale).point;
-  const trpc = useTRPC();
-  const refresh = useRefreshContract();
-  const tell = useTell();
-  const reopen = useMutation(
-    trpc.reading.setFinding.mutationOptions({
-      onSuccess: async () => {
-        await refresh();
-        tell(contractPageWords(locale).openAgain);
-      },
-    }),
-  );
+  const again = useOpenAgain((point) => of.answered.forget(point.key));
   return (
     <View style={{ gap: 4 }}>
       <Head of={of} title={settled.name}>
@@ -327,15 +318,15 @@ function SettledPart({ of, settled }: { of: CardOf; settled: SettledPoint }) {
       </Words>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <Words as="note" tone="mute">
-          {w.settled}
+          {[w.settled, answeredBy(locale, of.data.dates.today, settled)].filter(Boolean).join(' · ')}
         </Words>
-        {settled.finding && !of.readOnly ? (
-          <Act small waiting={reopen.isPending} onPress={() => reopen.mutate({ findingId: settled.finding!.id, version: settled.finding!.version, status: 'open' })}>
+        {of.readOnly ? null : (
+          <Act small waiting={again.waiting} onPress={() => again.open(settled)}>
             {w.openAgain}
           </Act>
-        ) : null}
+        )}
       </View>
-      {reopen.error ? <NotSaved error={reopen.error} /> : null}
+      {again.error ? <NotSaved error={again.error} /> : null}
     </View>
   );
 }

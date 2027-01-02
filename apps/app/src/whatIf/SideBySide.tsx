@@ -8,6 +8,7 @@ import { styleOf } from '@almodeer/tokens';
 import { Drawing } from '../drawings/Drawing';
 import { Shapes } from '../drawings/Shapes';
 import { monthOf, monthSaid, placed, useWorkRoom } from '../drawings/chain/shared';
+import { OWN_INKS } from '../kit/edge';
 import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
 import { usePage } from '../kit/Page';
@@ -231,7 +232,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
               <View style={{ width: pick }}>
                 {option && option.state !== 'moved' ? (
                   <Target to={{ onPress: () => onPick(option) }} role="radio" aria-checked={on} tabIndex={option === picks[stop] ? 0 : -1} aria-label={w.named(w.side.pick, of.name)} style={{ width: 44, height: 44, marginStart: -13, alignItems: 'center', justifyContent: 'center' }}>
-                    <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: on ? c.ink : c.control, backgroundColor: on ? c.ink : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon icon={CheckIcon} weight="bold" size={11} color={c.paper} /> : null}</View>
+                    <View style={[{ width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: on ? c.ink : c.control, backgroundColor: on ? c.ink : 'transparent', alignItems: 'center', justifyContent: 'center' }, OWN_INKS]}>{on ? <Icon icon={CheckIcon} weight="bold" size={11} color={c.paper} /> : null}</View>
                   </Target>
                 ) : null}
               </View>

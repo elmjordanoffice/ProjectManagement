@@ -44,6 +44,25 @@ export const invitationsRouter = router({
   ),
 
   /**
+   * Invitations whose time ran out unused in the last thirty days, for whoever could make them anew: nobody else would learn that
+   * the link stopped working. Of each address the last one alone, and none of somebody who was invited again or is here by now.
+   */
+  expired: orgProcedure.input(z.object({ projectId: z.uuid() })).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const rows = await tx.execute<{ id: string; email: string; project_role: ProjectRole; party_id: string | null; party_name: string | null; expires_at: Date }>(
+        sql`select i.id, i.email, i.project_role, i.party_id, pa.name as party_name, i.expires_at
+            from invitation i left join party pa on pa.id = i.party_id
+            where i.project_id = ${input.projectId} and i.accepted_at is null and i.revoked_at is null
+              and i.expires_at <= now() and i.expires_at > now() - interval '30 days'
+              and not exists (select 1 from invitation n where n.project_id = i.project_id and n.email = i.email and (n.created_at, n.id) > (i.created_at, i.id))
+              and not exists (select 1 from project_member pm join app_user u on u.id = pm.user_id where pm.project_id = i.project_id and u.email = i.email and pm.access_ended_at is null)
+            order by i.expires_at desc, i.id`,
+      );
+      return rows.rows.map((r) => ({ id: r.id, email: r.email, projectRole: r.project_role, partyId: r.party_id, partyName: r.party_name, expiresAt: new Date(r.expires_at) }));
+    }),
+  ),
+
+  /**
    * Invites someone to a project. Nothing is emailed (Phase 3 adds approved email); the inviter
    * copies the link and sends it themselves.
    */

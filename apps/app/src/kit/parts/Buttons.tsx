@@ -6,8 +6,8 @@ import { actionArrow, corners, litAction, movement } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { ArrowRightIcon, CheckIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
-import { domProps, isWeb, web } from '../../ui/web';
-import { edge } from '../edge';
+import { domProps, isWeb, OFF_PAPER, web } from '../../ui/web';
+import { edge, lined } from '../edge';
 import { moves } from '../frame/smooth';
 import type { Press, Way } from '../hand';
 import { InPanel } from '../inPanel';
@@ -124,7 +124,7 @@ function Button({ look: asked, children, wide = false, small = false, on, opens,
       aria-expanded={opens?.open}
       {...(on === undefined ? null : pressedIn(on))}
       aria-busy={waiting || undefined}
-      {...(look === 'go' && isWeb ? { dataSet: { go: '' } } : null)}
+      {...(look === 'go' && isWeb ? { dataSet: { go: '', paper: 'off' } } : OFF_PAPER)}
       accessibilityHint={notYet ?? undefined}
       {...domProps({ 'aria-describedby': notYet ? why : undefined, 'aria-haspopup': opens && 'menu' in opens ? 'menu' : undefined, 'aria-controls': opens?.open && 'id' in opens ? opens.id : undefined })}
       style={({ hovered }) => [
@@ -142,7 +142,7 @@ function Button({ look: asked, children, wide = false, small = false, on, opens,
           maxWidth: '100%',
           zIndex: 2,
         },
-        look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction[appearance].held : litAction[appearance].ground, boxShadow: litAction[appearance].edges } : on ? { backgroundColor: c.ink } : look === 'line' ? (tile ? patch(tile, hovered) : edge(hovered ? c.ink : c.control)) : { backgroundColor: c.fill },
+        look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction[appearance].held : litAction[appearance].ground, boxShadow: litAction[appearance].edges, ...lined() } : on ? { backgroundColor: c.ink, ...lined(3) } : look === 'line' ? (tile ? patch(tile, hovered) : edge(hovered ? c.ink : c.control)) : { backgroundColor: c.fill, ...lined() },
         faded,
       ]}
     >
@@ -210,6 +210,7 @@ export function Act({ children, small = false, icon, opens, on, said, landing, l
     <Target
       ref={node}
       to={waiting ? { onPress: nothing } : (to as Press)}
+      {...OFF_PAPER}
       aria-label={said}
       aria-busy={waiting || undefined}
       aria-expanded={opens?.open}

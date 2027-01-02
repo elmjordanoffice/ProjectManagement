@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { drawn, expectAccessible, expectPage, heading, openSpace, presetLook, projectButton, said, signInAs, trpc, USERS } from './helpers';
+import { drawn, expectAccessible, expectPage, heading, holdReads, openSpace, presetLook, projectButton, said, signInAs, trpc, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { ensureKnowledge } from './knowledge-fixture';
 import { qamarLabId } from './qamar-lab';
@@ -222,7 +222,8 @@ test('H6: Hana tags the hosting letter, filters by the tag, and keeps a task’s
   await sheet.getByRole('button', { name: 'Save the tags' }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText(['hosting', 'approvals']);
-  // A change to a file can be taken back where it is said.
+  // A change to a file can be taken back where it is said, and made again before the page has read either.
+  const arrive = await holdReads(page, { onceChanged: true });
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('list', { name: 'Tags' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Add a tag' }).click();
@@ -231,6 +232,8 @@ test('H6: Hana tags the hosting letter, filters by the tag, and keeps a task’s
     await sheet.getByRole('button', { name: 'Add', exact: true }).click();
   }
   await sheet.getByRole('button', { name: 'Save the tags' }).click();
+  arrive();
+  await expect(sheet).toBeHidden();
   await expect(page.getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveCount(2);
   // Its date is typed as people write one, and kept as the calendar has it. What is no day is said, and the same day in other words is no change.
   const place = async () => {

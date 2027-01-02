@@ -92,6 +92,7 @@ export const portfolioAr: typeof portfolioEn = {
       late: 'فات موعدها',
       lateWaiting: 'فات موعدها وتنتظر عملًا قبلها',
       atRisk: 'معرّضة للخطر بحسب مواعيدها',
+      unlinked: 'لا عمل يوصل إليها بعد',
       commitmentsDone: 'التزامات منجزة',
       risksOpen: 'مخاطر مفتوحة',
       risksAttention: 'مخاطر تحتاج إلى انتباه',

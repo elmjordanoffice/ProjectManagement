@@ -9,7 +9,8 @@ import { moneyWords } from '../../living/words';
 import { askQuestion, type AskedQuestion } from '../../matters/questions';
 import { useSession } from '../../state/session';
 import { milestoneOf } from '../terms';
-import { settledPoints, useContract } from '../useContract';
+import { settledPoints } from '../settled';
+import { useContract } from '../useContract';
 import { besideClauses, isKept, isOpen, type BesideClause } from './beside';
 
 const NOTHING: ReadonlyMap<string, BesideClause> = new Map();

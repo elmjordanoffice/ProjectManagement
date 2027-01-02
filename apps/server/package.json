@@ -28,7 +28,7 @@
     "better-auth": "1.7.29",
     "docx": "^9.16.2",
     "fflate": "^0.8.3",
-    "hono": "^4.13.23",
+    "hono": "^4.13.26",
     "pg": "^8.23.1",
     "playwright-core": "1.63.0",
     "superjson": "^2.2.7",

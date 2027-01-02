@@ -134,7 +134,8 @@ export const backlogPageAr: typeof backlogPageEn = {
     send: 'إرسال',
     sent: 'أُرسل إلى إدارة المشروع',
     requests: 'ما طلبته',
-    states: { looking: 'قيد النظر', added: 'أصبح في قائمة العمل', change: 'عُومل بوصفه تغييرًا' },
+    states: { looking: 'قيد النظر', in_scope: 'ضمن العقد، ويُضاف إلى قائمة العمل', added: 'أصبح في قائمة العمل', change: 'عُومل بوصفه تغييرًا' },
     asked: 'طُلب في {date}',
+    answered: 'وصل الرد في {date}',
   },
 };

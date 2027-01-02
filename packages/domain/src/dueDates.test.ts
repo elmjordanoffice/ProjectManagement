@@ -6,6 +6,8 @@ import {
   calendarView,
   candidateDocument,
   comingUp,
+  dateThatHolds,
+  gaveWay,
   occurrences,
   proposeRule,
   remindFrom,
@@ -160,6 +162,7 @@ function context(over: Partial<DueContext> = {}): DueContext {
     facts: Object.values(F),
     tasks: new Map([[UAT, { name: 'User acceptance testing', start: '2027-06-07', finish: '2027-07-23' }]]),
     issues: ISSUES,
+    settled: [],
     events: [DELIVERY],
     marks: [],
     extra: [PAYMENT],
@@ -309,6 +312,24 @@ describe('the demo’s dates (docs/living-plans.md 4.6)', () => {
       { date: '2027-06-08', clause: '4.3', document: null, nonWorking: false },
       { date: '2027-06-15', clause: 'B.2', document: 'Annex B', nonWorking: false },
     ]);
+  });
+
+  it('holds to the date an answer settled, for the fact that gave the other one and what is counted from it', () => {
+    const holds = dateThatHolds(releaseIssue!.quoteDates, ['2027-06-22'])!;
+    const ctx = context({ issues: [], settled: [{ ...releaseIssue!, holds }] });
+    expect(only(R.release, ctx)).toEqual([expect.objectContaining({ on: '2027-06-22', candidates: null, issueIds: [] })]);
+    expect(only(rule('Prepare the test release', { anchor: { kind: 'fact', link: F.release.link }, offset: wd(5, 'before') }), ctx)).toEqual([expect.objectContaining({ on: '2027-06-15' })]);
+    expect(gaveWay(F.release, ctx.settled)?.holds).toEqual({ date: '2027-06-22', clause: 'B.2' });
+    // The fact that gives the date that holds gave way to nothing, and neither did another date of the same passage.
+    for (const on of ['2027-06-22', '2027-08-03']) expect(gaveWay(fact('M4', 'B.2', on), ctx.settled)).toBeNull();
+    // Settled on its own date, it stands.
+    expect(gaveWay(F.release, [{ ...releaseIssue!, holds: { date: '2027-06-15', clause: '4.3' } }])).toBeNull();
+  });
+
+  it('takes no date from an answer that writes neither of the two, or both', () => {
+    expect(dateThatHolds(releaseIssue!.quoteDates, [])).toBeNull();
+    expect(dateThatHolds(releaseIssue!.quoteDates, ['2027-07-01'])).toBeNull();
+    expect(dateThatHolds(releaseIssue!.quoteDates, ['2027-06-15', '2027-06-22'])).toBeNull();
   });
 
   it('takes no candidates from a gap issue, even when its quotes hold a date', () => {

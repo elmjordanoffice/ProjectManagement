@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import type { Matter } from '@almodeer/domain';
 import type { TileSize } from '@almodeer/tokens';
-import { Act, Go, LeadFoot, LeadLine, NotSaved, Row, Rows, Second, Third, Tile, TileActs, useLook, Words, type SecondProps } from '../../kit';
+import { Act, Facts, Go, LeadFoot, LeadLine, NotSaved, Row, Rows, Second, Third, Tile, TileActs, useLook, Words, type SecondProps } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { NOBODY } from '../../tasks/filters';
 import { useDayPage, useSays } from '../day';
@@ -38,9 +38,14 @@ function Which({ matter: { work } }: { matter: UnassignedMatter }) {
               key={one.taskId}
               name={one.name}
               note={
-                <Words as="note" tone={late ? 'lateInk' : 'mute'} weight={late ? '600' : undefined}>
-                  {words}
-                </Words>
+                <Facts
+                  of={[
+                    <Words key="stands" as="note" tone={late ? 'lateInk' : 'mute'} weight={late ? '600' : undefined}>
+                      {words}
+                    </Words>,
+                    one.had?.length ? say.wasWith(one.had) : null,
+                  ]}
+                />
               }
               open={openTask(one.taskId)}
             />

@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import { corners } from '@almodeer/tokens';
+import { OFF_PAPER } from '../../ui/web';
 import type { Press } from '../hand';
 import { useLook } from '../look';
 import { usePlace } from '../parts/landing';
@@ -21,7 +22,7 @@ export function Third({ children, said, landing, ...to }: ThirdProps) {
   const node = usePlace<TargetNode>(landing, { leaves: true });
   const faded = useFaded();
   return (
-    <Target ref={node} to={to as Press} aria-label={said} gives style={({ hovered }) => [{ maxWidth: '100%', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: corners.full, backgroundColor: hovered ? c.hover : undefined }, faded]}>
+    <Target {...OFF_PAPER} ref={node} to={to as Press} aria-label={said} gives style={({ hovered }) => [{ maxWidth: '100%', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderRadius: corners.full, backgroundColor: hovered ? c.hover : undefined }, faded]}>
       {({ hovered }) => (
         <Words weight="600" tight tone={hovered ? 'ink' : 'mute'}>
           {children}

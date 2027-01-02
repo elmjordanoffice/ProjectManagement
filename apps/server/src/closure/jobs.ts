@@ -19,6 +19,7 @@ import { REMOVAL_GRACE_MS, type FileStore } from '../files';
 import { deputyAtWork, recordAction, type Sent } from '../living/actions';
 import { logUnwritten, runEnds, type Came, type RunEnd, type Standing } from '../living/wording';
 import { log } from '../logger';
+import { keptPaper, paperFile, storeTaken, type Paper } from '../keptFile';
 import { takeOut } from '../takeOut';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import type { ArchiveTools } from '../worker';
@@ -254,8 +255,11 @@ function loadPackage(db: Db, job: ClaimedJob) {
     if (problem === 'approvalStale') throw new PackApprovalStale();
     if (problem === 'itemChanged') throw new PackItemMissing();
     if (problem !== null) return null;
+    const paper: Paper = { id: ex.pack_id, format: 'pdf', language: ex.language };
+    const kept = await keptPaper(tx, paper);
     const pack = await readPack(tx, ex.pack_id);
     if (!pack) return null;
+    if (!kept) throw new PackApprovalStale();
     const stored = new Map(
       (
         await tx.execute<{ id: string; file_key: string; file_size: string | number | null }>(
@@ -264,7 +268,7 @@ function loadPackage(db: Db, job: ClaimedJob) {
         )
       ).rows.map((r) => [r.id, r] as const),
     );
-    return { ex, pack, stored };
+    return { ex, pack, stored, paper, kept };
   });
 }
 
@@ -285,11 +289,12 @@ export async function buildPackPackage(
   const grant = asJob(job);
   const loaded = await loadPackage(db, job);
   if (!loaded) return null;
-  return inPackageTurn(job.requested_by, loaded.stored.values(), () => packageOf(loaded, files, pdf, fetchExport, secret, grant, maxBytes));
+  return inPackageTurn(job.requested_by, loaded.stored.values(), () => packageOf(loaded, db, files, pdf, fetchExport, secret, grant, maxBytes));
 }
 
 async function packageOf(
   loaded: NonNullable<Awaited<ReturnType<typeof loadPackage>>>,
+  db: Db,
   files: FileStore,
   pdf: PdfRenderer,
   fetchExport: ExportFetch,
@@ -297,7 +302,7 @@ async function packageOf(
   grant: { userId: string; orgId: string },
   maxBytes: number,
 ): Promise<{ zip: Uint8Array; items: number }> {
-  const { ex, pack, stored } = loaded;
+  const { ex, pack, stored, paper, kept } = loaded;
   const language = ex.language;
   const locale: Locale = language === 'ar' ? 'ar' : 'en';
   const content = pack.content;
@@ -309,7 +314,11 @@ async function packageOf(
     if (total > maxBytes) throw new ExportTooLarge();
   };
 
-  const own = await packPdf(pdf, content, language, { logo: await frozenLogo(files, content.logo, content.organisation) });
+  // The pack as it was given: the same file as its own download.
+  const { bytes: own, stands } = await paperFile(db, files, grant.orgId, (fn) => withContext(db, grant, fn), paper, kept, async () =>
+    packPdf(pdf, content, language, { logo: await frozenLogo(files, content.logo, content.organisation) }),
+  );
+  if (!stands) throw new PackApprovalStale();
   count(own);
   const ownName = packFileName(language);
   zip[ownName] = own;
@@ -388,8 +397,13 @@ export async function runPackExport(db: Db, files: FileStore, tools: ArchiveTool
   try {
     const built = await buildPackPackage(db, files, tools.pdf, tools.fetch, tools.secret, job, tools.maxExportBytes);
     if (!built) return DONE;
-    const stored = await files.put(job.org_id, built.zip);
-    await withContext(db, asJob(job), (tx) => tx.execute(sql`select app.finish_pack_export(${job.subject_id}, ${stored.key}, ${stored.sha256}, ${built.zip.byteLength}, ${built.items}, null)`));
+    await storeTaken(db, files, job.org_id, built.zip, ({ key, sha256 }) =>
+      withContext(db, asJob(job), async (tx) => {
+        await tx.execute(sql`select app.finish_pack_export(${job.subject_id}, ${key}, ${sha256}, ${built.zip.byteLength}, ${built.items}, null)`);
+        // None where its approval ended, or it was no longer waited for, while it was built.
+        return (await tx.execute<{ file_key: string | null }>(sql`select file_key from closure_pack_export where id = ${job.subject_id}`)).rows[0]?.file_key ?? null;
+      }),
+    );
     return DONE;
   } catch (error) {
     if (error instanceof ExportTooLarge) {

@@ -81,11 +81,11 @@ export function useShelf() {
   const state = useReadingState();
   const missing = useQuery(trpc.contractPage.missing.queryOptions({ projectId }, on));
   const questions = useQuery(trpc.matters.questions.queryOptions({ projectId }, on));
-  const check = useArchiveCheck();
-  const packs = useClosureList();
-
   // While a project closes, what the archive still lacks decides what the page asks for.
   const lacks = closing && manages;
+  const check = useArchiveCheck(lacks);
+  const packs = useClosureList();
+
   // A cover that isn't here yet leaves the page's shape as it is; only the files themselves are waited for.
   const main = [items, documents, covers, ...(manages ? [missing, state] : []), ...(lacks ? [check, packs] : [])] as const;
   const failed = main.find((q) => q.isError && !q.data);

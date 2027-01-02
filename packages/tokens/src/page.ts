@@ -3,8 +3,8 @@ import { layoutClass, type LayoutClass } from './shape';
 
 /** Where a page sits, sections 3, 6.1, 6.2 and 16 of the house style: columns, steps of space, corners, heights, movement and marks. */
 
-/** The frames a page can stand in. `railed` is a desktop whose sidebar is folded to the rail. */
-export type Frame = LayoutClass | 'railed';
+/** The frames a page can stand in. `railed` is a desktop whose sidebar is folded to the rail; `paper` has no bars and no window, since the printer leaves the sheet's edges. */
+export type Frame = LayoutClass | 'railed' | 'paper';
 
 export function frameOf(width: number, railed = false): Frame {
   const size = layoutClass(width);
@@ -17,6 +17,7 @@ export const columns: Record<Frame, { start: number; end: number; gutter: number
   railed: { start: 136, end: 64, gutter: 24, max: 1560 },
   tablet: { start: 124, end: 40, gutter: 24, max: 1560 },
   phone: { start: 20, end: 20, gutter: 16, max: 1560 },
+  paper: { start: 0, end: 0, gutter: 24, max: 1560 },
 };
 
 /** The same for a page with none of the bars round it: signing in, and starting a project. */

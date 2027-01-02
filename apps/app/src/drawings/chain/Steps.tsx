@@ -4,6 +4,7 @@ import { marks } from '@almodeer/tokens';
 import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
 import { Face, Stones } from '../marks';
+import { Measured } from '../../ui/Measured';
 import type { StepsProps } from './contract';
 
 /** The width of a step that needs no more room than its words, at the usual text size. */
@@ -52,7 +53,7 @@ export function Steps({ steps, after }: StepsProps) {
   const count = after && after.count <= MOST ? after.count : 0;
   if (!steps.length && !after) return null;
   return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <Measured onSize={(size) => setWidth(size.width)}>
       {width === 0 ? null : lying ? (
         <View role="list" style={{ flexDirection: 'row' }}>
           {steps.map(({ id, who, name, note, wide = 1 }, i) => (
@@ -106,6 +107,6 @@ export function Steps({ steps, after }: StepsProps) {
           ) : null}
         </View>
       )}
-    </View>
+    </Measured>
   );
 }

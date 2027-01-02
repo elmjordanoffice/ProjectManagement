@@ -192,6 +192,8 @@ export const sprintPageAr: typeof sprintPageEn = {
     themselves: 'الإجابة من {name} مباشرة',
     yoursToday: 'إجابتك اليوم',
     today: 'ما خطتك لهذا اليوم؟',
+    nothing: 'لا شيء اليوم',
+    sayFirst: 'يُكتب سطر، أو يُختار «لا شيء اليوم»',
     answers: 'إجابات اليوم',
     toldTo: 'كما نُقل إلى {name}',
     line: 'اليوم: {line}',

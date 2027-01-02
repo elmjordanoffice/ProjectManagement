@@ -68,6 +68,7 @@ export const OTHER = {
   reportLink: '01a2309f-0000-7000-8000-000000000032',
   reportApproval: '01a2309f-0000-7000-8000-0000000000f7',
   reportFile: '01a2309f-0000-7000-8000-0000000000f8',
+  paperFile: '01a2309f-0000-7000-8000-0000000000fd',
   savedReport: '01a2309f-0000-7000-8000-000000000033',
   comment: '01a2309f-0000-7000-8000-000000000034',
   reportQuestion: '01a2309f-0000-7000-8000-000000000035',
@@ -345,6 +346,10 @@ async function insertLiving(c: pg.Client): Promise<void> {
   await c.query(
     'insert into outgoing_approval (id, org_id, project_id, outgoing_id, content_hash, approved_by) select $1, org_id, project_id, id, content_hash, $2 from outgoing where id = $3',
     [OTHER.approval, OTHER.pm.id, OTHER.outgoing],
+  );
+  await c.query(
+    `insert into paper_file (id, org_id, project_id, outgoing_id, approval_id, format, language, file_key, sha256) values ($1, $2, $3, $4, $5, 'pdf', 'en', 'other/paper', repeat('e', 64))`,
+    [OTHER.paperFile, OTHER.org, OTHER.project, OTHER.outgoing, OTHER.approval],
   );
   await c.query(
     `insert into assistant_action (id, org_id, project_id, task, subject_type, subject_id, requested_by, input_key, status)
@@ -646,6 +651,8 @@ async function insertKnowledge(c: pg.Client): Promise<void> {
     OTHER.project,
     by,
   ]);
+  // Deputy's first drafts of the registers, turned down (migration 0215).
+  await c.query('insert into register_draft_refusal (project_id, org_id, refused_by) values ($1, $2, $3)', [OTHER.project, OTHER.org, by]);
 }
 
 /**
@@ -809,6 +816,7 @@ export const TENANT_TABLES = [
   'acceptance',
   'outgoing',
   'outgoing_approval',
+  'paper_file',
   'assistant_action',
   'assistant_action_event',
   'register_entry',
@@ -871,6 +879,7 @@ export const TENANT_TABLES = [
   'rehearsal_way',
   'rehearsal_answer',
   'rehearsal_dismissal',
+  'register_draft_refusal',
   // Phase 4b: Not heard yet's answers and the private review.
   'not_heard_answer',
   'private_review',

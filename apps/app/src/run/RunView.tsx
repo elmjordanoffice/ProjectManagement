@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { formatNumber, headlines, interpolate, ownDay, partsWords, type CommitmentPageWords, type HeadlineSaid, type RunCounts, type RunWords } from '@almodeer/i18n';
+import { formatNumber, headlines, interpolate, ownDay, partsWords, waitWords, type CommitmentPageWords, type HeadlineSaid, type RunCounts, type RunWords } from '@almodeer/i18n';
 import type { Asks, SayFor } from '../commitments/page/asks';
 import type { Piece, Pieces } from '../commitments/page/view';
 import { Face, Months } from '../drawings';
@@ -38,7 +38,7 @@ import {
   type Way,
 } from '../kit';
 import { dueDay } from '../today/due';
-import { askedOf, askingOf, byMonth, nextDates, pastTheirDates, type DecisionDay, type RunLead } from './view';
+import { askedOf, askingOf, byMonth, nextDates, pastTheirDates, willMiss, type DecisionDay, type RunLead } from './view';
 
 
 /** A page of the space, and what of it stands on its tile. One that holds nothing to count is there by what it is for. */
@@ -110,6 +110,7 @@ export function RunView(props: RunViewProps) {
       <TilePage head={<PageHead title={says.lines.join(' ')} {...(phone ? {} : { line: updated })} />}>
         {lead.kind === 'late' ? <Late {...props} under={spacePages} /> : lead.kind === 'unheard' ? <Unheard {...props} /> : lead.kind === 'none' ? <NoneYet {...props} /> : null}
         {lead.kind === 'late' ? null : spacePages}
+        <Misses {...props} />
         {needs.map(tileOf)}
         {first && (pieces.all.length > 0 || rest.length > 0) ? <GroupHeading>{w.itStands}</GroupHeading> : null}
         {lead.kind === 'kept' ? <Kept {...props} of={lead.pieces} /> : null}
@@ -306,6 +307,40 @@ function Asking({ w, cw, pieces, asks, sayFor, onSay, onWrite, first, behind, ch
       </LeadFoot>
       {asks?.failed ? <NotSaved error={asks.failed.error} /> : null}
     </>
+  );
+}
+
+/** What will be late, by the word of whoever has it: there is still time to do something about it. */
+function Misses(props: RunViewProps) {
+  const { w, pieces, onOpen } = props;
+  const { locale } = useLook();
+  const waits = waitWords(locale, pieces.today);
+  const all = willMiss(pieces);
+  if (all.length === 0) return null;
+  return (
+    <Tile size="full" name={w.missesOf(all.length)}>
+      <Rows label={w.missesOf(all.length)}>
+        {all.map((c) => (
+          <DatedRow
+            key={c.id}
+            when={dueDay(c)}
+            today={pieces.today}
+            two={all.some((x) => x.otherDue)}
+            name={c.name}
+            note={
+              <Facts
+                of={[
+                  whose(props, c),
+                  c.expected ? waits.expected(c.expected) : c.lands && c.lands > c.due ? waits.earliest(c.lands) : null,
+                  c.downstream > 0 ? waits.held(c.downstream) : null,
+                ]}
+              />
+            }
+            open={{ onPress: () => onOpen(c.id) }}
+          />
+        ))}
+      </Rows>
+    </Tile>
   );
 }
 

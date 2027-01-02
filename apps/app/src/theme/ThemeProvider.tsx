@@ -17,7 +17,9 @@ import {
 import { chosen, type Look } from '../lib/chosen';
 import { local } from '../lib/local';
 import { Direction } from './Direction';
+import { useOnPaper } from './onPaper';
 import { useAccessibilityPrefs, useCoarsePointer, useKeyboardModality, type AccessibilityPrefs } from './prefs';
+import { DrawnContext } from './sheet';
 
 export type AppearancePref = 'system' | 'light' | 'dark';
 
@@ -32,6 +34,8 @@ export interface Theme {
   layout: LayoutClass;
   width: number;
   height: number;
+  /** It is being printed: dark on white, as wide as its sheet and with nothing round it. */
+  paper: boolean;
   /** Controls are sized for a fingertip (44 by 44): on a phone, and on any touch screen whatever its width. */
   touch: boolean;
   prefs: AccessibilityPrefs;
@@ -62,6 +66,9 @@ export function familyFor(script: Locale, weight: TextStyle['fontWeight']): stri
   return Platform.OS === 'web' ? fontFamily.systemWeb : undefined;
 }
 
+/** Paper has lines where a screen has shades, and nothing moves on it or is seen through. */
+const ON_PAPER: AccessibilityPrefs = { reduceMotion: true, reduceTransparency: true, moreContrast: true, ownColours: false };
+
 function initialLocale(): Locale {
   const stored = local.get('locale');
   if (stored === 'ar' || stored === 'en') return stored;
@@ -77,12 +84,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
   const [appearancePref, setAppearanceState] = useState<AppearancePref>(initialAppearance);
   const system = useColorScheme();
-  const { width, height } = useWindowDimensions();
-  const prefs = useAccessibilityPrefs();
+  const { sheet, drawn } = useOnPaper();
+  const paper = sheet !== null;
+  const screen = useWindowDimensions();
+  const { width, height } = sheet ?? screen;
+  const own = useAccessibilityPrefs();
+  const prefs = paper ? ON_PAPER : own;
   const coarse = useCoarsePointer();
   const keyboard = useKeyboardModality();
 
-  const appearance: 'light' | 'dark' = appearancePref === 'system' ? (system === 'dark' ? 'dark' : 'light') : appearancePref;
+  // The system's own colours are dark or light as it is, whatever was chosen here, and our inks have to be read on them.
+  const appearance: 'light' | 'dark' = paper ? 'light' : appearancePref === 'system' || prefs.ownColours ? (system === 'dark' ? 'dark' : 'light') : appearancePref;
   const dir = direction(locale);
 
   useEffect(() => {
@@ -125,6 +137,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       layout: layoutClass(width),
       width,
       height,
+      paper,
       touch: coarse || layoutClass(width) === 'phone',
       prefs,
       keyboard,
@@ -138,13 +151,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setAppearancePref: (next) => choose({ appearance: next }),
       follow,
     };
-  }, [locale, dir, appearance, appearancePref, width, height, coarse, prefs, keyboard, choose, follow]);
+  }, [locale, dir, appearance, appearancePref, width, height, paper, coarse, prefs, keyboard, choose, follow]);
 
   return (
     <ThemeContext.Provider value={value}>
-      <Direction dir={dir} locale={locale}>
-        {children}
-      </Direction>
+      <DrawnContext.Provider value={drawn}>
+        <Direction dir={dir} locale={locale}>
+          {children}
+        </Direction>
+      </DrawnContext.Provider>
     </ThemeContext.Provider>
   );
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import Svg from 'react-native-svg';
-import { calendarDaysBetween, whyStays, type ChangeDates, type TwoDates, type WhatIfBase, type WhatIfMilestone, type WhatIfPlan } from '@almodeer/domain';
+import { calendarDaysBetween, fromOwnDay, whyStays, type ChangeDates, type TwoDates, type WhatIfBase, type WhatIfMilestone, type WhatIfPlan } from '@almodeer/domain';
 import { dayNumber, isoOfDay, landingAxis, layLanding } from '@almodeer/charts';
 import { chancesSaid, formatNumber, sentenceBits, unlinkedDates, unlinkedItsWords, unlinkedLine, type WhatIfPageWords } from '@almodeer/i18n';
 import { styleOf } from '@almodeer/tokens';
@@ -40,7 +40,7 @@ function Answered({ page, answer, result }: { page: WhatIf; answer: ChangeDates;
   const stays = now === was;
   const placed = page.chosen?.state === 'moved';
   const says = stays ? (key.name ? w.answer.stays : w.answer.staysEnd) : placed ? (key.name ? w.answer.moved : w.answer.movedEnd) : key.name ? w.answer.moves : w.answer.movesEnd;
-  const stands = now ? standsOf(w, answer, now) : null;
+  const stands = now ? standsOf(w, answer, now, plan.off) : null;
   const tone = stands?.late ? 'lateInk' : 'ink';
   const why = stays && base === 'plan' && !placed ? whyStays(plan, result) : null;
   const line = now ? sentenceBits(w.keyed(says, key.name)) : [];
@@ -107,13 +107,15 @@ function Answered({ page, answer, result }: { page: WhatIf; answer: ChangeDates;
   );
 }
 
-/** How the end date stands to the contract's, or to the two it holds: on it, so many days before it, or late. */
-function standsOf(w: WhatIfPageWords, { key, milestones }: Pick<ChangeDates, 'key' | 'milestones'>, now: string): { words: string; late: boolean } | null {
+/** How the end date stands to the contract's, or to the two it holds: on it, so many days before it (`off`: its own day, where that is a day off), or late. */
+function standsOf(w: WhatIfPageWords, { key, milestones }: Pick<ChangeDates, 'key' | 'milestones'>, now: string, off: WhatIfPlan['off']): { words: string; late: boolean } | null {
   if (!key.contract) return null;
   const past = calendarDaysBetween(key.contract, now);
   const other = milestones.find((m) => m.taskId === key.taskId)?.other;
   if (other) return { words: w.stands(past, calendarDaysBetween(other.date, now)), late: past > 0 };
-  return { words: past === 0 ? w.answer.onContract : w.count(past < 0 ? w.answer.before : w.answer.after, Math.abs(past)), late: past > 0 };
+  if (past > 0) return { words: w.count(w.answer.after, past), late: true };
+  const before = -fromOwnDay(past, key.contract, off?.[key.taskId ?? '']);
+  return { words: before ? w.count(w.answer.before, before) : w.answer.onContract, late: false };
 }
 
 /** How many of the contract's dates would be missed, and how many commitments land after their days. */
@@ -148,7 +150,7 @@ function countAsIs(result: NonNullable<WhatIf['result']>, milestones: readonly W
 
 /** Every date the contract sets on one axis: its tick, where the plan lands, and where the change does. */
 export function ContractDates({ page }: { page: WhatIf }) {
-  const { w, base, result } = page;
+  const { w, base, result, plan } = page;
   const { c, locale, layout, scale, rtl } = useLook();
   const [width, setWidth] = useState(0);
   const faces = useFaces();
@@ -156,7 +158,8 @@ export function ContractDates({ page }: { page: WhatIf }) {
   if (!result || !rows.length) return null;
   const today = dayNumber(result.today);
   const under = layout === 'phone' || scale >= 1.6;
-  const all = rows.flatMap((m) => [m.deadline, ...(m.other ? [m.other.date] : []), ...(m.deliveredOn ? [m.deliveredOn] : [on(m.dates, base), on(m.asIs, base)])]).map(dayNumber);
+  const dayOf = (m: WhatIfMilestone): string => plan.off?.[m.taskId]?.on ?? m.deadline;
+  const all = rows.flatMap((m) => [dayOf(m), ...(m.other ? [m.other.date] : []), ...(m.deliveredOn ? [m.deliveredOn] : [on(m.dates, base), on(m.asIs, base)])]).map(dayNumber);
   const first = isoOfDay(Math.min(today, ...all)).slice(0, 8);
   const axis = { from: dayNumber(`${first}01`), to: Math.max(today + 28, ...all) + 14 };
   const month = monthOf(locale);
@@ -184,7 +187,7 @@ export function ContractDates({ page }: { page: WhatIf }) {
       </Measured>
       <View role="list" aria-label={w.answer.dates}>
         {rows.map((m, i) => (
-          <Landing key={m.taskId} last={i === rows.length - 1} m={m} base={base} axis={axis} today={today} width={place} under={under} w={w} rtl={rtl} />
+          <Landing key={m.taskId} last={i === rows.length - 1} m={m} day={dayOf(m)} base={base} axis={axis} today={today} width={place} under={under} w={w} rtl={rtl} />
         ))}
       </View>
     </>
@@ -236,7 +239,7 @@ function Apart({ of, off, today }: { of: readonly WhatIfMilestone[]; off: WhatIf
   );
 }
 
-function Landing({ m, last, base, axis, today, width, under, w, rtl }: { m: WhatIfMilestone; /** What comes after the list has a line over it already. */ last: boolean; base: WhatIfBase; axis: { from: number; to: number }; today: number; width: number; under: boolean; w: WhatIfPageWords; rtl: boolean }) {
+function Landing({ m, day, last, base, axis, today, width, under, w, rtl }: { m: WhatIfMilestone; /** The contract's own, a day off or not: its tick stands there. */ day: string; /** What comes after the list has a line over it already. */ last: boolean; base: WhatIfBase; axis: { from: number; to: number }; today: number; width: number; under: boolean; w: WhatIfPageWords; rtl: boolean }) {
   const { c, locale } = useLook();
   const { open } = useTaskSheet();
   const [high, setHigh] = useState(ROW);
@@ -245,7 +248,7 @@ function Landing({ m, last, base, axis, today, width, under, w, rtl }: { m: What
   const pastOther = m.other ? calendarDaysBetween(m.other.date, now) : undefined;
   const late = !m.deliveredOn && past > 0;
   const height = under ? 36 : high;
-  const landing = width > 0 ? layLanding(width, height, { ...axis, today, dues: [m.deadline, ...(m.other ? [m.other.date] : [])].map(dayNumber), now: dayNumber(m.deliveredOn ?? now), was: dayNumber(m.deliveredOn ?? was), delivered: !!m.deliveredOn }) : null;
+  const landing = width > 0 ? layLanding(width, height, { ...axis, today, dues: [day, ...(m.other ? [m.other.date] : [])].map(dayNumber), now: dayNumber(m.deliveredOn ?? now), was: dayNumber(m.deliveredOn ?? was), delivered: !!m.deliveredOn }) : null;
   const picture = landing ? (
     <View aria-hidden pointerEvents="none" style={[{ width, height }, rtl ? { transform: [{ scaleX: -1 }] } : null]}>
       <Svg width={width} height={height}>

@@ -88,6 +88,17 @@ export interface OpenIssue {
   quoteDates: readonly DateCandidate[];
 }
 
+/** One that was settled: the date its answer holds to, of those its quotes give. */
+export interface SettledIssue extends OpenIssue {
+  holds: DateCandidate;
+}
+
+/** The date that holds once an issue was settled: the one of its quotes' dates that the answer writes. An answer that writes none of them, or more than one, settles no date. */
+export function dateThatHolds(quoted: readonly DateCandidate[], answered: readonly string[]): DateCandidate | null {
+  const said = quoted.filter((d) => answered.includes(d.date));
+  return new Set(said.map((d) => d.date)).size === 1 ? said[0]! : null;
+}
+
 export interface DateCandidate {
   date: string;
   clause: string | null;
@@ -176,6 +187,8 @@ export interface DueContext {
   facts: readonly DueFact[];
   tasks: ReadonlyMap<string, { name: string; start: string; finish: string }>;
   issues: readonly OpenIssue[];
+  /** Those that an answer settled on one of their dates: a fact that gives another has given way to it. */
+  settled: readonly SettledIssue[];
   events: readonly RecordedEvent[];
   marks: readonly DueMark[];
   extra: readonly ExtraDate[];
@@ -335,6 +348,10 @@ function disputeOf(facts: readonly CitedFact[], issues: readonly OpenIssue[]): D
   return { issueIds: [...ids(true), ...ids(false)], dates: [...unique.values()].sort(byCandidateDate) };
 }
 
+/** What settled that another date of the contract holds, and not the one this fact gives. */
+export const gaveWay = <S extends SettledIssue>(fact: CitedFact, settled: readonly S[]): S | null =>
+  fact.date === null ? null : (settled.find((i) => concerns(i, fact) && i.quoteDates.some((d) => d.date === fact.date) && i.holds.date !== fact.date) ?? null);
+
 /** The fact a link names, when it is still among the confirmed facts. */
 function factsOf(link: FactLink | null, facts: readonly DueFact[]): DueFact[] {
   const fact = link ? resolveFactLink(link, facts).fact : null;
@@ -379,7 +396,7 @@ export function anchorDate(
       if (!fact) return { on: null, candidates: null, linkState: state, issueIds: [] };
       const dispute = disputeOf([fact], ctx.issues);
       const candidates = dispute.dates.length > 0 ? dispute.dates : null;
-      return { on: candidates ? candidates[0]!.date : fact.date, candidates, linkState: state, issueIds: dispute.issueIds };
+      return { on: candidates ? candidates[0]!.date : (gaveWay(fact, ctx.settled)?.holds.date ?? fact.date), candidates, linkState: state, issueIds: dispute.issueIds };
     }
   }
 }

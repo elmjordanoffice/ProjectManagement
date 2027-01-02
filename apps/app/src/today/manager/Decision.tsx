@@ -99,7 +99,7 @@ export function DecidePanel({ id }: { id: string }) {
     <Panel open onClose={shut} title={read.data?.decision.question ?? say.matter.openDecision} named={!!read.data}>
       {read.data ? (
         <>
-          <Words>{read.data.decision.status === 'decided' ? m.money.errors.alreadyDecided : read.data.ask?.askedAt ? m.money.errors.askedOfSponsor : hand.decision.toMake}</Words>
+          <Words>{read.data.decision.status === 'decided' ? m.money.errors.alreadyDecided : read.data.decision.status === 'closed' ? m.money.errors.workDone : read.data.ask?.askedAt ? m.money.errors.askedOfSponsor : hand.decision.toMake}</Words>
           <Act {...go({ href: hrefOf(id) })}>{say.matter.openDecision}</Act>
         </>
       ) : read.isError ? (

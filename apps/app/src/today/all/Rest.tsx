@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { Matter, ProjectRole } from '@almodeer/domain';
-import { benefitDueLine, knowledgePageWords, termName, type AllDayWords } from '@almodeer/i18n';
+import { benefitDueLine, knowledgePageWords, partyDayWords, termName, type AllDayWords } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import { Act, Acts, DatedRow, Facts, Lines, Loading, NotLoaded, Panel, Row, Rows, Tile, useGrows, useLook, Words } from '../../kit';
 import { itemHref } from '../../knowledge/place';
@@ -11,7 +11,7 @@ import { SinceLines } from '../Panels';
 import { dueDay } from '../due';
 import { FootWays } from '../Parts';
 import { useSince } from '../useSince';
-import { silences, silenceSaid, waitedOn, type RowAt } from './across';
+import { comesNext, silences, silenceSaid, waitedOn, type RowAt } from './across';
 import { LessonTile } from './Lessons';
 import type { OverList } from './List';
 import type { AllDay } from './useAllDay';
@@ -30,9 +30,10 @@ interface Part<T> extends Pick<RestOf, 'today' | 'at'> {
   size: TileSize;
 }
 
-/** What is quieter than the list, and its ways out: whom the reader keeps waiting, who hasn't been heard from, and a lesson that fits. */
+/** What is quieter than the list, and its ways out: what comes next from a client's or a vendor's side, whom the reader keeps waiting, who hasn't been heard from, and a lesson that fits. */
 export function Rest(rest: RestOf) {
   const { of, today, at, matters } = rest;
+  const next = comesNext(of.digests, matters, today);
   const waits = waitedOn(of.digests, matters);
   const unheard = silences(of.digests);
   const lesson = of.digests.some((d) => d.offers?.lesson);
@@ -43,6 +44,7 @@ export function Rest(rest: RestOf) {
   const parts: ((size: TileSize) => ReactNode)[] = quiet.loading
     ? []
     : [
+        ...(next.length ? [(size: TileSize) => <Next key="next" of={next} today={today} at={at} size={size} />] : []),
         ...(waits.length || of.toCheck.length ? [(size: TileSize) => <Waits key="waits" of={waits} toCheck={of.toCheck} today={today} at={at} size={size} />] : []),
         ...(unheard.length ? [(size: TileSize) => <Unheard key="unheard" of={unheard} today={today} at={at} size={size} />] : []),
         ...(of.archived.length ? [(size: TileSize) => <Archived key="archived" size={size} {...rest} />] : []),
@@ -85,6 +87,29 @@ function Few({ all, children }: { all: AllDayWords; children: readonly ReactNode
         </Acts>
       ) : null}
     </>
+  );
+}
+
+/** What comes next from the reader's side on each project, and what it needs first, as the project's own page says it. */
+function Next({ of, today, at: { all, locale }, size }: Part<ReturnType<typeof comesNext>[number]>) {
+  const opens = useOpens();
+  const party = partyDayWords(locale, today);
+  return (
+    <Tile size={size} name={all.next}>
+      <Few all={all}>
+        {of.map(({ project, of: c }) => (
+          <DatedRow
+            key={`${project.id} ${c.taskId}`}
+            when={dueDay({ ...c, due: c.due! })}
+            today={today}
+            name={c.name}
+            note={<Lines of={[c.needs > 0 ? party.waits(c.needs) : null, <Whose key="project">{project.name}</Whose>]} />}
+            open={opens(project.id).today()}
+            caret
+          />
+        ))}
+      </Few>
+    </Tile>
   );
 }
 

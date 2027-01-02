@@ -7,7 +7,7 @@ import { bothDays } from './bothDays';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { isolateName, personName } from './names';
+import { firstName, isolateName, personName } from './names';
 
 const plural = (p: Plural): Plural => p;
 
@@ -27,6 +27,11 @@ const words = {
       copy: 'Copy',
       copied: 'Copied',
       note: 'Almodeer sends nothing. The message goes from your own email.',
+      /** What a message of the reader's own begins and ends with. */
+      dear: 'Dear {name},',
+      ends: 'Kind regards,',
+      address: 'Copy the address',
+      addressCopied: 'Address copied',
       noteSent: 'Send it there, then say so here.',
     },
     needs: plural({ one: '1 thing needs you', other: '{count} things need you' }),
@@ -44,6 +49,9 @@ const words = {
     /** How much a search found, told once typing stops. */
     results: plural({ zero: 'No results', one: '1 result', other: '{count} results' }),
     nothingFound: 'Nothing matches “{query}”.',
+    /** In the place of a page that is not for this person: whom it is for, or that nothing in it is theirs to read yet. */
+    managersOnly: 'This page is for whoever manages the project.',
+    nothingYours: 'Nothing here is yours to read yet.',
     asList: 'Show as a list',
     toList: 'Back to the list',
     private: 'Private to you',
@@ -90,6 +98,10 @@ const words = {
       copy: 'نسخ',
       copied: 'نُسخت الرسالة',
       note: 'لا يرسل التطبيق شيئًا، وتُرسل الرسالة من بريدك.',
+      dear: 'تحية طيبة {name}،',
+      ends: 'مع التحية،',
+      address: 'نسخ العنوان',
+      addressCopied: 'نُسخ العنوان',
       noteSent: 'تُرسل من بريدك، ثم يُؤكَّد إرسالها هنا.',
     },
     needs: plural({
@@ -110,6 +122,8 @@ const words = {
     found: plural({ zero: 'لا أسماء', one: 'اسم واحد', two: 'اسمان', few: '{count} أسماء', many: '{count} اسمًا', other: '{count} اسم' }),
     results: plural({ zero: 'لا نتائج', one: 'نتيجة واحدة', two: 'نتيجتان', few: '{count} نتائج', many: '{count} نتيجة', other: '{count} نتيجة' }),
     nothingFound: 'لا نتائج تطابق «{query}».',
+    managersOnly: 'هذه الصفحة لإدارة المشروع.',
+    nothingYours: 'لا شيء هنا يخصّك بعد.',
     asList: 'عرضها كقائمة',
     toList: 'العودة إلى القائمة',
     private: 'خاص بك',
@@ -182,6 +196,12 @@ export function partsWords(locale: Locale) {
     /** Whose value stands against yours. */
     theirs: (name: string | null) => (name ? interpolate(w.changed.theirs, { name: personName(locale, name) }) : w.changed.someone),
   };
+}
+
+/** A message of somebody's own before they write it: what it is about, whom it greets and who sends it. */
+export function ownLetter(locale: Locale, { about, to, from }: { about: string; to: string; from: string }): { subject: string; body: string } {
+  const w = words[locale].message;
+  return { subject: about, body: [interpolate(w.dear, { name: firstName(to) }), '', `${w.ends}\n${from}`].join('\n\n') };
 }
 
 /**

@@ -23,6 +23,9 @@ export const isWeb = Platform.OS === 'web';
 export const opensSelected = (selected = true): Pick<TextInputProps, 'onFocus' | 'selectTextOnFocus'> =>
   isWeb ? { onFocus: selected ? (e) => (e.target as unknown as HTMLInputElement).select() : undefined } : { selectTextOnFocus: selected };
 
+/** Only there to be pressed, or over the page and not in it: a printed sheet does without it (`theme/onPaper.web.ts`). */
+export const OFF_PAPER: object = isWeb ? { dataSet: { paper: 'off' } } : {};
+
 /** Marks what opens a record, so that the way back finds it again (`shell/usePlaces.ts`). */
 export const rowMark = (id: string): object => (isWeb ? { dataSet: { row: id } } : {});
 

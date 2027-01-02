@@ -1,14 +1,10 @@
 import { createContext, useContext, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { partyDayWords } from '@almodeer/i18n';
-import { createCalendar } from '@almodeer/schedule';
 import { useLook } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { useDayPage } from '../day';
 import type { Between, Person, Sides } from './party';
-
-/** A guest isn't told which days our calendar has off, so every day can be chosen and none is drawn as one. */
-export const ANY_DAY = createCalendar({ workingWeekdays: [0, 1, 2, 3, 4, 5, 6], holidays: [] });
 
 /** What the client's and the vendor's Today reads beside their matters. The two sides come first; each other part waits or fails by itself. */
 export function useParty(projectId: string) {

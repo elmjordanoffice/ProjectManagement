@@ -68,6 +68,8 @@ export const AGILE_SINCE_KINDS = [
   'release_likely_late',
   'client_reordered',
   'client_asked',
+  /** What became of something the client's product owner asked for, for them alone. */
+  'request_answered',
   'newly_shared',
   'item_stuck',
   'rule_changed',

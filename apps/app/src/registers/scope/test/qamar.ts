@@ -216,6 +216,15 @@ export const excusedGap = (id: string, reason: string) =>
 export const openGap = (id: string, count: number) =>
   ({ check: 'accepted_with_open_checks', target: { kind: 'deliverable', factId: id, key: keyOf(id) }, key: `open-${id}`, params: { count }, earlier: null }) as unknown as GapList['open'][number];
 
+/** A delivery of a milestone of the plan. */
+export const handedOver = (id: string, status: ScopeReads['deliveries'][number]['status'], on = '2027-03-01'): ScopeReads['deliveries'][number] => ({
+  task: { id, name: TASKS.find((one) => one.id === id)?.name ?? id },
+  status,
+  deliveredOn: on,
+  acceptedOn: status === 'accepted' ? '2027-03-09' : null,
+  deemedOn: status === 'deemed' ? '2027-03-09' : null,
+});
+
 export const reads = (more: Partial<ScopeReads> = {}): ScopeReads => ({
   readOnly: false,
   deliverables: deliverables(),

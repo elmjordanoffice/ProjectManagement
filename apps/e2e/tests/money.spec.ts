@@ -383,7 +383,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
 
   // Signing it changes nothing by itself: the page has what is left, each with what does it, until it is done or set aside.
   const left = page.getByRole('list', { name: 'What it changes here' });
-  await expect(left.getByRole('listitem')).toHaveText([/^The contract’s date/, /^The feeSAR 96,000\.00, excluding VAT\./, /^The work/]);
+  await expect(left.getByRole('listitem')).toHaveText([/^The contract’s date/, /^The feeSAR\s96,000\.00, excluding VAT\./, /^The work/]);
   await left.getByRole('link', { name: 'Add the work to the plan', exact: true }).click();
   const added = page.getByRole('dialog', { name: 'Add a task' });
   await expect(added.getByText('Twenty more Client staff trained as trainers, in a second round.')).toBeVisible();

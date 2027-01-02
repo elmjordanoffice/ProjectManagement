@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
-import { columnDate, partsWords, rowPeople } from './partsWords';
+import { columnDate, ownLetter, partsWords, rowPeople } from './partsWords';
 
 const TODAY = '2027-03-10';
 
@@ -54,5 +54,12 @@ describe('the people on a row', () => {
   it('are joined the language’s way, each name whole', () => {
     expect(rowPeople('en', ['Tariq Habib', 'Yousef Karim'])).toBe('Tariq Habib, Yousef Karim');
     expect(rowPeople('ar', ['Tariq Habib', 'عبد الله'])).toBe(`${FSI}Tariq\u00a0Habib${PDI}، عبد\u00a0الله`);
+  });
+});
+
+describe('a message of somebody’s own, before they write it', () => {
+  it('greets whoever it goes to by the name they are called, and carries the sender’s', () => {
+    expect(ownLetter('en', { about: 'Qamar patient portal', to: 'Layla Haddad', from: 'Salma Rahman' })).toEqual({ subject: 'Qamar patient portal', body: 'Dear Layla,\n\n\n\nKind regards,\nSalma Rahman' });
+    expect(ownLetter('ar', { about: '', to: 'عبد الله الحربي', from: 'سلمى' })).toEqual({ subject: '', body: 'تحية طيبة عبد الله،\n\n\n\nمع التحية،\nسلمى' });
   });
 });

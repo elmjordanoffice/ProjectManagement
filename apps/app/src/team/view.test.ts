@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DismissedGap, Letter, OpenGap } from '../registers/data';
 import { ahead, task } from '../tasks/fixture';
-import { changesOf, daysIn, dutiesHeadline, dutiesOf, inOrder, invitationOf, leftOut, namesakeOf, overOf, sidesFor, speaksFor, strangers, teamHeadline, tooMuch, withLetter, withPart, type Duty, type Invitation, type Member, type Party } from './view';
+import { changesOf, daysIn, dutiesHeadline, dutiesOf, expiredOf, inOrder, invitationOf, leftOut, namesakeOf, overOf, sidesFor, speaksFor, strangers, teamHeadline, tooMuch, withLetter, withPart, type Duty, type Expired, type Invitation, type Member, type Party } from './view';
 
 const person = (id: string, projectRole: Member['projectRole'] = null, email: string | null = `${id}@sarab.example`) => ({ id, name: id, roleTitle: null, email, hasAccount: !!projectRole, onProject: true, projectRole }) as Member;
 /** Somebody who was removed, whose work still carries their name. */
@@ -46,6 +46,15 @@ describe('who stands where', () => {
     expect(namesakeOf('Omar Nasser', all)).toBeNull();
     expect(namesakeOf('Salma', all)).toBeNull();
     expect(namesakeOf(' ', all)).toBeNull();
+  });
+
+  it('finds an invitation that ran out unused, of whoever has no other and can’t sign in', () => {
+    const late = [{ email: 'dana@sarab.example' }] as Expired[];
+    expect(expiredOf(person('dana'), late, [])?.email).toBe('dana@sarab.example');
+    expect(expiredOf(person('dana'), late, [invited('dana@sarab.example')])).toBeNull();
+    expect(expiredOf({ ...person('dana'), hasAccount: true }, late, [])).toBeNull();
+    // Where the open ones aren't there, whether there is a newer one isn't known.
+    expect(expiredOf(person('dana'), late, null)).toBeNull();
   });
 
   it('asks which side somebody comes from only where the role has more than one', () => {

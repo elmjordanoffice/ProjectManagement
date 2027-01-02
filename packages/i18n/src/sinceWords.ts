@@ -29,13 +29,17 @@ export interface SinceMovedWord {
   to: string;
 }
 
+/** How sure the owner of a commitment is of its date (packages/domain `CONFIDENCE_LEVELS`). */
+export type SinceSaidWord = 'sure' | 'likely' | 'at_risk' | 'will_miss';
+
 /** The parts of a line its words read, by kind (packages/domain `SINCE_KINDS`), those of work in sprints included. */
 export type SinceLineForWords =
   | AgileSinceLineForWords
   | { kind: 'task_comment'; task: string }
   | { kind: 'comment'; on: 'status'; reply: boolean }
   | { kind: 'comment'; on: 'risk' | 'decision' | 'other'; name: string; reply: boolean }
-  | { kind: 'checkin'; task: string }
+  /** `said`: how sure its owner is now. */
+  | { kind: 'checkin'; task: string; said: SinceSaidWord }
   | { kind: 'task_changed'; task: string; fields: readonly SinceTaskFieldWord[] }
   /** All of the reader's work that has new days, the soonest first, and the one task that moved it. */
   | { kind: 'task_moved'; moved: readonly SinceMovedWord[]; cause: string | null; today: string }
@@ -107,8 +111,13 @@ function answerText(locale: Locale, line: Extract<SinceLineForWords, { kind: 'an
   return line.reason ? `${said} ${interpolate(l.why, { reason: own(locale, line.reason) })}` : said;
 }
 
-/** What a line says changed. A risk or a decision is often written as a sentence: named inside one, it has that one's full stop and not its own. */
-export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
+/**
+ * What a line says changed, ended once. A risk or a decision is often written as a sentence: named inside a line, it has the line's
+ * full stop and not its own. Whatever else ends its own sentence, as a question or a note, ends the line's too.
+ */
+export const sinceLineText = (locale: Locale, line: SinceLineForWords): string => textOf(locale, line).replace(/([.!?؟…][\u2069”»]*)\.$/u, '$1');
+
+function textOf(locale: Locale, line: SinceLineForWords): string {
   const l = words(locale).lines;
   switch (line.kind) {
     case 'task_comment':
@@ -118,7 +127,7 @@ export function sinceLineText(locale: Locale, line: SinceLineForWords): string {
       return line.on === 'status' ? forms.status : interpolate(forms[line.on], { name: asHeading(line.name) });
     }
     case 'checkin':
-      return interpolate(l.checkin, { task: line.task });
+      return interpolate(l.checkin[line.said], { task: line.task });
     case 'task_changed':
       return interpolate(l.taskChanged, { task: line.task, fields: fieldList(locale, line.fields) });
     case 'task_moved':

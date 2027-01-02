@@ -95,6 +95,7 @@ export const ritualsAr: typeof ritualsEn = {
   },
 
   errors: {
+    nothingSaid: 'تُكتب خطة اليوم، أو يُختار «لا شيء اليوم».',
     answeredByThem: 'الإجابة التي قدّمها الشخص نفسه لهذا اليوم وصلت، فتبقى كما هي.',
     notYet: 'يُسجَّل هذا ابتداءً من آخر أيام الدورة.',
     heldOnOutside: 'اختر يومًا من آخر أيام الدورة إلى اليوم.',

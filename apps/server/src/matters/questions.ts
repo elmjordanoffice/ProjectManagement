@@ -127,7 +127,7 @@ export async function openQuestions(ctx: DigestContext, call: Caller, projectId:
     const options = contradiction && client ? issueOptions(contradiction.citations.map((c) => ({ passageId: c.passageId, clause: c.clauseRef, text: c.quote })), client) : null;
     return {
       key: j.key,
-      question: q ? { id: q.id, version: q.version, text: q.text, why: q.why } : null,
+      question: q ? { id: q.id, version: q.version, text: q.text, why: q.why, said: q.answer ? { words: q.answer, by: q.answeredBy, on: q.answeredOn } : null } : null,
       findings: own.map((f) => ({ id: f.id, version: f.version, title: f.title, explanation: f.explanation })),
       entries: resting.map((e) => ({ id: e.id, kind: e.kind as Resting, label: e.label, title: e.title, version: e.version, dueOn: e.dueOn, owner: e.owner?.name ?? null, hasOwner: e.owner?.onProject === true })),
       ways: (rehearsal?.ways ?? []).filter((w) => w.answer === null && w.signs.some((ref) => j.signIds.includes(ref))).map((w) => ({ id: w.id, title: w.title })),

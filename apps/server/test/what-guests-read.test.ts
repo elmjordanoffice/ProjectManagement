@@ -150,8 +150,8 @@ describe('a client and a vendor', () => {
     expect(rest.length).toBeGreaterThan(20);
     const told = await everythingFor(who);
     expect([...told].flatMap(([route, answer]) => rest.filter((t) => JSON.stringify(answer).includes(t.id)).map((t) => `${route}: ${t.name}`))).toEqual([]);
-    // One count of our work is theirs to know: how many pieces of it come before theirs (docs/ui/pages/roles.md section 3). How many wait behind anything isn't.
-    expect([...told].flatMap(([route, answer]) => countsOfWork(answer, route)).filter((at) => !/^commitments\.(party\.commitments|between\.youOwe)\[\d+\]\.needs$/.test(at))).toEqual([]);
+    // One count of our work is theirs to know: how many pieces of it come before theirs (docs/ui/pages/roles.md section 3), on their commitments and on Today. How many wait behind anything isn't.
+    expect([...told].flatMap(([route, answer]) => countsOfWork(answer, route)).filter((at) => !/^(commitments\.(party\.commitments|between\.youOwe)|today\.project\.guest\.owes)\[\d+\]\.needs$/.test(at))).toEqual([]);
     // How many documents and people the project has is said of those they can open.
     const [{ documentCount, peopleCount }, documents, people] = (['projects.get', 'projects.documents', 'projects.people'] as const).map((route) => told.get(route)) as [{ documentCount: number; peopleCount: number }, unknown[], { parties: { people: unknown[] }[] }];
     expect({ documentCount, peopleCount }).toEqual({ documentCount: documents.length, peopleCount: people.parties.flatMap((p) => p.people).length });
@@ -338,9 +338,9 @@ describe('a client and a vendor', () => {
           expect(likely.map((r) => r.off), who).toEqual(likely.map(() => SATURDAY));
           if (who === 'layla') expect(likely.length).toBeGreaterThan(0);
         }
-        // How far it lands from the contract's date is counted from the working day, as it was.
+        // How far it lands from the contract's date is counted from that date, which is what the sentence names.
         const { against } = (await api('layla').status.read.query({ projectId: P }))!.forecast!;
-        expect(against!.days).toBe(Math.round((Date.parse((await finishOf('layla')).finish!.atPace!.on) - Date.parse(SATURDAY.by)) / 86_400_000));
+        expect(against!.days).toBe(Math.round((Date.parse((await finishOf('layla')).finish!.atPace!.on) - Date.parse(SATURDAY.on)) / 86_400_000));
       });
     });
 
@@ -397,12 +397,12 @@ describe('a client and a vendor', () => {
         expect(said.forecast.contract).toEqual({ date: SATURDAY.by, source: 'Annex B, B.5', off: SATURDAY });
         expect(said.of).toEqual(expect.arrayContaining([['finish_after_contract', 'Go-live', SATURDAY.by, SATURDAY], ['dates_expected_missed', 'Go-live', SATURDAY.by, SATURDAY]]));
         expect(said.of.every(([, , , off]) => off)).toBe(true);
-        // With a clause that isn't in the contract the same dates count alike.
+        // With a clause that isn't in the contract the same dates count alike. How far the finish lands is then counted from the day the plan keeps, two days before.
         await owner.query("update plan_task set deadline_source = 'Annex B, B.99' where project_id = $1 and deadline = $2", [P, SATURDAY.by]);
         const plain = await health();
         expect(plain.states).toEqual(said.states);
         expect(plain.of.map(([, , , off]) => off)).toEqual(said.of.map(() => null));
-        expect([plain.forecast.contract, plain.forecast.against]).toEqual([{ date: SATURDAY.by, source: 'Annex B, B.99' }, said.forecast.against]);
+        expect([plain.forecast.contract, plain.forecast.against]).toEqual([{ date: SATURDAY.by, source: 'Annex B, B.99' }, { ...said.forecast.against!, days: said.forecast.against!.days! + 2 }]);
       });
       for (const id of [idOf('salma'), idOf('rami')]) await owner.query("update plan_task set deadline_source = 'Annex B, B.5' where id = $1", [id]);
     });

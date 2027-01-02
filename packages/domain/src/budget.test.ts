@@ -114,6 +114,7 @@ describe('the finance import', () => {
       { date: 0, line: 1, description: 2, amount: 3 },
       2,
       LINES,
+      '2027-03-10',
     );
     expect(rows.map((r) => [r.index, r.lineId, r.amountMinor, r.problem])).toEqual([
       [0, 'L-build', 6_400_000n, null],
@@ -127,16 +128,19 @@ describe('the finance import', () => {
         ['2027-03-07', 'Build and integrate', 'Developer tools and licences', 64000],
         ['2027-03-07', 'Travel', 'Site visit to Qamar', 3200],
         ['someday', 'Build and integrate', 'No date', 10],
+        ['2027-03-11', 'Build and integrate', 'A day that hasn’t come', 10],
       ],
       { date: 0, line: 1, description: 2, amount: 3 },
       2,
       LINES,
+      '2027-03-10',
     );
     const ids = new Set(LINES.map((l) => l.id));
     expect(planCostImport(rows, {}, ids).undecided).toEqual([1]);
     const left = planCostImport(rows, { 1: 'leave' }, ids);
     expect(left.undecided).toEqual([]);
-    expect(left.rowsRead).toBe(3);
+    expect(left.rowsRead).toBe(4);
+    expect(rows.map((r) => r.problem)).toEqual([null, null, 'date', 'future']);
     expect(left.keep.map((r) => [r.index, r.lineId, r.amountMinor])).toEqual([[0, 'L-build', 6_400_000n]]);
     const given = planCostImport(rows, { 1: { lineId: 'L-host' } }, ids);
     expect(given.keep.map((r) => r.lineId)).toEqual(['L-build', 'L-host']);

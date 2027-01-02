@@ -29,6 +29,8 @@ describe('what Run says', () => {
     const omar = { name: 'Omar Saleh', me: false };
     expect(plain(en.decisionsOf({ lookBack: 1, open: 0, decides: true, withSponsor: 2, sponsor: omar }))).toBe('1 to look back on today, 2 with Omar');
     expect(plain(en.decisionsOf({ lookBack: 0, open: 3, decides: false, withSponsor: 2, sponsor: { ...omar, me: true } }))).toBe('3 still open, 2 for you to answer');
+    expect(plain(en.decisionsOf({ lookBack: 1, open: 2, decides: false, withSponsor: 0, sponsor: null }))).toBe('2 still open');
+    expect(en.decisionsOf({ lookBack: 1, open: 0, decides: false, withSponsor: 0, sponsor: null })).toBe('None is waiting');
     expect(en.decisionsOf({ lookBack: 0, open: 0, decides: true, withSponsor: 0, sponsor: null })).toBe('None is waiting');
     expect(plain(ar.decisionsOf({ lookBack: 1, open: 0, decides: true, withSponsor: 2, sponsor: { name: null, me: false } }))).toBe('قرار واحد للمراجعة اليوم، و2 لدى الراعي');
   });

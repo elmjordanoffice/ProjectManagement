@@ -40,7 +40,7 @@ import {
   UsersThreeIcon,
   WalletIcon,
 } from '../ui/icons';
-import { ALL_TODAY, inOrganisation, PAGE_HREF, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
+import { ALL_TODAY, namesOrganisation, PAGE_HREF, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
 
 export { landingFor, LANDING, PAGE_HREF, sectionFor } from './navOrder';
 
@@ -188,10 +188,11 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
  * Whether the Organisation area is open (docs/delivery-and-agile.md section 4.7). It is outside any
  * project, so while it is open the navigation shows Organisation as the current place and leaves out the
  * project's spaces and Deputy: an owner or admin without a project role is never offered the last
- * project's pages from it.
+ * project's pages from it. Nor does Knowledge or a page of their own name that project, which they follow without being on it.
  */
 export function useInOrganisation(): boolean {
-  return inOrganisation(usePathname());
+  const { project } = useSession();
+  return namesOrganisation(usePathname(), !!project && !project.myRole);
 }
 
 /**

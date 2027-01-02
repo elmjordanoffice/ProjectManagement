@@ -5,7 +5,7 @@ import { ARCHIVE_FILE_KINDS, defaultLifecycle, FILE_LIFECYCLES_SET, MAX_DESCRIPT
 import { documentsPageWords, interpolate } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { useForm } from '../drafts/useDraft';
-import { Act, Acts, Choices, DayField, edge, Field, Lands, PickField, Second, Target, useLanding, useLook, Words } from '../kit';
+import { Act, Acts, Choices, DayField, edge, Field, Lands, OWN_INKS, PickField, Second, Target, useLanding, useLook, Words } from '../kit';
 import { dayOrNone } from '../lib/dates';
 import { Icon } from '../ui/Icon';
 import { CheckIcon, XIcon } from '../ui/icons';
@@ -136,7 +136,7 @@ export function Ticks({ label, of, onFlip }: { label: string; of: readonly { id:
       {of.map(({ id, words, record = false, face, on, off = false, note }, i) => (
         <Lands key={id} at={`tick:${id}`} style={i ? { borderTopWidth: 1, borderTopColor: c.hair } : null}>
           <Target to={{ onPress: () => onFlip(id) }} off={off} role="checkbox" aria-checked={on} style={{ flexDirection: 'row', alignItems: note && !face ? 'flex-start' : 'center', gap: 12, minHeight: 48, paddingVertical: note && !face ? 11 : 8 }}>
-            <View style={[{ width: size, height: size, borderRadius: 6, alignItems: 'center', justifyContent: 'center', marginTop: note && !face ? first : 0 }, on ? { backgroundColor: c.ink } : off ? { backgroundColor: c.fill } : edge(c.control)]}>{on ? <Icon icon={CheckIcon} weight="bold" size={14} color={c.paper} /> : null}</View>
+            <View style={[{ width: size, height: size, borderRadius: 6, alignItems: 'center', justifyContent: 'center', marginTop: note && !face ? first : 0 }, on ? [{ backgroundColor: c.ink }, OWN_INKS] : off ? { backgroundColor: c.fill } : edge(c.control)]}>{on ? <Icon icon={CheckIcon} weight="bold" size={14} color={c.paper} /> : null}</View>
             {face}
             <View style={{ flex: 1, minWidth: 0 }}>
               <Words weight="500" record={record} tone={off ? 'mute' : 'ink'}>

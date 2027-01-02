@@ -1,4 +1,5 @@
 import { dayNumber, type PostShare } from '@almodeer/charts';
+import { ownDay } from '@almodeer/i18n';
 import type { Lane } from './contract';
 
 const between = (from: string, to: string) => dayNumber(to) - dayNumber(from);
@@ -13,7 +14,7 @@ export function shareOf(lane: Lane): PostShare {
     const of = (sum: string | null) => (sum === null ? null : part(sum, lane.budget));
     return { used: part(lane.spent, lane.budget), plan: of(plan), pace: of(pace) };
   }
-  const whole = Math.max(1, between(lane.start, lane.due.on));
+  const whole = Math.max(1, between(lane.start, ownDay(lane.due)));
   const of = (on: string | null) => (on === null ? null : between(lane.start, on) / whole);
   return { used: Math.max(0, between(lane.start, lane.today)) / whole, plan: of(plan), pace: of(pace) };
 }

@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { formatDate, formatNumber, partsWords } from '@almodeer/i18n';
 import { corners, growthOf } from '@almodeer/tokens';
 import { isWeb } from '../../ui/web';
+import { OWN_INKS } from '../edge';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
@@ -74,7 +75,7 @@ export function DayChoice({ label, today, chosen, onChoose, weeks, row = false, 
                 aria-label={say.wholeDay(day)}
                 tabIndex={day === stop ? 0 : -1}
                 {...(isWeb ? ({ dataSet: { day } } as object) : null)}
-                style={({ hovered }) => ({ flex: 1, minWidth: 0, height: 44 * Math.max(1, growthOf('body', scale) * 0.9), alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: on ? c.ink : rested(hovered) ? c.hover : 'transparent' })}
+                style={({ hovered }) => ({ flex: 1, minWidth: 0, height: 44 * Math.max(1, growthOf('body', scale) * 0.9), alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: on ? c.ink : rested(hovered) ? c.hover : 'transparent', ...(on ? OWN_INKS : null) })}
               >
                 <Words as="body" tight weight={off && !on ? '400' : '600'} tone={on ? 'paper' : off ? 'mute' : 'ink'} figures piece>
                   {formatNumber(locale, Number(day.slice(8)))}

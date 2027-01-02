@@ -15,12 +15,15 @@ export interface CommentTarget {
   subjectId: string;
   /** What the box says about who reads it. */
   readers: CommentSubject;
+  /** The reader has to decide it, so what they write here is a question the project answers. */
+  asks?: boolean;
 }
 
 /** What was said about a status or a decision, oldest first, and a place to say more. The box names who can read it, and nothing is sent anywhere. */
 export function Talk({ target }: { target: CommentTarget }) {
   const { locale, m } = useLook();
   const w = m.sponsor.comments;
+  const box = target.asks ? w.question : w;
   const client = useTRPCClient();
   const refresh = useRefreshStatus();
   const tell = useTell();
@@ -30,18 +33,18 @@ export function Talk({ target }: { target: CommentTarget }) {
   const { body } = form.written;
   const over = thread.data?.comments.find((x) => x.id === form.written.to);
   const replyTo = over ? { id: over.id, name: over.authorName } : null;
-  const box = `comment ${target.subjectId}`;
+  const field = `comment ${target.subjectId}`;
   const land = useLanding();
   /** The box is under everything that was said, so whoever answers one of them is taken to it. */
   const answer = (to: string | null) => {
     form.set({ to });
-    land(box);
+    land(field);
   };
   const add = useMutation({
     mutationFn: () => client.comments.add.mutate({ ...subject, replyTo: replyTo?.id ?? null, body: body.trim() }).then(form.letGo),
     meta: { saysWhy: true },
     onSuccess: () => {
-      tell(w.added);
+      tell(replyTo ? w.added : box.added);
       return refresh();
     },
   });
@@ -76,10 +79,10 @@ export function Talk({ target }: { target: CommentTarget }) {
       {canWrite ? (
         <View style={{ gap: 12 }}>
           <Brought of={form} sends />
-          <Field landing={box} label={replyTo ? interpolate(w.replyLabel, { name: replyTo.name }) : w.label} help={commentReaders(locale, target.readers)} kind="lines" value={body} onChange={(words) => form.set({ body: words.slice(0, MAX) })} />
+          <Field landing={field} label={replyTo ? interpolate(w.replyLabel, { name: replyTo.name }) : box.label} help={commentReaders(locale, target.readers)} kind="lines" value={body} onChange={(words) => form.set({ body: words.slice(0, MAX) })} />
           <Acts>
-            <Second onPress={() => add.mutate()} waiting={add.isPending} notYet={body.trim() ? null : replyTo ? w.replyFirst : w.first} missing={() => land(box)}>
-              {replyTo ? w.reply : w.add}
+            <Second onPress={() => add.mutate()} waiting={add.isPending} notYet={body.trim() ? null : replyTo ? w.replyFirst : box.first} missing={() => land(field)}>
+              {replyTo ? w.reply : box.add}
             </Second>
             {replyTo ? (
               <Act small onPress={() => answer(null)}>

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { ganttLink, ganttTie, opensMonth, type GanttReading, type Shape } from '@almodeer/charts';
-import type { ScheduleWords } from '@almodeer/i18n';
+import { ownDay, type ScheduleWords } from '@almodeer/i18n';
 import { MarksKey } from '../drawings/Key';
 import type { Due } from '../kit/hand';
 import { Heard } from '../kit/Heard';
@@ -12,6 +12,7 @@ import { Words } from '../kit/Words';
 import type { PlanSnapshot } from '../plan/data';
 import { dayNumber, isoOf } from '../plan/scale';
 import { washOver } from '../plan/todayState';
+import { Measured } from '../ui/Measured';
 import { isWeb, web } from '../ui/web';
 import { stepsFrom, withPhases } from './carry';
 import { DateBubble, type Told } from './DateBubble';
@@ -108,8 +109,10 @@ function textOf(row: ScheduleRow): string {
  * scroll moves both ways, so a drag, a wheel and a finger all do what they do on any page.
  */
 export function Timeline(p: TimelineProps) {
-  const { c, dir, rtl, layout, still, firm, appearance, scale: k } = useLook();
-  const { rows, every, w, reading, zoom, layers, today, pulling } = p;
+  const { c, dir, rtl, layout, still, firm, appearance, paper, scale: k } = useLook();
+  const { rows, every, w, reading, layers, today, pulling } = p;
+  // Nobody slides a printed sheet along, so it has all of the days.
+  const zoom = paper ? 'fit' : p.zoom;
   const faces = useFaces();
   const washes = useWashes();
   const [room, setRoom] = useState(0);
@@ -136,7 +139,7 @@ export function Timeline(p: TimelineProps) {
     },
     [zoom, w],
   );
-  const contract = p.contract ? dayNumber(p.contract.on) : null;
+  const contract = p.contract ? dayNumber(ownDay(p.contract)) : null;
   const span = useMemo(() => {
     const days = every.flatMap(({ work }) => [work.from, work.to, ...(work.now ?? []), ...work.dues, ...(work.began ? [work.began] : []), ...(work.ended ? [work.ended] : []), ...(work.delivered ? [work.delivered] : []), ...(work.baseline ?? [])]);
     for (const sprint of p.lane?.sprints ?? []) days.push(dayNumber(sprint.startsOn), dayNumber(sprint.endsOn));
@@ -381,7 +384,8 @@ export function Timeline(p: TimelineProps) {
   const sprints = p.lane ? <SprintLane lane={p.lane} ground={ground} pane={pane} height={lane} w={w} quiet={reading === 'today'} /> : null;
 
   return (
-    <View onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={{ flex: 1, minHeight: 0, direction: dir }}>
+    // Its width is known before it is seen, so the days are drawn once, on their own scale.
+    <Measured onSize={(size) => setRoom(size.width)} style={{ flex: 1, minHeight: 0, direction: dir }}>
       <Heard>{p.sentence}</Heard>
       <Surface
         ref={surface}
@@ -411,7 +415,7 @@ export function Timeline(p: TimelineProps) {
       />
       <HandStyle raised={c.raised} still={still} />
       {isWeb && pulling?.told ? <DateBubble key={pulling.told.id} told={pulling.told} faces={faces} bubble={hand.bubble} /> : null}
-    </View>
+    </Measured>
   );
 }
 

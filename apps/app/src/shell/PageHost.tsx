@@ -10,6 +10,7 @@ import { space } from '@almodeer/tokens';
 import { usePathname } from '../lib/here';
 import { ArchivedBanner, useArchivedLine } from '../archive/ArchivedBanner';
 import { Ground, letTold, NotLoaded, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop, useUnderBar } from '../kit';
+import { InvitationLines, useInvitationsHere } from '../invited/Lines';
 import { inKnowledge, KNOWLEDGE_HOME } from '../knowledge/place';
 import { ORGANISATION_HOME, orgPageOf } from '../organisation/pages';
 import { useSession } from '../state/session';
@@ -83,6 +84,8 @@ export function PageHost({ scroller, beside, children }: {
   const code = usePageCode(pathname);
   const told = usePageInFrame();
   const archived = useArchivedLine() !== null;
+  const invited = useInvitationsHere();
+  const lines = archived || invited.length > 0;
   const host = useRef<ComponentRef<typeof ScrollView>>(null);
   useTitle(told?.name ?? null, told?.back?.href);
   // What this page told goes with it.
@@ -119,18 +122,24 @@ export function PageHost({ scroller, beside, children }: {
         contentContainerStyle={told ? whole : fills ? [whole, room] : room}
       >
         <View style={told || fills ? whole : { width: '100%', maxWidth: PAGE_WIDTH }}>
-          {/* Over a page of the new look, which scrolls itself, the archive's line stands still, so both start under the bar. */}
+          {/* Over a page of the new look, which scrolls itself, these lines stand still, so both start under the bar. */}
           <UnderTheBar
-            held={!!told && archived}
+            held={!!told && lines}
             still={
-              told && archived ? (
+              told && lines ? (
                 <View style={{ paddingStart: columns.start, paddingEnd: columns.end }}>
                   <ArchivedBanner />
+                  <InvitationLines of={invited} />
                 </View>
               ) : null
             }
           >
-            {told ? null : <ArchivedBanner />}
+            {told ? null : (
+              <>
+                <ArchivedBanner />
+                <InvitationLines of={invited} />
+              </>
+            )}
             <View style={told || fills ? whole : { width: '100%', maxWidth: readingWidth(pathname) }}>
               {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
               {projectsLoading ? (

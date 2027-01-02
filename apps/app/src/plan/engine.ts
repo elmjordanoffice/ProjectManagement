@@ -2,7 +2,10 @@
 import { createCalendar, moveUnfinishedWork, schedule, type Calendar, type PlanTaskInput, type ScheduleResult } from '@almodeer/schedule';
 import type { PlanSnapshot } from './data';
 
-export function calendarOf(snapshot: Pick<PlanSnapshot, 'calendar'>): Calendar {
+/** The working days of a project, as the plan or anything else that carries them says them. */
+export type OfDays = { calendar: Pick<PlanSnapshot['calendar'], 'workingWeekdays' | 'holidays'> };
+
+export function calendarOf(snapshot: OfDays): Calendar {
   return createCalendar({ workingWeekdays: snapshot.calendar.workingWeekdays, holidays: snapshot.calendar.holidays });
 }
 

@@ -9,6 +9,7 @@ import { Icon, type IconComponent } from '../../ui/Icon';
 import { CaretUpDownIcon, MagnifyingGlassIcon, SidebarSimpleIcon } from '../../ui/icons';
 import { domProps, isWeb, web } from '../../ui/web';
 import type { Press } from '../hand';
+import { lined } from '../edge';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
@@ -273,7 +274,7 @@ function Row({ to, words, icon, open, on, inside, count = 0 }: { to: Press; word
       ring="inside"
       aria-current={on ? (inside ? 'true' : 'page') : undefined}
       aria-label={heard.label}
-      style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: ROW, paddingHorizontal: 14, borderRadius: ROW / 2, ...corner, backgroundColor: on ? place.ground : hovered ? c.hover : undefined })}
+      style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: ROW, paddingHorizontal: 14, borderRadius: ROW / 2, ...corner, backgroundColor: on ? place.ground : hovered ? c.hover : undefined, ...(on ? lined(3) : null) })}
     >
       <Icon icon={icon} weight={open ? 'fill' : 'regular'} color={on ? place.words : c.ink} />
       {heard.words}
@@ -300,7 +301,7 @@ function SubRow({ page, on, inside }: { page: PageLink; on: boolean; inside: boo
       to={page}
       ring="inside"
       aria-current={on ? (inside ? 'true' : 'page') : undefined}
-      style={({ hovered }) => ({ minHeight: touch ? 44 : SUB_ROW, justifyContent: 'center', paddingVertical: 4, marginStart: 32, paddingStart: 14, paddingEnd: SUB_END, borderRadius: SUB_ROW / 2, ...corner, backgroundColor: on ? place.ground : hovered ? c.hover : undefined })}
+      style={({ hovered }) => ({ minHeight: touch ? 44 : SUB_ROW, justifyContent: 'center', paddingVertical: 4, marginStart: 32, paddingStart: 14, paddingEnd: SUB_END, borderRadius: SUB_ROW / 2, ...corner, backgroundColor: on ? place.ground : hovered ? c.hover : undefined, ...(on ? lined(3) : null) })}
     >
       {words}
     </Target>

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { MOST_STONES, partWidths, stonesAcross, trackWidth } from '@almodeer/charts';
 import { web } from '../../ui/web';
-import { edge } from '../edge';
+import { edge, OWN_INKS } from '../edge';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
@@ -46,7 +46,7 @@ export function CountStones({ parts, said, tells = false, none }: CountStonesPro
         ) : (
           <View style={{ gap: 6 }}>
             {rows.map((row, i) => (
-              <View key={i} style={{ flexDirection: 'row', gap: 5 }}>
+              <View key={i} style={[{ flexDirection: 'row', gap: 5 }, OWN_INKS]}>
                 {Array.from({ length: across }, (_, at) => {
                   const state = row[at];
                   const look = state && states[state];
@@ -80,7 +80,7 @@ export function CountKey({ parts }: { parts: readonly { is: PartState; words: st
     <View style={{ flexShrink: 1, maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4 }}>
       {parts.map(({ is, words }) => (
         <View key={is} style={{ maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <View aria-hidden style={[{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: states[is].colour }, is === 'due' ? edge(c.planned, 1) : states[is].line ? edge(states[is].line, 1) : null]} />
+          <View aria-hidden style={[OWN_INKS, { width: dot, height: dot, borderRadius: dot / 2, backgroundColor: states[is].colour }, is === 'due' ? edge(c.planned, 1) : states[is].line ? edge(states[is].line, 1) : null]} />
           <Words as="small" weight="400" tone="mute" style={{ flexShrink: 1 }}>
             {words}
           </Words>
@@ -98,7 +98,7 @@ function PartsOf({ parts, height, radius, gap }: { parts: readonly { id: string;
   const { width, ...measured } = useRealWidth(useTileRoom().width);
   const widths = partWidths(parts.map((part) => part.share), width, gap);
   return (
-    <View {...measured} style={{ flexDirection: 'row', gap, height, overflow: 'hidden' }}>
+    <View {...measured} style={[{ flexDirection: 'row', gap, height, overflow: 'hidden' }, OWN_INKS]}>
       {parts.map(({ id, colour, hatched }, i) => {
         const w = widths[i]!;
         if (w <= 0) return null;
@@ -223,7 +223,7 @@ function Bar({ name, amount, share, is = 'done', ends, place, hovered = false }:
 function Track({ share, colour, ground }: { share: number; colour: string; ground: string }) {
   const [width, setWidth] = useState(0);
   return (
-    <View aria-hidden onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: TRACK, borderRadius: TRACK / 2, backgroundColor: ground, overflow: 'hidden' }}>
+    <View aria-hidden onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[{ height: TRACK, borderRadius: TRACK / 2, backgroundColor: ground, overflow: 'hidden' }, OWN_INKS]}>
       <View style={{ width: trackWidth(share, width), height: TRACK, borderRadius: TRACK / 2, backgroundColor: colour }} />
     </View>
   );

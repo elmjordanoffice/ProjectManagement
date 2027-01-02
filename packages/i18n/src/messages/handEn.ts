@@ -22,6 +22,8 @@ export const handEn = {
     will_miss: 'Will miss its date',
     delivery: 'Delivery, still unanswered',
     sponsor: 'Waits for the sponsor’s answer',
+    asked_back: 'The sponsor’s question',
+    exceptions: 'The handover was accepted with this exception',
     accepted: 'Accepted, still open in the Schedule',
     risk: 'Risk {label}, to look at again',
     issue: 'Issue {label}',

@@ -78,6 +78,7 @@ export async function reportReadiness(tx: Tx, projectId: string, today: string):
     facts: evidence.facts.map((f) => ({ ...f, date: null, spans: [] })),
     tasks: new Map(),
     issues: [],
+    settled: [],
     events: [],
     marks: evidence.rules.flatMap((r) => r.marks.map((m) => ({ ruleId: r.id, occursOn: m.on, status: m.status, note: null }))),
     extra: [],
