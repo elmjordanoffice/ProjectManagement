@@ -1509,10 +1509,19 @@ const checks: Check[] = [
       await said.waitFor();
       if ((await field.inputValue()) !== words) return `opened again, it holds "${await field.inputValue()}"`;
       await panel.getByRole('button', { name: pick(lang, 'Add to the decision log', 'إضافة إلى سجل القرارات') }).click();
-      await panel.getByText(pick(lang, 'This message was removed.', 'أُزيلت هذه الرسالة.')).first().waitFor();
-      await panel.getByRole('textbox').first().waitFor({ state: 'hidden' });
-      await page.keyboard.press('Escape');
-      await panel.waitFor({ state: 'hidden' });
+      const gone = panel.getByText(pick(lang, 'This message was removed.', 'أُزيلت هذه الرسالة.'));
+      const shut = async () => {
+        await gone.first().waitFor();
+        await panel.getByRole('textbox').first().waitFor({ state: 'hidden' });
+        await page.keyboard.press('Escape');
+        await panel.waitFor({ state: 'hidden' });
+      };
+      await shut();
+      // However often it is opened from here on, the message is gone.
+      await open();
+      await shut();
+      // Only here does it come back, to show that nothing was kept of what was written about it.
+      await page.evaluate(() => window.dispatchEvent(new Event('restored')));
       await open();
       await field.waitFor();
       return (await said.count()) || (await field.inputValue()) === words ? 'the words outlived the message' : null;
