@@ -106,7 +106,7 @@ function HadTo({ item, w }: { item: Pick<Item, 'name' | 'criteria'>; w: Work['w'
         {criteria[0] ?? w.item.noCriteria}
       </Words>
       {rest > 0 ? (
-        <Act small said={`${w.item.criteria}: ${item.name}`} onPress={() => setAll(true)}>
+        <Act small said={`${w.count(w.item.moreCriteria, rest)}. ${w.item.criteria}: ${item.name}`} onPress={() => setAll(true)}>
           {w.count(w.item.moreCriteria, rest)}
         </Act>
       ) : null}
