@@ -4,14 +4,13 @@ import { budgetOf, empty, PACE, seenOf } from '@/health/test/portal';
 import { checksOf } from '@/stages/test/portal';
 import type { StatusView, Warning } from '@/status/data';
 import observers from '../answers/p1-observer.json';
-import parties from '../answers/p1-party.json';
 import member from '../answers/p1-mine.json';
 import sponsors from '../answers/p1-sponsor.json';
 import manager from '../answers/p1-today.json';
 import { listed, lists, project, questions, rules as ruled, rulesNone, type ListedReport, type Rule } from '../answers/reports';
 import { Refused, served, type Answers } from '../served';
 
-/** Report's home for each role, and for the project managers at each point of a project's life. */
+/** Report's home for each role that has one, and for the project managers at each point of a project's life. A client's and a vendor's Report opens on their reports (`p4-reports/client`). */
 
 const page = (answers: Answers) => served({ at: '/report', answers }, () => <ReportHome />);
 
@@ -54,9 +53,7 @@ const inside = budgetOf({ spentMinor: 36_000_000n });
 const done = { on: '2027-09-05', days: 5 };
 
 const someone = (answers: unknown): Answers => ({ ...project, ...(answers as Answers) });
-const { salma: client, rami: vendor } = parties;
 const { dalia, karim } = observers;
-const told = (party: string, sent: number): Answers => ({ 'status.reportHome': { kind: 'party', party, sent } });
 const none: Answers = { 'readiness.get': { visible: false } };
 
 export default {
@@ -88,9 +85,6 @@ export default {
   observer: page({ ...someone(dalia), ...readiness(checksOf(undefined, { canMark: false, canMove: false })), ...listed(salma, { sent: earlier }), 'reports.reach': { offered: true, manages: false } }),
   /** An observer who works elsewhere is told nothing of the status. */
   outside: page({ ...someone(karim), ...none, 'status.reportHome': { kind: 'none' }, ...listed(salma), 'reports.reach': { offered: true, manages: false } }),
-  client: page({ ...someone(client), ...none, ...told('Qamar Health Cluster', 5), ...listed(salma, { sent: [...salma.sent.reports, ...earlier] }), 'reports.reach': { offered: true, manages: false } }),
-  clientNone: page({ ...someone(client), ...none, ...told('Qamar Health Cluster', 0), ...listed(salma, { sent: [] }), 'reports.reach': { offered: false, manages: false } }),
-  vendor: page({ ...someone(vendor), ...none, ...told('Bayan Hosting', 0), ...listed(salma, { sent: [] }), 'reports.reach': { offered: false, manages: false } }),
   loading: page({ ...managed, 'status.health': undefined }),
   /** Whether anything is owed settles how wide the first tile is, so the page waits for it too. */
   owedAsked: page({ ...managed, 'communication.items': undefined }),
