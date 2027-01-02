@@ -32,6 +32,7 @@ import {
 } from '@almodeer/ai';
 import { RECORD_FIELDS, type RecordFields } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
+import { deputyDayDone } from '../deputyDay';
 import { inputKey, type Sent } from '../living/actions';
 import { projectCalendar } from '../living/load';
 import { log } from '../logger';
@@ -72,19 +73,19 @@ const fingerprint = (channelId: string, part: Part, changed: string | null) =>
 
 /**
  * Asks Deputy to read what is new in the team channel, as the manager who opened a page. Safe to repeat: the
- * same messages are asked about once, and one run works at a time. Nothing is asked with Deputy off, with the
- * channel's switch off, on an archived project, or for anyone but a manager who reads the channel.
+ * same messages are asked about once, and one run works at a time. Nothing is asked with Deputy off, once it has done all
+ * it may in a day (they are read the next), with the channel's switch off, on an archived project, or for anyone but a manager who reads the channel.
  */
 export async function prepareConversation(
   tx: Tx,
-  ctx: { orgId: string; ai: () => AiSetup; waitMinutes: number },
+  ctx: { orgId: string; ai: () => AiSetup; waitMinutes: number; dayLimit: number },
   projectId: string,
   language: Locale,
 ): Promise<{ asked: boolean }> {
   const may = (
     await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${projectId}) and app.reads_team_channel(${projectId}) and not app.project_archived(${projectId}) as ok`)
   ).rows[0]?.ok;
-  if (!may || !ctx.ai().available) return { asked: false };
+  if (!may || !ctx.ai().available || (await deputyDayDone(tx, ctx.dayLimit))) return { asked: false };
   const channel = await teamChannel(tx, projectId);
   if (!channel?.reads) return { asked: false };
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${channel.id} || ':conversation', 0))`);

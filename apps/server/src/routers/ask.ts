@@ -10,6 +10,7 @@ import { sql } from '@almodeer/db';
 import { ASK_QUESTION_LIMIT, FIXTURE_MODEL } from '@almodeer/ai';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
+import { deputyHasTime, roomForAQuestion } from '../deputyDay';
 import { askQuestion, type StoredAnswer } from '../ask/jobs';
 import { searchAsAsked } from '../ask/evidence';
 import { everywhereHits, type EverywhereHit, type EverywhereRow } from './search';
@@ -60,6 +61,8 @@ export const askRouter = router({
   ask: orgProcedure.input(scopeInput.extend({ question: z.string().trim().min(1).max(ASK_QUESTION_LIMIT) })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       if (!ctx.ai().available) throw new TRPCError({ code: 'BAD_REQUEST', message: 'deputyOff' });
+      await deputyHasTime(tx, ctx.config);
+      await roomForAQuestion(tx);
       try {
         return { id: await askQuestion(tx, ctx.orgId, { projectId: input.projectId }, input.question) };
       } catch (error) {

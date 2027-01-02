@@ -72,6 +72,7 @@ Everything but Deputy works without these. A project's reading, drafts, suggesti
 | `AI_PROVIDER` | `anthropic`, or `off` to keep Deputy off though there is a key. | No | `anthropic` |
 | `AI_EFFORT` | How much work the model puts into reading: `low`, `medium`, `high`, `xhigh` or `max`. | No | `high` |
 | `ALMODEER_DEPUTY_WAIT_MINUTES` | How long a message in a project's conversation waits before Deputy reads it, 0 to 60. | No | 5 |
+| `ALMODEER_DEPUTY_DAY_LIMIT` | The most Deputy may use for one organisation in a day, in millions of tokens that the model reads. One that it writes counts as five, as it costs. So a day costs this number times what your model asks for a million input tokens, at most. Worked out from the longest answers it may give, thirty is enough to read and plan about ten long contracts, or for five hundred questions. Once it is used, Deputy says so and goes on the next day; everything else works. | No | 30 |
 
 ## Running it
 
