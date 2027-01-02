@@ -28,7 +28,7 @@ import type { ReportAudience } from '../exports/reportFields';
 import { checkLogo, checkTemplate, fillReportTemplate, logoProblemWords, MAX_LOGO_BYTES, templateBranding, templateProblemWords } from '../exports/reportTemplates';
 import { todayOf } from '../living/load';
 import { todayIn } from '../plan/snapshot';
-import { signLink, verifyLink } from '../transfer/links';
+import { signLink, verifyLink, type LinkGrant } from '../transfer/links';
 import { reportDocument } from './document';
 import { LOGO_PATH } from './letterhead';
 import { frozenContent, frozenLogo, readReport, readTemplates, reportApproved, reportFacts, templateServesAudience } from './load';
@@ -66,6 +66,11 @@ type LinkedReport = {
   file_key: string | null;
 };
 
+/** What the page and the file of a report need of it, from the function that says whether it may be read. */
+const LINKED = sql`org_id, org_name, project_name, project_code, party_name, title, report_kind, audience, language::text as language, period_from::text, period_to::text, content,
+                     time_zone, approval_id, approved_by_name, (approved_at at time zone time_zone)::date::text as approved_on, (replaces_at at time zone time_zone)::date::text as replaces_on, file_key`;
+const inLanguage = (row: LinkedReport | undefined, language: Locale): LinkedReport | null => (row && (row.language === 'both' || row.language === language) ? row : null);
+
 /** In a transaction acting for no one: what a live link's token opens is the only key. */
 const asNoOne = <T>(db: Db, fn: (tx: Tx) => Promise<T>): Promise<T> =>
   db.transaction(async (tx) => {
@@ -81,13 +86,21 @@ export async function linkedReport(db: Db, token: string, language: Locale): Pro
     async (tx) =>
       (
         await tx.execute<LinkedReport>(
-          sql`select org_id, org_name, project_name, project_code, party_name, title, report_kind, audience, language::text as language, period_from::text, period_to::text, content,
-                     time_zone, approval_id, approved_by_name, (approved_at at time zone time_zone)::date::text as approved_on, (replaces_at at time zone time_zone)::date::text as replaces_on, file_key
-              from app.report_file_by_link(${token}, ${language}::document_language)`,
+          sql`select ${LINKED} from app.report_file_by_link(${token}, ${language}::document_language)`,
         )
       ).rows[0],
   );
-  return row && (row.language === 'both' || row.language === language) ? row : null;
+  return inLanguage(row, language);
+}
+
+const givenPath = (projectId: string, id: string) => `/api/projects/${projectId}/reports/${id}/given`;
+/** The PDF of a report that was given to the reader, in one language, for five minutes. */
+export const signGivenReport = (env: Pick<Env, 'FILE_SIGNING_SECRET'>, { projectId, id, language }: { projectId: string; id: string; language: Locale }, grant: LinkGrant) =>
+  signLink(env.FILE_SIGNING_SECRET, givenPath(projectId, id), { l: language }, grant);
+
+/** A report that was given to the caller, in a language it was approved in: what its link would show, for whoever reads it in the app. */
+export async function givenReport(tx: Tx, projectId: string, id: string, language: Locale): Promise<LinkedReport | null> {
+  return inLanguage((await tx.execute<LinkedReport>(sql`select ${LINKED} from app.given_report_file(${projectId}, ${id}, ${language}::document_language)`)).rows[0], language);
 }
 
 interface Deps {
@@ -203,13 +216,8 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
     });
   });
 
-  routes.get('/api/r/:token/file', async (c) => {
-    const token = c.req.param('token');
-    const link = verifyLink(env.FILE_SIGNING_SECRET, linkFile(token), c.req.query(), ['l']);
-    const language = link?.params.l;
-    if (language !== 'en' && language !== 'ar') return refuse(c, 403, 'link_expired');
-    const row = await linkedReport(db, token, language);
-    if (!row) return refuse(c, 404, 'not_found');
+  /** The PDF of a report for whoever it was given to: the one that is kept, or one made now, which `keep` writes down. */
+  const given = async (c: HonoContext, row: LinkedReport, language: Locale, keep: (made: { key: string; sha256: string }) => Promise<string | null>) => {
     const content = FrozenReportContent.parse(row.content);
     const day = (on: string) => dayOnCalendar(on, todayIn(row.time_zone), todayIn(row.time_zone, env.ALMODEER_TODAY));
     // It names whom its page names: who approved it, and nobody else of the organisation.
@@ -227,20 +235,40 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
       corrected: row.replaces_on ? { on: day(row.approved_on), earlier: day(row.replaces_on) } : null,
       names: { organisation: row.org_name, project: row.project_name, code: row.project_code, client: row.party_name, manager: null, sponsor: null },
     };
-    const bytes = await keptFile(
-      files,
-      row.org_id,
-      row.file_key,
-      async () => (await renderReport(reportDocument(content, facts, language, await frozenLogo(files, content.logo, row.org_name)), 'pdf', pdf)).bytes,
-      ({ key, sha256 }) =>
-        asNoOne(db, async (tx) => (await tx.execute<{ kept: string | null }>(sql`select app.keep_linked_file(${token}, ${row.approval_id}::uuid, ${language}::document_language, ${key}, ${sha256}) as kept`)).rows[0]!.kept),
-    );
-    log('info', 'report.link_file', { language });
+    const make = async () => (await renderReport(reportDocument(content, facts, language, await frozenLogo(files, content.logo, row.org_name)), 'pdf', pdf)).bytes;
+    const bytes = await keptFile(files, row.org_id, row.file_key, make, keep);
     return c.body(new Uint8Array(bytes), 200, {
       'content-type': REPORT_MEDIA_TYPES.pdf,
       'content-disposition': `attachment; filename="${row.project_code}-report-${language.toUpperCase()}.pdf"; filename*=UTF-8''${encodeURIComponent(`${row.project_code} ${row.title} ${language.toUpperCase()}.pdf`)}`,
       'cache-control': 'private, no-store',
     });
+  };
+
+  routes.get('/api/r/:token/file', async (c) => {
+    const token = c.req.param('token');
+    const link = verifyLink(env.FILE_SIGNING_SECRET, linkFile(token), c.req.query(), ['l']);
+    const language = link?.params.l;
+    if (language !== 'en' && language !== 'ar') return refuse(c, 403, 'link_expired');
+    const row = await linkedReport(db, token, language);
+    if (!row) return refuse(c, 404, 'not_found');
+    log('info', 'report.link_file', { language });
+    return given(c, row, language, ({ key, sha256 }) =>
+      asNoOne(db, async (tx) => (await tx.execute<{ kept: string | null }>(sql`select app.keep_linked_file(${token}, ${row.approval_id}::uuid, ${language}::document_language, ${key}, ${sha256}) as kept`)).rows[0]!.kept),
+    );
+  });
+
+  routes.get('/api/projects/:project/reports/:id/given', async (c) => {
+    const { project, id } = c.req.param();
+    if (!UUID.test(project) || !UUID.test(id)) return refuse(c, 404, 'not_found');
+    const link = verifyLink(env.FILE_SIGNING_SECRET, givenPath(project, id), c.req.query(), ['l']);
+    const language = link?.params.l;
+    if (!link || (language !== 'en' && language !== 'ar')) return refuse(c, 403, 'link_expired');
+    const row = await withContext(db, link.grant, (tx) => givenReport(tx, project, id, language));
+    if (!row) return refuse(c, 404, 'not_found');
+    log('info', 'report.given_file', { report: id, language });
+    return given(c, row, language, ({ key, sha256 }) =>
+      withContext(db, link.grant, async (tx) => (await tx.execute<{ kept: string | null }>(sql`select app.keep_given_file(${project}, ${id}, ${row.approval_id}::uuid, ${language}::document_language, ${key}, ${sha256}) as kept`)).rows[0]!.kept),
+    );
   });
 
   routes.post('/api/organisation/templates', sameSite, bodyLimit({ maxSize: MAX_TEMPLATE_BYTES + 1024 * 1024, onError: (c) => refuse(c, 413, 'too_large') }), async (c) => {

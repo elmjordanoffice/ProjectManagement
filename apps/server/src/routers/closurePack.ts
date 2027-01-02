@@ -17,12 +17,12 @@ import { randomBytes } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
-import { ClosurePackContent, dayOnCalendar, isIsoDate, PACK_LATE_WHY, PACK_LINK_DAYS, PackReasonSchema, packFlags, packLive, packMilestoneDone, SHARE_ROLES, type PackItem, type RoleRefusal } from '@almodeer/domain';
+import { ClosurePackContent, dayOnCalendar, givenTo, isIsoDate, PACK_LATE_WHY, PACK_LINK_DAYS, PackReasonSchema, packFlags, packLive, packMilestoneDone, SHARE_ROLES, type PackItem, type ProjectRole, type RoleRefusal } from '@almodeer/domain';
 import { packTitle, type Locale } from '@almodeer/i18n';
 import { requireManager, requireProjectManager } from '../access';
 import { coversOfPack } from '../archive/covers';
 import { logoFor, logoIn, organisationLogo } from '../delivery/letterhead';
-import { frozenLogo } from '../delivery/load';
+import { frozenLogo, OPEN_WORK, ROLE_HERE } from '../delivery/load';
 import { fault, log } from '../logger';
 import { orgProcedure, publicProcedure, router } from '../trpc';
 import { apart } from '../living/apart';
@@ -733,8 +733,22 @@ export const closurePackRouter = router({
       const unread = (['team', 'observer'] as const)
         .map((role) => ({ role, items: unreadRows.filter((u) => u.role === role).map((u) => u.title) }))
         .filter((u) => u.items.length > 0);
-      const people = (await tx.execute<{ id: string; name: string }>(sql`select pe.id, pe.name from person pe where pe.project_id = ${pack.project_id} and pe.party_id = ${pack.party_id} order by pe.name`)).rows;
-      return { party: pack.party_name, version: pack.version, today, approvedOn: onCalendar(pack.approved_on, pack.time_zone, today), refusals, unread, people };
+      const people = (
+        await tx.execute<{ id: string; name: string; open: number; role: ProjectRole | null }>(
+          sql`select pe.id, pe.name, ${OPEN_WORK} as open, ${ROLE_HERE} as role from person pe where pe.project_id = ${pack.project_id} and pe.party_id = ${pack.party_id} order by pe.name`,
+        )
+      ).rows;
+      return {
+        party: pack.party_name,
+        version: pack.version,
+        today,
+        approvedOn: onCalendar(pack.approved_on, pack.time_zone, today),
+        refusals,
+        unread,
+        /** Whom it is proposed as given to; nobody where the project's records don't say. */
+        proposed: givenTo(people.map((p) => ({ id: p.id, open: p.open, represents: p.role === 'client_rep' }))),
+        people: people.map(({ id, name }) => ({ id, name })),
+      };
     }),
   ),
 

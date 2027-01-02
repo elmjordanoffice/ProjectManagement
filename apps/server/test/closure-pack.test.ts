@@ -417,6 +417,7 @@ describe('sending and reading (gate item 8)', () => {
       { role: 'observer', reason: 'changes' },
     ].sort((a, b) => (a.role === b.role ? a.reason.localeCompare(b.reason) : a.role === 'team' ? -1 : 1)));
     expect(options.people.map((x) => x.name)).toEqual(['Salma Rahman']);
+    expect(options.proposed).toBe(options.people[0]!.id);
     const v = await managerView();
     const salma = options.people[0]!.id;
     const team = await p.api('hana').closurePack.markSent.mutate({ id: pack, version: v.version, sentOn: '2027-03-10', share: ['team'], recipients: [salma] }).catch((e: unknown) => e);

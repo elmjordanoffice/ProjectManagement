@@ -134,6 +134,12 @@ export async function frozenLogo(files: FileStore, logo: ReportContentLogo | nul
   return { data, type: check.type, width: check.width, height: check.height, alt };
 }
 
+/** How much of the plan is a person's to do and isn't done, for a person read as `pe`. */
+export const OPEN_WORK = sql`(select count(*)::int from task_assignment ta join plan_task t on t.id = ta.task_id
+  where ta.person_id = pe.id and t.project_id = pe.project_id and t.status <> 'done' and not exists (select 1 from plan_task c where c.parent_id = t.id))`;
+/** Their role on the project, for a person read as `pe` who can sign in to it. */
+export const ROLE_HERE = sql`(select pm.role::text from project_member pm where app.has_account(pe.id) and pm.project_id = pe.project_id and pm.user_id = pe.user_id)`;
+
 export type TemplateRow = {
   id: string;
   name: string;
