@@ -2718,7 +2718,7 @@ const checks: Check[] = [
     width: 1440,
     run: async (page, lang) => {
       const panel = page.getByRole('dialog');
-      await panel.getByRole('button', { name: pick(lang, /^Correct /, /^تصحيح بيانات /) }).click();
+      await panel.getByRole('button', { name: pick(lang, /^Correct /, /^تصحيح البيانات: /) }).click();
       await panel.getByRole('textbox').first().fill('Zain Haddad');
       // As a quick press on Undo in the message over it does, which goes with that press: the keyboard is nowhere while the button that saved still looks for a place.
       await page.evaluate(() => {

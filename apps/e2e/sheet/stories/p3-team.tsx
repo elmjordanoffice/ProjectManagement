@@ -91,7 +91,7 @@ const shutOut = guestOnOurs('Sami Odeh', { projectRole: null });
 const stands = guestOnOurs('Yousef Karim', {});
 const ANOTHER = /^Another company|^شركة أخرى/;
 const SIGNS = /^Yes$|^نعم$/;
-const correct = (name: string) => new RegExp(`^(Correct the details of|تصحيح بيانات) \\u2068?${name.replace(' ', '\\s')}\\u2069?$`);
+const correct = (name: string) => new RegExp(`^(Correct the details of|تصحيح البيانات:) \\u2068?${name.replace(' ', '\\s')}\\u2069?$`);
 
 export default {
   manager: page(),
