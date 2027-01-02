@@ -141,13 +141,14 @@ type SharedReport = {
   audience: ReportAudience;
   period_from: string;
   period_to: string;
+  date: string;
 };
 
 async function readSharedReports(tx: Tx, projectId: string, id?: string): Promise<SharedReport[]> {
   return (
     await tx.execute<SharedReport>(
       sql`select id, title, language::text as language, to_party_id, sent_on::text, sent_by_name, content, recipients, report_kind::text as report_kind,
-                 audience::text as audience, period_from::text, period_to::text
+                 audience::text as audience, period_from::text, period_to::text, content->>'date' as date
           from app.shared_outgoing(${projectId}) where kind = 'report' ${id ? sql`and id = ${id}` : sql``} order by sent_on desc, id desc`,
     )
   ).rows;
@@ -193,6 +194,7 @@ export const reportsRouter = router({
             audience: r.audience,
             party: r.to_party_id ? (parties.get(r.to_party_id) ?? null) : null,
             period: { from: r.period_from, to: r.period_to },
+            date: r.date,
             status: 'sent' as const,
             ruleId: null as string | null,
             occursOn: null as string | null,
@@ -220,11 +222,11 @@ export const reportsRouter = router({
       }
       const rows = (
         await tx.execute<{
-          id: string; title: string; kind: ReportKind; audience: ReportAudience; to_party_id: string | null; period_from: string; period_to: string;
+          id: string; title: string; kind: ReportKind; audience: ReportAudience; to_party_id: string | null; period_from: string; period_to: string; date: string;
           status: 'draft' | 'approved' | 'sent' | 'cancelled'; rule_id: string | null; occurs_on: string | null; sent_on: string | null; sent_by: string | null;
           recipients: { name: string; party: string }[] | null; matches: boolean; opened: boolean;
         }>(
-          sql`select o.id, o.title, r.kind::text as kind, r.audience::text as audience, o.to_party_id, o.period_from::text, o.period_to::text, o.status::text as status,
+          sql`select o.id, o.title, r.kind::text as kind, r.audience::text as audience, o.to_party_id, o.period_from::text, o.period_to::text, o.content->>'date' as date, o.status::text as status,
                      o.rule_id, o.occurs_on::text, o.sent_on::text, u.name as sent_by, o.recipients,
                      coalesce((select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) = o.content_hash, false) as matches,
                      exists (select 1 from report_link l where l.report_id = o.id and l.open_count > 0) as opened
@@ -286,6 +288,8 @@ export const reportsRouter = router({
           audience: r.audience,
           party: r.to_party_id ? (parties.get(r.to_party_id) ?? null) : null,
           period: { from: r.period_from, to: r.period_to },
+          /** The day it is for, which its title says. */
+          date: r.date,
           status: r.status,
           ruleId,
           occursOn: on,
@@ -481,6 +485,7 @@ export const reportsRouter = router({
           title: shared.title,
           kind: shared.report_kind,
           audience: shared.audience,
+          date: shared.date,
           status: 'sent' as const,
           sentOn: shared.sent_on,
           laid,
@@ -556,6 +561,7 @@ export const reportsRouter = router({
         digits: currencyDigits(currency.trim()),
         occursOn: report.occurs_on,
         period: c.period,
+        date: c.date,
         // The day its figures are from: a draft that has waited a while says so.
         composedOn: composedDay(c),
         late: report.status !== 'sent' && report.occurs_on !== null && report.occurs_on < today && !answered,
