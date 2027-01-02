@@ -367,7 +367,7 @@ Roles exist at two levels. A person can hold one organisation role and a differe
 |---|---|---|
 | Owner | Whoever created the organisation | Everything an admin can, plus billing and deleting the organisation |
 | Admin | PMO administrators | Manage members, roles, sign-in policy, data region, templates (including report templates and branding), and whether meeting audio is kept after minutes are approved |
-| Portfolio lead | PMO head | See every project's status and readiness, its details with the contract date, and its team list; from Phase 5, with the portfolio view on Organisation → Projects (`docs/closure-and-portfolio.md` section 6), also each project's likely finish (E127), the counts and health of its promises and register entries, how many decisions are open, and its benefits as counts; never anything by person (E129); cannot see private items (section 3.3) |
+| Portfolio lead | PMO head | See every project's status and readiness, its details with the contract date, and its team list; from Phase 5, with the portfolio view on Organisation → Projects (`docs/closure-and-portfolio.md` section 6), also each project's likely finish (E127), the counts and health of its promises and register entries, how many decisions are open, its benefits as counts, and its three budget totals as the sponsor reads them (E126); never anything by person (E129); cannot see private items (section 3.3) |
 | Member | Employees | Create projects (if allowed by admins), join projects they are invited to |
 | Guest | People from client, vendor or partner organisations | Only the projects they are invited to, only through a project role, and always on behalf of a named party. Whatever that role, team member and observer included, a guest sees only our side and their own party of the team list, and never the live status or the readiness checklist (`docs/architecture.md` sections 4 and 4.1) |
 
@@ -402,7 +402,7 @@ Responsibilities follow from roles and from the project's responsibility matrix,
 | Stakeholder assessments (attitude, engagement, what each person needs to hear), and the influence and interest of people on our side | All | All | Never | Never | Never | Never | Never |
 | Client requests and the change log | All; decides | All; records | Never | Never | Change requests sent to their party | Never | Never |
 | Gap checks and their answers | All | All | Never | Never | Never | Never | Never |
-| Budget lines and costs | All | All | Never | Totals only, from step 3c: budget spent against work done | Never | Never | Never |
+| Budget lines and costs | All | All | Never | Totals only, from step 3c: budget spent against work done | Never | Never | The same three totals in the portfolio, never a line or a cost (E126) |
 | Decisions | All | All | Involving them | Involving them; decides, approves or comments on those addressed to them | Only inside documents sent or shared to them | Only inside documents shared with them | Open count, from Phase 5 |
 | Comments | All; replies | All; replies | On subjects they can read | On subjects they can read | Never | Never | Never |
 | Live status and finish forecast | All, with the names behind a confidence reason; adds a note beside it | All, the same | Read, in the sponsor's words | Live, in the sponsor's words, with the time it was last updated and the PM's note | Only inside an approved report | Read, in the sponsor's words | Status only; from Phase 5 also the likely finish date, never the reasons (E127) |
