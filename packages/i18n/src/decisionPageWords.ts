@@ -141,7 +141,6 @@ const words = {
     slip: { title: 'What is late', said: '{name} said on {date} that it will miss its date.' },
     deputy: { ask: 'Ask Deputy for options', again: 'Ask Deputy again', busy: 'Deputy is writing options', failed: 'Deputy found no option that passed the checks. Write your own.', first: 'Worth asking first' },
     columns: { question: 'Question', kind: 'Kind', raised: 'Raised', by: 'Decide by', state: 'State', chosen: 'Chosen', reason: 'Why', decided: 'Decided', back: 'Look back on', outcome: 'How it turned out' },
-    count: plural({ one: '1 decision', other: '{count} decisions' }),
     past: 'Past its date: {date}',
   },
   ar: {
@@ -269,7 +268,6 @@ const words = {
     slip: { title: 'ما تأخّر', said: 'في تقدير {name} يوم {date} أنه لن يُنجَز في موعده.' },
     deputy: { ask: 'طلب خيارات من النائب', again: 'طلبها من النائب مرة أخرى', busy: 'يكتب النائب خيارات الآن', failed: 'لم يجد النائب خيارًا اجتاز الفحص. اكتب خياراتك.', first: 'أسئلة تسبق القرار' },
     columns: { question: 'السؤال', kind: 'النوع', raised: 'طُرح في', by: 'البتّ بحلول', state: 'الحالة', chosen: 'المختار', reason: 'السبب', decided: 'اتُّخذ في', back: 'المراجعة', outcome: 'النتيجة' },
-    count: plural({ zero: 'لا قرارات', one: 'قرار واحد', two: 'قراران', few: '{count} قرارات', many: '{count} قرارًا', other: '{count} قرار' }),
     past: 'فات موعده: {date}',
   },
 } as const satisfies Record<Locale, unknown>;
@@ -287,7 +285,6 @@ export function decisionPageWords(locale: Locale, today: string) {
     weekday: (on: string) => new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(on)),
     daysOf: days,
     optionsOf: (n: number) => (n ? pluralise(locale, w.options, n) : w.noOption),
-    countOf: (n: number) => pluralise(locale, w.count, n),
     withName: (name: string) => interpolate(w.with, { name: personName(locale, name) }),
     whoseWith: (name: string) => interpolate(w.whose.with, { name: personName(locale, name) }),
     readyFor: (name: string) => interpolate(w.whose.ready, { name: called(name) }),
