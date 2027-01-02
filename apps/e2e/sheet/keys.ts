@@ -602,7 +602,8 @@ const checks: Check[] = [
         }),
     }),
   ),
-  ...([[1440, 760, 100], [1240, 800, 130], [1440, 900, 150]] as const).map(
+  // 660 is what a browser leaves of a laptop's screen of 768.
+  ...([[1440, 660, 100], [1240, 800, 130], [1440, 900, 150]] as const).map(
     ([width, height, text]): Check => ({
       name: `sidebar: in a window ${height} high at ${text} per cent every place stands while Plan is open, and only its pages scroll`,
       story: 'frame/long-plan',
@@ -1509,10 +1510,19 @@ const checks: Check[] = [
       await said.waitFor();
       if ((await field.inputValue()) !== words) return `opened again, it holds "${await field.inputValue()}"`;
       await panel.getByRole('button', { name: pick(lang, 'Add to the decision log', 'إضافة إلى سجل القرارات') }).click();
-      await panel.getByText(pick(lang, 'This message was removed.', 'أُزيلت هذه الرسالة.')).first().waitFor();
-      await panel.getByRole('textbox').first().waitFor({ state: 'hidden' });
-      await page.keyboard.press('Escape');
-      await panel.waitFor({ state: 'hidden' });
+      const gone = panel.getByText(pick(lang, 'This message was removed.', 'أُزيلت هذه الرسالة.'));
+      const shut = async () => {
+        await gone.first().waitFor();
+        await panel.getByRole('textbox').first().waitFor({ state: 'hidden' });
+        await page.keyboard.press('Escape');
+        await panel.waitFor({ state: 'hidden' });
+      };
+      await shut();
+      // However often it is opened from here on, the message is gone.
+      await open();
+      await shut();
+      // Only here does it come back, to show that nothing was kept of what was written about it.
+      await page.evaluate(() => window.dispatchEvent(new Event('restored')));
       await open();
       await field.waitFor();
       return (await said.count()) || (await field.inputValue()) === words ? 'the words outlived the message' : null;
@@ -3297,15 +3307,15 @@ const checks: Check[] = [
       const main = page.getByRole('main');
       await page.waitForFunction(() => document.documentElement.hasAttribute('data-held'), undefined, { timeout: 3000 });
       await page.waitForTimeout(300);
-      if (await main.getByTestId('tile-lead').count()) return 'it stands without them';
-      if (!(await main.getByTestId('loading').count())) return 'nothing says that it is on its way';
+      // Until then its empty shape stands there, with a dark tile of its own and nothing in it to press.
+      const waits = main.getByTestId('loading');
+      if (!(await waits.count())) return 'it stands without them';
+      const early = await main.locator('a, button, input, [role=button], [role=radio], [tabindex="0"]').count();
+      if (early) return `${early} things can be pressed in it while it is on its way`;
       await answers(page);
-      await main.getByTestId('tile-lead').waitFor({ timeout: 3000 });
-      return main
-        .getByRole('radiogroup')
-        .waitFor({ timeout: 1000 })
-        .then(() => null)
-        .catch(() => 'the changes aren’t there');
+      await page.waitForFunction(() => !document.querySelector('main [data-testid=loading]'), undefined, { timeout: 3000 });
+      // At once, and not a moment later: what comes after the page would move what is being pressed.
+      return (await main.getByRole('radiogroup').count()) ? null : 'the page stands and the changes aren’t there';
     },
   },
   {
