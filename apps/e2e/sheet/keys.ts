@@ -3307,15 +3307,15 @@ const checks: Check[] = [
       const main = page.getByRole('main');
       await page.waitForFunction(() => document.documentElement.hasAttribute('data-held'), undefined, { timeout: 3000 });
       await page.waitForTimeout(300);
-      if (await main.getByTestId('tile-lead').count()) return 'it stands without them';
-      if (!(await main.getByTestId('loading').count())) return 'nothing says that it is on its way';
+      // Until then its empty shape stands there, with a dark tile of its own and nothing in it to press.
+      const waits = main.getByTestId('loading');
+      if (!(await waits.count())) return 'it stands without them';
+      const early = await main.locator('a, button, input, [role=button], [role=radio], [tabindex="0"]').count();
+      if (early) return `${early} things can be pressed in it while it is on its way`;
       await answers(page);
-      await main.getByTestId('tile-lead').waitFor({ timeout: 3000 });
-      return main
-        .getByRole('radiogroup')
-        .waitFor({ timeout: 1000 })
-        .then(() => null)
-        .catch(() => 'the changes aren’t there');
+      await page.waitForFunction(() => !document.querySelector('main [data-testid=loading]'), undefined, { timeout: 3000 });
+      // At once, and not a moment later: what comes after the page would move what is being pressed.
+      return (await main.getByRole('radiogroup').count()) ? null : 'the page stands and the changes aren’t there';
     },
   },
   {
