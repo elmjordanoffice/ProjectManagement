@@ -183,6 +183,8 @@ export function Write({ to }: { to: Answering }) {
   const ready = (sent.words !== '' || written.files.length > 0 || (editing?.files.length ?? 0) > 0) && !attaching.sending && !long && !saving;
   const done = () => {
     clear();
+    // Something else may be written here by the time that a change has been kept.
+    if (begun.current !== place) return;
     if (to) answer(null);
     field.current?.focus();
   };
@@ -197,8 +199,9 @@ export function Write({ to }: { to: Answering }) {
     setRefused(null);
     try {
       await client.conversation.edit.mutate({ messageId: editing.id, ...sent });
-      done();
+      // The message says its new words by the time the box lets go of them.
       await acts.fresh();
+      done();
     } catch (error) {
       setRefused({ at: place, ...acts.refusal(error) });
     } finally {

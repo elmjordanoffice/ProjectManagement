@@ -90,7 +90,7 @@ function Open({ w, about, today, last, calendar, saving, error, onSay, onClose }
         note: note.trim() || null,
         percent: about.percent === undefined || percent === about.percent ? null : percent,
       },
-      said.done,
+      said.drop,
     );
   return (
     <>

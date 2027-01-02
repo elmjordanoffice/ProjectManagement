@@ -11,7 +11,7 @@ import type { PlanSnapshot } from '../../plan/data';
 import { weekdayName } from '../../plan/format';
 import { weekdaysLine } from '../projectDetails';
 import { Held, Section } from '../Section';
-import { Changing } from './Changing';
+import { Changing, useStood } from './Changing';
 import { useProjectChanges, type Week as Days } from './data';
 import { daysOff, holidayProblem, holidaysOf, type Holiday } from './moves';
 import type { One } from './useOne';
@@ -89,7 +89,8 @@ function Weekdays({ calendar, planned, one }: OfWeek) {
   const [room, setRoom] = useState(0);
   const { widths, measure } = useWidths(7);
   const open = one.at === 'week';
-  const was = calendar.workingWeekdays;
+  const { stood, saves } = useStood(calendar.workingWeekdays);
+  const was = open ? stood : calendar.workingWeekdays;
   const now = open ? draft : was;
   const changed = [0, 1, 2, 3, 4, 5, 6].filter((d) => now.includes(d) !== was.includes(d));
   const only = changed.length === 1 ? changed[0]! : null;
@@ -150,10 +151,10 @@ function Weekdays({ calendar, planned, one }: OfWeek) {
           planned={planned}
           act={w.act}
           notYet={now.length ? null : w.one}
-          onSave={async () => {
+          onSave={saves(async () => {
             await set(now)();
             one.made('week', w.changed, { undo: set(was), redo: set(now) });
-          }}
+          })}
           onLeave={one.leave}
         />
       </Unfolds>
@@ -206,11 +207,12 @@ function Off({ holiday: { from, to, days }, calendar, planned, canEdit, one }: O
 /** Where two days are typed beside each other. */
 const TWO_DAYS = 440;
 
-function AddHoliday({ calendar, planned, one }: OfWeek) {
+function AddHoliday({ calendar: now, planned, one }: OfWeek) {
   const { locale, scale } = useLook();
   const { width } = usePage();
   const { week, start, holiday: w } = settingsPageWords(locale);
   const changes = useProjectChanges();
+  const { stood: calendar, saves } = useStood(now);
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
   const from = parseDay(first);
@@ -227,10 +229,10 @@ function AddHoliday({ calendar, planned, one }: OfWeek) {
       planned={planned}
       act={w.act}
       notYet={days.length ? null : problem ? start.needed : w.needed}
-      onSave={async () => {
+      onSave={saves(async () => {
         await changes.calendar(withThese(days));
         one.made('holiday', w.added, { undo: () => changes.calendar(without(days)), redo: () => changes.calendar(withThese(days)) });
-      }}
+      })}
       onLeave={one.leave}
     >
       <View style={{ flexDirection: beside ? 'row' : 'column', gap: beside ? 16 : 14 }}>

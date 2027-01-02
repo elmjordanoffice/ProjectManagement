@@ -8,7 +8,7 @@ import project from '../answers/schedule.json';
 import { people } from '../answers/p3Team';
 import captured from '../answers/task.json';
 import { bare, called, usePresses } from '../pressed';
-import { Refused, served, type Answers } from '../served';
+import { onceRead, Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
 
 type Out = AppRouterOutputs;
@@ -173,6 +173,17 @@ const commented = (): Answers => {
     'tasks.putBackComment': () => ((gone = false), { ok: true }),
   };
 };
+/** The server takes a comment at once, and the panel is a while in reading it. */
+const saying = (): Answers => {
+  const items: Activity['items'] = [];
+  return {
+    'tasks.activity': onceRead(() => ({ items: [...items], files: [] })),
+    'tasks.addComment': ({ body }: { body: string }) => {
+      items.push({ kind: 'comment', id: 'new', at: new Date('2027-03-10T09:00:00Z'), on: TODAY, authorName: 'Layla Haddad', mine: true, body, editedAt: null, mentions: [], files: [] });
+      return { id: 'new' };
+    },
+  };
+};
 const draft = { id: 'draft', taskId: DESIGN, state: 'ready', percent: 70, note: 'Section 5 is half written and waits for the interface specification of the hospital information system.', cited: [], handWritten: false, version: 1 };
 
 /* ---- the stories ---- */
@@ -239,6 +250,7 @@ const stories: Stories = {
   asked: task(DESIGN, { over: { 'notHeard.askedForDate': [{ taskId: DESIGN, askedOn: TODAY }] } }),
   open: task(DESIGN, { press: FOLDS }),
   commented: task(DESIGN, { over: commented(), press: [FOLDS[0]!] }),
+  commentReadSlowly: task(DESIGN, { over: saying() }),
   dates: task(DESIGN, { press: [FOLDS[1]!] }),
   length: task(DESIGN, { press: [FOLDS[1]!, its((w) => w.dates.length)] }),
   start: task(INTEGRATE, { press: [FOLDS[1]!, its((w) => w.dates.start)] }),

@@ -555,14 +555,13 @@ function useWhole({ page, sprintId, who, today, day, items, then }: { page: Plac
         kept.current.set(taskId, `${said} ${words}`);
       }
       const answer = await client.standup.answer.mutate({ projectId, sprintId, personId: who.me ? null : who.id, ...saved({ ...whole, todayLine: nothing ?? whole.todayLine }) });
+      // What was typed stands until the page has the answer.
+      await Promise.all([refresh(), sprints()]);
       day.letGo();
       return answer;
     },
     meta: { saysWhy: true },
-    onSuccess: async (answer) => {
-      await Promise.all([refresh(), sprints()]);
-      then(answer);
-    },
+    onSuccess: then,
   });
   return { save, stuck, empty: !unsent.length && saysNothing(whole, surely(page, items, who.id)), why: save.error ? ritualsErrorText(m, save.error) : null };
 }

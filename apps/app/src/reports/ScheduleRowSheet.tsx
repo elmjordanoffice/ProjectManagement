@@ -119,10 +119,9 @@ function Days({ of, onClose, rules, parties }: { of: SchedulableRow; onClose: ()
   const inMore = (['kind', 'partyId', 'language', 'templateId'] as const).some((key) => form.clashes.includes(key));
   const lacksClient = kind === 'client_progress' && party?.kind !== 'client';
   const save = useMutation({
-    mutationFn: (firstOn: string) => client.reports.schedule.mutate({ itemId: of.id, version: existing ? form.version : null, kind, audiencePartyId: party?.id ?? null, language, templateId, every, firstOn, remindDays: before }),
+    mutationFn: (firstOn: string) => client.reports.schedule.mutate({ itemId: of.id, version: existing ? form.version : null, kind, audiencePartyId: party?.id ?? null, language, templateId, every, firstOn, remindDays: before }).then(form.done),
     onMutate: atPress,
     onSuccess: async (_, firstOn, goOn) => {
-      form.done();
       await refresh();
       const said = interpolate(w.saved, { date: slipDay({ locale, today: rules.today }, firstOn) });
       goOn(() => {
@@ -138,10 +137,9 @@ function Days({ of, onClose, rules, parties }: { of: SchedulableRow; onClose: ()
     meta: { saysWhy: true },
   });
   const stop = useMutation({
-    mutationFn: () => client.reports.stopSchedule.mutate({ id: existing!.id, version: existing!.version }),
+    mutationFn: () => client.reports.stopSchedule.mutate({ id: existing!.id, version: existing!.version }).then(form.done),
     onMutate: atPress,
     onSuccess: async (_, _none, goOn) => {
-      form.done();
       await refresh();
       goOn(() => {
         tell(w.stopped);

@@ -81,13 +81,16 @@ export function CommentFoot() {
   const atPress = useGoOn();
   const a = m.task.activity;
   const send = useMutation({
-    // It lets go of what it sent: what is typed while that is on its way stays.
-    mutationFn: (body: string) => client.tasks.addComment.mutate({ taskId: task.id, body, files: files.map((f) => f.id) }).then(form.letGo),
-    meta: { saysWhy: true },
-    onSuccess: (_id, body) => {
-      toggle('said', true);
-      void qc.invalidateQueries(trpc.tasks.activity.pathFilter());
+    // What was sent stands here until it stands among what was said, and what is typed meanwhile stays.
+    mutationFn: async (body: string) => {
+      await client.tasks.addComment.mutate({ taskId: task.id, body, files: files.map((f) => f.id) });
       void qc.invalidateQueries(trpc.plan.pathFilter());
+      await qc.invalidateQueries(trpc.tasks.activity.pathFilter());
+      form.letGo();
+    },
+    meta: { saysWhy: true },
+    onSuccess: (_, body) => {
+      toggle('said', true);
       // A comment is evidence of progress: Deputy drafts an update from it for the owner to confirm.
       if (!body || !mine) return;
       void client.commitments.prepareDrafts

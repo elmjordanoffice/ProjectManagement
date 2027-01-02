@@ -43,6 +43,13 @@ export const onceAsked = <Asked, Answer>(answer: (asked: Asked) => Answer) => (a
     count();
   });
 
+/** What a page reads once at its start, and again after a change: the first answer comes at once, each later one waits on its way. */
+export const onceRead = <Answer,>(answer: () => Answer) => {
+  const again = onceAsked(answer);
+  let read = false;
+  return () => (read ? again(undefined) : ((read = true), answer()));
+};
+
 /** A record as the server keeps it: it takes a change at the version it stands at and no other. `theirs` is what a colleague changes in it just before the person's first change arrives. */
 export function keeping<D extends object>(first: D & { version: number }, theirs?: Partial<D>) {
   let [now, coming] = [first, theirs];
