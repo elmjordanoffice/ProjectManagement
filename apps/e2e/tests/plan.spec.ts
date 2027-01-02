@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEMO, USERS, heading, mainNav, needing, openSpace, presetLook, projectButton, setLanguage, signInAs, trpc, expectPage, tile } from './helpers';
+import { planGoesBack } from './plan-back';
 import { asTable, cell, closePanel, editCell, fact, line, openLength, openMore, openTask, panelOf, row, rowNumber, told, type, undoBeside, undoOf, unfold } from './plan-pages';
 
 /**
@@ -10,8 +11,9 @@ import { asTable, cell, closePanel, editCell, fact, line, openLength, openMore, 
  * change move with it, links of every kind are typed in the grid, everyone with the plan open sees
  * edits live, team members tick off their own work, and each role sees only what it should.
  *
- * Every test puts the plan back as it found it (Undo), so the screens shot later show the demo plan.
+ * Every test puts the plan back as it found it (Undo), so the screens shot later show the demo plan; one that fails is put back after it.
  */
+planGoesBack();
 
 const SDD = 'Write the solution design document';
 const UX = 'UX design and clickable prototype';
@@ -81,7 +83,7 @@ function gate() {
   return { opened, open };
 }
 
-/** Changes a task as a teammate would, elsewhere, and waits until the page has fetched the plan again. */
+/** Changes a task elsewhere, as a teammate or the same person in another tab would, and waits until the page has fetched the plan again. */
 async function changeElsewhere(page: Page, name: string, patch: Record<string, unknown>) {
   const refetched = page.waitForResponse((r) => r.url().includes('plan.get'));
   const task = await taskNamed(page.request, name);
@@ -149,6 +151,31 @@ test('everyone with the plan open sees a change as it happens, and who else is l
   await undoOf(page).click();
   await expect(herLength(15)).toBeVisible();
   await other.close();
+});
+
+test('a person with the plan open in two tabs sees in one what they do in the other, also a moment after changing something there', async ({ page, context }) => {
+  await asTable(page);
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  const second = await context.newPage();
+  await asTable(second);
+  await second.goto('/plan/schedule');
+  const tabs = [page, second] as const;
+  for (const tab of tabs) await expect(cell(tab, UX, 'Length')).toHaveText(days(15));
+
+  // Something in each, one straight after the other: neither takes the other's change for its own and keeps the old dates.
+  await type(page, UX, 'Length', '18');
+  await type(second, SDD, 'Length', '20');
+  for (const tab of tabs) {
+    await expect(cell(tab, UX, 'Length')).toHaveText(days(18), { timeout: 10_000 });
+    await expect(cell(tab, SDD, 'Length')).toHaveText(days(20), { timeout: 10_000 });
+  }
+
+  await undoOf(page).click();
+  await undoOf(second).click();
+  for (const tab of tabs) {
+    await expect(cell(tab, UX, 'Length')).toHaveText(days(15), { timeout: 10_000 });
+    await expect(cell(tab, SDD, 'Length')).toHaveText(days(15), { timeout: 10_000 });
+  }
 });
 
 test('a plan whose live stream the server once refused still hears about changes', async ({ page, browser }) => {
@@ -339,6 +366,15 @@ test('a note in the task panel never saves over a teammate’s note written mean
     await note.blur();
     await expect(note).toHaveValue('Agreed with the client on Tuesday.');
     expect(await notes()).toBe('Agreed with the client on Tuesday.');
+
+    // One's own is put in its place straight from the field, by a press as long as a hand's: nothing moves from under it as the field is left.
+    await note.focus();
+    await note.fill('Layla’s first note');
+    await changeElsewhere(page, SDD, { notes: 'Moved to Monday.' });
+    await expect(panel.getByText('Moved to Monday.')).toBeVisible();
+    await panel.getByRole('button', { name: 'Put mine in its place' }).click({ delay: 300 });
+    await expect.poll(notes).toBe('Layla’s first note');
+    await expect(note).toHaveValue('Layla’s first note');
 
     // Layla edits a note that changed after the edit began: it is refused, not saved over the other, and both can be read.
     await note.focus();

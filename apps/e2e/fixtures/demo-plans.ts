@@ -121,6 +121,8 @@ function draft(brief: string, kind: Kind, lang: Lang) {
           text(lang, { en: 'The two dates for the testing release are not settled, and the 30% instalment depends on that release.', ar: 'لم يُحسم موعدا نسخة الاختبار، وتعتمد دفعة الـ30% على قبول هذه النسخة.' }, refs(twoDates, agreedDate)),
           text(lang, { en: 'Annex A is missing, so the scope and the interfaces cannot be checked.', ar: 'الملحق (أ) غير موجود، فلا يمكن التحقق من النطاق ولا من الواجهات.' }, refs(annexA)),
           text(lang, { en: 'No date is set for the client to approve the hosting company.', ar: 'لا يوجد موعد محدد لموافقة العميل على شركة الاستضافة.' }, refs(hosting)),
+          // The ones above rest on issues, and go once those are settled. This one rests on what the contract asks, and stays.
+          text(lang, { en: 'The integration waits for test environments that the client has to open.', ar: 'ينتظر الربط بيئات اختبار على العميل توفيرها.' }, refs(environments)),
         ],
         authority: text(
           lang,

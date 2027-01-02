@@ -301,7 +301,7 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
   await expect(page.getByText(/^Confirmed as I\d+$/)).toBeVisible();
   const main = page.getByRole('main');
   await expect(main.getByText('Dana Yassin, owner', { exact: true })).toBeVisible();
-  await expect(main.getByText(drawn('Dana Yassin’s check-in of 4 March 2027'), { exact: true })).toBeVisible();
+  await expect(main.getByText(drawn('Dana Yassin’s check-in of 4 March'), { exact: true })).toBeVisible();
   const checkIn = main.getByText(/check-\u2060?in/);
   await expect(checkIn.first()).toBeVisible();
 
