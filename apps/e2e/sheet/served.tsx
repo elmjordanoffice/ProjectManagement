@@ -57,6 +57,17 @@ export function keeping<D extends object>(first: D & { version: number }, theirs
   };
 }
 
+/**
+ * A question without an answer waits for ever. Its name is kept on the page's root, so that a page which still stands as it comes
+ * can be told from one that is meant to (`picture.ts`): that one's story leaves the answer out by name, as `undefined`.
+ */
+const unanswered = { meant: new Set<string>(), forgotten: new Set<string>() };
+const waitsFor = (name: string, kind: keyof typeof unanswered) => {
+  unanswered[kind].add(name);
+  document.documentElement.dataset[kind] = [...unanswered[kind]].join(' ');
+  return new Promise<never>(() => undefined);
+};
+
 /** The server's part, played by the answers: each call finds its own by the procedure's name, as the app's own link asks it. */
 const answered = (answers: Answers) =>
   httpLink<AppRouter>({
@@ -66,7 +77,7 @@ const answered = (answers: Answers) =>
       const { pathname, searchParams } = new URL(String(url));
       const name = pathname.slice('/trpc/'.length);
       const answer = answers[name];
-      if (answer === undefined && asked?.method !== 'POST') return new Promise<never>(() => undefined);
+      if (answer === undefined && asked?.method !== 'POST') return waitsFor(name, name in answers ? 'meant' : 'forgotten');
       const say = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
       const input = superjson.parse(String((asked?.method === 'POST' ? asked.body : searchParams.get('input')) ?? '{"json":null}'));
       const given = await (typeof answer === 'function' ? (answer as (input: unknown) => unknown)(input) : answer);
