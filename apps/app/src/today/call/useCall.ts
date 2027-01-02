@@ -11,7 +11,8 @@ export function openOf(q: CallQuestion): OpenQuestion {
   const why = q.why ?? '';
   return {
     key: q.key,
-    question: q.question && { ...q.question, text: q.text, why },
+    // What was said of it last stays out: someone of the other side may be looking on.
+    question: q.question && { ...q.question, text: q.text, why, said: null },
     findings: q.findings.map((f) => ({ ...f, title: q.text, explanation: why })),
     entries: q.dependencies.map(({ neededBy, ...d }) => ({ ...d, kind: 'dependency', dueOn: neededBy, owner: null, hasOwner: false })),
     ways: [],

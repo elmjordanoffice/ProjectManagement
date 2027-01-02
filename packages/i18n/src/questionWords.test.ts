@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { questionAnswers, questionLetter, questionSaid, type QuestionForWords } from './questionWords';
+import { answeredBy, gaveWaySaid, questionAnswers, questionLetter, questionSaid, type QuestionForWords } from './questionWords';
 
 const TODAY = '2027-03-10';
 const plain = (text: string) => text.replace(/[\u2068\u2069]/g, '').replace(/\u00a0/g, ' ');
@@ -42,5 +42,14 @@ describe('an open question in short words', () => {
     expect(plain(body)).toContain('1. Release for user acceptance testing: is it 15 June 2027 (Clause 4.3) or 22 June 2027 (Annex B, B.2)?');
     expect(body).toContain('3. Has the Client already approved Bayan Hosting in writing?');
     expect(questionLetter('ar', TODAY, null, [file]).body).toMatch(/^مرحبًا،\n\nبقيت في العقد مسألة واحدة مفتوحة/);
+  });
+
+  it('keeps who answered it and when, and which date gave way', () => {
+    const layla = { by: 'Layla Haddad', on: '2027-03-10' };
+    expect([answeredBy('en', TODAY, layla), answeredBy('ar', TODAY, layla)].map((x) => plain(x!))).toEqual(['Layla Haddad, 10 March', 'Layla Haddad، 10 مارس']);
+    expect(plain(answeredBy('en', TODAY, { ...layla, by: null })!)).toBe('10 March');
+    expect(answeredBy('en', TODAY, { by: null, on: null })).toBeNull();
+    const held = { on: '2027-06-22', answeredOn: '2027-03-10' };
+    expect([gaveWaySaid('en', TODAY, held), gaveWaySaid('ar', TODAY, held)].map(plain)).toEqual(['22 June holds, answered 10 March', 'الموعد المعتمد 22 يونيو، بحسب إجابة 10 مارس']);
   });
 });

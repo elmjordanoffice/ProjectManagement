@@ -112,7 +112,7 @@ export interface QuestionQuote {
 /** One question to another company, with every record that rests on it. */
 export interface OpenQuestion {
   key: string;
-  question: { id: string; version: number; text: string; why: string } | null;
+  question: { id: string; version: number; text: string; why: string; /** What was said of it last, where that left it open: that there is no answer yet, or an answer that was opened again. */ said: { words: string; by: string | null; on: string | null } | null } | null;
   findings: { id: string; version: number; title: string; explanation: string }[];
   entries: { id: string; kind: 'dependency' | 'risk' | 'issue'; label: string | null; title: string; version: number; dueOn: string | null; owner: string | null; hasOwner: boolean }[];
   /** The ways to fail of the latest rehearsal that rest on it. */

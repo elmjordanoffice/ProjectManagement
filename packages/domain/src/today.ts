@@ -416,8 +416,8 @@ export interface TodayCountSources {
     | undefined;
   /** `commitments.list`. */
   commitments: { commitments: readonly { kept: boolean; confidence: Confidence | null }[] } | null | undefined;
-  /** `dates.view`, for the managers. */
-  dates: { groups: { needs_a_date: readonly unknown[] } } | null | undefined;
+  /** `dates.view`, for the managers: how many dates of the contract somebody has to set. */
+  dates: { toSet: number } | null | undefined;
   /** `outgoing.list` (the outgoing view), for the project manager. */
   outgoing: readonly { status: string }[] | null | undefined;
   /** `acceptance.forProject`, for the managers. */
@@ -466,7 +466,7 @@ export function todayCounts(s: TodayCountSources): TodayCounts | null {
     toReview: toReview.map((p) => p.kind),
     toApprove,
     contract: {
-      datesToSet: s.dates?.groups.needs_a_date.length ?? 0,
+      datesToSet: s.dates?.toSet ?? 0,
       draftDocuments: s.pm ? (s.outgoing ?? []).filter((d) => d.status === 'draft').length : 0,
       unanswered: s.pm ? (s.deliveries?.unansweredInTime ?? 0) : 0,
       unansweredTask: unanswered?.task.id ?? null,

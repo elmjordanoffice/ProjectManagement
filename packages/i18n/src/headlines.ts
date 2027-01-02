@@ -431,6 +431,11 @@ export const headlines = {
       ({ n }) => [atStart(n, 'point to settle', 'points to settle'), 'in the contract'],
       ({ n }) => [`${counted(n, ['مسألة', 'مسألتان', 'مسائل', 'مسألة'])} في العقد`, 'بانتظار الحسم'],
     ),
+    /** Nothing in it waits for an answer, and somebody has still to date these of its promises. */
+    date: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'date to set', 'dates to set'), 'in the contract'],
+      ({ n }) => [`${counted(n, ['موعد', 'موعدان', 'مواعيد', 'موعدًا', 'موعد'])} في العقد`, 'بانتظار التحديد'],
+    ),
     /** Nothing is open. */
     clear: fixed(['Nothing is open', 'in the contract'], ['لا مسائل معلّقة', 'في العقد']),
     contract: noContract,

@@ -140,7 +140,7 @@ A failure in any of these fails the build.
    3. "Mark Solution design accepted as done", when an accepted milestone is still open in the plan; *(On Today it is one of the things that need them, section 6.1.)*
    4. "Check the client's request", for the oldest request not yet decided (3b).
 2. **Waiting for your decision.** The Phase 2 rows stay. New rows appear only when there is something:
-   - "{n} dates to set";
+   - "{n} dates to set": the rules whose first day nobody has given, and the promises of the contract that somebody has to date (`undatedPromises`). One that waits for an event, one that holds always, and one that the project shows was kept (its milestone was delivered or is done, or the report that closes the project was given to the client) ask for no date. The Contract page, Plan and Today count by this one rule;
    - "{n} documents to approve" (manager only);
    - "payment request to prepare: {milestone}", or "sum to choose for a payment request: {milestone}" where the clause gives two, for each accepted milestone whose request code can't draft (manager only, section 6.4). It opens the milestone, where they choose or read what is missing;
    - "{n} deliveries the client did not answer in time" (manager only);
@@ -248,6 +248,8 @@ A deliverable with no date in the contract can be dated by **"Follows the Projec
   - The candidates are the dates code finds in that issue's quotes.
   - The row shows every candidate with its clause, and links to the issue. The reminder runs from the earliest.
   - Code never picks a candidate. The dispute ends when the manager settles the issue in the reading review.
+  - From then on the date that the answer writes holds (`dateThatHolds`), and a confirmed fact that gives the other one has given way to it (`gaveWay`): rules and promises that count from that fact count from the date that holds, and Facts says beside it "22 June holds, answered 10 March". The fact itself is not changed. An answer that writes neither date, or both, settles none.
+  - A settled point can be opened again (`matters.openAgain`), with everything its answer settled in that moment: the issue, the dependencies it met, and the task that kept one of the two dates, which has both again. What was answered stays beside the question, with who and when, until there is another answer. Its document stays among the project's papers, and no later reading takes it for a source. "Not yet" answers nothing: it is kept beside the question in the same way, and the question stays open under its own words.
 - **When the source changes.** A rule keeps a link to each fact it relies on: the fact's id, its key and a fingerprint of its fields. After a new reading, or a correction, the link is one of three:
   - **current:** the same fact, unchanged;
   - **changed:** found again by key, but its fields differ. The row shows "Check again" and keeps its reminder, because a dropped reminder is worse than a doubtful one;

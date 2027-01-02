@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { contractPageWords, isolate, pluralise, promiseWaits, slipDay, useAllWords } from '@almodeer/i18n';
+import { contractPageWords, gaveWaySaid, interpolate, isolate, pluralise, promiseWaits, slipDay, useAllWords, type Locale } from '@almodeer/i18n';
 import { Act, Acts, Col, Cols, DatedRow, Done, Field, Go, ListPanel, Loading, NotSaved, Panel, Quote, Rows, Second, Target, useLook, usePage, useTell, Words, type ListPanelProps } from '../kit';
 import { useStacked } from '../kit/parts/Rows';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -28,6 +28,10 @@ const UNDER_NAME = { en: 84, ar: 100 };
 
 /** Beside the drawing's page only so many of a kind stand; the list has them all. */
 const SHOWN = 6;
+
+/** What is known of a promise beside the contract's words: the day it was kept, or that its date gave way to the contract's other one. */
+const known = (at: { locale: Locale; today: string }, p: UndatedPromise): string | null =>
+  p.doneOn ? interpolate(contractPageWords(at.locale).undated.done, { date: slipDay(at, p.doneOn) }) : p.gaveWayTo ? gaveWaySaid(at.locale, at.today, p.gaveWayTo) : null;
 
 type Kept = Record<string, { ruleId: string; version: number; promise: UndatedPromise }>;
 
@@ -100,7 +104,7 @@ export function UndatedSection({ of, check, today, rhythm, readOnly, clauses, on
     return these.length === 0 ? null : (
       <Kind key={kind} title={w.by[kind]} under={these.length > SHOWN ? <More n={these.length} onPress={onList} /> : null}>
         {these.slice(0, SHOWN).map((p) => (
-          <Small key={p.id} name={p.label} end={<Waits p={p} rhythm={rhythm} owes={kind === 'bare'} />} open={open(p.id)} />
+          <Small key={p.id} name={p.label} end={<Waits p={p} today={today} rhythm={rhythm} owes={kind === 'bare'} />} open={open(p.id)} />
         ))}
       </Kind>
     );
@@ -140,7 +144,7 @@ export function UndatedSection({ of, check, today, rhythm, readOnly, clauses, on
               note={
                 <>
                   {w.owes[p.owedBy]}
-                  {` · ${promiseWaits(locale, p, rhythm) ?? isolate(p.said ?? '')}`}
+                  {` · ${known({ locale, today }, p) ?? promiseWaits(locale, p, rhythm) ?? isolate(p.said ?? '')}`}
                   <Clause at={clauses(p.id, p.clause)} />
                 </>
               }
@@ -228,12 +232,12 @@ function More({ n, onPress }: { n: number; onPress: () => void }) {
   );
 }
 
-/** What it waits for: in the reader's words where code has some, else in the contract's. */
-function Waits({ p, rhythm, owes = false }: { p: UndatedPromise; rhythm: boolean; owes?: boolean }) {
+/** The day it was kept, or what it waits for: in the reader's words where code has some, else in the contract's. */
+function Waits({ p, today, rhythm, owes = false }: { p: UndatedPromise; today: string; rhythm: boolean; owes?: boolean }) {
   const { locale } = useLook();
   const align = useStacked() ? 'start' : 'end';
   const w = contractPageWords(locale).undated;
-  const said = owes ? w.owes[p.owedBy] : promiseWaits(locale, p, rhythm);
+  const said = known({ locale, today }, p) ?? (owes ? w.owes[p.owedBy] : promiseWaits(locale, p, rhythm));
   return said ? (
     <Words as="note" tone="mute" align={align}>
       {said}
@@ -283,7 +287,7 @@ export function UndatedList({ promises, rhythm, today, onOpen, onClose }: { prom
       title: w.by[kind],
       items: promises
         .filter((p) => p.by === kind)
-        .map((p) => ({ id: p.id, name: p.label, note: [w.owes[p.owedBy], kind === 'bare' ? null : (promiseWaits(locale, p, rhythm) ?? (p.said && isolate(p.said)))].filter(Boolean).join(' · '), ...(p.on ? { end: <DayEnd on={p.on} today={today} /> } : {}), open: { onPress: () => onOpen(p.id) } })),
+        .map((p) => ({ id: p.id, name: p.label, note: [w.owes[p.owedBy], known({ locale, today }, p) ?? (kind === 'bare' ? null : (promiseWaits(locale, p, rhythm) ?? (p.said && isolate(p.said))))].filter(Boolean).join(' · '), ...(p.on ? { end: <DayEnd on={p.on} today={today} /> } : {}), open: { onPress: () => onOpen(p.id) } })),
     }))
     .filter((group) => group.items.length);
   return <ListPanel open title={w.list} groups={groups} onClose={onClose} />;
@@ -299,7 +303,7 @@ function DayEnd({ on, today }: { on: string; today: string }) {
 }
 
 /** One promise: the clause it stands in, what would date it, and the ways to date it or to leave it out. */
-export function PromisePanel({ promise, rhythm, readOnly, canKeepOff, clauses, onSetRule, onClose }: { promise: UndatedPromise; rhythm: boolean; readOnly: boolean; canKeepOff: boolean; clauses: FactClauses; onSetRule: () => void; onClose: () => void }) {
+export function PromisePanel({ promise, today, rhythm, readOnly, canKeepOff, clauses, onSetRule, onClose }: { promise: UndatedPromise; today: string; rhythm: boolean; readOnly: boolean; canKeepOff: boolean; clauses: FactClauses; onSetRule: () => void; onClose: () => void }) {
   const { m, locale } = useLook();
   const words = contractPageWords(locale);
   const w = words.day;
@@ -322,7 +326,7 @@ export function PromisePanel({ promise, rhythm, readOnly, canKeepOff, clauses, o
       onClose();
     },
   });
-  const waits = promise.by === 'bare' ? words.undated.by.bare : promiseWaits(locale, promise, rhythm);
+  const waits = known({ locale, today }, promise) ?? (promise.by === 'bare' ? words.undated.by.bare : promiseWaits(locale, promise, rhythm));
   return (
     <Panel
       open

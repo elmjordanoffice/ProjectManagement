@@ -185,7 +185,7 @@ const quote = (clause: string | null, documentTitle: string, passageId = `${docu
 const AGREEMENT = 'Services agreement: Qamar patient portal';
 const ANNEX = 'Annex B: delivery schedule';
 const question = (over: Partial<OpenQuestion>): OpenQuestion => ({ key: 'k', question: null, findings: [], entries: [], ways: [], taskIds: [], neededBy: null, quotes: [], options: null, dated: null, decisionId: null, ...over });
-const asked = (text: string) => ({ id: 'q', version: 1, text, why: '' });
+const asked = (text: string) => ({ id: 'q', version: 1, text, why: '', said: null });
 const DATES = question({
   question: asked('Which date for the testing release has the Client agreed to: 15 June or 22 June 2027?'),
   quotes: [quote('4.3', AGREEMENT, 'p1'), quote('B.2', ANNEX, 'p2')],

@@ -6,6 +6,7 @@
  */
 import {
   ALL_DATES,
+  asksForDate,
   calendarView,
   comingUp,
   DUE_DIRECTIONS,
@@ -14,21 +15,26 @@ import {
   DUE_MODES,
   DUE_RULE_SOURCES,
   DUE_UNITS,
+  gaveWay,
   isIsoDate,
   MAX_EVERY,
   MAX_OFFSET,
   occurrences,
   ON_SILENCE,
+  promisesClosureReport,
   proposeRule,
   readTiming,
   SIDES,
+  undatedBy,
   type DueAnchor,
   type DueContext,
   type DueRule,
+  type ItemFields,
   type Occurrence,
   type OutgoingOutcome,
   type OutgoingStatus,
   type RuleProposal,
+  type UndatedBy,
 } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
@@ -36,7 +42,7 @@ import { z } from 'zod';
 import { expectUpdated, requireManager, requireProjectManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { citationsFor } from '../reading/shared';
-import { clauseOf, currentFacts, factById, loadDue, todayOf, type DueData, type LiveFact } from '../living/load';
+import { clauseOf, currentFacts, factById, loadDue, todayOf, type AnsweredIssue, type DueData, type LiveFact } from '../living/load';
 import { apart } from '../living/apart';
 import { prepare, refreshReviewEnds } from '../living/prepare';
 import { composeSlips } from '../decisions/slips';
@@ -154,6 +160,55 @@ export function proposalFor(due: Pick<DueData, 'facts'>, fact: LiveFact): RulePr
   return proposeRule({ link: fact.link, kind: fact.kind as 'obligation' | 'deliverable', fields: fact.item.fields as Record<string, unknown> }, fact.language, anchors);
 }
 
+export interface UndatedPromise {
+  fact: LiveFact;
+  rule: RuleProposal['rule'];
+  /** What its clause reads as, which nobody has confirmed. */
+  read: Occurrence | null;
+  by: UndatedBy;
+  /** It waits for one of the two dates the contract gives. */
+  twice: boolean;
+  /** The day it was kept, where the project holds that: its milestone was delivered or is done, or the report that closes the project was given. */
+  doneOn: string | null;
+  /** Somebody has to set its date. */
+  asks: boolean;
+  /** Its own date gave way to the contract's other one, and this is what settled it. */
+  gaveWayTo: AnsweredIssue | null;
+}
+
+/** The promises of the contract with no confirmed rule, each with what would date it, by code alone. */
+export async function undatedPromises(tx: Tx, projectId: string, due: DueData): Promise<UndatedPromise[]> {
+  if (due.unplaced.length === 0) return [];
+  const kept = new Map(
+    (
+      await tx.execute<{ key: string; on: string }>(
+        sql`select d.fact_key as key, coalesce(a.delivered_on, t.actual_finish_on)::text as on
+            from app.deliverable_tasks(${projectId}) d join plan_task t on t.id = d.task_id left join acceptance a on a.task_id = t.id and a.status <> 'defects'
+            where a.id is not null or (t.status = 'done' and t.actual_finish_on is not null)`,
+      )
+    ).rows.map((r) => [r.key, r.on]),
+  );
+  // The report that closes the project says every milestone is done, so one given before that closed nothing.
+  const closed = due.snapshot.tasks.every((t) => !t.milestone || t.status === 'done')
+    ? ((
+        await tx.execute<{ on: string | null }>(
+          sql`select max(o.sent_on)::text as on from report r join outgoing o on o.id = r.outgoing_id
+              where r.project_id = ${projectId} and r.kind = 'milestone_closure' and r.audience = 'client' and o.status = 'sent'`,
+        )
+      ).rows[0]?.on ?? null)
+    : null;
+  return due.unplaced.flatMap((u) => {
+    const fact = due.facts.find((f) => f.id === u.fact.id);
+    if (!fact) return [];
+    const { rule } = proposalFor(due, fact);
+    const read = preview(rule, due.ctx)[0] ?? null;
+    const by = undatedBy(rule, read);
+    const twice = (read?.candidates?.length ?? 0) > 1;
+    const doneOn = kept.get(fact.key) ?? (fact.kind === 'obligation' && promisesClosureReport(fact.item.fields as ItemFields<'obligation'>) ? closed : null);
+    return [{ fact, rule, read, by, twice, doneOn, asks: asksForDate({ by, twice, mode: rule.mode ?? null, doneOn }), gaveWayTo: gaveWay(fact, due.settled) }];
+  });
+}
+
 /** A payment term that says how long there is to pay, and no share or amount. */
 export const isPaymentPeriod = (f: LiveFact): boolean =>
   f.item.kind === 'payment_term' && f.item.fields.percentage === null && f.item.fields.amount === null && f.item.fields.daysToPay !== null;
@@ -179,11 +234,15 @@ export const datesRouter = router({
         )
       ).rows;
       const setup = (await tx.execute<{ id: string }>(sql`select id from contract_setup where project_id = ${input.projectId}`)).rows[0];
+      const undated = await undatedPromises(tx, input.projectId, due);
+      const { groups } = calendarView(due.rules, due.unplaced, due.ctx);
       return {
         today: due.today,
         workingWeekdays: due.snapshot.calendar.workingWeekdays,
         holidays: due.snapshot.calendar.holidays.length,
-        groups: calendarView(due.rules, due.unplaced, due.ctx).groups,
+        groups,
+        /** How many dates somebody has to set: of the rules that lost theirs, and of the promises nobody has dated that can have one. */
+        toSet: groups.needs_a_date.filter((r) => r.rule).length + undated.filter((u) => u.asks).length,
         versions: Object.fromEntries(due.rows.map((r) => [r.id, r.version])),
         // With the fact as it stands now, so the project manager can put it back by confirming a rule for it.
         offCalendar: due.rows
@@ -191,13 +250,7 @@ export const datesRouter = router({
           .map((r) => ({ id: r.id, label: r.label, note: r.note, version: r.version, factId: due.facts.find((f) => f.key === r.fact_fact_key)?.id ?? null })),
         // What the clause of each fact not sorted yet reads as, by the same grammar the rule sheet proposes with. It
         // is shown beside the row as not confirmed, and is in no group and no count until a manager confirms a rule.
-        reads: Object.fromEntries(
-          due.unplaced.flatMap((u) => {
-            const fact = due.facts.find((f) => f.id === u.fact.id);
-            const read = fact && preview(proposalFor(due, fact).rule, due.ctx)[0];
-            return read ? [[u.fact.id, read] as const] : [];
-          }),
-        ) as Record<string, Occurrence>,
+        reads: Object.fromEntries(undated.flatMap(({ fact, read }) => (read ? [[fact.id, read] as const] : []))) as Record<string, Occurrence>,
         // The payment terms that are a share or an amount, with their triggers, and every payment request composed
         // for them: where none stands, the one that was cancelled is what became of the share.
         instalments: due.facts

@@ -65,7 +65,7 @@ const REPORT = 'Send the Client a written progress report';
 const STEERING = 'Report progress to the steering committee';
 const TEST_DATA = 'Provide anonymised test data for user acceptance testing';
 /** What nothing dates yet, and what is said once nothing is left there. */
-const UNDATED = /^\d+ promises? (has|have) no date yet$/;
+const UNDATED = /^(\d+ promises? needs? a date|No date is left to set)$/;
 /** The release for testing has two dates until somebody settles them, and what counts from it has them too. A journey before this one may have. */
 const ALL_DATED = /^(Every promise in the contract has its date|(One promise has|\d+ promises have) two dates, every other has its date)$/;
 const HANDBOOK = 'Operations handbook';
@@ -524,7 +524,11 @@ test('J1: the project manager confirms About the contract and every date the con
   await setIssue(page.request, CONTRACT_ISSUES.release, 'resolved', 'The client confirmed 15 June 2027 by email.');
   await setIssue(page.request, CONTRACT_ISSUES.rhythms, 'resolved', 'The client confirmed these are two reports: one to the client, one to the steering committee.');
   await page.reload();
-  await expect(heading(page, 'Nothing is open in the contract')).toBeVisible();
+  // Nothing waits for an answer, so the page leads with the promises that somebody has still to date: as many as its own list says.
+  const { toSet } = await trpc<{ toSet: number }>(page.request, 'dates.view', { projectId: DEMO.project }, 'query');
+  expect(toSet).toBeGreaterThan(1);
+  await expect(heading(page, `${toSet} dates to set in the contract`)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: `${toSet} promises need a date` })).toBeVisible();
   const settled = page.getByRole('list', { name: 'Settled points' });
   await expect(settled.getByRole('listitem').filter({ hasText: CONTRACT_ISSUES.release })).toContainText('The client confirmed 15 June 2027 by email.');
   await expect(await release()).toHaveCount(1);

@@ -7,7 +7,8 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import { clausePlace, type FactForWords, type PointForWords } from '@almodeer/i18n';
 import type { Marked } from '../../kit/sheet';
 import type { AskedQuestion } from '../../matters/questions';
-import type { SettledPoint, UndatedPromise } from '../useContract';
+import type { SettledPoint } from '../settled';
+import type { UndatedPromise } from '../useContract';
 
 export type PaperDocument = AppRouterOutputs['projects']['document'];
 export type Passage = PaperDocument['passages'][number];
