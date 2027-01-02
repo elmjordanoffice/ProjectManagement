@@ -111,7 +111,8 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   await expect(rows.nth(0)).toHaveAccessibleName(/^Qamar patient portal: At risk, /);
   await expect(rows.nth(1)).toHaveAccessibleName(/^Wadi Ghaim refill app: On track, /);
   await rows.nth(1).click();
-  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'First release accepted' })).toHaveText(/^29\s*April\s*First release accepted\s*7\sdays early\. At the pace so far$/);
+  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'First release accepted' })).toHaveText(/^29\s*April\s*First release accepted\s*7\sdays early$/);
+  await expect(tile(omar, 'The contract’s other dates')).toContainText('At the pace so far');
   // How many of its points are done is on the backlog, which the sponsor reads.
   await omar.goto('/plan/backlog');
   await expect(listed(omar, 'Releases').filter({ hasText: 'Release 1' })).toContainText(spaced('60 of 96 points done'));
