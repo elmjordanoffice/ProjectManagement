@@ -454,7 +454,7 @@ function ReadContract({ name, data, clauses, checked, written, adding, onThrough
   const row = open?.is === 'date' ? rows.concat(check).find((r) => rowKey(r) === open.key) : undefined;
   const share = open?.is === 'share' || open?.is === 'event' ? view.shares.find((s) => s.id === open.id) : undefined;
   const promise = open?.is === 'promise' ? undated.promises.find((p) => p.id === open.id) : undefined;
-  const fromList = (is: 'dates' | 'undated', back: boolean) => () => turn(back ? { is } : null);
+  const fromList = (is: 'dates' | 'undated', back: boolean) => (taken?: boolean) => turn(back && !taken ? { is } : null);
   const documentIdOf = (passageId: string) => {
     for (const s of view.shares) {
       const clause = clauses(s.id);
