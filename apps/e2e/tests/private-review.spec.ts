@@ -161,9 +161,15 @@ test('F8: Hana has no way to a review, the page is not theirs, and a direct call
   expect(await trpc<unknown[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query')).toEqual([]);
   expect(await trpc<unknown>(page.request, 'privateReview.next', { projectId: DEMO.project }, 'query')).toBeNull();
   for (const r of reviews) expect(await trpcStatus(page.request, 'privateReview.get', { id: r.id }, 'query')).toBe(404);
-  // A link to Layla's opens Hana's own Today, as an address that never was.
-  await page.goto(`/today/review/${reviews[0]!.id}`);
-  await expect(page).toHaveURL(/\/today$/);
+  // A link to one of Layla's says to Hana what an address that never was says, so nothing tells that there is a review.
+  const said: string[] = [];
+  for (const id of [reviews[0]!.id, '01a2309e-0000-7000-8000-00000000dead']) {
+    await page.goto(`/today/review/${id}`);
+    await expect(notShared(page)).toBeVisible();
+    said.push(await main.innerText());
+  }
+  expect(said[0]).toBe(said[1]);
+  await expect(main.getByRole('link', { name: 'Today', exact: true })).toHaveAttribute('href', '/today');
 });
 
 test('F8: Layla deletes the review of Project kick-off, asked once, and it is gone', async ({ page }) => {
