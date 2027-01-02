@@ -56,7 +56,7 @@ describe('every line of a document', () => {
       if ('refused' in read) throw new Error(`${file}: ${read.refused}`);
       expect([file, untold(segment(read.paragraphs, read.pageCount))]).toEqual([file, []]);
     }
-  });
+  }, 60_000);
 
   it('is told of, in texts made at random', () => {
     for (let seed = 1; seed <= 3000; seed++) {

@@ -50,7 +50,7 @@ export function ReportsPage() {
     <>
       {manages ? <ReportsView of={of} others={sent.data.others} owed={owed} clients={clients.data?.length ?? 0} onNew={(day) => setMaking({ owed: day })} /> : <ToYou of={of} others={sent.data.others} />}
       <ListOfReports open={shown} of={of} others={sent.data.others} onClose={() => show(null)} />
-      {making ? <NewReport today={of.today} owed={making.owed} onClose={() => (setMaking(null), router.setParams({ new: undefined }))} /> : null}
+      {making ? <NewReport key={making.owed ? `${making.owed.rule.id}/${making.owed.on}` : 'any'} today={of.today} owed={making.owed} onClose={() => (setMaking(null), router.setParams({ new: undefined }))} /> : null}
     </>
   );
 }

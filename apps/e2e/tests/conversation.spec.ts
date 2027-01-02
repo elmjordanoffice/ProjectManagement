@@ -349,6 +349,8 @@ test('Layla keeps the whiteboard’s photo with the project from its message, on
   await yousef.keyboard.press('Escape');
   await photo(yousef).getByRole('button', { name: /^Photo: / }).click();
   await expect(yousef.getByRole('dialog').getByRole('button', { name: 'Download' })).toBeVisible();
+  // The picture says what it is, once.
+  await expect(yousef.getByRole('dialog').getByRole('img', { name: /^Photo: / })).toBeVisible();
   await expect(yousef.getByRole('dialog').getByRole('button', { name: KEEP })).toHaveCount(0);
   await yousef.context().close();
 

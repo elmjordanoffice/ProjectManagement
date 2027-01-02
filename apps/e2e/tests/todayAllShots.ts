@@ -4,7 +4,7 @@ import { plansPages, projectButton, projectsTile, USERS, whole } from './helpers
 import { ensureBenefits } from './benefits-fixture';
 import { anyCount, DAY, like, loads, localeOf, phoneSized, toTop, within, wordsOf } from './shot-page';
 import { rewriteAnswer } from './shot-states';
-import { ensureWadiGhaim } from './wadi-ghaim';
+import { ensureWadiGhaim, WGR } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of one Today across a person's projects (docs/one-today.md section 11.3,
@@ -79,6 +79,19 @@ async function secondFails(page: Page): Promise<void> {
   );
 }
 
+/** Two issues of Wadi Ghaim refill app past their review date: with them more needs Layla than the list has rows for, which nobody's does on this day. */
+async function twoMore(page: Page): Promise<void> {
+  const past = (label: string, title: string, dueOn: string) => {
+    const key = `entry:${label}`;
+    return { kind: 'entry', key, state: 'late', parts: [`${key}:late`], on: dueOn, entry: { entryId: label, kind: 'issue', label, title, dueOn } };
+  };
+  const two = [past('I1', 'The label printer is out of paper.', '2027-03-01'), past('I2', 'Two pharmacies share one login.', '2027-03-03')];
+  await rewriteAnswer(page, 'matters.list', (d) => {
+    const list = d as { project: { code: string }; matters: unknown[] };
+    return list.project.code === WGR ? { ...list, matters: [...two, ...list.matters] } : list;
+  });
+}
+
 /** Every project with nothing that needs the person today, as a quiet day reads. */
 async function nothingToday(page: Page): Promise<void> {
   await rewriteAnswer(page, 'today.project', (d) => {
@@ -115,6 +128,7 @@ export function todayAllShots(): TodayAllShot[] {
       signedIn: true,
       path: '/today/all',
       prepare: demo,
+      before: twoMore,
       ready: async (p, ar) => {
         await allReady(p, ar);
         const rest = main(p).getByRole('button', { name: anyCount(words(ar).moreThings) });

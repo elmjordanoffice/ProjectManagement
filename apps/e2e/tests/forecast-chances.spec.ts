@@ -49,7 +49,8 @@ test('F1: Project health works out step 3c\'s two dates and says it is too early
   // A pace in plain words, never a bare decimal.
   await expect(method).toContainText('from 34 to 59 days in every 100, and 34 in the last four weeks.');
   await expect(method.getByText("The critical path’s own pace", { exact: true })).toBeVisible();
-  await expect(method).toContainText('Since the baseline, 73 days got done in every 100 planned, against 73 for all work free to go ahead.');
+  // 26.5 of the 40 days owed on the critical path: the two tasks that were done before the kick-off didn't hold it, since it stood on 21 January.
+  await expect(method).toContainText('Since the baseline, 66 days got done in every 100 planned, against 73 for all work free to go ahead.');
   // Too early: how many stretches there are and how many are needed, and no count or date by the contract date.
   await expect(method).toContainText('Once the project has eight stretches, the rest of the Schedule is worked out once at each one');
   await expect(method).toContainText('It has 5 so far, so no date is worked out from them yet.');

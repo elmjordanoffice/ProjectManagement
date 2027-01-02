@@ -93,7 +93,8 @@ test('the kick-off: its page says that the meeting was held, while its papers wa
   // Under the plans it stands as a record: its day, what was written for it, and the way to its page.
   const kickoff = page.getByRole('region', { name: 'Kick-off', exact: true });
   await expect(kickoff.getByText(/^Held on 21\sJanuary\.$/)).toBeVisible();
-  await kickoff.getByRole('link', { name: 'Slides and first email Not written', exact: true }).click();
+  await expect(kickoff.getByRole('listitem')).toHaveText(/Slides and first email\s*Not written/);
+  await kickoff.getByRole('link', { name: 'Slides and first email', exact: true }).click();
   await expect(page).toHaveURL(/\/plan\/plans\/kickoff$/);
   await expect(page.getByRole('heading', { name: /^Held on 21\sJanuary$/ })).toBeVisible();
   await expect(page.getByText(drawn('Nothing was written here for the kick-off.'))).toBeVisible();
