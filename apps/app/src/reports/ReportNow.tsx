@@ -53,9 +53,10 @@ export function ReportNow({ kind = 'client_progress', partyId = null, words, loo
   const make = useMutation({
     mutationFn: (to: string | null) => client.reports.now.mutate({ projectId, kind, language: locale, ...(to ? { partyId: to } : null) }),
     onMutate: atPress,
-    onSuccess: async ({ id, approved }, _to, goOn) => {
-      await refresh();
+    onSuccess: ({ id, approved }, _to, goOn) => {
+      // First there and then the list: once that is read the report stands where the press was, and nobody would be led to it.
       goOn(() => router.push(approved ? todaysPage(id) : reportPage(id)), madeWords(locale).report);
+      return refresh();
     },
     meta: { saysWhy: true },
   });
