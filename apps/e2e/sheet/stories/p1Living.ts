@@ -13,6 +13,9 @@ type Delivery = AppRouterOutputs['acceptance']['forTask'];
 /** The decision the demo looks back on, as its manager reads it. */
 const decided = (captured as unknown as { 'decisions.get': Decision })['decisions.get'];
 
+/** What the demo's contract has come to, which its answers hold in sums that JSON can't. */
+export const BUDGET = { money: { currency: 'SAR', digits: 2 }, forecast: { case: 'forecast', plannedMinor: 360_000_000n, spentMinor: 40_650_000n, atRateMinor: 390_865_385n } };
+
 /** What there is to choose from, by the decision, and what each leads to as whoever wrote it said. */
 const CHOICES: Record<string, readonly (readonly [string, string | null])[]> = {
   host: [

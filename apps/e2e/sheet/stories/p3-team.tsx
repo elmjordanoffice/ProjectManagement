@@ -91,7 +91,7 @@ const shutOut = guestOnOurs('Sami Odeh', { projectRole: null });
 const stands = guestOnOurs('Yousef Karim', {});
 const ANOTHER = /^Another company|^شركة أخرى/;
 const SIGNS = /^Yes$|^نعم$/;
-const correct = (name: string) => new RegExp(`^(Correct|تصحيح بيانات) \\u2068?${name.replace(' ', '\\s')}\\u2069?$`);
+const correct = (name: string) => new RegExp(`^(Correct the details of|تصحيح البيانات:) \\u2068?${name.replace(' ', '\\s')}\\u2069?$`);
 
 export default {
   manager: page(),
@@ -128,13 +128,13 @@ export default {
   correcting: page({ person: 'Dana Yassin', press: [correct('Dana Yassin')], over: waiting }),
   corrected: page({ person: 'Dana Yassin', over: corrects() }),
   correctingOwn: page({ person: 'Yousef Karim', press: [correct('Yousef Karim')] }),
-  renaming: page({ press: [/^Change the name: |^تغيير الاسم: /] }),
+  renaming: page({ press: [/^Change the company’s name: |^تغيير اسم الشركة: /] }),
 
   administrator: page({ over: administrator }),
   inviting: page({ params: { invite: '1' }, over: administrator }),
   invitingMissing: page({ params: { invite: '1' }, press: [/^Make the invitation$|^إنشاء الدعوة$/], over: administrator }),
   invitingDana: page({ press: [/^Invite \u2068?Dana\sYassin\u2069?$|^دعوة \u2068?Dana\sYassin\u2069?$/] }),
-  link: page({ over: made, press: [/^Invitation for \u2068?Dana\sYassin\u2069?$|^رابط دعوة \u2068?Dana\sYassin\u2069?$/] }),
+  link: page({ over: made, press: [/^Invitation for \u2068?Dana\sYassin\u2069?$|^الدعوة: \u2068?Dana\sYassin\u2069?$/] }),
 
   duties: duties(),
   dutiesOpen: duties({ press: [training] }),

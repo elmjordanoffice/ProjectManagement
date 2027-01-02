@@ -5,7 +5,7 @@ import captured from '../answers/p1-today.json';
 import { Refused, served, type Answers } from '../served';
 import { sprintDays, sprintsNear } from '../answers/sprintDays';
 import { toCheck } from '../answers/toCheck';
-import { living } from './p1Living';
+import { BUDGET, living } from './p1Living';
 
 type Matters = AppRouterOutputs['matters']['list'];
 type Status = NonNullable<AppRouterOutputs['status']['read']>;
@@ -14,7 +14,6 @@ type Commitment = Commitments['commitments'][number];
 
 /** What the demo project's server said to its manager on 10 March 2027. */
 const said = captured as unknown as Answers & { 'matters.list': Matters; 'commitments.list': Commitments; 'projects.get': object; 'status.read': Status };
-const BUDGET = { money: { currency: 'SAR', digits: 2 }, forecast: { case: 'forecast', plannedMinor: 360_000_000n, spentMinor: 40_650_000n, atRateMinor: 390_865_385n } };
 const matters = said['matters.list'];
 const work = said['commitments.list'];
 const page = (over: Answers = {}) => served({ at: '/today', answers: { ...said, 'budget.forecast': BUDGET, 'ask.offered': { offered: true }, ...over } }, Today);

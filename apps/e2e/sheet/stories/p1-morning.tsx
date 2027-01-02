@@ -3,14 +3,13 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import Today from '../../../app/app/(app)/today/index';
 import captured from '../answers/p1-today.json';
 import { Refused, served, type Answers } from '../served';
-import { living } from './p1Living';
+import { BUDGET, living } from './p1Living';
 
 type Matters = AppRouterOutputs['matters']['list'];
 type Commitments = AppRouterOutputs['commitments']['list'];
 
 /** What the demo project's server said to its manager on 10 March 2027, and a morning's work with it: what is answered leaves the page. */
 const said = captured as unknown as Answers & { 'matters.list': Matters; 'commitments.list': Commitments; 'status.read': NonNullable<AppRouterOutputs['status']['read']> };
-const BUDGET = { money: { currency: 'SAR', digits: 2 }, forecast: { case: 'forecast', plannedMinor: 360_000_000n, spentMinor: 40_650_000n, atRateMinor: 390_865_385n } };
 /** Whom a report can be sent to: one client. */
 const OFFER = { parties: [{ id: 'qamar', name: 'Qamar Health Cluster' }] };
 /** Readings of the frame that have nothing to say: one left without an answer holds what waits for the whole plan to be read again. */
