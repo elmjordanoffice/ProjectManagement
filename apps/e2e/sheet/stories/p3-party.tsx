@@ -31,7 +31,7 @@ export default {
   silent: page({ over: { 'notHeard.lastWords': { today: '2027-03-10', parties: [] } } }),
   list: page({ press: [/^Show as a list$|^عرضها كقائمة$/] }),
   adding: page({ of: BAYAN, press: [/^Add someone from |^إضافة شخص من /] }),
-  renaming: page({ of: BAYAN, press: [/^Change the name: |^تغيير الاسم: /] }),
+  renaming: page({ of: BAYAN, press: [/^Change the company’s name: |^تغيير اسم الشركة: /] }),
   letter: page({ press: [/^Message to|^رسالة إلى/] }),
   /** Nothing in the plan is owed either way. */
   nothing: page({ of: BAYAN, over: { 'commitments.list': { ...owed, commitments: owed.commitments.filter((c) => c.owners.every((o) => ours.has(o.personId)) && c.owedToPartyId !== BAYAN) } } }),
