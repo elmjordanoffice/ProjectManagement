@@ -384,7 +384,7 @@ describe('the party’s reader and an item (review finding 16)', () => {
     }
     expect((await fetchPath(photo.url)).status).toBe(200);
     // Kept, but no longer where files are kept; then there, while that place doesn't answer for a moment.
-    const store = vi.spyOn(p.built.files, 'get');
+    const store = vi.spyOn(p.built.files, 'read');
     store.mockRejectedValueOnce(new FileGone());
     let res = await fetchPath(photo.url);
     expect([res.status, await res.json()]).toEqual([410, { error: 'item_gone' }]);
