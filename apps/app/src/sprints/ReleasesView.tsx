@@ -8,7 +8,7 @@ import { Drawing } from '../drawings/Drawing';
 import { monthOf, monthSaid, placed, useWorkRoom } from '../drawings/chain/shared';
 import { Shapes } from '../drawings/Shapes';
 import { useLook } from '../kit/look';
-import { Empty } from '../kit/parts';
+import { Empty, Go } from '../kit/parts';
 import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
@@ -34,7 +34,7 @@ export function ReleasesView({ page, w, onAdd }: { page: BacklogPage; w: SprintP
   const [lines, setLines] = useState(0);
   const height = beside ? Math.min(tall, Math.max(200, lines - HEAD)) : tall;
   const bars = velocity.sprints.map((s) => ({ number: s.number, name: w.sprint({ number: s.number, name: null }), planned: s.planned, done: s.done, href: `/run/sprint/${s.number}` }));
-  if (!releases.length) return <Empty title={b.none.title} words={b.none.words} start={onAdd ? { words: w.backlog.addRelease, onPress: onAdd } : undefined} />;
+  if (!releases.length) return <Empty says={[b.none.title, b.none.words]} go={onAdd ? <Go arrow onPress={onAdd}>{w.backlog.addRelease}</Go> : undefined} />;
   return (
     <View style={[{ paddingTop: 8 }, beside ? { flexDirection: 'row', alignItems: 'flex-start', gap: 56 } : { gap: 40 }]}>
       <Measured onSize={({ height }) => setLines(height)} style={beside ? { flex: 1, minWidth: 0 } : null}>

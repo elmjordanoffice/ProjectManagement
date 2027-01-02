@@ -367,7 +367,7 @@ One a page, on briefs only. The first form in its page's list that is true is sh
 | Trouble | Entries need attention and none has a date | 5 entries need / attention | <bdi dir="rtl" lang="ar">5 بنود بحاجة / إلى انتباه</bdi> |
 | Good news | Every entry has an owner and a response | Every risk has an / owner and a response | <bdi dir="rtl" lang="ar">لكل خطر / مسؤول واستجابة</bdi> |
 | Nothing to do | None of the above | No risk needs / you now | <bdi dir="rtl" lang="ar">لا خطر بحاجة / إليك الآن</bdi> |
-| A day old | Nothing recorded; also too little data | No risks / recorded yet | <bdi dir="rtl" lang="ar">لم يُسجَّل / أي خطر بعد</bdi> |
+| A day old | Nothing recorded; also too little data | No risks / written down yet | <bdi dir="rtl" lang="ar">لا مخاطر / مدوّنة بعد</bdi> |
 
 **Contract**
 
@@ -620,12 +620,22 @@ A matter is one thing that needs this person. It is counted once, however many r
 | Didn't load | In the place of that part only: "This didn't load", what to do, "Try again". Ink, not red |
 | No connection | One line at the top of the page: "You're offline. Pages you've already opened stay readable." |
 | Not saved | Beside the button that was pressed: "It wasn't saved." and why, and "Try again." only where trying again can work. What was typed or chosen stays |
-| Nothing in a list | One line on what belongs here, and the one way to start. On a brief the large thing says it |
+| Nothing on a page yet | A pale drawing of what will stand there, one sentence, and the way to begin (below) |
+| Nothing in a list, on a page that holds more | One line on what belongs here, and the one way to start |
+| Nothing for a filter, or nothing left to do | One line that says so, and nothing is drawn. All done is a good end, never an empty page |
 | Not shared | "This isn't here, or it isn't shared with you." The same words whether it doesn't exist or isn't theirs |
 | Someone else changed it | The new value fades in; if it was being edited, both values stand as two choices |
 | Can read, can't change | The page without its actions. No greyed-out buttons |
 
 A new project's pages use their "A day old" form, a project with no contract the "Too little data" one. Neither shows an empty chart.
+
+**A page with nothing in it yet** (`Empty` in `apps/app/src/kit/parts/States.tsx`) is the same one everywhere. The page's large thing says what is missing, its views stand under that where they always do, and one plain tile holds the rest:
+
+- **The drawing is the page's own** (`Outline`, and `outlineWords.ts` for its names): six things to say of a risk, a line of dates for the contract. Its lines are dashed, as what is still to come always is, in `control`; where words will be there are bars in `fill`; and the names of the parts stand in `mute`, so the drawing says what the page is for. No value stands in it, and it isn't read out. A narrower tile shows fewer of its parts, and a low phone (under 600) one row of them, so the button is whole on the first screen.
+- **One sentence**, the tile's heading: how it begins. Under it, in `mute`, what its reader would want to know before the press: "You read each one before it counts."
+- **One orange button with its arrow**, at the tile's corner, and the quiet way beside it, before it. Where the sentence has no room beside them, and on a phone, they stand under it with the orange one first.
+- **Deputy is offered only where Deputy can.** With it switched off, no contract, or a contract nobody has checked, the button is what does work, and the sentence says what Deputy still waits for.
+- **Who can't add anything** reads one true sentence and has no button. In an archived project the large thing says that nothing came, and there is no tile.
 
 ## 13. Words
 

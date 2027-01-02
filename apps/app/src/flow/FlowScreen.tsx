@@ -88,7 +88,7 @@ function Desk({ board, offer }: { board: FlowBoardPage; offer: NonNullable<Agile
         <StandupView page={page} sprintId={null} />
       ) : view === 'board' ? (
         empty ? (
-          <Empty title={m.flow.board.empty.title} words={m.flow.board.empty.words} start={{ words: w.toBacklog, href: PAGE_HREF.backlog }} />
+          <Empty says={[m.flow.board.empty.title, m.flow.board.empty.words]} go={<Go arrow href={PAGE_HREF.backlog}>{w.toBacklog}</Go>} />
         ) : (
           <BoardView page={page} before={over} />
         )

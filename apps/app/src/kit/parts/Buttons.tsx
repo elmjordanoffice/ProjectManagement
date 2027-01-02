@@ -249,9 +249,9 @@ export function WayOut({ way, small }: { way: Way; small?: boolean }) {
 }
 
 /** Actions beside each other, 24 apart. They take lines of their own where a line is too narrow. */
-export function Acts({ centred = false, close = false, children }: { centred?: boolean; /** On a card beside a paper, where three small ones share a line. */ close?: boolean; children: ReactNode }) {
+export function Acts({ centred = false, close = false, pair = false, children }: { centred?: boolean; /** On a card beside a paper, where three small ones share a line. */ close?: boolean; /** A page's orange button and the quiet one beside it. */ pair?: boolean; children: ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: centred ? 'center' : 'flex-start', columnGap: close ? 16 : 24, rowGap: close ? 0 : 8, maxWidth: '100%' }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: centred ? 'center' : 'flex-start', columnGap: pair ? 12 : close ? 16 : 24, rowGap: close ? 0 : pair ? 10 : 8, maxWidth: '100%' }}>
       <Beside.Provider value={centred ? 'centred' : true}>{children}</Beside.Provider>
     </View>
   );

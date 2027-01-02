@@ -10,12 +10,14 @@ import { edge, lined } from '../edge';
 import type { Way } from '../hand';
 import { useLongWait } from '../longWait';
 import { useLook } from '../look';
+import { usePage } from '../Page';
 import { SheetContext } from '../Paper';
 import { Target } from '../Target';
 import { useInTile } from '../tiles/look';
 import { Words } from '../Words';
 import { Act, Acts, Go, WayOut } from './Buttons';
 import type { ChangedMeanwhileProps, EmptyProps, LoadingProps, NothingProps, NotLoadedProps, NotSavedProps, NotSharedProps } from './contract';
+import { Outline } from './Outline';
 import { useTell } from './tell';
 import { Warning } from './Warning';
 
@@ -177,22 +179,44 @@ export function NotSaved({ error, why: own, asked }: NotSavedProps) {
 
 const Start = ({ way }: { way: Way }) => <Go {...(way.href === undefined ? { onPress: way.onPress } : { href: way.href, before: way.before })}>{way.words}</Go>;
 
-/** A page or a view with nothing in it yet: what is missing, as its headline, one line on what belongs there, and the one way to begin. */
-export function Empty({ title, words, start }: EmptyProps) {
-  const { layout } = useLook();
+/** From this width of a tile its sentence has room beside two buttons. */
+const ROOMY = 720;
+
+/** A page or a view with nothing in it yet: a pale drawing of what will stand there, one sentence, and the way to begin, with the quiet one beside it. */
+export function Empty({ of, says, go, second, live = false, children }: EmptyProps) {
+  const { layout, scale } = useLook();
+  const { width } = usePage();
+  const phone = layout === 'phone';
+  const beside = width / scale >= ROOMY;
+  const [words, note] = typeof says === 'string' ? [says] : says;
+  const most = 560 * Math.max(1, scale);
   return (
-    <View testID="empty" style={{ alignSelf: 'stretch', maxWidth: 520, gap: 18, paddingTop: layout === 'phone' ? 16 : 24, paddingBottom: 8 }}>
-      <View style={{ gap: 6 }}>
-        <Words as="title" heading={2}>
-          {title}
-        </Words>
-        <Words tone="mute">{words}</Words>
-      </View>
-      {start ? (
-        <View style={{ flexDirection: 'row' }}>
-          <Start way={start} />
+    <View testID="empty" style={{ alignSelf: 'stretch', gap: phone ? 18 : beside ? 40 : 30 }}>
+      {of ? (
+        <View aria-hidden>
+          <Outline of={of} width={width} />
         </View>
       ) : null}
+      <View style={beside ? { flexDirection: 'row', alignItems: 'center', gap: 32 } : { gap: phone ? 16 : 20 }}>
+        <View aria-live={live ? 'polite' : undefined} style={{ flex: beside ? 1 : undefined, gap: 4 }}>
+          <Words as="title" heading={2} style={{ maxWidth: most }}>
+            {words}
+          </Words>
+          {note ? (
+            <Words tone="mute" balance style={{ maxWidth: most }}>
+              {note}
+            </Words>
+          ) : null}
+        </View>
+        {go || second ? (
+          // The orange one stands at the tile's corner, or first under the words, and is heard and reached by the keys in the order it is seen in.
+          <Acts pair>
+            {beside ? second : go}
+            {beside ? go : second}
+          </Acts>
+        ) : null}
+      </View>
+      {children}
     </View>
   );
 }
