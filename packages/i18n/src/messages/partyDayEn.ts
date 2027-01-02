@@ -16,6 +16,8 @@ export const partyDayEn = {
     first: 'Before you can start',
     /** The pieces of our side's work that theirs can't start without. */
     needs: plural({ one: 'The delivery you need first', other: 'The {count} deliveries you need first' }),
+    /** Which piece of theirs needs them, where the two stand in different tiles. */
+    piece: 'For {name}',
     waits: plural({ one: 'Waits for one delivery', other: 'Waits for {count} deliveries' }),
     both: 'Waits for both',
     /** A date first agreed with them, which is no deadline of the contract. */
