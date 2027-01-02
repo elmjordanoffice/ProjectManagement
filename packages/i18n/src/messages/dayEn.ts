@@ -254,8 +254,6 @@ export const dayEn = {
     daysLeft: plural({ one: 'day left', other: 'days left' }),
     isToday: 'It is today',
     or: 'or {date}',
-    comingNone: 'Nothing in the next two weeks.',
-    spareNone: 'Nothing is left undone.',
     private: 'Private to you',
     privateNote: 'Nobody else can open these.',
   },

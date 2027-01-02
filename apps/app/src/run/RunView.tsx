@@ -6,6 +6,7 @@ import type { Piece, Pieces } from '../commitments/page/view';
 import { Face, Months } from '../drawings';
 import {
   Act,
+  Acts,
   DatedRow,
   DayCards,
   Facts,
@@ -88,7 +89,7 @@ const MOST = 3;
  */
 export function RunView(props: RunViewProps) {
   const { w, pieces, lead, lines, pages, updated, moved, children } = props;
-  const { locale, layout, m } = useLook();
+  const { frame, locale, layout, m } = useLook();
   const phone = layout === 'phone';
   const at = { locale, today: pieces.today };
   const says: HeadlineSaid =
@@ -99,15 +100,34 @@ export function RunView(props: RunViewProps) {
         : headlines.run[lead.kind](at);
   const waits = (page: RunPage) => page.holds?.is === 'heard' || (page.holds?.is === 'decisions' && page.holds.asks);
   const needs = pages.filter(waits);
-  // On a phone each of the space's pages has a tile right after the lead, so one that has nothing more to show isn't there twice.
-  const rest = pages.filter((page) => !waits(page) && !(phone && !holdsMore(page)));
+  const rest = pages.filter((page) => !waits(page) && holdsMore(page));
+  // A page with nothing of its own to show is in the sidebar, and on a phone it has its tile right after the lead. Beside the rail, which has no pages, all of them stand in one tile.
+  const bare = frame === 'tablet' || frame === 'railed' ? pages.filter((page) => !waits(page) && !holdsMore(page)) : [];
+  // What waits on one of them has one line to say, and stands in the page's own.
+  const news = phone ? [] : pages.filter((page) => !holdsMore(page) && page.fact?.needs);
   const next = nextDates(pieces);
   const first = lead.kind === 'late' || lead.kind === 'unheard' || lead.kind === 'none' || needs.length > 0;
   const spacePages = phone ? <PageTiles label={m.nav.spaces.run} pages={lines.map(({ key, name, href, fact }) => ({ key, name, href, fact: fact?.words ?? null, needs: fact?.needs }))} /> : null;
   const tileOf = (page: RunPage) => <PageTile key={page.key} {...props} page={page} />;
   return (
     <>
-      <TilePage head={<PageHead title={says.lines.join(' ')} {...(phone ? {} : { line: updated })} />}>
+      <TilePage head={<PageHead
+            title={says.lines.join(' ')}
+            {...(phone ? {} : { line: updated })}
+            {...(news.length
+              ? {
+                  end: (
+                    <Acts>
+                      {news.map(({ key, name, href, fact }) => (
+                        <Act key={key} href={href} said={`${name}: ${fact?.words}`}>
+                          {fact?.words}
+                        </Act>
+                      ))}
+                    </Acts>
+                  ),
+                }
+              : {})}
+          />}>
         {lead.kind === 'late' ? <Late {...props} under={spacePages} /> : lead.kind === 'unheard' ? <Unheard {...props} /> : lead.kind === 'none' ? <NoneYet {...props} /> : null}
         {lead.kind === 'late' ? null : spacePages}
         {needs.map(tileOf)}
@@ -121,6 +141,15 @@ export function RunView(props: RunViewProps) {
         ) : null}
         {rest.filter(bars).map(tileOf)}
         {rest.filter((page) => !bars(page)).map(tileOf)}
+        {bare.length ? (
+          <Tile size="full">
+            <Rows label={m.nav.spaces.run}>
+              {bare.map((page) => (
+                <Row key={page.key} name={page.name} note={page.line ?? undefined} open={{ href: page.href }} caret />
+              ))}
+            </Rows>
+          </Tile>
+        ) : null}
         {moved ? <FootLinks ways={[moved]} /> : null}
         {/* On a phone the first action needs the room at the head, so when the page was read stands at its foot. */}
         {phone ? (
@@ -177,11 +206,7 @@ function PageTile({ page, w }: RunViewProps & { page: RunPage }) {
       </Tile>
     );
   }
-  return (
-    <Tile size="half" name={name} open={open}>
-      <Words tone="mute">{line}</Words>
-    </Tile>
-  );
+  return null;
 }
 
 /** What is past its date, whose it is and what would move it. What is late only behind it stands on a tile beside. */

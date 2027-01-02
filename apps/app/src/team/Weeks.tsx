@@ -46,7 +46,7 @@ export const NothingPlanned = ({ w }: { w: TeamPageWords }) => (
 export function Weeks({ of, starts, tasks, today, told = false, w, onTask }: { of: LoadPerson; starts: readonly string[]; tasks: Parameters<typeof leftOut>[0]; today: string; /** The page has said already that they are too full. */ told?: boolean; w: TeamPageWords; onTask: (id: string) => void }) {
   const { letters, locale } = useLook();
   const weeks = weeksOf(of);
-  const over = overOf(weeks, starts);
+  const over = overOf(weeks);
   const [first, ...rest] = leftOut(tasks, of.personId, today);
   return (
     <View style={{ gap: 6 }}>

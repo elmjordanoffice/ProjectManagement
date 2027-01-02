@@ -114,7 +114,7 @@ function TheDay() {
   const unplanned = opening?.kind === 'contract' || opening?.kind === 'plan';
   // With what was answered on this visit, so that no tile is named otherwise while the reader goes on.
   const begun = !unplanned && !opensWithFacts(visit.shown, today);
-  const waiting = spares.length > 0;
+  const spare = spares.length > 0;
   const next = day.work.data ? nextInContract(day.work.data.commitments, today) : null;
   const awaits = stands.some((one) => one.waits);
   // What waits to be marked met says itself that its milestone was accepted, and its date that was met is said once it is marked.
@@ -129,11 +129,11 @@ function TheDay() {
   const group = drawn?.goLive ? stands.filter((one) => one.key !== 'goLive') : stands;
   const dated = next && (quiet ? drawn !== null || opening?.kind === 'met' : !phone && n <= 2) ? next : null;
 
-  // A quiet day has the time for what is next. What goes on has the place of an empty list.
+  // A quiet day has the time for what is next. What goes on has the place of a list that nothing stands in.
   const free = quiet && begun;
-  const goes = free && goesOn && !waiting;
-  const spare = !goes && (begun || waiting);
-  const coming = begun || comes.length > 0 ? comingBeside(comes, dated && `task:${dated.taskId}`) : null;
+  const goes = free && goesOn && !spare;
+  const upcoming = comingBeside(comes, dated && `task:${dated.taskId}`);
+  const coming = upcoming.length ? upcoming : null;
   // One thing to come needs less room than the list beside it.
   const one = coming?.length === 1;
   const after = !coming ? 'full' : one ? 'lead' : 'beside';

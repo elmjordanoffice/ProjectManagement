@@ -239,8 +239,6 @@ export const dayAr = {
     daysLeft: plural({ one: 'يوم متبقٍّ', two: 'يومان متبقيان', few: 'أيام متبقية', many: 'يومًا متبقيًا', other: 'يوم متبقٍّ' }),
     isToday: 'موعده اليوم',
     or: 'أو {date}',
-    comingNone: 'لا شيء في الأسبوعين القادمين.',
-    spareNone: 'لا شيء ينتظر.',
     private: 'خاص بك',
     privateNote: 'لا يستطيع أحد غيرك فتحها.',
   },
