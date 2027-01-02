@@ -208,8 +208,8 @@ function Next({ of, first, read, w, acts }: { of: Audience; first: boolean; read
         </View>
       ) : (
         <Acts>
-          {none}
           <Act small {...planned} onPress={() => acts.plan(of)} />
+          {none}
         </Acts>
       )
     ) : null,
