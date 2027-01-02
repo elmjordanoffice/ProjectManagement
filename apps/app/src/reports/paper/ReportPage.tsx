@@ -53,7 +53,7 @@ export function ReportPage({ id }: { id: string }) {
   const [chosen, setChosen] = useState<Locale | null>(null);
   const params = useLocalSearchParams<{ view?: string; asked?: string }>();
   const today = params.view === TODAY;
-  const name = page ? reportNamed(locale, { title: page.title, kind: page.kind, occursOn: page.view === 'manager' ? page.occursOn : null, period: { to: page.view === 'manager' ? page.period.to : page.sentOn } }).name : m.reports.page.title;
+  const name = page ? reportNamed(locale, page).name : m.reports.page.title;
   useInFrame({ name, back, wide: true, quiet: true, alone: true });
   if (!page) return <PaperComing name={name} back={back} read={read} />;
   const laid = page.laid.find((l) => l.language === (chosen ?? locale)) ?? page.laid[0]!;

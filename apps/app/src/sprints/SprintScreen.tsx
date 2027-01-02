@@ -178,7 +178,7 @@ function Desk({ data, board, offer }: { data: Running; board: BoardPage; offer: 
       ) : null}
       {view !== 'standup' && !items.length ? (
         <View style={{ gap: 40 }}>
-          <Empty title={w.left.noItems.title} words={w.left.noItems.words} start={data.can.plan ? { words: w.toBacklog, href: PAGE_HREF.backlog } : undefined} />
+          <Empty says={[w.left.noItems.title, w.left.noItems.words]} go={data.can.plan ? <Go arrow href={PAGE_HREF.backlog}>{w.toBacklog}</Go> : undefined} />
           {bars.length ? <PastDrawing bars={bars} average={data.velocity.average} unit={data.velocity.unit} w={w} scale={{ most: Math.max(1, ...bars.flatMap((b) => [b.planned ?? 0, b.done])), height }} /> : null}
           {records}
         </View>
@@ -273,7 +273,7 @@ function NoneRuns({ data }: { data: SprintPage }) {
   return (
     <Workbench name={w.page} flow>
       <View style={{ gap: 40, maxWidth: 680 }}>
-        <Empty title={w.none.title} words={says} start={!can.plan ? undefined : next ? { words: w.of(w.plan, next), href: '/run/sprint/next' } : { words: w.toBacklog, href: PAGE_HREF.backlog }} />
+        <Empty says={[w.none.title, says]} go={!can.plan ? undefined : next ? <Go arrow href={'/run/sprint/next'}>{w.of(w.plan, next)}</Go> : <Go arrow href={PAGE_HREF.backlog}>{w.toBacklog}</Go>} />
         {bars.length ? <PastDrawing bars={bars} average={velocity.average} unit={velocity.unit} w={w} scale={{ most, height }} /> : null}
         {past.length ? (
           <View style={{ gap: 6 }}>

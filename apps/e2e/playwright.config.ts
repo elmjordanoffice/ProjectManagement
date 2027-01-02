@@ -152,7 +152,7 @@ export default defineConfig({
     // messages: `playwright test --project=conversation`.
     { name: 'conversation', testMatch: /\/conversation\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // How the app feels in the hand (docs/architecture.md section 7), and what somebody typed, on the demo as seeded: `playwright test --project=feel`.
-    { name: 'feel', testMatch: /\/(feel|letters|typed)\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'feel', testMatch: /\/(feel|letters|press|typed)\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // Then how a task, and any other record, opens while what it is read from is still on its way, on a database each file makes afresh.
     { name: 'feel', testMatch: /\/opened-(task|records)\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // And what an open page hears of what happens elsewhere, with two people side by side, on a database the file makes afresh.

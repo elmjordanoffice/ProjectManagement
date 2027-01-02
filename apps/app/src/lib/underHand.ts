@@ -64,27 +64,29 @@ export async function steadily(read: () => Promise<void>): Promise<void> {
   while (scroller && !scrolls(scroller)) scroller = scroller.parentElement;
   if (!on || !scroller) return read();
   const moves = scroller;
-  let stood = topOf(on);
+  // Where it stands in what it is scrolled in: that may be moved as a whole by what it stands in itself.
+  const now = () => [topOf(on) - topOf(moves), moves.scrollTop] as const;
+  let [stood, scrolledTo] = now();
+  const note = () => void ([stood, scrolledTo] = now());
   const hold = () => {
     if (!on.isConnected) return;
-    const by = topOf(on) - stood;
+    const [stands, at] = now();
+    const by = stands - stood;
+    // Scrolled since, by the person or by the page itself, it goes where that led: the browser tells of it only a frame later.
     // What went far away was put in order, and isn't followed there.
-    if (by !== 0 && Math.abs(by) < moves.clientHeight) moves.scrollTop += by;
-    stood = topOf(on);
-  };
-  const scrolled = () => {
-    stood = topOf(on);
+    if (at === scrolledTo && by !== 0 && Math.abs(by) < moves.clientHeight) moves.scrollTop += by;
+    note();
   };
   // It is told once the page has changed and before it is painted.
   const changes = new MutationObserver(hold);
   changes.observe(moves, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'class'] });
-  moves.addEventListener('scroll', scrolled, { passive: true });
+  moves.addEventListener('scroll', note, { passive: true });
   try {
     await read();
     // What was read is drawn in the frame that follows.
     await new Promise((resolve) => setTimeout(resolve, 100));
   } finally {
     changes.disconnect();
-    moves.removeEventListener('scroll', scrolled);
+    moves.removeEventListener('scroll', note);
   }
 }

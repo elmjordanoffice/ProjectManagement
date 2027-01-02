@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ReportListRow, ReportRule } from '../data';
 import { leadOf, type Reports } from './compose';
-import { answerDay, dayCard, reportsTitle, sentToYou, toAnswer, type Paper } from './words';
+import { answerDay, dayCard, reportNamed, reportsTitle, sentToYou, toAnswer, type Paper } from './words';
 
-const row = (id: string, over: Partial<ReportListRow> = {}): ReportListRow => ({ id, title: id, kind: 'client_progress', audience: 'client', party: 'Qamar', period: { from: '2027-01-10', to: '2027-03-10' }, status: 'draft', ruleId: null, occursOn: null, sentOn: null, sentBy: null, recipients: [], late: false, sharedByLink: false, approvalMatches: false, ...over });
+const row = (id: string, over: Partial<ReportListRow> = {}): ReportListRow => ({ id, title: id, kind: 'client_progress', audience: 'client', party: 'Qamar', period: { from: '2027-01-10', to: '2027-03-10' }, date: '2027-03-10', status: 'draft', ruleId: null, occursOn: null, sentOn: null, sentBy: null, recipients: [], late: false, sharedByLink: false, approvalMatches: false, ...over });
 const rule = (over: Partial<ReportRule>): ReportRule => ({ id: 'r', version: 1, label: 'r', kind: 'client_progress', party: 'Qamar', audience: 'client', next: null, nextReportId: null, nextPutAway: false, late: [], skipped: false, ...over });
 const plain = (words: string) => words.replaceAll('\u00a0', ' ').replace(/[\u2060\u2066-\u2069]/g, '');
 
@@ -45,6 +45,16 @@ describe('what is said of the project’s reports', () => {
     expect(day('2027-03-25')).toBe('An answer was asked for by 24 March');
     expect(day('2027-03-10', 'ar')).toBe('الرد مطلوب بحلول 24 مارس');
     expect(answerDay({ locale: 'en', today: '2027-03-10' }, paper('payment', null))).toBeNull();
+  });
+});
+
+describe('what a report is called in a list', () => {
+  it('is its kind, where its title is the one it got by itself for the day it is for, also while it ends before that day', () => {
+    const early = row('e', { title: 'Client progress report, 25 March 2027', date: '2027-03-25' });
+    expect(reportNamed('en', early)).toEqual({ name: 'Client progress report', typed: false });
+    expect(reportNamed('ar', early)).toEqual({ name: 'تقرير التقدّم للعميل', typed: false });
+    // One for another day was typed by somebody.
+    expect(reportNamed('ar', { ...early, date: '2027-03-10' })).toEqual({ name: 'Client progress report, 25 March 2027', typed: true });
   });
 });
 

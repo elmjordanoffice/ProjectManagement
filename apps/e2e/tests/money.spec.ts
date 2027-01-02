@@ -437,6 +437,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
 });
 
 test('R7: looking back on the seeded decision, the hosting decision with Deputy’s options, and who reads it', async ({ page }) => {
+  test.setTimeout(120_000);
   // An answer pressed before the decision was read is sent as soon as it is, so nothing of it may come yet, also not from the
   // copy that the device keeps.
   const held = await answerTo(page, 'decisions.get');

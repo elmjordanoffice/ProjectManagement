@@ -11,6 +11,7 @@ import {
 import { corner, motion } from '@almodeer/tokens';
 import { bySpace } from '../kit/bySpace';
 import { pressed } from '../kit/pressed';
+import '../kit/pressLands';
 import { useNow } from '../kit/useNow';
 import { countedAs, whenOf, whereOf } from '../kit/where';
 import { useTheme } from '../theme/ThemeProvider';

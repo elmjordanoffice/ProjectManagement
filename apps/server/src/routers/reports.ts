@@ -55,7 +55,7 @@ import { titleIn } from '../reports/frozen';
 import { papersOf } from '../reports/onPaper';
 import { layoutReport, outsideCopy, withoutLeftOut } from '../reports/layout';
 import { loadSources } from '../reports/sources';
-import { composeAgain, composedFigures, createReport, customIdsOf, daysUpTo, editFigure, mustReadReport, openLinks, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
+import { composeAgain, composedFigures, createReport, customIdsOf, editFigure, mustReadReport, openLinks, readyForApproval, recompose, requestOf, writeWords, type ReportRow } from '../reports/store';
 import { queueRuleDates } from '../reports/sweep';
 import { wordsView } from '../reports/wordsView';
 import { refreshStatus } from '../status/pipeline';
@@ -141,13 +141,14 @@ type SharedReport = {
   audience: ReportAudience;
   period_from: string;
   period_to: string;
+  date: string;
 };
 
 async function readSharedReports(tx: Tx, projectId: string, id?: string): Promise<SharedReport[]> {
   return (
     await tx.execute<SharedReport>(
       sql`select id, title, language::text as language, to_party_id, sent_on::text, sent_by_name, content, recipients, report_kind::text as report_kind,
-                 audience::text as audience, period_from::text, period_to::text
+                 audience::text as audience, period_from::text, period_to::text, content->>'date' as date
           from app.shared_outgoing(${projectId}) where kind = 'report' ${id ? sql`and id = ${id}` : sql``} order by sent_on desc, id desc`,
     )
   ).rows;
@@ -193,6 +194,7 @@ export const reportsRouter = router({
             audience: r.audience,
             party: r.to_party_id ? (parties.get(r.to_party_id) ?? null) : null,
             period: { from: r.period_from, to: r.period_to },
+            date: r.date,
             status: 'sent' as const,
             ruleId: null as string | null,
             occursOn: null as string | null,
@@ -220,11 +222,11 @@ export const reportsRouter = router({
       }
       const rows = (
         await tx.execute<{
-          id: string; title: string; kind: ReportKind; audience: ReportAudience; to_party_id: string | null; period_from: string; period_to: string;
+          id: string; title: string; kind: ReportKind; audience: ReportAudience; to_party_id: string | null; period_from: string; period_to: string; date: string;
           status: 'draft' | 'approved' | 'sent' | 'cancelled'; rule_id: string | null; occurs_on: string | null; sent_on: string | null; sent_by: string | null;
           recipients: { name: string; party: string }[] | null; matches: boolean; opened: boolean;
         }>(
-          sql`select o.id, o.title, r.kind::text as kind, r.audience::text as audience, o.to_party_id, o.period_from::text, o.period_to::text, o.status::text as status,
+          sql`select o.id, o.title, r.kind::text as kind, r.audience::text as audience, o.to_party_id, o.period_from::text, o.period_to::text, o.content->>'date' as date, o.status::text as status,
                      o.rule_id, o.occurs_on::text, o.sent_on::text, u.name as sent_by, o.recipients,
                      coalesce((select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) = o.content_hash, false) as matches,
                      exists (select 1 from report_link l where l.report_id = o.id and l.open_count > 0) as opened
@@ -286,6 +288,8 @@ export const reportsRouter = router({
           audience: r.audience,
           party: r.to_party_id ? (parties.get(r.to_party_id) ?? null) : null,
           period: { from: r.period_from, to: r.period_to },
+          /** The day it is for, which its title says. */
+          date: r.date,
           status: r.status,
           ruleId,
           occursOn: on,
@@ -313,7 +317,7 @@ export const reportsRouter = router({
           party: s.asked.partyId ? (parties.get(s.asked.partyId) ?? null) : null,
           next,
           nextReportId: next ? (own.find((r) => r.occursOn === next)?.id ?? null) : null,
-          nextPutAway: next !== null && putAway.has(day(s.id, next)),
+          nextPutAway: next !== null && putAway.has(day(s.id, next)) && !prepared.has(day(s.id, next)),
           late,
           skipped: !s.still_manages,
         };
@@ -412,6 +416,8 @@ export const reportsRouter = router({
           partyId = input.partyId && clients.includes(input.partyId) ? input.partyId : owedTo && clients.includes(owedTo) ? owedTo : (clients[0] ?? null);
           if (!partyId) throw bad('noClientParty');
         }
+        // Where the day has one of its own by then, as from a second window, this one is made by hand.
+        const there = rule && input.owed ? await reportOfDay(tx, rule, input.owed.on) : null;
         const created = await createReport(tx, ctx.userId, ctx.config.ALMODEER_TODAY, {
           projectId: input.projectId,
           kind: input.kind,
@@ -419,7 +425,7 @@ export const reportsRouter = router({
           language: input.language,
           partyId,
           milestoneTaskId: milestone,
-          rule: rule && input.owed ? ofRule(rule, input.owed.on, !(await reportOfDay(tx, rule, input.owed.on))) : null,
+          rule: rule && input.owed && (there === null || there.status === 'cancelled') ? ofRule(rule, input.owed.on) : null,
         });
         if (!created) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
         // Deputy words it when it is set up; every report works without.
@@ -479,6 +485,7 @@ export const reportsRouter = router({
           title: shared.title,
           kind: shared.report_kind,
           audience: shared.audience,
+          date: shared.date,
           status: 'sent' as const,
           sentOn: shared.sent_on,
           laid,
@@ -554,6 +561,7 @@ export const reportsRouter = router({
         digits: currencyDigits(currency.trim()),
         occursOn: report.occurs_on,
         period: c.period,
+        date: c.date,
         // The day its figures are from: a draft that has waited a while says so.
         composedOn: composedDay(c),
         late: report.status !== 'sent' && report.occurs_on !== null && report.occurs_on < today && !answered,
@@ -660,9 +668,7 @@ export const reportsRouter = router({
       const report = await mustReadReport(tx, input.id);
       await requireProjectManager(tx, report.project_id);
       const { v } = (await tx.execute<{ v: number }>(sql`select app.reopen_outgoing(${report.id}, ${input.version}) as v`)).rows[0]!;
-      const open = await mustReadReport(tx, report.id);
-      const today = await todayOf(tx, report.project_id, ctx.config.ALMODEER_TODAY);
-      const version = await composeAgain(tx, ctx.userId, ctx.config.ALMODEER_TODAY, open, v, daysUpTo(open, today));
+      const version = await composeAgain(tx, ctx.userId, ctx.config.ALMODEER_TODAY, await mustReadReport(tx, report.id), v);
       await wordsAfresh(tx, ctx.ai(), report.id);
       return { version };
     });

@@ -158,7 +158,7 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
       <View style={{ gap: 26, paddingTop: 8 }}>
         {phone ? ask : null}
         {items.length ? null : (
-          <Empty title={w.fill(b.none.title, party)} words={b.none.words} start={can.ask ? { words: b.ask, onPress: () => setAsking(true) } : undefined} />
+          <Empty says={[w.fill(b.none.title, party), b.none.words]} go={can.ask ? <Go arrow onPress={() => setAsking(true)}>{b.ask}</Go> : undefined} />
         )}
         <ReleaseBars label={m.agile.backlogViews.releases} w={w} of={releases.map((r) => ({ ...r, items: items.filter((i) => i.release?.number === r.number), under: <Facts of={daysOf(w, r)} /> }))} />
         {items.length ? (

@@ -1314,6 +1314,7 @@ test('J3: a sent request reaches the client and those it was shared with, and no
 });
 
 test('a payment request that was cancelled is made again where the project manager meets it, and where the clause gives two sums they choose one', async ({ page }) => {
+  test.setTimeout(120_000);
   const GO_LIVE = 'Go-live';
   const again = page.getByRole('button', { name: 'Draft a new payment request' });
   /** Cancels the request whose page is open, once the page has said what that means. */

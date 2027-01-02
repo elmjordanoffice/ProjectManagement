@@ -33,6 +33,7 @@ import { bare, form, Pressed } from '../pressed';
 import { keeping, onceRead, Refused, served, type Answers } from '../served';
 import type { Stories } from '../story';
 import { manager as manages, whole } from './frame';
+import { BUDGET } from './p1Living';
 import { ACTS } from './p5-scope';
 
 type Out = AppRouterOutputs;
@@ -210,8 +211,8 @@ const stories: Stories = {
   contractDate: served({ at: '/plan/schedule', answers: dated() }, TaskOpen),
   contractPanels: served({ at: '/plan/contract', answers: { ...manager, 'payments.fromEvent': new Refused('INTERNAL_SERVER_ERROR'), 'archive.keepRefusedSource': new Refused('INTERNAL_SERVER_ERROR') } }, ContractPanels),
   check: whole({ facts: manages(() => ({ here: { space: 'plan', page: 'scope' } })), behind: <CheckAgain /> }),
-  meeting: served({ at: '/today', answers: { ...(layla as unknown as Answers), 'briefs.create': new Refused('INTERNAL_SERVER_ERROR') } }, Today),
-  meetingReadSlowly: served({ at: '/today', answers: { ...(layla as unknown as Answers), 'briefs.list': onceRead(() => (layla as unknown as Answers)['briefs.list'] ?? []), 'briefs.create': { id: 'made', deputy: true } } }, Today),
+  meeting: served({ at: '/today', answers: { ...(layla as unknown as Answers), 'budget.forecast': BUDGET, 'briefs.create': new Refused('INTERNAL_SERVER_ERROR') } }, Today),
+  meetingReadSlowly: served({ at: '/today', answers: { ...(layla as unknown as Answers), 'budget.forecast': BUDGET, 'briefs.list': onceRead(() => (layla as unknown as Answers)['briefs.list'] ?? []), 'briefs.create': { id: 'made', deputy: true } } }, Today),
   standup: served({ at: '/today', params: {}, answers: lina }, StandupAgain),
   taskName: served({ at: '/run/tasks', params: { view: 'list' }, answers: { ...manager, 'plan.addTask': new Refused('INTERNAL_SERVER_ERROR') } }, () => (
     <Pressed each={[ADD]}>

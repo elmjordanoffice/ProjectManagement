@@ -26,6 +26,7 @@ import { EntryPanel, type EntryAsked } from './EntryPanel';
 import { ExportOf, REGISTER_OF } from './ExportOf';
 import { Failed } from './Part';
 import { RiskMap } from './RiskMap';
+import { RisksPage } from './RisksPage';
 import { AsidePanel, GapsPanel, gapsIn } from './SmallPanels';
 import { FILTERS, filtersFrom, kept, onMap, tableOf, tableShowFrom, type FilterId, type TableShow } from './table';
 import { useEntryChanges, useLog, type LogPage } from './useLog';
@@ -46,7 +47,7 @@ export default function TablePage() {
   const failed = views.failed ?? log.failed;
   const today = page?.log.today ?? '';
   const w = useMemo(() => riskPageWords(locale, today), [locale, today]);
-  if (page) return <Loaded page={page} w={w} />;
+  if (page) return <FromStart page={page} w={w} />;
   // Someone the log isn't shared with has no list to go back to either.
   if (!offered && !views.waits && !failed) return <NothingYours name={w.title} back={{ words: m.nav.spaces.plan, href: '/plan' }} />;
   return (
@@ -78,6 +79,15 @@ function useColumnChoice(): [readonly ColumnId[], (id: ColumnId) => void] {
     device.set(key, next.join(','));
   };
   return [shown, turn];
+}
+
+/** Opened while nothing is in the log it is the page an empty log has. One that is emptied here stays a table, so what was set aside can be put back. */
+function FromStart(of: { page: LogPage; w: RiskPageWords }) {
+  const { entries, drafts } = of.page.log;
+  const holds = entries.length + drafts.length > 0;
+  const [held, setHeld] = useState(holds);
+  if (holds && !held) setHeld(true);
+  return held ? <Loaded {...of} /> : <RisksPage />;
 }
 
 function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {

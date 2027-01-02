@@ -650,8 +650,10 @@ test.describe('a bar on the Schedule', () => {
       // Later days are to the right in English and to the left in Arabic, and so is their key. On an Arabic keyboard it types
       // another letter; its place is what counts.
       const [way, code] = locale === 'en' ? [1, 'BracketRight'] : [-1, 'BracketLeft'];
-      for (let i = 0; i < 3; i += 1)
-        await page.evaluate((at) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'د', code: at, bubbles: true, cancelable: true })), code);
+      // All three in one go: with a rest between them they would be two changes, and Undo takes back the last alone.
+      await page.evaluate((at) => {
+        for (let i = 0; i < 3; i += 1) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'د', code: at, bubbles: true, cancelable: true }));
+      }, code);
       await expect.poll(async () => way * ((await barAt(page, HYPERCARE)).x - was.x)).toBeGreaterThan(2 * DAY);
       await expect.poll(() => save.answered).toBe(1);
       expect(save.sent).toBe(1);

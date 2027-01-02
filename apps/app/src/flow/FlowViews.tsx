@@ -35,7 +35,7 @@ export function OverTime({ page, data }: { page: Page; data: FlowChartsPage }) {
   const tall = useTall();
   const { overTime: o } = data;
   const name = nameOf(data, w);
-  if (!o.drawn) return <Empty title={flowOverTimeTitle(locale, { drawn: false, growth: null })} words={flowOverTimeSoFar(locale, o.moveDays)} />;
+  if (!o.drawn) return <Empty says={[flowOverTimeTitle(locale, { drawn: false, growth: null }), flowOverTimeSoFar(locale, o.moveDays)]} />;
   const parts = (counts: readonly number[]) => o.columns.map((c, i) => ({ column: name(c.id), count: counts[i] ?? 0 }));
   const last = o.days.at(-1);
   const words = (key: string) => {
@@ -79,7 +79,7 @@ export function Age({ page, data }: { page: Page; data: FlowChartsPage }) {
   const { c, locale, layout, scale } = useLook();
   const { age } = data;
   const name = nameOf(data, w);
-  if (!age.items.length) return <Empty title={itemAgeTitle(locale, null)} words={w.flow.age.noneBody} />;
+  if (!age.items.length) return <Empty says={[itemAgeTitle(locale, null), w.flow.age.noneBody]} />;
   const { line } = age;
   const most = Math.max(1, line ?? 0, ...age.items.map((i) => i.days));
   const wide = layout === 'desktop' && scale < 1.5;

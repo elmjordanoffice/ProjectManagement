@@ -1,7 +1,7 @@
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { DecisionsPage, LessonsPage } from '@/decisions/LogPage';
 import { TablePage } from '@/decisions/TablePage';
-import { listOf, readBy, type Reader } from '../answers/p3Decisions';
+import { listOf, readBy, SPONSORS, type Reader } from '../answers/p3Decisions';
 import { draft, lessons, NO_LESSONS, offers, type Offers } from '../answers/p3Lessons';
 import { finished } from '../answers/p3Risks';
 import { usePressed } from '../pressed';
@@ -22,7 +22,7 @@ interface Of {
 
 /** What the register pages offer a reader: the managers read everything. */
 const reach = (who: Reader) => ({ 'registerPages.reach': { views: who === 'layla' || who === 'hana' ? { log: true, lessons: true, 'from-others': true } : { log: true, lessons: false, 'from-others': false } } });
-const base = ({ who = 'layla', list, over }: Of): Answers => ({ ...readBy(who), ...reach(who), 'decisions.list': list ?? listOf('demo', who), 'registers.entries': NO_LESSONS, 'lessons.offers': { ...offers, offers: [] }, ...over });
+const base = ({ who = 'layla', list, over }: Of): Answers => ({ ...readBy(who), ...reach(who), 'decisions.list': list ?? listOf('demo', who), 'decisions.sponsors': SPONSORS, 'registers.entries': NO_LESSONS, 'lessons.offers': { ...offers, offers: [] }, ...over });
 const NONE: readonly RegExp[] = [];
 
 const page = (of: Of = {}) =>

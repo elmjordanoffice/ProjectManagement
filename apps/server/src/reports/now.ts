@@ -6,13 +6,14 @@ import { TRPCError } from '@trpc/server';
 import { dayOnCalendar, occurrences, REPORT_KIND_INFO, type ReportKind } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import type { AiSetup } from '@almodeer/ai';
+import { apart } from '../living/apart';
 import { loadDue, todayOf } from '../living/load';
 import { todayIn } from '../plan/snapshot';
 import { languagesOf, type ReportContent } from './content';
 import { titleIn } from './frozen';
 import { holdsSummary, makeForDay, oneForADay, queueDraftWords, readRule, reportOfDay, type RuleRow } from './jobs';
 import { deputyLines, layoutReport } from './layout';
-import { composeAgain, createReport, daysUpTo, mustReadReport, type ReportRow } from './store';
+import { composeAgain, createReport, draftsTellingAgain, mustReadReport, type GivenOne, type ReportRow } from './store';
 
 /** The kinds that one press makes. A milestone report asks first which milestone it is about. */
 export const MADE_NOW = ['client_progress', 'weekly_status', 'monthly', 'steering_pack', 'sponsor_summary'] as const satisfies readonly ReportKind[];
@@ -71,7 +72,7 @@ export async function reportNow(tx: Tx, userId: string, pinnedToday: string | un
   const approvedToday = (r: (typeof rows)[number]) => r.approved_on !== null && dayOnCalendar(r.approved_on, todayIn(r.zone), today) === today;
   const draft = rows.find((r) => r.status === 'draft' && (r.approved_on === null || approvedToday(r)));
   if (draft) {
-    await upToDate(tx, userId, pinnedToday, ai, draft.id, today);
+    await upToDate(tx, userId, pinnedToday, ai, draft.id);
     return { id: draft.id, approved: false };
   }
   const approved = rows.find((r) => r.status === 'approved' && approvedToday(r));
@@ -83,10 +84,18 @@ export async function reportNow(tx: Tx, userId: string, pinnedToday: string | un
 }
 
 /** Brings a draft up to today, with everything that its managers changed in it kept. */
-async function upToDate(tx: Tx, userId: string, pinnedToday: string | undefined, ai: AiSetup, id: string, today: string): Promise<void> {
+async function upToDate(tx: Tx, userId: string, pinnedToday: string | undefined, ai: AiSetup, id: string): Promise<void> {
   const report = await mustReadReport(tx, id);
-  await composeAgain(tx, userId, pinnedToday, report, report.version, daysUpTo(report, today));
+  await composeAgain(tx, userId, pinnedToday, report, report.version);
   await wordsAfresh(tx, ai, id);
+}
+
+/**
+ * Once a report was given, each draft that waits for the same readers goes on from it: what it told them they aren't told again. One
+ * that can't be brought up to date now stays as it was, and the giving stands.
+ */
+export async function goOnFrom(tx: Tx, userId: string, pinnedToday: string | undefined, ai: AiSetup, given: GivenOne): Promise<void> {
+  for (const id of await draftsTellingAgain(tx, given)) await apart(tx, given.project_id, 'report', (one) => upToDate(one, userId, pinnedToday, ai, id));
 }
 
 /** A day on which a rule owes a report. */
@@ -115,10 +124,10 @@ export async function prepareNow(tx: Tx, userId: string, pinnedToday: string | u
   const rule = await owedBy(tx, userId, pinnedToday, day);
   const there = await reportOfDay(tx, rule, day.on);
   if (there && there.status !== 'cancelled') {
-    if (there.status === 'draft') await upToDate(tx, userId, pinnedToday, ai, there.id, await todayOf(tx, day.projectId, pinnedToday));
+    if (there.status === 'draft') await upToDate(tx, userId, pinnedToday, ai, there.id);
     return { id: there.id };
   }
-  const id = await makeForDay(tx, rule, day.on, !there, userId, pinnedToday, ai);
+  const id = await makeForDay(tx, rule, day.on, userId, pinnedToday, ai);
   if (!id) throw refused('noClientParty');
   return { id };
 }

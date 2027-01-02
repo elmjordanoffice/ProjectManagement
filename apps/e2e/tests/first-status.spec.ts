@@ -184,5 +184,7 @@ test('Report counts its days from today, not from the day the status last change
   }
   await expect(page.getByRole('main').getByText(question).first()).toBeVisible();
   await expect(page.getByRole('main').getByText(drawn(slipLateness('en', 2)), { exact: true })).toBeVisible();
+  // An open page may ask for the status again at any moment, which is the server's to answer and not this test's any more.
+  for (const on of [page, team]) await on.unrouteAll({ behavior: 'wait' });
   await team.context().close();
 });

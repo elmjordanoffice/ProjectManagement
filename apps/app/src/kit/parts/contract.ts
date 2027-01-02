@@ -800,12 +800,39 @@ export interface NothingProps {
   words: string;
   start?: Way;
 }
-/** `Empty`: a page or a view with nothing in it: what is missing, one line on what belongs there, and the one orange button that begins it. */
+/** What will stand on a page that has nothing yet, as `Empty` draws it, with the names of its parts. The names are the page's own words for them. */
+export type OutlineOf =
+  /** What will be written of each thing: of a risk, a deliverable, a lesson. Six have two full rows. */
+  | { as: 'boxes'; names: readonly string[] }
+  /** Dates on a line, and what is said of each. */
+  | { as: 'dates'; names: readonly string[] }
+  /** Cards in columns. */
+  | { as: 'board'; names: readonly string[] }
+  /** A question, two ways to answer it, and why one was chosen. */
+  | { as: 'choice'; question: string; ways: readonly [string, string]; why: string }
+  /** A list under the names of its columns; `faces` where all but the first are people. */
+  | { as: 'table'; names: readonly string[]; faces?: boolean }
+  /** Papers beside each other. */
+  | { as: 'sheets'; names: readonly string[] }
+  /** What is said, what is answered, and what comes of it. */
+  | { as: 'talk'; names: readonly [string, string, string] };
+/**
+ * `Empty`: a page or a view with nothing in it yet, on its one tile: a pale drawing of what will stand there, one sentence, and
+ * the way to begin. A list that is empty because of a filter, or because everything in it is done, says so in a line instead.
+ */
 export interface EmptyProps {
-  title: string;
-  words: string;
-  /** Left out for whoever only reads. No other button of the page is orange beside it. */
-  start?: Way | undefined;
+  /** Left out where the page draws what is to come itself. */
+  of?: OutlineOf;
+  /** One sentence: how it begins; for whoever only reads, when something will be here. Then, quieter, what the reader would want to know before the press. */
+  says: string | readonly [says: string, note: string];
+  /** The page's one orange button, `Go arrow`. Left out for whoever can't begin it, and no other button of the page is orange beside it. */
+  go?: ReactNode;
+  /** The quiet way beside it, `Second`. */
+  second?: ReactNode;
+  /** What it says changes while it is read, and is told. */
+  live?: boolean;
+  /** Under both: that the press wasn't saved. */
+  children?: ReactNode;
 }
 /** `NotShared`: the same words whether it doesn't exist or isn't theirs. */
 export interface NotSharedProps {
