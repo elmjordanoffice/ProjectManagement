@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MutationObserver, onlineManager, type MutationObserverOptions } from '@tanstack/react-query';
 import superjson from 'superjson';
 import { acted, ofThisPress, pressIn, spoke, stands, tellLost, type Lost, type PanelNow } from './fromPanel';
-import { asksForFile, onSaveUnanswered, queryClient } from './query';
+import { asksForFile, queryClient } from './query';
+import { onSaveUnanswered } from './unanswered';
 import { createClient } from './trpc';
 
 const id = '01a2309e-27e8-727b-948b-9670cde03c71';

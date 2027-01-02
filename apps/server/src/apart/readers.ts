@@ -9,9 +9,9 @@ import { readPlanFile } from '../transfer/planImport';
 
 export const readers = {
   /** A contract, an annex or any other document, for its passages. */
-  document: parseDocument,
+  document: (bytes: Uint8Array) => parseDocument(bytes, { given: true }),
   /** A file for the archive: what it is, and whether it holds words. */
-  archived: classifyArchiveFile,
+  archived: (bytes: Uint8Array) => classifyArchiveFile(bytes, { given: true }),
   plan: (bytes: Uint8Array, project: Parameters<typeof calendarOf>[0]) => readPlanFile(bytes, calendarOf(project)),
   finance: readFinanceSheet,
   benefits: readBenefitSheet,

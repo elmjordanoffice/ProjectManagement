@@ -9,7 +9,7 @@
  * - `export_archive`: the archive as one ZIP in the standard folders, with an index in Excel and PDF.
  */
 import { sql, withContext, type Db } from '@almodeer/db';
-import { readApart } from '../apart';
+import { readKept } from '../apart';
 import type { FileStore } from '../files';
 import type { ClaimedJob, JobOutcome } from '../pipeline';
 import type { ArchiveTools } from '../worker';
@@ -27,7 +27,7 @@ export async function runArchiveText(db: Db, files: FileStore, job: ClaimedJob):
   });
   if (!doc) return { outcome: 'failed', error: 'document.not_found' };
   if (doc.purpose !== 'archive' || doc.status !== 'uploaded' || !doc.file_key) return DONE;
-  const result = await readApart('document', await files.get(doc.file_key));
+  const result = await readKept('document', files, doc.file_key);
   await withContext(db, asJob(job), async (tx) => {
     if (!result.ok) {
       // Words it cannot read leave it stored and shown, found by its title, description and tags.

@@ -6,6 +6,7 @@
  */
 import { createHash, createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { MB } from './memory';
 
 export interface S3Settings {
   bucket: string;
@@ -174,6 +175,11 @@ export interface Listed {
   bytes: number;
 }
 
+/** A large body a piece at a time: `fetch` makes a copy of one it is given whole. */
+async function* inPieces(body: Uint8Array): AsyncGenerator<Uint8Array> {
+  for (let at = 0; at < body.byteLength; at += MB) yield body.subarray(at, at + MB);
+}
+
 export class S3 {
   private readonly base: URL;
 
@@ -190,17 +196,19 @@ export class S3 {
   }
 
   /** One request, tried again when the line fails or the store asks for patience: every request here may be sent twice without harm. */
-  private async send(method: string, name: string, query: Record<string, string> = {}, body?: Uint8Array): Promise<Response> {
+  private async send(method: string, name: string, query: Record<string, string> = {}, body?: Uint8Array, range?: string): Promise<Response> {
     const folder = this.base.pathname.replace(/\/$/, '');
     const path = `${folder}${this.settings.pathStyle ? `/${encode(this.settings.bucket)}` : ''}/${name.split('/').map(encode).join('/')}`;
     for (let attempt = 1; ; attempt++) {
       let failure: unknown;
       try {
         const signed = sign({ method, host: this.base.host, path, query, body }, await this.credentials(), this.settings.region, new Date());
+        const large = body && body.byteLength > MB;
         const answer = await fetch(`${this.base.origin}${path}${signed.query ? `?${signed.query}` : ''}`, {
           method,
-          headers: signed.headers,
-          body: body as BodyInit | undefined,
+          headers: { ...signed.headers, ...(range ? { range } : {}), ...(large ? { 'content-length': String(body.byteLength) } : {}) },
+          body: (large ? inPieces(body) : body) as BodyInit | undefined,
+          ...(large ? { duplex: 'half' as const } : {}),
           redirect: 'manual',
           signal: AbortSignal.timeout(allowed(body?.byteLength ?? 64 * 1024 * 1024)),
         });
@@ -221,14 +229,33 @@ export class S3 {
     await (await this.send('PUT', name, {}, body)).arrayBuffer();
   }
 
-  /** The bytes under a name, or null when there are none. */
-  async get(name: string): Promise<Buffer | null> {
+  /** The answer with what is under a name, or null when nothing is. */
+  private async found(name: string, range?: string): Promise<Response | null> {
     try {
-      return Buffer.from(await (await this.send('GET', name)).arrayBuffer());
+      return await this.send('GET', name, {}, undefined, range);
     } catch (error) {
       if (error instanceof S3Error && error.status === 404 && error.code !== 'NoSuchBucket') return null;
       throw error;
     }
+  }
+
+  /** The bytes under a name, all of them or those from one place to another, or null when there are none. */
+  async get(name: string, part?: { from: number; to: number }): Promise<Buffer | null> {
+    const answer = await this.found(name, part && `bytes=${part.from}-${part.to - 1}`);
+    if (!answer) return null;
+    const bytes = Buffer.from(await answer.arrayBuffer());
+    // A store that gives all of it where a part was asked for.
+    return part && answer.status === 200 ? bytes.subarray(part.from, part.to) : bytes;
+  }
+
+  /** The bytes under a name as they come, or null when there are none. */
+  async stream(name: string): Promise<AsyncIterable<Buffer> | null> {
+    const answer = await this.found(name);
+    if (!answer) return null;
+    const body = answer.body as unknown as AsyncIterable<Uint8Array> | null;
+    return (async function* () {
+      for await (const piece of body ?? []) yield Buffer.from(piece.buffer, piece.byteOffset, piece.byteLength);
+    })();
   }
 
   /** Deletes a name; one already gone is not an error. */

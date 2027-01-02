@@ -13,7 +13,6 @@
  * Logs hold ids, formats and sizes, never a report's words or a file's name.
  */
 import { Hono, type Context as HonoContext } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { MAX_TEMPLATE_BYTES } from '@almodeer/documents';
 import { dayOnCalendar, FrozenReportContent, templateFits, templateLanguage, type ReportKind, type ReportLanguage } from '@almodeer/domain';
@@ -29,6 +28,7 @@ import { readApart } from '../apart';
 import { checkLogo, checkTemplate, fillReportTemplate, logoProblemWords, MAX_LOGO_BYTES, templateBranding, templateProblemWords } from '../exports/reportTemplates';
 import { todayOf } from '../living/load';
 import { todayIn } from '../plan/snapshot';
+import { receive } from '../received';
 import { signLink, verifyLink } from '../transfer/links';
 import { reportDocument } from './document';
 import { LOGO_PATH } from './letterhead';
@@ -244,7 +244,7 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
     });
   });
 
-  routes.post('/api/organisation/templates', sameSite, bodyLimit({ maxSize: MAX_TEMPLATE_BYTES + 1024 * 1024, onError: (c) => refuse(c, 413, 'too_large') }), async (c) => {
+  routes.post('/api/organisation/templates', sameSite, async (c) => {
     const who = await session(c.req.raw.headers);
     if (!who) return refuse(c, 401, 'sign_in_required');
     const orgId = c.req.header(orgHeader);
@@ -252,13 +252,12 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
     const ctx = { userId: who.userId, orgId };
     // Only owners and admins upload, so the file is not even read for anyone else.
     if (!(await withContext(db, ctx, isOwnerOrAdmin))) return refuse(c, 403, 'not_allowed');
-    const body = await c.req.parseBody();
-    const file = body.file;
-    if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
+    const { said: body, file } = await receive(c, who.userId, MAX_TEMPLATE_BYTES);
+    if (!file || file.size === 0) return refuse(c, 400, 'no_file');
     const replaces = typeof body.replaces === 'string' && body.replaces ? body.replaces : null;
     if (replaces !== null && !UUID.test(replaces)) return refuse(c, 400, 'invalid');
     const chosen = body.language === 'ar' ? 'ar' : 'en';
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const bytes = file.bytes;
     const check = checkTemplate(bytes, await readApart('template', bytes));
     if (!check.ok) {
       log('info', 'template.refused', { problems: check.problems.map((p) => p.kind).join(',') });
@@ -288,17 +287,16 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
     return c.json({ id, name, fields: check.fields }, 201);
   });
 
-  routes.post(LOGO_PATH, sameSite, bodyLimit({ maxSize: MAX_LOGO_BYTES + 256 * 1024, onError: (c) => refuse(c, 413, 'too_large') }), async (c) => {
+  routes.post(LOGO_PATH, sameSite, async (c) => {
     const who = await session(c.req.raw.headers);
     if (!who) return refuse(c, 401, 'sign_in_required');
     const orgId = c.req.header(orgHeader);
     if (!orgId || !UUID.test(orgId)) return refuse(c, 400, 'invalid');
     const ctx = { userId: who.userId, orgId };
     if (!(await withContext(db, ctx, isOwnerOrAdmin))) return refuse(c, 403, 'not_allowed');
-    const body = await c.req.parseBody();
-    const file = body.file;
-    if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const { file } = await receive(c, who.userId, MAX_LOGO_BYTES);
+    if (!file || file.size === 0) return refuse(c, 400, 'no_file');
+    const bytes = file.bytes;
     const check = checkLogo(bytes);
     if (!check.ok) return refuse(c, 422, 'refused', { reasons: { en: [logoProblemWords(check.problem, 'en')], ar: [logoProblemWords(check.problem, 'ar')] } });
     const stored = await files.put(orgId, bytes);

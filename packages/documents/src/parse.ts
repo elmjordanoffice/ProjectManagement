@@ -44,11 +44,11 @@ export function detectFormat(bytes: Uint8Array): 'pdf' | 'docx' | 'doc' | 'unkno
 }
 
 /** Reads a PDF or Word file into passages, or explains why it cannot be read. */
-export async function parseDocument(bytes: Uint8Array): Promise<ParseResult> {
+export async function parseDocument(bytes: Uint8Array, { given = false } = {}): Promise<ParseResult> {
   if (bytes.byteLength > MAX_BYTES) return { ok: false, refused: 'too_large' };
   const format = detectFormat(bytes);
   if (format === 'doc' || format === 'unknown') return { ok: false, refused: 'unsupported' };
-  const read = format === 'pdf' ? await readPdf(bytes) : readDocx(bytes);
+  const read = format === 'pdf' ? await readPdf(bytes, { given }) : readDocx(bytes);
   if ('refused' in read) return { ok: false, ...read };
   if (read.paragraphs.reduce((n, p) => n + p.text.length, 0) > MAX_LETTERS) return { ok: false, refused: 'too_many_pages' };
   return { ok: true, ...segment(inParagraphs(read.paragraphs), read.pageCount) };

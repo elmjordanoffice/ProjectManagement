@@ -5,7 +5,6 @@
  * file a manager chose and returns what it holds; nothing is written until they import it.
  */
 import { Hono, type Context as HonoContext } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { finishOf } from '@almodeer/domain';
 import { messages, type Locale } from '@almodeer/i18n';
@@ -21,6 +20,7 @@ import { commitmentsXlsx, partyCommitmentsSheet, teamCommitmentsSheet } from './
 import { verifyLink } from './links';
 import { PLAN_FORMATS, PLAN_MEDIA_TYPES, renderPlanPdfHtml, writePlanXlsx, ZOOMS, type PlanFormat, type Zoom } from './planExport';
 import { readApart } from '../apart';
+import { receive } from '../received';
 import { MAX_IMPORT_BYTES } from './planImport';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -170,7 +170,6 @@ export function transferRoutes({ env, db, pdf, session, orgHeader }: Deps) {
       if (origin && !allowedOrigins.has(origin)) return refuse(c, 403, 'not_allowed');
       await next();
     },
-    bodyLimit({ maxSize: MAX_IMPORT_BYTES + 1024 * 1024, onError: (c) => refuse(c, 413, 'too_large') }),
     async (c) => {
       const who = await session(c.req.raw.headers);
       if (!who) return refuse(c, 401, 'sign_in_required');
@@ -187,11 +186,10 @@ export function transferRoutes({ env, db, pdf, session, orgHeader }: Deps) {
         ).rows[0];
       });
       if (!project) return refuse(c, 403, 'not_allowed');
-      const body = await c.req.parseBody();
-      const file = body.file;
-      if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
+      const { file } = await receive(c, who.userId, MAX_IMPORT_BYTES);
+      if (!file || file.size === 0) return refuse(c, 400, 'no_file');
       if (file.size > MAX_IMPORT_BYTES) return refuse(c, 413, 'too_large');
-      const read = await readApart('plan', new Uint8Array(await file.arrayBuffer()), project);
+      const read = await readApart('plan', file.bytes, project);
       if (!read.ok) return refuse(c, read.error === 'unsupported' ? 415 : 422, read.error);
       log('info', 'plan.import_read', { source: read.source, tasks: read.plan.tasks.length, links: read.plan.links.length });
       return c.json({ fileName: (file.name || '').split(/[\\/]/).pop()!.slice(0, 255), source: read.source, plan: read.plan });
