@@ -285,6 +285,12 @@ export const closurePaperEn = {
     /** Once its party has answered, nothing is asked of whoever holds the link. */
     answered: { signed: 'Accepted by {party} on {date}', declined: 'Returned by {party} on {date}' },
     another: 'A new pack follows when it is ready.',
+    /** Once its project is archived, where nobody can answer: nothing is asked, and no new pack is made. */
+    archived: {
+      title: 'The project is archived',
+      unanswered: 'No answer can be given now. For anything about this pack, ask {name}.',
+      returned: 'The project is archived. For anything about this pack, ask {name}.',
+    },
     go: 'Download the pack',
     files: plural({ one: 'Its 1 file opens from the page itself.', other: 'Its {count} files open from the page itself.' }),
     until: 'This link opens until {date}.',
