@@ -169,8 +169,8 @@ export interface TodayCommitment {
    * side's alone, without owners.
    */
   heldUpBy: TodayCause[];
-  /** For a guest: work of ours comes before it, which their page words as "the project team", whether or not it is late. */
-  forProjectTeam: boolean;
+  /** For a guest: how many pieces of ours come first, which their page words as "the project team", whether or not they are late. */
+  needs: number;
   /** How many people wait on it, for a guest those of their own side alone. Never who. */
   waiting: number;
   /** For a guest: someone outside their own side waits on it, which their page words as "the project team" (E165). */

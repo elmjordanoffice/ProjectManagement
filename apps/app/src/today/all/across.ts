@@ -172,11 +172,28 @@ interface OnProject {
   project: Pick<TodayProject, 'id' | 'name'>;
 }
 
+/** The pieces of work that the list names. */
+const toldIn = (matters: readonly Matter[]): Set<string> => new Set(matters.flatMap((m) => ('tasks' in m ? m.tasks.map((t) => t.taskId) : m.kind === 'own' ? [m.commitment.taskId] : m.kind === 'asked' ? [m.taskId] : [])));
+
 /** The reader's own commitments that others wait on and that are no matter yet, the soonest due first. How many wait is all that is told. */
 export function waitedOn(digests: readonly TodayDigest[], matters: readonly Matter[]): (OnProject & { of: TodayCommitment })[] {
-  const told = new Set(matters.flatMap((m) => ('tasks' in m ? m.tasks.map((t) => t.taskId) : m.kind === 'own' ? [m.commitment.taskId] : m.kind === 'asked' ? [m.taskId] : [])));
+  const told = toldIn(matters);
   return digests
     .flatMap(({ project, own }) => own.filter((of) => of.waiting > 0 && of.due !== null && !told.has(of.taskId)).map((of) => ({ project, of })))
+    .sort((a, b) => a.of.due!.localeCompare(b.of.due!));
+}
+
+/**
+ * For whoever stands for a client or a vendor: what comes next from them on each project, where it isn't in the list, the soonest
+ * first. One whose day went by without being late waits for ours, and is still what comes next, as their project's own page has it.
+ */
+export function comesNext(digests: readonly TodayDigest[], matters: readonly Matter[], today: string): (OnProject & { of: TodayCommitment })[] {
+  const told = toldIn(matters);
+  return digests
+    .flatMap(({ project, guest }) => {
+      const of = guest?.owes.find((c) => c.due !== null && !c.overdue && !told.has(c.taskId) && (c.needs > 0 || (c.otherDue ?? c.due) >= today));
+      return of ? [{ project, of }] : [];
+    })
     .sort((a, b) => a.of.due!.localeCompare(b.of.due!));
 }
 

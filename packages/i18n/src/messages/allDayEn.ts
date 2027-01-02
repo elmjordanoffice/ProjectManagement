@@ -44,6 +44,8 @@ export const allDayEn = {
     /** What a button is about, for whoever hears the list's buttons one after the other. */
     about: '{act}: {what}',
   },
+  /** What a client's or a vendor's side does next. */
+  next: 'What comes next from you',
   waits: {
     title: 'Others wait on you',
     people: plural({ one: '1 person waits on it', other: '{count} people wait on it' }),

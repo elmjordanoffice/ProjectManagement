@@ -205,6 +205,7 @@ What needs the person is one list, `matters.list`, which the server composes for
   - **What the line says is what the server did**, "Asked Yousef and Dana for a date", never what was pressed. Where the server refuses, the thing stays in hand and says so. Where a thing can't be taken back because somebody has read or answered it, the line says that and offers no Undo.
 - **On All my projects and on the Today of someone on the team** it keeps its place and says there what was done, until the page is opened again.
 - **A project's place** in Your projects is the sponsor list's and the portfolio's: off track, then at risk, then on track, then no status (or a status the person does not read); then the nearest contract date; then the name (`placeOrder`, `packages/domain/src/today.ts`). For a guest, who reads no status, this is the contract date, then the name. Archived projects are not listed (section 5.7).
+- **What comes next from a client's or a vendor's side** stands under their list, one line for each project: its day, its name, how many things from the project team come first, and the project. It is what that project's own Today has as what comes next (`comesNext`, `apps/app/src/today/all/across.ts`), so a page with nothing to answer still says what they are to bring.
 - **Nothing is ordered by person.** No line moves because of who owns it, and nothing groups by owner (section 7).
 
 ### 5.4 The number
