@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 import Svg from 'react-native-svg';
 import { lineBar, overBar, worthBars, type Shape } from '@almodeer/charts';
 import { useLook } from '../../kit/look';

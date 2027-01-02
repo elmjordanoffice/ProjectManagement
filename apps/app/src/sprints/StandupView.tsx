@@ -649,7 +649,7 @@ function OwnPanel({ view, projectId, onClose }: { view: StandupCardView; project
 
 /** What somebody told whoever runs the stand-up. How sure somebody with an account is stays theirs to say: for them, what is stuck and the line for the day. */
 function WritePanel({ page, person, today, sprintId, onClose }: { page: Work; person: Person; today: Today; sprintId: string | null; onClose: () => void }) {
-  const { w, say, projectId } = page;
+  const { w, say } = page;
   /** A field nobody typed in follows the answer. */
   const day = useDay(sprintId, person.id, page.today);
   const { line, stuck: typed } = day.written;
