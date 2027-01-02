@@ -156,8 +156,8 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
   return (
     <Workbench
       name={w.name}
-      // A tablet's line has no room for both, and the first filter under it says how many there are.
-      count={empty || (layout === 'tablet' && kept.length) ? undefined : w.count(w.tasks, snapshot.counts.tasks)}
+      // Where there is a row of filters, the first of them says how many there are.
+      count={empty || !phone ? undefined : w.count(w.tasks, snapshot.counts.tasks)}
       news={kept.length ? <KeptDates parts={kept} /> : undefined}
       one={empty ? undefined : <PhoneShowing page={page} />}
       views={empty || phone ? undefined : <Filter label={w.views} kinds={[{ id: 'timeline', words: w.timeline }, { id: 'table', words: w.table }]} chosen={page.view} onChoose={page.setView} />}

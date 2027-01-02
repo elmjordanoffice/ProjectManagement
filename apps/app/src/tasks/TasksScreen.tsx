@@ -95,7 +95,8 @@ function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
       <KeptSprints />
     </View>
   ) : null;
-  const count = empty ? undefined : view === 'mine' ? w.ownCount(mine.count) || undefined : w.schedule.count(w.schedule.tasks, snapshot.counts.tasks);
+  // Where the list and the board have their row of words, the first of them says how many there are.
+  const count = empty || (!phone && (view === 'list' || view === 'board')) ? undefined : view === 'mine' ? w.ownCount(mine.count) || undefined : w.schedule.count(w.schedule.tasks, snapshot.counts.tasks);
   const faces = Math.floor((size.width - columns.start - BESIDE * Math.max(1, scale)) / FACE);
   const row = empty ? undefined : view === 'workload' ? (
     load.error && !load.data ? undefined : (
