@@ -21,7 +21,7 @@ import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { ClosurePackContent, type PackItem } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import type { Env } from '../env';
-import { FileGone, type FileStore } from '../files';
+import { FileGone, type FileStore, type Outgoing } from '../files';
 import { asNoOne, keptPaper, paperFile, type Paper } from '../keptFile';
 import { fault, log } from '../logger';
 import { renderDocx, renderDocxPair, type PdfRenderer } from '../exports/render';
@@ -29,6 +29,7 @@ import { frozenLogo } from '../delivery/load';
 import { MEDIA_TYPES } from '../exports/links';
 import { signLink, verifyLink } from '../transfer/links';
 import type { ExportFetch } from '../archive/export';
+import { give } from '../given';
 import { itemPdf, packFileName, packPdf } from './jobs';
 import { packExportDoc, type PackFileWith } from './layout';
 import { ownAnswer, packApprovalMatches, readPack, readSharedPacks, sharedAnswer } from './store';
@@ -105,8 +106,8 @@ const attachment = (name: string) => `attachment; filename="file"; filename*=UTF
 export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db; files: FileStore; pdf: PdfRenderer; fetch: ExportFetch }) {
   const routes = new Hono();
   const refuse = (c: HonoContext, status: 403 | 404 | 409 | 410 | 422 | 500 | 503, error: string, extra: Record<string, unknown> = {}) => c.json({ error, ...extra }, status);
-  const send = (c: HonoContext, bytes: Uint8Array, type: string, name: string) =>
-    c.body(Buffer.from(bytes), 200, { 'content-type': type, 'content-disposition': attachment(name), 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' });
+  const send = (c: HonoContext, file: Uint8Array | Outgoing, type: string, name: string) =>
+    give(c, file, { 'content-type': type, 'content-disposition': attachment(name), 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' });
 
   const logoOf = (content: ClosurePackContent) => frozenLogo(files, content.logo, content.organisation);
 
@@ -118,7 +119,7 @@ export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db
     }
     if (!found.file_key) return { bytes: null, refused: 'gone' as const };
     try {
-      return { bytes: await files.get(found.file_key), refused: null };
+      return { bytes: await files.read(found.file_key), refused: null };
     } catch (error) {
       // Gone only when the store no longer holds it, not when the store doesn't answer for a moment.
       if (error instanceof FileGone) return { bytes: null, refused: 'gone' as const };
@@ -215,7 +216,7 @@ export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db
     if (found.problem === 'approvalStale') return refuse(c, 409, 'approval_stale');
     if (found.problem === 'itemChanged') return refuse(c, 409, 'item_changed');
     if (found.problem !== null) return refuse(c, 404, 'not_found');
-    return send(c, await files.get(found.file_key), 'application/zip', `${found.code} closure pack ${found.number} (${found.language}).zip`);
+    return send(c, await files.read(found.file_key), 'application/zip', `${found.code} closure pack ${found.number} (${found.language}).zip`);
   });
 
   // Through a pack link, with no account: the pack's own PDF.

@@ -250,6 +250,11 @@ describe('what a row says', () => {
     expect(only(m).work.delivered).toBe(only(m).work.dues[0]! + 3);
     expect(daysOf(only(m), 'plan')).toEqual([today, today]);
   });
+  it('has the day it began, unless that is past the day it was to end by', () => {
+    const begun = (finish: string) => daysOf({ task: task({ start: '2027-02-01', finish, actualStartOn: '2027-02-08', percentComplete: 20 }), now: null } as unknown as ScheduleRow, 'plan');
+    expect(begun('2027-02-10')).toEqual(['2027-02-08', '2027-02-10']);
+    expect(begun('2027-02-04')).toEqual(['2027-02-01', '2027-02-04']);
+  });
   it('says nothing of a phase or of finished work but who had it', () => {
     expect(says({ summary: true })).toEqual([]);
     expect(says({ status: 'done', percentComplete: 100, assignees: [{ personId: 'p', allocation: 100 }] })[0]).toBe('Yousef Karim');

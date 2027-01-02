@@ -6,7 +6,7 @@
  * whose job another worker has claimed asks the model nothing more and leaves the run alone.
  */
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
-import { readApart } from './apart';
+import { readKept } from './apart';
 import {
   AiError,
   askQuestions,
@@ -66,7 +66,7 @@ export async function runParse(db: Db, files: FileStore, job: ClaimedJob, ai?: A
   if (!doc.file_key) return { outcome: 'failed', error: 'document.no_file' };
 
   await withContext(db, asJob(job), (tx) => tx.execute(sql`update source_document set status = 'parsing', updated_at = now() where id = ${job.subject_id}`));
-  const result = await readApart('document', await files.get(doc.file_key));
+  const result = await readKept('document', files, doc.file_key);
 
   await withContext(db, asJob(job), async (tx) => {
     if (!result.ok) {

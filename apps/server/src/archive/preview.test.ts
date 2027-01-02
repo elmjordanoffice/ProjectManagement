@@ -50,6 +50,21 @@ describe('the preview drawer', { timeout: 30_000 }, () => {
     expect([capped.pages.length, capped.count]).toEqual([3, 5]);
   });
 
+  it('shows the first page of a file whose pages are too much together, and says how many it has', async () => {
+    const drawn = await new PreviewDrawer({ maxMb: 0 }).pdfPages(pdf(3), 60, 1);
+    expect([drawn.pages.length, drawn.count]).toEqual([1, 3]);
+  });
+
+  it('opens no browser for a picture of more dots than a server has room for, however small the file', async () => {
+    // The head of a PNG, which says how large it is, of 16,000 dots each way.
+    const head = Buffer.alloc(33);
+    Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').copy(head);
+    head.writeUInt32BE(16_000, 16);
+    head.writeUInt32BE(16_000, 20);
+    const never = new PreviewDrawer({ executablePath: '/nowhere' });
+    await expect(never.picture(new Uint8Array(head), 'image/png', 320, 240)).rejects.toMatchObject({ code: 'preview.too_large' });
+  });
+
   it('fails cleanly on bytes that are not a PDF, and when it runs out of time', async () => {
     await expect(drawer.pdfPages(new TextEncoder().encode('MZ not a pdf at all'), 60, 1.6)).rejects.toSatisfy((e) => e instanceof PreviewError && e.code === 'preview.unreadable');
     const started = Date.now();

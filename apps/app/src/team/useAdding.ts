@@ -1,9 +1,10 @@
 import type { TeamPageWords, TeamStays } from '@almodeer/i18n';
 import type { AppRouterInputs, AppRouterOutputs } from '@almodeer/server/router';
 import { useLook } from '../kit';
+import { UndoRefused } from '../lib/instant/turn';
 import { errorCode } from '../lib/trpc';
 import { useSaid } from '../plan/said';
-import { UndoRefused, useDid } from '../state/history';
+import { useDid } from '../state/history';
 import { useCrewActs } from './useTeam';
 
 export type Adding = Omit<AppRouterInputs['team']['add'], 'projectId'>;

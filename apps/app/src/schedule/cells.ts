@@ -10,14 +10,19 @@ export type Cell = 'name' | 'start' | 'finish' | 'done' | 'length' | 'after';
 /** In the order the keyboard goes through them. */
 export const CELLS: readonly Cell[] = ['name', 'start', 'finish', 'done', 'length', 'after'];
 
+type Plan = Pick<PlanSnapshot, 'canEdit' | 'myPersonId' | 'keyDate' | 'agile'>;
+
+/** Whether a milestone can be given a length, which makes it a task. Go-live, what a release delivers and what its party already has stay milestones. */
+export const canBeTask = (task: PlanTask, plan: Pick<Plan, 'keyDate' | 'agile'>): boolean => task.id !== plan.keyDate?.taskId && !task.delivered && !plan.agile?.releases.some((r) => r.milestoneId === task.id);
+
 /** Who may change a cell, and where there is something of its own to change. A row in a sprint has its sprint's days, and a phase its pieces'. */
-export function canChange(task: PlanTask, cell: Cell, plan: Pick<PlanSnapshot, 'canEdit' | 'myPersonId'>): boolean {
+export function canChange(task: PlanTask, cell: Cell, plan: Plan): boolean {
   if (cell === 'done') return !task.summary && !task.milestone && (plan.canEdit || task.assignees.some((a) => a.personId === plan.myPersonId));
   if (!plan.canEdit) return false;
   if (cell === 'name') return true;
   if (task.summary) return false;
   if ((task.sprintDated || task.inSprints) && cell !== 'after') return false;
-  return !(task.milestone && (cell === 'finish' || cell === 'length'));
+  return !task.milestone || (cell !== 'finish' && (cell !== 'length' || canBeTask(task, plan)));
 }
 
 export function textOf(task: PlanTask, cell: Cell, locale: Locale): string {
@@ -82,7 +87,7 @@ export function savedOver(began: PlanTask, now: PlanTask, cell: Cell, text: stri
 }
 
 /** The next cell that can be changed, along the row and on to the next one, or back. */
-export function nextCell(rows: readonly PlanTask[], at: { id: string; cell: Cell }, back: boolean, plan: Pick<PlanSnapshot, 'canEdit' | 'myPersonId'>): { id: string; cell: Cell } | null {
+export function nextCell(rows: readonly PlanTask[], at: { id: string; cell: Cell }, back: boolean, plan: Plan): { id: string; cell: Cell } | null {
   const all = rows.flatMap((task) => CELLS.filter((cell) => canChange(task, cell, plan)).map((cell) => ({ id: task.id, cell })));
   const i = all.findIndex((x) => x.id === at.id && x.cell === at.cell);
   return i < 0 ? null : (all[i + (back ? -1 : 1)] ?? null);

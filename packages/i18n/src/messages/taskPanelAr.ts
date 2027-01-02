@@ -194,6 +194,8 @@ export const taskPanelAr: typeof taskPanelEn = {
     ifPlan: '{date} إذا سار باقي العمل وفق الخطة',
     ifPace: '{date} بالوتيرة الحالية',
     length: 'المدة',
+    milestone: 'مَعلَم',
+    toTask: 'إذا كانت له مدة أصبح مهمة.',
     placed: 'طريقة تحديد الموعد',
     byLinks: 'بحسب روابطها',
     byHand: 'يدويًا',

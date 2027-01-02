@@ -1,6 +1,7 @@
 import { MutationObserver, notifyManager, QueryObserver } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
-import { asksForFile, onSaveUnanswered, queryClient, shouldPersist } from './query';
+import { asksForFile, queryClient, shouldPersist } from './query';
+import { onSaveUnanswered } from './unanswered';
 
 /** A request that never reached the server, as the browser reports it. */
 const lost = () => Promise.reject(new TypeError('Failed to fetch'));

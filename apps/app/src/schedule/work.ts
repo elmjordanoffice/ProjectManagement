@@ -412,13 +412,14 @@ export function standingToday(row: ScheduleRow, today: string, w: ScheduleWords)
   return stands.words === w.state.progress ? { ...stands, words: w.underway, also: null } : { ...stands, also: w.underway };
 }
 
-/** A row's days in the reading that is on: what happened where it has, else the plan's days or those from today. */
+/** A row's days in the reading that is on: what happened where it has, else the plan's days or those from today. Work begun after the day it was to end by keeps the plan's start beside that day, for nothing runs backwards. */
 export function daysOf(row: Pick<ScheduleRow, 'task' | 'now' | 'work'>, reading: GanttReading): readonly [start: string, finish: string] {
   const { task, now } = row;
   const next = reading === 'today' ? now : null;
   const given = deliveredOn(task);
   if (given) return [given, given];
-  return [task.actualStartOn ?? next?.[0] ?? task.start, endedOn(task) ?? next?.[1] ?? task.finish];
+  const [start, finish] = [next?.[0] ?? task.start, endedOn(task) ?? next?.[1] ?? task.finish];
+  return [task.actualStartOn && task.actualStartOn <= finish ? task.actualStartOn : start, finish];
 }
 
 /** A row as it is heard: its name, each line that stands under it whole and in its order, and what only its drawing says. Nothing is said twice. */

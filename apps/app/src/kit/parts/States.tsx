@@ -159,7 +159,7 @@ export function NotSaved({ error, why: own, asked }: NotSavedProps) {
   const { locale, m } = useLook();
   const { notSaved, notCome, tryAgain } = partsWords(locale);
   const why = own ?? whyRefused(m, error);
-  const known = !error || ['ours', 'unknown', ...(asked ? ['unreachable'] : [])].includes(faultOf(error));
+  const known = !error || ['ours', 'unknown', ...(asked ? ['unreachable'] : []), ...(why ? ['busy'] : [])].includes(faultOf(error));
   const lead = asked ? notCome[asked] : notSaved;
   return (
     <View role="alert" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, flexShrink: 1 }}>

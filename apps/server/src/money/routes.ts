@@ -7,7 +7,6 @@
  *   here as that person, under row-level security, in case their access changed since.
  */
 import { Hono, type Context as HonoContext } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { decisionsInOrder, suggestCostMapping } from '@almodeer/domain';
 import { writeXlsx } from '@almodeer/documents';
@@ -21,6 +20,7 @@ import { MAX_FINANCE_BYTES } from '../budget/import';
 import { changeItem, readChangeDocs, readChanges } from '../decisions/changes';
 import { listItem, optionsOf, optionView, readDecisions, withReadableCites } from '../decisions/load';
 import { todayOf } from '../living/load';
+import { receive } from '../received';
 import { peopleOf, registerRole } from '../registers/load';
 import { budgetFile, changesFile, decisionsFile, type ExportHeader, type RegisterFile } from './exports';
 import { MONEY_REGISTERS, REGISTER_MEDIA_TYPES, verifyRegisterLink, type RegisterGrant } from './links';
@@ -117,7 +117,6 @@ export function moneyRoutes({ env, db, pdf, files, session, orgHeader }: Deps) {
       if (origin && !allowedOrigins.has(origin)) return refuse(c, 403, 'not_allowed');
       await next();
     },
-    bodyLimit({ maxSize: MAX_FINANCE_BYTES + 1024 * 1024, onError: (c) => refuse(c, 413, 'too_large') }),
     async (c) => {
       const who = await session(c.req.raw.headers);
       if (!who) return refuse(c, 401, 'sign_in_required');
@@ -127,11 +126,10 @@ export function moneyRoutes({ env, db, pdf, files, session, orgHeader }: Deps) {
       // Only a manager imports costs, so the file is not even read for anyone else.
       const manages = await withContext(db, { userId: who.userId, orgId }, async (tx) => (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${projectId}) as ok`)).rows[0]?.ok ?? false);
       if (!manages) return refuse(c, 403, 'not_allowed');
-      const body = await c.req.parseBody();
-      const file = body.file;
-      if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
+      const { file } = await receive(c, who.userId, MAX_FINANCE_BYTES);
+      if (!file || file.size === 0) return refuse(c, 400, 'no_file');
       if (file.size > MAX_FINANCE_BYTES) return refuse(c, 413, 'too_large');
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = file.bytes;
       const sheet = await readApart('finance', bytes);
       if (!sheet.ok) return refuse(c, sheet.error === 'unreadable' ? 415 : 422, sheet.error);
       // Written down first, so that a file nobody then imports is found again and goes (app.expect_import).

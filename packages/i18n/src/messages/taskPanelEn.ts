@@ -195,6 +195,9 @@ export const taskPanelEn = {
     ifPlan: '{date} if the rest goes to plan',
     ifPace: '{date} at the pace so far',
     length: 'Length',
+    /** What a milestone has in place of a length, and what a length makes of it. */
+    milestone: 'A milestone',
+    toTask: 'With a length of its own, it becomes a task.',
     placed: 'How it is placed',
     byLinks: 'By its links',
     byHand: 'By hand',

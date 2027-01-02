@@ -338,6 +338,27 @@ describe('editing the plan', () => {
     await api.plan.updateTask.mutate({ taskId: design.id, version: design.version, name: 'Design phase' });
   });
 
+  it('a task that gets tasks under it has no alarm about the day it was put on, and a rule that no longer counts comes off and goes back', async () => {
+    const api = await as('layla');
+    const today = (await plan(api)).today;
+    const { id } = await api.plan.addTask.mutate({ projectId: DEMO.project, name: 'Alpha', duration: 5, start: today });
+    await api.plan.addTask.mutate({ projectId: DEMO.project, name: 'Beta', parentId: id, duration: 2 });
+    const issues = async () => (await plan(api)).issues.filter((i) => i.code === 'summary_constraint');
+    const phase = (await plan(api)).tasks.find((t) => t.id === id)!;
+    expect(phase).toMatchObject({ summary: true, constraint: { type: 'SNET', date: today } });
+    expect(phase.start < today).toBe(true);
+    expect(await issues()).toEqual([]);
+    const rule = { type: 'FNLT' as const, date: '2027-05-02' };
+    const { version } = await api.plan.updateTask.mutate({ taskId: id, version: phase.version, constraint: rule });
+    expect(await issues()).toEqual([{ code: 'summary_constraint', taskId: id }]);
+    const off = await api.plan.updateTask.mutate({ taskId: id, version, constraint: { type: 'ASAP', date: null } });
+    expect(await issues()).toEqual([]);
+    await api.plan.updateTask.mutate({ taskId: id, version: off.version, constraint: rule });
+    const back = (await plan(api)).tasks.find((t) => t.id === id)!;
+    expect(back.constraint).toEqual(rule);
+    await api.plan.deleteTasks.mutate({ projectId: DEMO.project, tasks: [{ taskId: id, version: back.version }] });
+  });
+
   it('adds a task after another, indents it, outdents it, moves it and deletes it', async () => {
     const api = await as('layla');
     const { id } = await api.plan.addTask.mutate({ projectId: DEMO.project, name: 'Accessibility review', afterTaskId: planId('ux'), duration: 3 });

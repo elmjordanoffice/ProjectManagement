@@ -8,7 +8,7 @@ export const settingsPageEn = {
   you: {
     title: 'You',
     name: 'Name',
-    nameHelp: 'Shown with your comments, approvals and invitations',
+    nameHelp: 'Shown on your projects, and with your comments, approvals and invitations',
     nameNeeded: 'Write your name. Until then it is still {name}.',
     signIn: 'You sign in with this email',
   },

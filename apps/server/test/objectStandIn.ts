@@ -88,9 +88,18 @@ export class ObjectStandIn {
     await this.before?.(req.method!, name);
     this.asked.push(`${req.method} ${name}`);
     const now = Date.now();
+    // Nor does the true one take a file that doesn't say how large it is.
+    if (req.method === 'PUT' && req.headers['content-length'] === undefined) return fault(411, 'MissingContentLength');
     if (req.method === 'PUT') this.objects.set(name, { body, at: now });
     else if (req.method === 'DELETE') this.objects.delete(name);
-    else if (name) return this.objects.has(name) ? { status: 200, body: this.objects.get(name)!.body } : fault(404, 'NoSuchKey');
+    else if (name) {
+      const found = this.objects.get(name)?.body;
+      if (!found) return fault(404, 'NoSuchKey');
+      const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? '');
+      if (!range) return { status: 200, body: found };
+      if (Number(range[1]) >= found.length) return fault(416, 'InvalidRange');
+      return { status: 206, body: found.subarray(Number(range[1]), Number(range[2]) + 1) };
+    }
     else {
       const prefix = url.searchParams.get('prefix') ?? '';
       const after = url.searchParams.get('continuation-token') ?? '';

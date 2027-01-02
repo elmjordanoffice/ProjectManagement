@@ -8,8 +8,8 @@ const filesIn = (dir: string, ending: string): string[] => readdirSync(dir, { re
 const read = (file: string) => readFileSync(file, 'utf8');
 const quoted = (text: string): string[] => [...text.matchAll(/'([a-z][a-zA-Z]+)'/g)].map((found) => found[1]!);
 
-/** Said in the same words on every page: the record isn't there, or isn't the reader's. And a fault of ours, which is no refusal. */
-const SAID_EVERYWHERE = new Set(['notFound', 'notAllowed', 'internal']);
+/** Said in the same words on every page: the record isn't there, or isn't the reader's. And what is no refusal: a fault of ours, and a server that is busy just now. */
+const SAID_EVERYWHERE = new Set(['notFound', 'notAllowed', 'internal', 'busy']);
 /** What is compared on the lines that name a refusal: a message's state, an item's kind, a date's format. */
 const NO_REFUSALS = new Set(['approved', 'draft', 'en', 'item', 'realised', 'refused', 'sent', 'up']);
 /** Of something that no page offers, or offers no more by now. What the page shows is out of date then, and it says so (`refusals.since`). */

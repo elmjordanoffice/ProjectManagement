@@ -18,7 +18,7 @@
  * from indenting, outdenting and moving, they are saved against the rows as the plan on screen
  * shows them.
  */
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { interpolate, pluralise, type Messages } from '@almodeer/i18n';
 import { asItStood } from '../lib/asItStood';
@@ -26,11 +26,13 @@ import { progress as progressKind } from '../lib/instant/kinds/progress';
 import { taskDates } from '../lib/instant/kinds/taskDates';
 import { taskName } from '../lib/instant/kinds/taskName';
 import { useChanges } from '../lib/instant/Provider';
-import type { Ref, UndoStep } from '../lib/instant/undo';
+import { lastingOf } from '../lib/instant/lasting';
+import { goingOn, UndoRefused } from '../lib/instant/turn';
+import type { Ref, Rows, UndoStep } from '../lib/instant/undo';
 import { vibrate } from '../kit/vibrate';
 import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
-import { UndoRefused, useInstant, useSteps } from '../state/history';
+import { useCanUndo, useInstant, useSteps } from '../state/history';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { calendarOf, recordedProgress, refreshFromPlan, type PlanLink, type PlanSnapshot, type PlanTask } from './data';
@@ -206,13 +208,24 @@ export function incomingLinks(links: readonly PlanLink[], taskId: string): Incom
   return links.filter((l) => l.successorId === taskId).map(({ predecessorId, type, lag, lagUnit }) => ({ predecessorId, type, lag, lagUnit }));
 }
 
+/** The step of a change that brought rows into the plan: they go out together, and only while nobody has changed one since. */
+const broughtIn = (client: ReturnType<typeof useTRPCClient>, projectId: string, rows: () => Rows): UndoStep => ({
+  before: null,
+  after: null,
+  rows,
+  revert: async () => {
+    await client.transfer.undoImport.mutate({ projectId, tasks: rows() });
+    return null;
+  },
+});
+
 export function PlanActionsProvider({ children }: { children: ReactNode }) {
   const t = useTheme();
   const trpc = useTRPC();
   const client = useTRPCClient();
   const qc = useQueryClient();
   const toast = useSaid();
-  const { project } = useSession();
+  const { me, project } = useSession();
   const projectId = project?.id ?? '';
   const { keep, undoOf, undo, redo } = useSteps();
   const instant = useInstant();
@@ -220,6 +233,13 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
   const { own } = changes;
   const [people] = useState(() => new OwnLists<Assignee>((a) => `${a.personId}|${a.allocation}`));
   const [predecessors] = useState(() => new OwnLists<IncomingLink>((l) => `${l.predecessorId}|${l.type}|${l.lag}|${l.lagUnit}`));
+
+  // The page was loaded again after an import: it is still the last change, and can still be undone.
+  const { undo: undoable } = useCanUndo();
+  useEffect(() => {
+    const last = undoable ? null : lastingOf(me.user.id, projectId);
+    if (last) keep({ ...broughtIn(client, projectId, () => last.rows), words: last.words, page: last.page });
+  }, [undoable, client, keep, me.user.id, projectId]);
 
   // The plan as it is on screen, with the changes the server hasn't answered yet.
   const latest = useCallback(() => {
@@ -424,21 +444,9 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       if (failed !== null) toast.error(whyNot(t.m, failed));
       await (failed === null ? refresh() : readAgain());
       if (done.length > 0) {
-        const id = keep(
-          manyStep(
-            done,
-            async (now) => {
-              const back: Versioned[] = [];
-              for (const v of [...now].reverse()) back.unshift(await behind(v));
-              return back;
-            },
-            async (now) => {
-              const again: (Versioned & Took)[] = [];
-              for (const v of now) again.push(await ahead(v.taskId, v.version));
-              return again;
-            },
-          ),
-        );
+        const allBack = goingOn(behind);
+        const allAgain = goingOn((at: Versioned) => ahead(at.taskId, at.version));
+        const id = keep(manyStep(done, async (now) => (await allBack([...now].reverse())).reverse(), allAgain));
         const removed = done.reduce((n, v) => n + v.links.length, 0);
         if (removed > 0) say(pluralise(t.locale, t.m.plan.removedLinks, removed), id);
       }
@@ -470,19 +478,23 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
           const one = await client.plan.addTask.mutate({ projectId, ...input });
           // Undoing keeps the task aside for a day, so a redo brings back the same task with what was added to it since.
           let trashId = '';
+          let back: Versioned | null = null;
           const ofChange = async (as: 'done' | null) => input.changeId && (await client.changes.carry.mutate({ projectId, id: input.changeId, part: 'work', as }));
           keep({
             before: null,
             after: { id: one.id, version: one.version },
+            // Pressed again after the second request got no answer, neither sends the first once more.
             revert: async (expected) => {
-              trashId = (await client.plan.deleteTasks.mutate({ projectId, tasks: [{ taskId: expected!.id, version: expected!.version }] })).trashId;
+              trashId ||= (await client.plan.deleteTasks.mutate({ projectId, tasks: [{ taskId: expected!.id, version: expected!.version }] })).trashId;
               await ofChange(null);
               return null;
             },
             reapply: async () => {
-              const back = (await client.plan.restoreTasks.mutate({ trashId })).tasks[0]!;
+              back ??= (await client.plan.restoreTasks.mutate({ trashId })).tasks[0]!;
               await ofChange('done');
-              return { id: back.taskId, version: back.version };
+              const now = { id: back.taskId, version: back.version };
+              [trashId, back] = ['', null];
+              return now;
             },
           });
           added?.(one.id);
@@ -763,15 +775,16 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         // The new tasks go together: the server takes them out only while nobody has changed them since. A redo adds them again.
         const done = await sent(
           () => client.transfer.applyImport.mutate({ projectId, plan, afterTaskId }),
-          (result) =>
-            manyStep(
-              result.tasks,
-              async (tasks) => {
-                await client.transfer.undoImport.mutate({ projectId, tasks });
-                return tasks;
+          (result) => {
+            let rows = result.tasks;
+            return {
+              ...broughtIn(client, projectId, () => rows),
+              reapply: async () => {
+                rows = (await client.transfer.applyImport.mutate({ projectId, plan, afterTaskId })).tasks;
+                return null;
               },
-              async () => (await client.transfer.applyImport.mutate({ projectId, plan, afterTaskId })).tasks,
-            ),
+            };
+          },
         );
         if (!done) return null;
         return { saved: saved(done.id), imported: done.result.imported };
