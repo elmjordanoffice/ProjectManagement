@@ -103,7 +103,7 @@ export const decisionsRouter = router({
         today,
         canManage: role === 'manager',
         canDecide: await isProjectManager(tx, input.projectId),
-        decisions: decisionsInOrder(rows.map((r) => listItem(r, ppl, tasks, today, me))),
+        decisions: decisionsInOrder(rows.map((r) => listItem(r, ppl, tasks, today, { me, manages: role === 'manager' }))),
       };
     }),
   ),
@@ -195,7 +195,7 @@ export const decisionsRouter = router({
         risks,
         canRaiseRisk: managing && row.status === 'decided',
         today,
-        decision: { ...listItem(shown!, ppl, tasks, today), context: row.context, newDueOn: row.new_due_on, outcomeOn: row.outcome_on, outcomeBy: row.outcome_by_name, version: row.version },
+        decision: { ...listItem(shown!, ppl, tasks, today, { manages: managing }), context: row.context, newDueOn: row.new_due_on, outcomeOn: row.outcome_on, outcomeBy: row.outcome_by_name, version: row.version },
         options: optionsOf(shown!).map(optionView),
         canManage: managing,
         // A question asked of the sponsor is theirs to answer, on their home.

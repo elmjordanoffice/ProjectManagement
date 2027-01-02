@@ -213,7 +213,8 @@ describe('decisions', () => {
         ],
       },
     ]);
-    expect((await l.api('yousef').decisions.list.query({ projectId: P })).decisions.map((d) => d.id)).toContain(DESIGN_REVIEW.id);
+    // Somebody of the team reads the decision, and isn't asked to look back on it.
+    expect((await l.api('yousef').decisions.list.query({ projectId: P })).decisions.find((d) => d.id === DESIGN_REVIEW.id)).toMatchObject({ status: 'decided', toLookBack: false });
     expect((await l.api('omar').decisions.list.query({ projectId: P })).decisions.map((d) => d.id)).not.toContain(DESIGN_REVIEW.id);
     for (const who of ['salma', 'rami', 'faris'] as const) expect((await l.api(who).decisions.list.query({ projectId: P })).decisions).toEqual([]);
   });

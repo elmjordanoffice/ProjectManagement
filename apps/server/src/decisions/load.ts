@@ -213,7 +213,7 @@ export interface DecisionListItem {
 
 export const optionView = (o: DecisionOption): OptionView => ({ ...o, coded: o.origin === 'code' && CODE_OPTION_IDS.includes(o.id) });
 
-export function listItem(row: DecisionRow, people: Map<string, PersonRef>, tasks: Map<string, string>, today: string, myPersonId: string | null = null): DecisionListItem {
+export function listItem(row: DecisionRow, people: Map<string, PersonRef>, tasks: Map<string, string>, today: string, { me = null, manages = false }: { me?: string | null; /** The reader manages the project: of them alone is looking back asked. */ manages?: boolean } = {}): DecisionListItem {
   const options = optionsOf(row);
   const chosen = options.find((o) => o.id === row.chosen_option);
   const askedOf = row.asked_at !== null && row.addressed_to_person_id ? personRef(people, row.addressed_to_person_id) : null;
@@ -222,7 +222,7 @@ export function listItem(row: DecisionRow, people: Map<string, PersonRef>, tasks
     id: row.id,
     kind: row.kind,
     askedOfSponsor: row.asked_at !== null,
-    askedOf: askedOf && { name: askedOf.name, me: askedOf.id === myPersonId },
+    askedOf: askedOf && { name: askedOf.name, me: askedOf.id === me },
     question: row.question,
     raisedOn: row.raised_on,
     decideBy: row.decide_by,
@@ -243,7 +243,7 @@ export function listItem(row: DecisionRow, people: Map<string, PersonRef>, tasks
     taskName: row.task_id ? (tasks.get(row.task_id) ?? null) : null,
     options: options.length,
     late: pastDecideBy(decision, today),
-    toLookBack: toLookBackOn(decision, today),
+    toLookBack: manages && toLookBackOn(decision, today),
   };
 }
 

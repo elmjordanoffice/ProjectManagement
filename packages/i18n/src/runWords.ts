@@ -187,7 +187,8 @@ export function runWords(locale: Locale, today: string) {
     lastWord: (on: string | null) => (on ? interpolate(w.heard.last, { date: day(on) }) : w.unheard.said),
     decisionsOf: ({ lookBack, open, decides, withSponsor, sponsor }: { lookBack: number; open: number; /** The reader decides them. */ decides: boolean; withSponsor: number; sponsor: { name: string | null; me: boolean } | null }) =>
       some([
-        lookBack > 0 && pluralise(locale, w.decisions.lookBack, lookBack),
+        // Looking back is asked of whoever decides, and told to nobody else.
+        decides && lookBack > 0 && pluralise(locale, w.decisions.lookBack, lookBack),
         open > 0 && of(decides ? w.decisions.make : w.decisions.open, open),
         withSponsor > 0 && (sponsor?.me ? of(w.decisions.yours, withSponsor) : sponsor?.name ? interpolate(w.decisions.with, { count: count(withSponsor), name: personName(locale, firstName(sponsor.name)) }) : of(w.decisions.sponsor, withSponsor)),
       ]) || w.decisions.none,
