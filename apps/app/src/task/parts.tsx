@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Face } from '../drawings/marks';
+import { afterPress } from '../kit/afterPress';
 import { heardAs } from '../kit/Heard';
 import { Act, Done, Unfolds, useTell } from '../kit/parts';
 import { usePlace } from '../kit/parts/landing';
@@ -148,15 +149,16 @@ function SaidOnce({ at, said: here }: { at: string; said: TaskSaid }) {
   const node = useRef<ComponentRef<typeof View>>(null);
   const stays = useRef(false);
   useLayoutEffect(() => {
-    stays.current = here.tone !== 'error' && goneOn(here.askedAt);
-    if (stays.current && node.current && isWeb) giveRoom(node.current as unknown as HTMLElement);
+    const gone = goneOn(here.askedAt);
+    stays.current = here.tone !== 'error' && gone;
+    if (gone && node.current && isWeb) giveRoom(node.current as unknown as HTMLElement);
   }, [here]);
   useEffect(() => {
     if (here.tone === 'success') tell(here.words);
     if (stays.current) return;
-    // It is seen wherever it stands in the panel, once what was pressed has given way to it.
+    // It is seen wherever it stands in the panel, once what was pressed has given way to it, and never in the middle of another press.
     const wait = setTimeout(() => {
-      if (isWeb) (node.current as unknown as HTMLElement | null)?.scrollIntoView({ block: 'nearest' });
+      if (isWeb) afterPress(() => (node.current as unknown as HTMLElement | null)?.scrollIntoView({ block: 'nearest' }));
     }, 60);
     return () => clearTimeout(wait);
   }, [here, tell]);

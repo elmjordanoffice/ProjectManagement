@@ -13,7 +13,7 @@ import { useReportsList } from '../data';
 import { useClients } from '../ReportNow';
 import { CUSTOM_PAGE } from './hrefs';
 import { ListOfReports } from './ListOfReports';
-import { NewReport } from './NewReport';
+import { NewReport, type OwedDay } from './NewReport';
 import { useOwed } from './Owed';
 import { ReportsView } from './ReportsView';
 import { ToYou } from './ToYou';
@@ -31,7 +31,7 @@ export function ReportsPage() {
   const sent = useReportsList('sent');
   const owed = useOwed(manages);
   const clients = useClients(manages);
-  const [making, setMaking] = useState(params.new === '1');
+  const [making, setMaking] = useState<{ owed?: OwedDay | undefined } | null>(params.new === '1' ? {} : null);
   if (params.view === 'custom') return <Redirect href={CUSTOM_PAGE} />;
   const failed = drafts.error ?? sent.error;
   // Whether anything is owed settles how wide the first tile is, and whether there is a client what its button says, so both are known before the page is drawn.
@@ -48,9 +48,9 @@ export function ReportsPage() {
   const of = { today: sent.data.today, waiting: drafts.data?.reports ?? [], sent: sent.data.reports, rules: drafts.data?.rules ?? [] };
   return (
     <>
-      {manages ? <ReportsView of={of} others={sent.data.others} owed={owed} clients={clients.data?.length ?? 0} onNew={() => setMaking(true)} /> : <ToYou of={of} others={sent.data.others} />}
+      {manages ? <ReportsView of={of} others={sent.data.others} owed={owed} clients={clients.data?.length ?? 0} onNew={(day) => setMaking({ owed: day })} /> : <ToYou of={of} others={sent.data.others} />}
       <ListOfReports open={shown} of={of} others={sent.data.others} onClose={() => show(null)} />
-      {making ? <NewReport today={of.today} onClose={() => (setMaking(false), router.setParams({ new: undefined }))} /> : null}
+      {making ? <NewReport key={making.owed ? `${making.owed.rule.id}/${making.owed.on}` : 'any'} today={of.today} owed={making.owed} onClose={() => (setMaking(null), router.setParams({ new: undefined }))} /> : null}
     </>
   );
 }

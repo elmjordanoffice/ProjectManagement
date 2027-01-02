@@ -1,7 +1,7 @@
 import { sql } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { approachOf, DELIVERY_APPROACHES, withOff, type DeliveredTo, type DeliveryApproach, type DeputyAuthority, type DocumentKind, type PartyKind, type ProjectRole, type Stage } from '@almodeer/domain';
+import { approachOf, DELIVERY_APPROACHES, withOff, type DeliveredTo, type DeliveryApproach, type DeputyAuthority, type DocumentKind, type PartyKind, type ProjectRole, type Stage, isoDay } from '@almodeer/domain';
 import type { RefusalReason } from '@almodeer/documents';
 
 export type DocumentStatus = 'uploaded' | 'parsing' | 'parsed' | 'refused' | 'failed' | 'stored';
@@ -130,8 +130,8 @@ export const projectsRouter = router({
         version: z.number().int(),
         name: z.string().trim().min(1).max(160),
         client: z.string().trim().max(200).nullable(),
-        startsOn: z.iso.date().nullable(),
-        finishesOn: z.iso.date().nullable(),
+        startsOn: isoDay.nullable(),
+        finishesOn: isoDay.nullable(),
         approach: z.enum(DELIVERY_APPROACHES),
       }),
     )
@@ -156,7 +156,7 @@ export const projectsRouter = router({
     .input(
       projectInput.extend({
         version: z.number().int(),
-        finishesOn: z.iso.date(),
+        finishesOn: isoDay,
         agreedBy: z.union([z.strictObject({ personId: z.uuid() }), z.strictObject({ name: z.string().trim().min(1).max(200) })]),
         said: z.string().trim().min(1).max(2000),
         /** The signed change that it carries out, where it is recorded from one. */

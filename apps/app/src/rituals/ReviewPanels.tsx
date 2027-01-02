@@ -49,7 +49,7 @@ export function ReturnPanel({ w, item, onClose }: ReviewPage & { item: DoneItem;
       foot={
         <>
           {save.why ? <NotSaved why={save.why} /> : null}
-          <Go wide waiting={save.busy} notYet={reason.trim() ? null : returnReason} onPress={() => save.run(() => client.sprintReview.answer.mutate({ projectId, taskId: item.id, outcome: 'returned', reason: reason.trim() }).then(form.letGo), m.rituals.today.returned, onClose)}>
+          <Go wide waiting={save.busy} notYet={reason.trim() ? null : returnReason} onPress={() => save.run(() => client.sprintReview.answer.mutate({ projectId, taskId: item.id, outcome: 'returned', reason: reason.trim() }).then(form.done), m.rituals.today.returned, onClose)}>
             {w.waiting.returnIt}
           </Go>
         </>
@@ -87,7 +87,7 @@ export function AnswersPanel({ view, w, items, phone, onClose }: ReviewPage & { 
       await refresh();
       throw error;
     }
-    form.letGo();
+    form.done();
   };
   return (
     <Panel

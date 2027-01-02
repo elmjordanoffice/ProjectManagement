@@ -4,6 +4,7 @@
  * is for managers: the preview and the import both start from the plan the file gave and the
  * project as it is now, and the import is one change the app can undo.
  */
+import { isoDay as date } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -16,7 +17,6 @@ import { checkImportPlan, importPlanSchema, importPositions, MAX_PASTE_CHARS, pr
 import { commitmentsExportPath, planExportPath } from '../transfer/routes';
 
 const languageInput = z.enum(['en', 'ar']);
-const date = z.iso.date();
 /** Rows written in one statement, so a large import is a few round trips rather than thousands. */
 const CHUNK = 250;
 

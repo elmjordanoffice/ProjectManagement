@@ -101,11 +101,12 @@ describe('archiving with a pack (gate item 10)', () => {
     expect(check.packLinks).toMatchObject([{ number: 1, party: 'Qamar Health Cluster', expiresOn: expect.any(String) }]);
   });
 
-  it('archives QLR: Salma’s access ends, the link still serves its items, and no answer is recorded until restored', async () => {
+  it('archives QLR: Salma’s access ends, the link still serves its items and says that the project is archived, and no answer is recorded until restored', async () => {
     await p.api('hana').archive.archive.mutate({ projectId: p.qlr.project, note: 'Handover pack sent; closing the project.' });
     expect(code(await p.api('salma').closurePack.get.query({ projectId: p.qlr.project, id: pack1 }).catch((e: unknown) => e))).toMatch(/NOT_FOUND|FORBIDDEN/);
     const opened = await anonymous().closurePack.openLink.mutate({ token });
-    expect(opened.available).toBe(true);
+    // With no answer to it, the page is told that none can be given any more.
+    expect(opened).toMatchObject({ available: true, answer: null, archived: true });
     if (opened.available) expect((await fetchPath(opened.items[0]!.url)).status).toBe(200);
     const v = await manager(pack1);
     expect(v.actions.recordAnswer).toBe(false);
@@ -114,6 +115,7 @@ describe('archiving with a pack (gate item 10)', () => {
     const answered = await p.api('salma').closurePack.answer.mutate({ projectId: p.qlr.project, id: pack1, accept: true, reason: null }).catch((e: unknown) => e);
     expect(code(answered)).toMatch(/NOT_FOUND|FORBIDDEN/);
     await p.api('hana').archive.restore.mutate({ projectId: p.qlr.project, note: 'The handover is still to be answered.', guests: [DEMO.users.salma.id], managerId: null });
+    expect(await anonymous().closurePack.openLink.mutate({ token })).toMatchObject({ available: true, answer: null, archived: false });
   });
 });
 

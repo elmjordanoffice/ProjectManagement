@@ -288,7 +288,10 @@ export function portfolioShots(): PortfolioShot[] {
       path: (request) => projectPath(request, 'QPP'),
       ready: async (p, ar) => {
         const { title, none } = benefits(ar);
-        await expect((await project(p, ar, QPP, title)).getByText(like(none.replace(/\.$/, '')))).toBeVisible();
+        // No register entry of it is confirmed either, and what nothing is recorded of stands in one tile.
+        const nothing = await project(p, ar, QPP, (w) => w.one.nothing);
+        await expect(nothing.getByText(title, { exact: true })).toBeVisible();
+        await expect(nothing.getByText(like(none.replace(/\.$/, '')))).toBeVisible();
       },
     },
     {

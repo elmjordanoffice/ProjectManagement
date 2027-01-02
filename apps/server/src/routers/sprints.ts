@@ -14,7 +14,7 @@
  * A limit never refuses a move (decision E51): the answer says how many the column now holds.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { calendarDaysBetween, closeSheet, columnsProblems, columnsToMoveTo, comingOver, inSprint, limitState, MOST_SPRINT_DAYS, planningGuide, closedSprints, sprintCount, statesBefore, type CloseChoice, type ColumnCategory } from '@almodeer/domain';
+import { calendarDaysBetween, closeSheet, columnsProblems, columnsToMoveTo, comingOver, inSprint, limitState, MOST_SPRINT_DAYS, planningGuide, closedSprints, sprintCount, statesBefore, type CloseChoice, type ColumnCategory, isoDay as isoDate } from '@almodeer/domain';
 import { laySprints, sprintWorkingDays, weekStartOnOrAfter } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -41,7 +41,6 @@ import { acceptanceOf } from './backlog';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const sprintInput = projectInput.extend({ sprintId: z.uuid(), version: z.number().int() });
-const isoDate = z.iso.date();
 
 /**
  * The sprints "Add sprints until {date}" lays out on a project in Sprints (section 7.1), for those who

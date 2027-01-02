@@ -5,6 +5,7 @@ import type { QuestionFor } from '@almodeer/domain';
 import type { MessageStep, Person } from '../kit';
 import { kept } from '../lib/kept';
 import type { KeptKey } from '../lib/local';
+import { mailTo } from '../lib/mailTo';
 import { useKeptKey } from '../lib/useKept';
 import { faceOf } from './faces';
 
@@ -79,7 +80,7 @@ export function useKeptLetter({ projectId, is, about, today, to, email = '', lan
     change: (words) => keep({ ...now, ...words }),
     mail: () => {
       keep({ ...now, mailed: true });
-      void Linking.openURL(`mailto:${email}?subject=${encodeURIComponent(now.subject)}&body=${encodeURIComponent(now.body)}`);
+      void Linking.openURL(mailTo(email, now));
     },
     sent: () => keep({ ...now, sentOn: today }),
     back: () => keep(mine?.sentOn ? { ...mine, sentOn: null } : null),

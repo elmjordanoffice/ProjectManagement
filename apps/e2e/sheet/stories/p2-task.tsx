@@ -8,7 +8,7 @@ import project from '../answers/schedule.json';
 import { people } from '../answers/p3Team';
 import captured from '../answers/task.json';
 import { bare, called, usePresses } from '../pressed';
-import { Refused, served, type Answers } from '../served';
+import { onceRead, Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
 
 type Out = AppRouterOutputs;
@@ -146,7 +146,9 @@ const asking = (): Answers => {
 /** The design document was deleted, today or yesterday by the reader's own clock, and is back in the plan once it is asked for. */
 const deleted = (day: 'today' | 'yesterday', from: Answers, told: Partial<NonNullable<Out['plan']['deletedTask']>> = {}): Answers => {
   const midnight = new Date().setHours(0, 0, 0, 0);
-  const at = day === 'today' ? Math.max(midnight, Date.now() - 2 * 3_600_000) : Math.min(midnight - 60_000, Date.now() - 20 * 3_600_000);
+  // On the hour, so that two readings of the page a minute apart say the same.
+  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).setMinutes(0, 0, 0);
+  const at = day === 'today' ? Math.max(midnight, ago(2)) : Math.min(midnight - 60_000, ago(20));
   const its = from['plan.get'] as Out['plan']['get'];
   let gone = true;
   return {
@@ -171,6 +173,17 @@ const commented = (): Answers => {
     'tasks.activity': () => ({ items: items.filter(({ id }) => !(gone && id === 'mine')), files: [] }),
     'tasks.deleteComment': () => ((gone = true), { ok: true }),
     'tasks.putBackComment': () => ((gone = false), { ok: true }),
+  };
+};
+/** The server takes a comment at once, and the panel is a while in reading it. */
+const saying = (): Answers => {
+  const items: Activity['items'] = [];
+  return {
+    'tasks.activity': onceRead(() => ({ items: [...items], files: [] })),
+    'tasks.addComment': ({ body }: { body: string }) => {
+      items.push({ kind: 'comment', id: 'new', at: new Date('2027-03-10T09:00:00Z'), on: TODAY, authorName: 'Layla Haddad', mine: true, body, editedAt: null, mentions: [], files: [] });
+      return { id: 'new' };
+    },
   };
 };
 const draft = { id: 'draft', taskId: DESIGN, state: 'ready', percent: 70, note: 'Section 5 is half written and waits for the interface specification of the hospital information system.', cited: [], handWritten: false, version: 1 };
@@ -239,6 +252,7 @@ const stories: Stories = {
   asked: task(DESIGN, { over: { 'notHeard.askedForDate': [{ taskId: DESIGN, askedOn: TODAY }] } }),
   open: task(DESIGN, { press: FOLDS }),
   commented: task(DESIGN, { over: commented(), press: [FOLDS[0]!] }),
+  commentReadSlowly: task(DESIGN, { over: saying() }),
   dates: task(DESIGN, { press: [FOLDS[1]!] }),
   length: task(DESIGN, { press: [FOLDS[1]!, its((w) => w.dates.length)] }),
   start: task(INTEGRATE, { press: [FOLDS[1]!, its((w) => w.dates.start)] }),
@@ -252,7 +266,7 @@ const stories: Stories = {
   list: task(DESIGN, { press: [its((w) => w.fill(w.waits.all, { count: w.number(19) }))] }),
   who: task(DESIGN, { press: [its((w) => w.fill(w.who.change, { names: w.names([YOUSEF.name]) }))] }),
   /** Somebody who isn't on the project yet is put onto it from the task. */
-  whoNew: task(DESIGN, { press: [its((w) => w.fill(w.who.change, { names: w.names([YOUSEF.name]) })), its((w) => w.who.fresh)], over: { 'projects.people': people, 'invitations.list': [] } }),
+  whoNew: task(DESIGN, { press: [its((w) => w.fill(w.who.change, { names: w.names([YOUSEF.name]) })), its((w) => w.who.fresh)], over: { 'projects.people': people, 'invitations.list': [], 'invitations.expired': [] } }),
   name: task(DESIGN, { press: [its((w) => w.named(w.name.press, 'Write the solution design document'))] }),
   recorded: task(PROTOTYPE),
   /** Dana has no account: the letter that asks for a date is written from here, and what was said of it can be taken back. */

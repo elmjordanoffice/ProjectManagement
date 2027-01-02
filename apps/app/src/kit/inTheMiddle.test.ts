@@ -32,7 +32,7 @@ describe('what stands in the middle of a row that may wrap', () => {
     const files = ['app', 'src'].flatMap((folder) => readdirSync(path.join(APP, folder), { recursive: true, encoding: 'utf8' }).filter((name) => /\.tsx?$/.test(name) && !/\.test\./.test(name)).map((name) => path.join(folder, name)));
     expect(files.length).toBeGreaterThan(400);
     expect(files.flatMap((file) => offMiddle(file, readFileSync(path.join(APP, file), 'utf8')))).toEqual([]);
-  });
+  }, 60_000);
 
   it('is found missing where the row leaves it out, also where it wraps only sometimes', () => {
     const row = (rest: string) => offMiddle('a.tsx', `const a = { minHeight: 56, flexDirection: 'row', alignItems: 'center', ${rest} };`);

@@ -879,6 +879,8 @@ export const closurePackRouter = router({
       expiresOn: dayOnCalendar(row.expires_on, realToday, today),
       today,
       answer,
+      // No answer can be given while it is, so its reader is asked for none.
+      archived: held.archived,
       // A link signed for a member would open nothing for whoever has no account, so the picture itself goes with the page.
       logo: logoIn(logo),
       sheet,
@@ -903,11 +905,11 @@ export const closurePackRouter = router({
   }),
 });
 
-/** The pack that a live link serves, what each of its items is and who approved it, without counting anything. */
+/** The pack that a live link serves, what each of its items is, who approved it and whether its project is archived, without counting anything. */
 async function linkHolds(tx: Tx, token: string) {
   return (
-    await tx.execute<{ org_id: string; project_id: string; pack_id: string; language: PackLanguage; items: Record<string, { kind: string; record: string }>; approver: string | null }>(
-      sql`select org_id, project_id, pack_id, language::text as language, items, approver from app.pack_link_holds(${token})`,
+    await tx.execute<{ org_id: string; project_id: string; pack_id: string; language: PackLanguage; items: Record<string, { kind: string; record: string }>; approver: string | null; archived: boolean }>(
+      sql`select org_id, project_id, pack_id, language::text as language, items, approver, archived from app.pack_link_holds(${token})`,
     )
   ).rows[0];
 }

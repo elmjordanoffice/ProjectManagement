@@ -30,7 +30,7 @@ import project from '../answers/schedule.json';
 import captured from '../answers/sprint.json';
 import task from '../answers/task.json';
 import { bare, form, Pressed } from '../pressed';
-import { keeping, Refused, served, type Answers } from '../served';
+import { keeping, onceRead, Refused, served, type Answers } from '../served';
 import type { Stories } from '../story';
 import { manager as manages, whole } from './frame';
 import { ACTS } from './p5-scope';
@@ -82,22 +82,20 @@ function deliveredAgain(): Answers {
 const CHANGED = 'Hana agreed to it for the pilot clinic only.';
 /**
  * The channel, in which a message is removed or changed while its card is being recorded: the server says so to the press.
- * Of one that was removed it says so to the next question too, and no more after that, so that what the panel still holds
- * can be seen; one that was changed is read with its new words.
+ * Of one that was removed it says so to every question after it, as often as the app asks, until a check puts it back
+ * (`restored`) to see what the panel still holds; one that was changed is read with its new words.
  */
 function meanwhile(what: 'removed' | 'changed'): Answers {
   const said = talk.layla as unknown as Answers & { 'conversation.page': Out['conversation']['page']; prefill: Record<string, Out['conversationRecords']['prefill']> };
   const page = said['conversation.page'];
   let [removed, changed] = [false, false];
+  addEventListener('restored', () => (removed = false));
   return {
     ...(layla as unknown as Answers),
     ...said,
     'conversation.page': { ...page, messages: page.messages.map((m) => ({ ...m, files: [] })) },
     'conversationRecords.prefill': ({ proposalId, kind }: { proposalId: string; kind: string }) => {
-      if (removed) {
-        removed = false;
-        return new Refused('messageRemoved', 400);
-      }
+      if (removed) return new Refused('messageRemoved', 400);
       const now = said.prefill[`${proposalId} ${kind}`]!;
       return changed ? { ...now, message: { ...now.message, words: CHANGED, records: [], people: [] }, messageMark: 'after' } : { ...now, messageMark: 'before' };
     },
@@ -213,6 +211,7 @@ const stories: Stories = {
   contractPanels: served({ at: '/plan/contract', answers: { ...manager, 'payments.fromEvent': new Refused('INTERNAL_SERVER_ERROR'), 'archive.keepRefusedSource': new Refused('INTERNAL_SERVER_ERROR') } }, ContractPanels),
   check: whole({ facts: manages(() => ({ here: { space: 'plan', page: 'scope' } })), behind: <CheckAgain /> }),
   meeting: served({ at: '/today', answers: { ...(layla as unknown as Answers), 'briefs.create': new Refused('INTERNAL_SERVER_ERROR') } }, Today),
+  meetingReadSlowly: served({ at: '/today', answers: { ...(layla as unknown as Answers), 'briefs.list': onceRead(() => (layla as unknown as Answers)['briefs.list'] ?? []), 'briefs.create': { id: 'made', deputy: true } } }, Today),
   standup: served({ at: '/today', params: {}, answers: lina }, StandupAgain),
   taskName: served({ at: '/run/tasks', params: { view: 'list' }, answers: { ...manager, 'plan.addTask': new Refused('INTERNAL_SERVER_ERROR') } }, () => (
     <Pressed each={[ADD]}>

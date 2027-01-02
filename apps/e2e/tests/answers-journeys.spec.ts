@@ -87,8 +87,9 @@ test('Plan’s home gives those who read no Schedule the sentence they may read'
   await openAs(page, 'salma', 'en', '/plan');
   await expect(heading(page, 'Plan')).toBeVisible();
   // A milestone of ours has passed its date. It is counted as open and nothing more: a client is never told that something of ours is late.
+  // Their own review has passed its first date too, and waits for our deliveries: that is said as their Today says it, and neither what nor whose they are.
   await expect(page.getByTestId('space-sentence')).toHaveText(
-    '9 of 10 commitments between Qamar Health Cluster and Sarab Systems are still open. The next, Integration complete, is due 30 April 2027.',
+    '9 of 10 commitments between Qamar Health Cluster and Sarab Systems are still open. Client review of the design was first agreed for 28 February 2027 and waits for Sarab Systems first. The next, Integration complete, is due 30 April 2027.',
   );
   // Nothing says when go-live is expected, or draws it.
   await expect(page.getByRole('main')).not.toContainText(/pace so\sfar|goes to\splan|\slate/);

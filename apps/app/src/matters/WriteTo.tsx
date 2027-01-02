@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { Linking } from 'react-native';
 import { ownLetter } from '@almodeer/i18n';
 import { MessagePanel, useLook, type PanelProps, type Person } from '../kit';
+import { mailTo } from '../lib/mailTo';
 import { useSession } from '../state/session';
-import { mailTo } from '../team/useTeam';
 
 interface To {
   to: Person;

@@ -649,7 +649,7 @@ test('a rule that somebody else changed while it is being changed here is shown 
   await confirm.click();
   await expect(sheet.getByRole('alert')).toContainText('Someone changed “Reminder” while you were writing.');
   await expect(sheet.getByRole('group', { name: 'Who owes it' }).getByRole('button', { name: 'Both sides' })).toHaveAttribute('aria-pressed', 'true');
-  await sheet.getByRole('button', { name: 'Use what stands now: Reminder' }).click();
+  await sheet.getByRole('button', { name: 'Use this: Reminder as it stands now' }).click();
   await confirm.click();
   await expect(sheet).toBeHidden();
   expect((await stands()).rule).toMatchObject({ remindDays, owedBy: 'both' });

@@ -6,6 +6,7 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdir, open, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { letGo } from './memory';
 import { PlainError } from './plain';
 
 /** Something wrong with where files are kept. */
@@ -15,6 +16,16 @@ export class StorageError extends PlainError {}
 export class FileGone extends Error {
   constructor() {
     super('No file is stored under this key');
+  }
+}
+
+/** A stored file that is not what was stored: cut short, altered, or sealed with a key that isn't here. */
+export class NotWhole extends Error {}
+
+/** A stored file that a key doesn't open: another key sealed it, or it was altered. */
+class NotOpened extends NotWhole {
+  constructor() {
+    super('A stored file does not open with this key');
   }
 }
 
@@ -52,6 +63,12 @@ export interface ServerFileStore extends FileStore {
   keys(): AsyncIterable<string>;
   /** How large a file is there, encrypted, and when it was last stored; null when none is. */
   about(key: string): Promise<{ bytes: number; stored: Date } | null>;
+  /**
+   * Stores a file that the other key sealed anew, sealed with the one in use. Says whether it had to: one that is sealed
+   * with it already, or that was removed meanwhile, is left. Throws FileGone when none is stored under the key, and what
+   * `get` throws of a damaged one.
+   */
+  sealAgain(key: string): Promise<boolean>;
 }
 
 /**
@@ -88,17 +105,30 @@ export function keyParts(key: string): { orgId: string; hash: string } {
 
 export const isFileKey = (key: string) => KEY_PATTERN.test(key);
 
+/** The content of a file, once it is what its key says. */
+export function whole(key: string, bytes: Uint8Array): Uint8Array {
+  if (sha256(bytes) !== keyParts(key).hash) throw new NotWhole('A stored file is not what its name says');
+  return bytes;
+}
+
 /**
  * How every store encrypts a file before it is kept: AES-256-GCM, a random IV for each file, and the
  * file's key bound to the ciphertext as associated data, so a file copied under another organisation's
  * key fails to decrypt. What is stored is the IV, the tag, then the ciphertext, the same in both stores.
+ * While the key is being changed there is a second one, which opens what it sealed and seals nothing.
  */
 export class Sealer {
   private readonly secret: Buffer;
+  private readonly other: Buffer | null;
 
-  constructor(keyBase64: string) {
-    this.secret = Buffer.from(keyBase64, 'base64');
-    if (this.secret.length !== 32) throw new Error('The file encryption key must be 32 bytes.');
+  constructor(keyBase64: string, otherBase64?: string) {
+    const secretOf = (base64: string) => {
+      const secret = Buffer.from(base64, 'base64');
+      if (secret.length !== 32) throw new Error('The file encryption key must be 32 bytes.');
+      return secret;
+    };
+    this.secret = secretOf(keyBase64);
+    this.other = otherBase64 ? secretOf(otherBase64) : null;
   }
 
   /** A file sealed piece by piece, each with its place in what is stored. Its head, which is known at the end, comes last. */
@@ -119,7 +149,7 @@ export class Sealer {
   }
 
   /** Opens a file as its stored bytes come, in pieces of any size. At its end it throws if anything was altered. */
-  private async *opening(key: string, stored: AsyncIterable<Buffer>): AsyncGenerator<Buffer<ArrayBuffer>, void> {
+  private async *opening(key: string, stored: AsyncIterable<Buffer>, secret: Buffer): AsyncGenerator<Buffer<ArrayBuffer>, void> {
     let head = Buffer.alloc(0);
     let decipher: ReturnType<typeof createDecipheriv> | null = null;
     for await (const piece of stored) {
@@ -129,23 +159,44 @@ export class Sealer {
       }
       head = Buffer.concat([head, piece]);
       if (head.length < HEAD_BYTES) continue;
-      decipher = createDecipheriv('aes-256-gcm', this.secret, head.subarray(0, IV_BYTES)).setAAD(Buffer.from(key)).setAuthTag(head.subarray(IV_BYTES, HEAD_BYTES));
+      decipher = createDecipheriv('aes-256-gcm', secret, head.subarray(0, IV_BYTES)).setAAD(Buffer.from(key)).setAuthTag(head.subarray(IV_BYTES, HEAD_BYTES));
       yield decipher.update(head.subarray(HEAD_BYTES));
     }
-    if (!decipher) throw new Error('A stored file is cut short');
-    decipher.final();
+    if (!decipher) throw new NotWhole('A stored file is cut short');
+    try {
+      decipher.final();
+    } catch {
+      throw new NotOpened();
+    }
+  }
+
+  /** The key that opens the whole of a file: the one in use, or else the other. `told` has its content piece by piece, and is asked for anew with each key. */
+  private async itsKey(key: string, file: Stored, told: () => (piece: Buffer) => void = () => () => undefined): Promise<Buffer> {
+    const opens = async (secret: Buffer) => {
+      const tell = told();
+      for await (const piece of this.opening(key, file.all(), secret)) tell(piece);
+      return secret;
+    };
+    try {
+      return await opens(this.secret);
+    } catch (error) {
+      if (!(error instanceof NotOpened) || !this.other) throw error;
+      return opens(this.other);
+    }
   }
 
   /** Opens a file as it is taken. Where another copy took its place meanwhile, it goes on in that one from the byte it had come to. */
-  private async *asTaken(key: string, file: Stored): AsyncGenerator<Buffer<ArrayBuffer>, void> {
+  private async *asTaken(key: string, file: Stored, itsKey: Buffer): AsyncGenerator<Buffer<ArrayBuffer>, void> {
     let sent = 0;
+    let secret: Buffer | null = itsKey;
     for (let copy = file; ; ) {
       const pieces = async function* () {
         for (let at = 0; at < copy.stored; at += PIECE_BYTES) yield await copy.piece(at, Math.min(copy.stored, at + PIECE_BYTES));
       };
       let at = 0;
       try {
-        for await (const piece of this.opening(key, pieces())) {
+        secret ??= await this.itsKey(key, copy);
+        for await (const piece of this.opening(key, pieces(), secret)) {
           const more = piece.subarray(Math.max(0, sent - at));
           at += piece.length;
           if (!more.length) continue;
@@ -156,16 +207,25 @@ export class Sealer {
       } catch (error) {
         if (!(error instanceof FileGone) || !copy.successor) throw error;
         copy = await copy.successor();
+        // While the key is being changed, the copy that took its place is most likely sealed with the other one.
+        if (this.other) secret = null;
       }
     }
   }
 
+  /** All of a file, and whether the key in use sealed it. */
+  async look(key: string, file: Stored): Promise<{ bytes: Uint8Array; current: boolean }> {
+    const opened = Buffer.allocUnsafeSlow(Math.max(0, file.stored - HEAD_BYTES));
+    const secret = await this.itsKey(key, file, () => {
+      let at = 0;
+      return (piece) => void (at += piece.copy(opened, at));
+    });
+    return { bytes: new Uint8Array(opened.buffer, opened.byteOffset, opened.byteLength), current: secret === this.secret };
+  }
+
   /** All of a file. */
   async open(key: string, file: Stored): Promise<Uint8Array> {
-    const opened = Buffer.allocUnsafeSlow(Math.max(0, file.stored - HEAD_BYTES));
-    let at = 0;
-    for await (const piece of this.opening(key, file.all())) at += piece.copy(opened, at);
-    return new Uint8Array(opened.buffer, opened.byteOffset, opened.byteLength);
+    return (await this.look(key, file)).bytes;
   }
 
   /** A file as it goes out, once it is checked. A small one is opened once, and a large one again as it is taken. */
@@ -197,8 +257,13 @@ export class Sealer {
         })()) };
       }
       let start = Buffer.alloc(0);
-      for await (const piece of this.opening(key, file.all())) if (start.length < START_BYTES) start = Buffer.concat([start, piece.subarray(0, START_BYTES)]);
-      return { bytes, start: start.subarray(0, START_BYTES), body: body(this.asTaken(key, file)) };
+      const secret = await this.itsKey(key, file, () => {
+        start = Buffer.alloc(0);
+        return (piece) => {
+          if (start.length < START_BYTES) start = Buffer.concat([start, piece.subarray(0, START_BYTES)]);
+        };
+      });
+      return { bytes, start: start.subarray(0, START_BYTES), body: body(this.asTaken(key, file, secret)) };
     } catch (error) {
       await done();
       throw error;
@@ -213,8 +278,9 @@ export class LocalEncryptedStore implements ServerFileStore {
   constructor(
     private readonly dir: string,
     keyBase64: string,
+    otherBase64?: string,
   ) {
-    this.sealer = new Sealer(keyBase64);
+    this.sealer = new Sealer(keyBase64, otherBase64);
   }
 
   private location(key: string): string {
@@ -233,17 +299,36 @@ export class LocalEncryptedStore implements ServerFileStore {
     );
     if (!exists) {
       await mkdir(path.dirname(file), { recursive: true });
-      // Written whole, then renamed into place, so a reader never sees half a file.
-      const temp = `${file}.${randomBytes(6).toString('hex')}.tmp`;
-      const to = await open(temp, 'wx');
-      try {
-        for (const { at, piece } of this.sealer.sealed(key, bytes)) await to.write(piece, 0, piece.length, at);
-      } finally {
-        await to.close();
-      }
-      await rename(temp, file);
+      await rename(await this.written(key, bytes), file);
     }
     return { key, sha256: hash };
+  }
+
+  /** A file written whole beside its place, which is then renamed into it, so a reader never sees half a file. */
+  private async written(key: string, bytes: Uint8Array): Promise<string> {
+    const temp = `${this.location(key)}.${randomBytes(6).toString('hex')}.tmp`;
+    const to = await open(temp, 'wx');
+    try {
+      for (const { at, piece } of this.sealer.sealed(key, bytes)) await to.write(piece, 0, piece.length, at);
+    } finally {
+      await to.close();
+    }
+    return temp;
+  }
+
+  async sealAgain(key: string): Promise<boolean> {
+    const { file, done } = await this.opened(key);
+    const { bytes, current } = await this.sealer.look(key, file).finally(done);
+    if (current) return false;
+    const temp = await this.written(key, whole(key, bytes));
+    letGo(bytes);
+    // Its time is now, so a removal under way leaves it and comes again (remove below). One that was faster has its way.
+    if (await this.has(key)) {
+      await rename(temp, this.location(key));
+      return true;
+    }
+    await rm(temp, { force: true });
+    return false;
   }
 
   /** A file held open until `done`, so it is the same one to the last piece even where it is stored again or removed meanwhile. */

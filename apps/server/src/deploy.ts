@@ -33,7 +33,7 @@ export interface LoginRole {
 }
 
 /** What start.ts can be asked to do. `start` prepares the database when it has the owner's address, then serves. */
-export const COMMANDS = ['start', 'prepare', 'serve', 'worker', 'copy-files', 'unused-files'] as const;
+export const COMMANDS = ['start', 'prepare', 'serve', 'worker', 'copy-files', 'seal-again', 'unused-files'] as const;
 export type Command = (typeof COMMANDS)[number];
 
 export interface StartPlan {
@@ -114,12 +114,16 @@ export function startPlan(env: Source, command: Command = 'start'): StartPlan {
     if (!env.APP_ORIGIN) serverEnv.APP_ORIGIN = external;
   }
 
+  const secret = env.FILE_ENCRYPTION_SECRET ?? '';
+  const derived = secret.length < 32 ? null : createHash('sha256').update(secret).digest('base64');
   if (!env.FILE_ENCRYPTION_KEY) {
-    const secret = env.FILE_ENCRYPTION_SECRET ?? '';
-    if (secret.length < 32) {
+    if (!derived) {
       throw new DeployError('Set FILE_ENCRYPTION_KEY (32 random bytes in base64), or FILE_ENCRYPTION_SECRET (at least 32 random characters) for the start step to derive the key from.');
     }
-    serverEnv.FILE_ENCRYPTION_KEY = createHash('sha256').update(secret).digest('base64');
+    serverEnv.FILE_ENCRYPTION_KEY = derived;
+  } else if (derived && !env.FILE_ENCRYPTION_OTHER_KEY && derived !== env.FILE_ENCRYPTION_KEY) {
+    // A copy that began with the secret is being given a key of its own.
+    serverEnv.FILE_ENCRYPTION_OTHER_KEY = derived;
   }
   return plan;
 }

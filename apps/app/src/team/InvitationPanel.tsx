@@ -6,9 +6,10 @@ import { Face } from '../drawings';
 import { Act, Acts, AwaitedPanel, Go, NotSaved, Panel, Second, useCopy, useLook, useTell, Words, type PanelProps } from '../kit';
 import { edge } from '../kit/edge';
 import { useLooked } from '../lib/looked';
+import { mailTo } from '../lib/mailTo';
 import { useSession } from '../state/session';
 import { dayOf } from './Crew';
-import { faceOf, mailTo, useInvitations, useInviteActs, type TeamRead } from './useTeam';
+import { faceOf, useInvitations, useInviteActs, type TeamRead } from './useTeam';
 import type { Invitation, Member, Party } from './view';
 
 /** Whom an invitation is for: somebody the project names, or an address alone. */

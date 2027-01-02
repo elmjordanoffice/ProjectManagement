@@ -72,8 +72,8 @@ const spelt = (n: number, noun: Noun, names: readonly string[] = ARABIC.masculin
 /** A verb before its count: «بقي يوم», «بقيت 5 أيام», «بقي 11 يومًا». */
 const stays = (n: number, noun: Noun) => `${pick(n, ['بقي', 'بقي', 'بقيت', 'بقي'])} ${counted(n, noun)}`;
 
-/** So many of a project's areas: «مجال واحد من 7», «6 من 7 مجالات». */
-const areasOf = (n: number, of: number) => (n < 3 ? `${pick(n, ['مجال واحد', 'مجالان', '', ''])} من${NB}${of}` : `${n}${NB}من${NB}${counted(of, ['', '', 'مجالات', 'مجالًا', 'مجال'])}`);
+/** So many of a project's areas: «مجال واحد من 7», «6 من 7 مجالات». It may turn after «من»: in large letters on a small phone it is wider than its line. */
+const areasOf = (n: number, of: number) => (n < 3 ? `${pick(n, ['مجال واحد', 'مجالان', '', ''])} من${NB}${of}` : `${n}${NB}من ${counted(of, ['', '', 'مجالات', 'مجالًا', 'مجال'])}`);
 
 const BENEFIT: Noun = ['منفعة واحدة', 'منفعتان', 'منافع', 'منفعة'];
 const DAY: Noun = ['يوم واحد', 'يومان', 'أيام', 'يومًا', 'يوم'];

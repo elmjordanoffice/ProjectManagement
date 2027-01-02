@@ -6,8 +6,8 @@
  * It goes gently. What changes together is read together. Nothing is read while the person types, scrolls or presses, up to a few
  * seconds. Each reading is followed by a rest that grows with the time it took, so the slower the server the less it is asked. An
  * answer that was asked for after the word came is not asked for twice. What can wait does, and is read once for everything that
- * came meanwhile: the person's own change, which its page has read already, and the words that somebody is writing, except on the
- * pages that show such words.
+ * came meanwhile: the words that somebody is writing, except on the pages that show such words, and for a few seconds only what the
+ * page has read by itself since the person's own change, since the word may as well be of what they did in their other tab.
  */
 import type { Query, QueryClient } from '@tanstack/react-query';
 import { pathOf, projectOf } from './asks';
@@ -27,6 +27,10 @@ export interface Change {
 const SETTLES_MS = 150;
 /** What can wait waits this long. */
 const LATER_MS = 30_000;
+/** The page on which somebody changed something reads by itself what it knows to be another now, and is left this long to begin. */
+const OWN_MS = 500;
+/** What it has read by itself is read once more after this: the change may be another one, made by the same person in their other tab or on their phone. */
+const ELSEWHERE_MS = 3_000;
 /** A hand that never rests is waited for no longer than this. */
 const HAND_MOST_MS = 4_000;
 /**
@@ -65,6 +69,8 @@ export function concerns(query: Query, { project, part }: Pick<News, 'project' |
 
 interface News extends Pick<Change, 'project'> {
   part: Part;
+  /** Of what this tab changed: for what its page hasn't read again by itself. */
+  own?: true;
   /** What was asked for after this is the newest there is. */
   heardAt: number;
   due: number;
@@ -78,8 +84,8 @@ export interface Around {
   hand: () => number;
   /** Whether the page is in sight. Out of it, nothing is asked. */
   seen: () => boolean;
-  /** Whether this tab changed something a moment ago. */
-  changedHere: () => boolean;
+  /** When what this tab changed a moment ago had its answer, which is now for what is still on its way; null where it changed nothing. */
+  changedHere: () => number | null;
   /** Runs a reading so that what is under the person's hand stays there. */
   steadily: (read: () => Promise<void>) => Promise<void>;
 }
@@ -105,9 +111,13 @@ export class CatchUp {
     const heardAt = Date.now() - quiet;
     const [soon, later] = [Date.now() + SETTLES_MS, Date.now() + LATER_MS];
     const tell = (part: Part, due: number) => this.add({ project, part, heardAt, due });
+    const here = mine ? this.around.changedHere() : null;
     if (talk) tell('talk', soon);
-    else if (mine && this.around.changedHere()) tell('all', later);
-    else if (words) {
+    else if (here !== null) {
+      // What was asked since the answer holds the change. What the page didn't think of would stand there as it was.
+      if (!words) this.add({ project, part: 'all', own: true, heardAt: Math.min(heardAt, here), due: Date.now() + OWN_MS });
+      tell('all', words ? later : Date.now() + ELSEWHERE_MS);
+    } else if (words) {
       tell('papers', soon);
       tell('all', later);
     } else tell('all', soon);
@@ -139,7 +149,7 @@ export class CatchUp {
   private add(news: News): void {
     // Whoever opens what isn't on screen now finds it asked again.
     this.around.qc.getQueryCache().findAll({ predicate: (q) => concerns(q, news) && this.before(q, news.heardAt) }).forEach((q) => q.invalidate());
-    const name = `${news.project} ${news.part}`;
+    const name = `${news.project} ${news.part}${news.own ? ' own' : ''}`;
     const was = this.news.get(name);
     this.news.set(name, was ? { ...was, heardAt: Math.max(was.heardAt, news.heardAt), due: Math.min(was.due, news.due) } : news);
   }

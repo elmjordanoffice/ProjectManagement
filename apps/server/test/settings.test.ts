@@ -4,7 +4,7 @@
  * co-manager; Deputy's authority is read, never set; a person changes the name on their own account.
  */
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
 import { OTHER, prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -178,6 +178,8 @@ describe('a change of the contract’s date both sides agreed to', () => {
     expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version - 1)))).message).toBe('changedElsewhere');
     expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version, { finishesOn: SEEDED.finishesOn })))).message).toBe('sameDate');
     expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version, { finishesOn: '2027-01-01' })))).message).toBe('finishBeforeStart');
+    // A year typed wrong is refused: every page that counts from the date would fail after it.
+    for (const finishesOn of ['9999-12-31', '2270-08-31', '0000-01-01', '2027-02-30']) expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version, { finishesOn })))).code).toBe('BAD_REQUEST');
     expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version, { agreedBy: { personId: P } })))).message).toBe('personNotFound');
     expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version, { said: '  ' })))).code).toBe('BAD_REQUEST');
     expect(await details('layla')).toMatchObject({ finishesOn: SEEDED.finishesOn, agreedFinish: null, version });
@@ -232,6 +234,53 @@ describe('a change of the contract’s date both sides agreed to', () => {
     const again = await api('layla').plan.updateTask.mutate({ taskId: was.taskId, version: kept.version, deadline: '2027-09-21', deadlineSource: 'Clause 4.2', altDeadline: { date: '2027-09-07', source: 'Annex 2' } });
     await api('layla').plan.updateTask.mutate({ taskId: was.taskId, version: again.version, deadline: was.deadline, deadlineSource: was.source, altDeadline: null, correction: true });
     expect(await details('layla')).toMatchObject({ finishesOn: SEEDED.finishesOn });
+  });
+});
+
+it('a question to the database that never ends is given up, and nothing of the change is kept', async () => {
+  const quick = createApp(loadEnv({ ...baseEnv, ALMODEER_TODAY: '2027-03-10' }), pools, { longestQuestionMs: 300 });
+  const here = clientFor(quick.app, cookies.yousef, DEMO.org);
+  // Somebody else's change holds the person's row and doesn't end.
+  await owner.query('begin');
+  await owner.query('select 1 from app_user where id = $1 for update', [DEMO.users.yousef.id]);
+  const logged = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  try {
+    expect(await refusal(here.me.updateProfile.mutate({ name: 'Somebody' }))).toEqual({ code: 'INTERNAL_SERVER_ERROR', message: 'internal' });
+    expect(logged.mock.calls.map(([line]) => String(line)).find((line) => line.includes('api.error'))).toContain('57014');
+  } finally {
+    logged.mockRestore();
+    await owner.query('rollback');
+    await quick.events.stop();
+  }
+  expect((await here.me.get.query())!.user.name).toBe(DEMO.users.yousef.name);
+});
+
+describe('where else a person is signed in', () => {
+  it('is how many other devices, never which, and they are all signed out at once, this one and everybody else’s left as they are', async () => {
+    const auth = pools.auth;
+    await auth.query('delete from auth.session where user_id = $1', [DEMO.users.omar.id]);
+    const sessions = [];
+    for (let i = 0; i < 3; i += 1) sessions.push(clientFor(built.app, await signIn(built.app, DEMO.users.omar.email)));
+    const [here, phone, other] = sessions as [ReturnType<typeof clientFor>, ReturnType<typeof clientFor>, ReturnType<typeof clientFor>];
+    expect(await here.me.otherDevices.query()).toEqual({ signedIn: 2 });
+    // One that ran out by itself isn't signed in any more.
+    await auth.query("insert into auth.session (id, user_id, token, expires_at, created_at, updated_at) values (gen_random_uuid(), $1, 'ran-out', now() - interval '1 minute', now(), now())", [DEMO.users.omar.id]);
+    expect(await here.me.otherDevices.query()).toEqual({ signedIn: 2 });
+    // A page open there asks what is newer under a name that the server remembers for a moment, and that is forgotten too.
+    const newer = (of: typeof phone) => refusal(of.conversation.newer.query({ channelId: crypto.randomUUID(), after: 0, asOf: new Date().toISOString() }));
+    expect((await newer(phone)).code).not.toBe('UNAUTHORIZED');
+    expect(await here.me.signOutOthers.mutate()).toEqual({ signedIn: 0 });
+    expect((await newer(phone)).code).toBe('UNAUTHORIZED');
+    for (const gone of [phone, other]) expect((await refusal(gone.me.get.query())).code).toBe('UNAUTHORIZED');
+    expect((await here.me.get.query())!.user.id).toBe(DEMO.users.omar.id);
+    expect(await here.me.otherDevices.query()).toEqual({ signedIn: 0 });
+    expect((await api('hana').me.get.query())!.user.id).toBe(DEMO.users.hana.id);
+    cookies.omar = await signIn(built.app, DEMO.users.omar.email);
+  });
+
+  it('is nobody’s to ask without an account', async () => {
+    const stranger = clientFor(built.app, null);
+    for (const asked of [stranger.me.otherDevices.query(), stranger.me.signOutOthers.mutate()]) expect((await refusal(asked)).code).toBe('UNAUTHORIZED');
   });
 });
 

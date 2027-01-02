@@ -51,6 +51,12 @@ export function standsSaid(at: HeadlineAt, home: Stood, start: string | null): H
   }
 }
 
+/**
+ * What stands at the head of the page where nothing waits for them: the line of time, or its place while the page is being read.
+ * A project that has ended, is archived or has no date to draw has neither, and how it stands comes first.
+ */
+export const quietly = ({ waits, line, loaded }: { waits: number; line: boolean; loaded: boolean }): 'line' | 'comes' | null => (waits ? null : line ? 'line' : loaded ? null : 'comes');
+
 /** Why it stands so, a line for each cause, or why there is no status yet. A date of the contract that was missed is said shortly, with where the contract sets it, unless it gave two days or a day off. */
 export function reasonsOf(locale: Locale, status: SponsorHome['status'], say: Pick<SponsorDayWords, 'missed'>): { key: string; text: string; source?: string | null }[] {
   if (status.noStatus) return whyLines(locale, status);

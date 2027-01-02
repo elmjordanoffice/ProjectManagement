@@ -86,7 +86,7 @@ test('the contract fills a new project’s details from its own words, each with
   await expect(page.getByRole('button', { name: /^Clause 1\.1/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Go on to people' }).click();
   await page.getByRole('button', { name: 'Start the project' }).click();
-  await expect(page).toHaveURL(/\/plan\/contract$/);
+  await expect(page).toHaveURL(/\/today$/);
   const made = (await trpc<{ code: string; startsOn: string | null; finishesOn: string | null; clientName: string | null }[]>(page.request, 'projects.list', undefined, 'query')).find((p) => p.code === 'WGRA')!;
   expect([made.startsOn, made.finishesOn, made.clientName]).toEqual(['2027-01-03', '2027-07-29', 'Wadi Ghaim Pharmacies Co.']);
   await page.context().close();

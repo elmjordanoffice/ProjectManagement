@@ -34,6 +34,7 @@ import {
 import { TRPCError } from '@trpc/server';
 import { packExceptions } from '../closure/store';
 import { askedBackOn } from '../decisions/askedBack';
+import { offerOf } from '../plan/catchUp';
 import { todayIn } from '../plan/snapshot';
 import { refreshStatus } from '../status/pipeline';
 import { asPerson, callerFor, heldProject, mattersOfTheirs, notOnProject, readerOf, type DigestContext } from '../today/digest';
@@ -139,6 +140,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
   ]);
   const counts = todayCounts({ manages: true, pm, reading, plans, commitments: list, dates, outgoing, deliveries, decisions, changes, drafting, prompts })!;
 
+  const offer = offerOf(move);
   const open = decisions.decisions.filter((d) => d.status === 'open');
   const toMake = (d: (typeof open)[number]) => ({ decisionId: d.id, question: d.question, decideBy: d.decideBy });
   const withSponsor = open.filter((d) => d.askedOfSponsor);
@@ -172,7 +174,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     unlinked: plan.tasks
       .flatMap(({ unlinked, id, name, deadlines: [due, other], off }) => (unlinked && due ? [{ taskId: id, name, due: due.date, otherDue: other?.date ?? null, ...(off ? { off } : {}), source: due.source, goLive: id === plan.keyDate?.taskId }] : []))
       .sort((a, b) => a.due.localeCompare(b.due)),
-    replan: move.updates.length > 0 ? { week, plannedBeforeToday: move.plannedBeforeToday, keyDate: move.keyDate, closeFirst: move.closeFirst } : null,
+    replan: offer && { week, ...offer },
     sprint: moments.cards.length > 0 ? { cards: moments.cards, sprint: moments.sprint?.number ?? null } : null,
     due,
     accepted: deliveries.acceptedStillOpen,

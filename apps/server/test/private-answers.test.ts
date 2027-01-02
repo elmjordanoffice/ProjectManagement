@@ -47,3 +47,16 @@ describe('a browser is told to keep nothing of', () => {
     for (const path of gives) expect((await kept(path, manager)).says, path).toMatch(/no-store/);
   });
 });
+
+describe('a page that a link opens', () => {
+  it('is not for a search engine to show, nor is its file; the app’s own pages say nothing of it', async () => {
+    const shown = async (path: string) => (await app.request(path)).headers.get('x-robots-tag');
+    for (const path of ['/r/a-link', '/p/a-link', `/invite/${DEMO.project}`, '/api/r/a-link/file', '/api/p/a-link/file', `/api/p/a-link/items/${DEMO.project}`]) expect(await shown(path), path).toBe('noindex, nofollow');
+    for (const path of ['/', '/sign-in', '/plan/register', '/api/config']) expect(await shown(path), path).toBeNull();
+  });
+});
+
+it('no script in a page can ask a device for what the app never uses', async () => {
+  const says = (await app.request('/api/config')).headers.get('permissions-policy') ?? '';
+  for (const of of ['camera', 'microphone', 'geolocation', 'payment', 'usb', 'display-capture']) expect(says.split(', '), of).toContain(`${of}=()`);
+});

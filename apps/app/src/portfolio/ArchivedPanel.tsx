@@ -120,10 +120,10 @@ function Restore({ row, onClose, onAgain, onBack }: StepProps) {
         await refetch();
         throw refused;
       });
+      await Promise.all([refresh(), onAgain()]);
       form.letGo();
       say.success(w.restored);
       onClose();
-      await Promise.all([refresh(), onAgain()]);
     });
   return (
     <Panel
@@ -183,9 +183,9 @@ function Remove({ row, own, onEnter, onClose, onAgain, onBack }: StepProps) {
   const ask = () =>
     save(async () => {
       await client.retention.requestDeletion.mutate({ projectId: row.id, code: code.trim(), note });
+      await onAgain();
       say.success(w.requestedToast);
       onClose();
-      await onAgain();
     });
   return (
     <Panel

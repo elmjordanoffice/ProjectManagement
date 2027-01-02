@@ -33,7 +33,7 @@ export function GoalLine({ sprint, may, projectId, w }: { sprint: NonNullable<Pl
   const keep = (pressed = false) => {
     const goal = value.trim();
     if (save.busy) return;
-    if (goal === kept) return correction.done();
+    if (goal === kept) return correction.drop();
     if (theirs && !pressed) return;
     over.current = sprint.version;
     save.run(() => client.sprints.setGoal.mutate({ projectId, sprintId: sprint.id, version: correction.version, goal: goal || null }), p.saved, () => correction.saved({ goal: value }), correction.refused);

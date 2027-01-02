@@ -58,7 +58,7 @@ A state in `code` has a picture; the others are described here and follow the sa
 - A part's heading opens its order, its place and *Leave it out*.
 - **Moved or merged:** commitments, overdue lists and approvals into the two columns; the empty parts into one sentence; the edit, flag and approval bars into the notes; the format, language and template choices into *Download*; the kinds of live link, export and send into "Give it to Qamar".
 - **⋯** holds *Add a part*, *Comments*, *Download the draft*, *Cancel the report*; after approval *Reopen it*, *Comments*, *Cancel the report*.
-- **States:** draft, one date to settle; `settled`, 30 May said; `change` a date open beside itself; `share`; `approved`; `how` on the day; `later`, two days on, with the days to choose from; `sent`, where the column says who has it, until when the link opens, and "Next report: 24 March or 10 April" with *Settle the rhythm*, because clause 6.2 and Annex B, B.3 differ. One date stands there once that is settled.
+- **States:** draft, one date to settle; `settled`, 30 May said; `change` a date open beside itself; `share`; `approved`, which names everybody who will read it in the app once it is given, whoever only observes from the client's side too; `how` on the day; `later`, two days on, with the days to choose from; `sent`, where the column says who has it, until when the link opens, and "Next report: 24 March or 10 April" with *Settle the rhythm*, because clause 6.2 and Annex B, B.3 differ. One date stands there once that is settled.
 - **Fed by** `reports.get`, `reports.live`. Changes: `reports.editFigure`, `editWords`, `draftWords`, `composeAgain`, `setBlocks`, `setParts`, `setEntries`, `setCustom`, `approve`, `reopen`, `cancel`. Delivery: `reportDelivery.exportOptions`, `exportLink`, `links`, `makeLink`, `revokeLink`, `sendOptions`, `markSent`. Next report: `reports.rules`.
 
 ## 2. The same report, as its reader gets it
@@ -100,7 +100,7 @@ A state in `code` has a picture; the others are described here and follow the sa
 
 **Compact line.** The other language; signed in, the reader's face and name.
 
-- **The column beside the sheet** says one thing: "Please answer by 24 March 2027", how, *Download the pack* in orange, that it holds the pack and its files, and until when the link works. *Sign in to answer here* is for someone who has an account. On a phone and a tablet the same words come before the sheet.
+- **The column beside the sheet** says one thing: "Please answer by 24 March 2027", how, *Download the pack* in orange, that it holds the pack and its files, and until when the link works. *Sign in to answer here* is for someone who has an account. On a phone and a tablet the same words come before the sheet. Once the project is archived it asks for nothing: with no answer yet it says "The project is archived" and whom to ask, and the certificate names no day.
 - **The files** open one by one from their pages.
 - **State `signed`,** the client signed in: *Accept* and *Return it* in one frame, equal. Accept offers a line for exceptions; Return asks what has to change.
 - **State `accepted`, the one moment of movement in the set.** As they choose Accept, their name and role write themselves on the certificate in outline; as they send it, both turn to ink and the day is filled in, over 200 ms. Under reduced motion it is simply there. The opening words then no longer ask.

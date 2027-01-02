@@ -6,7 +6,7 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import { wordRequest, type Locale } from '@almodeer/i18n';
-import { canBeAsked, notHeardGroup, notHeardMessageRecords } from '@almodeer/domain';
+import { canBeAsked, notHeardGroup, notHeardMessageRecords, isoDay as isoDate } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
@@ -19,7 +19,6 @@ import { contractLanguage } from '../reading/language';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const messageInput = z.object({ id: z.uuid(), version: z.number().int() });
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const keyInput = projectInput.extend({ key: z.string().regex(/^(commitment|party|review|reply|dependency|duty|risk):[0-9a-f-]{36}(:\d{4}-\d{2}-\d{2})?$/) });
 
 const answerInput = keyInput.extend({ note: z.string().trim().max(500).optional(), replaces: z.array(z.uuid()).min(1).max(100).optional() });

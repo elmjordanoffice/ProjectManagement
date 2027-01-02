@@ -20,6 +20,7 @@ import { shortcutText } from '../ui/keys';
 import { isWeb } from '../ui/web';
 import { AppearancePicture } from './AppearancePicture';
 import { PictureChoices } from './PictureChoices';
+import { Elsewhere } from './Elsewhere';
 import { Lock } from './Lock';
 import { OwnSwitch } from './OwnSwitch';
 import { Held, Section, Sections } from './Section';
@@ -84,6 +85,7 @@ function You() {
       <View style={{ marginTop: 16, borderTopWidth: 1, borderColor: c.hair }}>
         <Held value={me.user.email} note={w.signIn} end={<Lock />} />
       </View>
+      <Elsewhere />
     </Section>
   );
 }

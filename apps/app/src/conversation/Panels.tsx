@@ -6,6 +6,7 @@ import { interpolate, isolate, names, partsWords, removingRecordLine } from '@al
 import { corner, corners } from '@almodeer/tokens';
 import { Brought } from '../drafts/Brought';
 import { Act, Acts, Answers, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField, Second, Target, Tool, useFound, useLook, Words } from '../kit';
+import { Picture } from '../kit/Picture';
 import { apiUrl } from '../lib/config';
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -66,11 +67,10 @@ export function SaidElsewhere({ onClose }: { onClose: () => void }) {
   const go = async () => {
     if (missing || !who || !on) return;
     const records = sending.records.flatMap((r) => ('keep' in r ? [] : [r]));
-    if (!(await save(() => client.conversation.addSaid.mutate({ projectId, id, words: sending.words, personId: who, where, on, records })))) return;
+    if (!(await save(() => client.conversation.addSaid.mutate({ projectId, id, words: sending.words, personId: who, where, on, records }).then(acts.fresh)))) return;
     clear();
     onClose();
     acts.said(w.said.added);
-    await acts.fresh();
     await acts.reread();
   };
   return (
@@ -137,11 +137,10 @@ export function Announce({ onClose }: { onClose: () => void }) {
   const go = async () => {
     if (!sending.words || tooLong(sending.words)) return;
     const records = sending.records.flatMap((r) => ('keep' in r ? [] : [r]));
-    if (!(await save(() => client.conversation.announce.mutate({ projectId, id, words: sending.words, until, records })))) return;
+    if (!(await save(() => client.conversation.announce.mutate({ projectId, id, words: sending.words, until, records }).then(acts.fresh)))) return;
     clear();
     onClose();
     acts.said(a.done);
-    await acts.fresh();
   };
   return (
     <Panel
@@ -392,7 +391,7 @@ export function Photo({ file, onClose }: { file: Said['files'][number]; onClose:
       ) : (
         <View style={{ gap: 14 }}>
           <View style={{ aspectRatio: Math.max(ratio, 0.5), borderRadius: corners.choice, ...corner, overflow: 'hidden', backgroundColor: c.quiet }}>
-            {uri ? <Image source={{ uri }} resizeMode="contain" alt={interpolate(w.conversation.files.photo, { name: file.name })} style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors /> : null}
+            {uri ? <Picture said={interpolate(w.conversation.files.photo, { name: file.name })} source={{ uri }} resizeMode="contain" style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors /> : null}
           </View>
           {why ? <NotSaved {...why} /> : null}
           <Acts>
@@ -427,10 +426,9 @@ export function Remove({ said, onClose }: { said: Said; onClose: () => void }) {
   const closed = w.conversation.message.closedRecord;
   const waits = waiting?.cards.some((card) => card.messageIds.includes(said.id));
   const go = async () => {
-    if (!(await save(() => client.conversation.remove.mutate({ messageId: said.id })))) return;
+    if (!(await save(() => client.conversation.remove.mutate({ messageId: said.id }).then(acts.fresh)))) return;
     onClose();
     acts.said(w.conversation.message.removed);
-    await acts.fresh();
     await acts.reread();
   };
   return (

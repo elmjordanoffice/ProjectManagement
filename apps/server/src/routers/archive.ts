@@ -33,6 +33,7 @@ import {
   type ArchiveEvidence,
   type FileLifecycle,
   type Stage,
+  isoDay,
 } from '@almodeer/domain';
 import { requireManager } from '../access';
 import { archiveItems, type ArchiveItemRow } from '../archive/items';
@@ -371,7 +372,7 @@ export const archiveRouter = router({
       fileInput.extend({
         title: z.string().trim().min(1).max(200),
         kind: z.enum(ARCHIVE_FILE_KINDS),
-        datedOn: z.iso.date().nullable(),
+        datedOn: isoDay.nullable(),
         description: z.string().trim().max(MAX_DESCRIPTION).nullable(),
         stage: z.enum(STAGES),
       }),
@@ -409,7 +410,7 @@ export const archiveRouter = router({
         title: z.string().trim().min(1).max(200),
         lifecycle: z.enum(FILE_LIFECYCLES_SET),
         /** The day the file itself bears. Without one it is dated by the day it was added. */
-        datedOn: z.iso.date().nullable().default(null),
+        datedOn: isoDay.nullable().default(null),
         description: z.string().trim().max(MAX_DESCRIPTION).nullable(),
         tags: FileTagsSchema,
         roles: z.array(z.enum(['team', 'sponsor', 'observer'])).max(3),

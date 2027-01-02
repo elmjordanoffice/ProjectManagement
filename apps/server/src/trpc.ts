@@ -7,6 +7,7 @@ import type { Env } from './env';
 import type { FileStore } from './files';
 import { Busy } from './line';
 import { fault, log } from './logger';
+import type { OtherDevices } from './otherDevices';
 import { afterChange, projectsTouched } from './status/afterChange';
 import { runAs, sharedLoad } from './today/shared';
 
@@ -19,6 +20,8 @@ export interface Context {
   /** The AI provider as configured now (docs/architecture.md section 5.1). */
   ai: () => AiSetup;
   files: FileStore;
+  /** Where else the person is signed in. Null for what the server asks by itself. */
+  devices: OtherDevices | null;
 }
 
 /**
@@ -185,6 +188,10 @@ export function fromDatabase(error: unknown): TRPCError | null {
     case '23514':
     case '23503':
     case '23502':
+    // A day or a number that the database has no room for.
+    case '22003':
+    case '22007':
+    case '22008':
       return new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
     case '23505':
       return new TRPCError({ code: 'CONFLICT', message: 'duplicate' });

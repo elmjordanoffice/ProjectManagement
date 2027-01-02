@@ -88,6 +88,20 @@ describe('sign-in with a provider the settings name', () => {
     expect((await who(app, again.cookie)).user.id).toBe(me.user.id);
   });
 
+  it('keeps a name and a picture of a sensible length, whatever a provider or the person’s own request sends', async () => {
+    const app = copy(everyone);
+    const kept = async () => (await pools.auth.query<{ name: string; image: string | null }>(`select name, image from auth."user" where email = 'long@own.example'`)).rows[0]!;
+    const { cookie } = await comeIn(app, { sub: 'long', email: 'long@own.example', email_verified: true, name: ` ${'n'.repeat(5000)}` });
+    expect((await who(app, cookie)).user.name).toBe('n'.repeat(200));
+    expect((await kept()).name).toBe('n'.repeat(200));
+    const change = (body: object) =>
+      app.fetch(new Request('http://localhost:8787/api/auth/update-user', { method: 'POST', headers: { 'content-type': 'application/json', origin: baseEnv.APP_ORIGIN, cookie: cookie! }, body: JSON.stringify(body) }));
+    expect((await change({ image: 'https://pictures.example/me.png' })).status).toBe(200);
+    expect((await kept()).image).toBe('https://pictures.example/me.png');
+    expect((await change({ name: 'ن'.repeat(40_000), image: `data:image/png;base64,${'A'.repeat(20_000)}` })).status).toBe(200);
+    expect(await kept()).toEqual({ name: 'ن'.repeat(200), image: null });
+  });
+
   it('opens no account on an address the provider has not confirmed, even where anyone may open one', async () => {
     const app = copy(everyone);
     for (const [sub, email_verified] of [['one', undefined], ['two', false], ['three', 'false']] as const) {

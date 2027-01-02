@@ -19,6 +19,7 @@ import {
   type BuiltInTemplate,
   type DeliveryApproach,
   type ProjectRole,
+  isoDay as date,
 } from '@almodeer/domain';
 import { doneLineText } from '@almodeer/i18n';
 import { TRPCError } from '@trpc/server';
@@ -33,7 +34,6 @@ import { queueReading } from '../reading/shared';
 import { invite } from '../team/invite';
 import { orgProcedure, router } from '../trpc';
 
-const date = z.iso.date();
 
 /** The roles the sheet's third step offers: anyone but a second project manager, and no vendor, whose party is added on Team afterwards (section 4.5). */
 export const NEW_PROJECT_ROLES = PROJECT_ROLES.filter((r): r is Exclude<ProjectRole, 'manager' | 'vendor_rep'> => r !== 'manager' && r !== 'vendor_rep');

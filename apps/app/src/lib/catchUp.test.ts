@@ -11,13 +11,13 @@ let catchUp: CatchUp;
 let asked: string[];
 let hand = 0;
 let seen = true;
-let changedHere = false;
+let changedHere: number | null = null;
 let takes = 0;
 const ends: (() => void)[] = [];
 
 beforeEach(() => {
   vi.useFakeTimers({ now: 1_000_000 });
-  [asked, hand, seen, changedHere, takes] = [[], 0, true, false, 0];
+  [asked, hand, seen, changedHere, takes] = [[], 0, true, null, 0];
   qc = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false } } });
   const around: Around = { qc, landed: () => Promise.resolve(), hand: () => hand, seen: () => seen, changedHere: () => changedHere, steadily: (read) => read() };
   catchUp = new CatchUp(around);
@@ -161,18 +161,31 @@ describe('it goes gently', () => {
     expect(await after(0)).toEqual(ALL);
   });
 
-  it('leaves the person’s own change to the page they made it on, and reads the rest of it once for many', async () => {
-    changedHere = true;
+  it('leaves the person’s own change to the page they made it on, and soon reads what that page didn’t', async () => {
+    changedHere = Date.now();
+    await after(100);
+    // The page knows that its plan is another now, and asks for it before the word comes.
+    void qc.refetchQueries({ queryKey: [['plans', 'page']] });
+    await after(100);
+    catchUp.hear({ project: QPP, mine: true });
+    expect(await after(1_000)).toEqual(['matters.list', 'conversation.marks']);
+    // What it read itself is read once more, a few seconds later: the word may be of what they did in their other tab.
+    expect(await after(1_000)).toEqual([]);
+    expect(await after(2_000)).toEqual(['plans.page']);
+    // Where nothing was changed in this tab, it is as anybody's.
+    await after(5_000);
+    changedHere = null;
+    catchUp.hear({ project: QPP, mine: true });
+    expect(await after(1_000)).toEqual(ALL);
+  });
+
+  it('asks nothing for the words that the person is writing until much later, and then once for many', async () => {
     for (let i = 0; i < 10; i++) {
-      catchUp.hear({ project: QPP, mine: true });
+      changedHere = Date.now();
+      catchUp.hear({ project: QPP, mine: true, words: true });
       expect(await after(2_000)).toEqual([]);
     }
     expect(await after(10_000)).toEqual(ALL);
-    // Made in another tab, or on their phone, it is as anybody's.
-    await after(5_000);
-    changedHere = false;
-    catchUp.hear({ project: QPP, mine: true });
-    expect(await after(1_000)).toEqual(ALL);
   });
 
   it('reads what somebody is writing at once where it is shown, and the rest later', async () => {

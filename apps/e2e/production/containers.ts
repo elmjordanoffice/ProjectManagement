@@ -41,7 +41,7 @@ export type Settings = Record<string, string>;
 
 export interface RunOptions {
   settings: Settings;
-  /** The words after the image's name: prepare, serve, worker, copy-files disk s3, unused-files. */
+  /** The words after the image's name: prepare, serve, worker, copy-files disk s3, seal-again, unused-files. */
   command?: string[];
   /** The volume the uploaded files are kept in. */
   volume?: string;

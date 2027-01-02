@@ -94,7 +94,7 @@ const TILE_PAGES = [
   ...['p5-stages/start', 'p5-stages/ready', 'p5-stages/closing', 'p5-stages/lead-mark'],
   ...['p5-benefits/due', 'p5-benefits/drafts', 'p5-benefits/empty', 'p5-benefits/gaps'],
   ...['p5-benefit/due', 'p5-benefit/unset', 'p5-benefit/met'],
-  ...['p5-report/trouble', 'p5-report/told', 'p5-report/first', 'p5-report/closing', 'p5-report/sponsor', 'p5-report/client'],
+  ...['p5-report/trouble', 'p5-report/told', 'p5-report/first', 'p5-report/closing', 'p5-report/sponsor'],
   ...['p5-portfolio/risk', 'p5-portfolio/many', 'p5-portfolio/empty'],
   ...['p5-project/risk', 'p5-project/unmanaged'],
   ...['p4-reports/waiting', 'p4-reports/next', 'p4-reports/late'],
@@ -338,7 +338,12 @@ const colleague = ({ name, story, writes, saves, ends }: { name: string; story: 
     return ends(page, lang);
   },
 });
-const stands = async (page: Page, words: string) => ((await page.getByText(words).first().isVisible().catch(() => false)) ? null : `"${words}" doesn’t stand on the page`);
+/** The refusal goes at the second press, and what was saved stands on the page once the answer has come and the record is read again. */
+const stands = (page: Page, words: string) =>
+  page.getByText(words).first().waitFor({ timeout: 5000 }).then(
+    () => null,
+    () => `"${words}" doesn’t stand on the page`,
+  );
 const goalOf = (page: Page, lang: Lang) => page.getByRole('textbox', { name: pick(lang, 'The goal of Sprint 5', 'هدف الدورة 5') });
 
 const meantime: Check[] = [
@@ -388,7 +393,7 @@ const meantime: Check[] = [
     run: async (page, lang) => {
       await goalOf(page, lang).fill('Every branch can hand over a refill.');
       await goalOf(page, lang).press('Enter');
-      await page.getByRole('button', { name: pick(lang, 'Use what stands now', 'اعتماد المحفوظ الآن') }).press('Enter');
+      await page.getByRole('button', { name: pick(lang, 'Use this', 'اعتماد هذا') }).press('Enter');
       const field = goalOf(page, lang);
       for (let tries = 0; tries < 20 && (await field.inputValue()) !== 'Pick up a refill without waiting at the counter.'; tries += 1) await page.waitForTimeout(50);
       if ((await field.inputValue()) !== 'Pick up a refill without waiting at the counter.') return `the field holds "${await field.inputValue()}"`;
@@ -415,6 +420,80 @@ const meantime: Check[] = [
       return (await field.inputValue()) === 'Every branch can hand over a refill.' ? null : `the goal is "${await field.inputValue()}"`;
     },
   },
+];
+
+/**
+ * What was saved stands in its fields as it was written until the page has read it again, however long that takes. `holds` is what the
+ * fields say then, and what stood there before must never come back meanwhile; `ends` is what stands once it has been read.
+ */
+const readAgain = ({ name, story, writes, holds, mine, ends }: { name: string; story: string; writes: (page: Page, lang: Lang) => Promise<unknown>; holds: (page: Page, lang: Lang) => Promise<string>; mine: (lang: Lang) => string; ends: (page: Page, lang: Lang) => Promise<string | null> }): Check => ({
+  name: `read again: ${name}`,
+  story,
+  width: 1440,
+  run: async (page, lang) => {
+    await writes(page, lang);
+    await page.locator('html[data-held]').waitFor({ state: 'attached' });
+    for (let looks = 0; looks < 5; looks += 1) {
+      const stands = await holds(page, lang);
+      if (stands !== mine(lang)) return `saved and not read again yet, it holds "${stands}"`;
+      await page.waitForTimeout(100);
+    }
+    await answers(page);
+    return ends(page, lang);
+  },
+});
+const closes = (page: Page) =>
+  page.getByRole('dialog').waitFor({ state: 'detached', timeout: 5000 }).then(
+    () => null,
+    () => 'once it is read, the panel stays open',
+  );
+const field = (page: Page, lang: Lang, name: readonly [string, string]) => page.getByRole('dialog').getByLabel(pick(lang, ...name), { exact: true });
+const presses = (page: Page, lang: Lang, name: readonly [string, string]) => page.getByRole('dialog').getByRole('button', { name: pick(lang, ...name), exact: true }).click();
+const COMMENT = ['Write a comment', 'كتابة تعليق'] as const;
+
+const reading: Check[] = [
+  readAgain({
+    name: 'the days of a report keep the day that was typed until they are read',
+    story: 'p4-reports/daysReadSlowly',
+    writes: async (page, lang) => {
+      await page.getByRole('button', { name: lang === 'ar' ? /^تغيير مواعيدها:/ : /^Change its days:/ }).first().click();
+      await field(page, lang, ['The first one', 'أول موعد']).fill(pick(lang, '26 March 2027', '26 مارس 2027'));
+      await presses(page, lang, ['Set these days', 'اعتماد هذه المواعيد']);
+    },
+    holds: (page, lang) => field(page, lang, ['The first one', 'أول موعد']).inputValue(),
+    mine: (lang) => pick(lang, '26 March 2027', '26 مارس 2027'),
+    ends: closes,
+  }),
+  readAgain({
+    name: 'a meeting that is prepared keeps its name and its day until the list of meetings is read',
+    story: 'typed/meetingReadSlowly',
+    writes: async (page, lang) => {
+      await page.getByRole('button', { name: pick(lang, 'Prepare another meeting', 'التحضير لاجتماع آخر') }).first().click();
+      await presses(page, lang, ['The team', 'الفريق']);
+      await field(page, lang, ['The day', 'يوم الاجتماع']).fill('24 March 2027');
+      await field(page, lang, ['What to call it (optional)', 'اسم للاجتماع (اختياري)']).fill('The rehearsal');
+      await presses(page, lang, ['Prepare it', 'تحضير الإحاطة']);
+    },
+    holds: async (page, lang) => `${await field(page, lang, ['The day', 'يوم الاجتماع']).inputValue()} | ${await field(page, lang, ['What to call it (optional)', 'اسم للاجتماع (اختياري)']).inputValue()}`,
+    mine: () => '24 March 2027 | The rehearsal',
+    ends: closes,
+  }),
+  readAgain({
+    name: 'a comment stands in its box until it stands among what was said',
+    story: 'p2-task/commentReadSlowly',
+    writes: async (page, lang) => {
+      await field(page, lang, COMMENT).fill('Section 4 is with the hospital.');
+      await presses(page, lang, ['Send', 'إرسال']);
+    },
+    holds: (page, lang) => field(page, lang, COMMENT).inputValue(),
+    mine: () => 'Section 4 is with the hospital.',
+    ends: async (page, lang) => {
+      const said = page.getByRole('list', { name: pick(lang, 'What was said', 'ما قيل') }).getByText('Section 4 is with the hospital.');
+      if (await said.waitFor({ timeout: 5000 }).then(() => false, () => true)) return 'once it is read, it doesn’t stand among what was said';
+      const left = await field(page, lang, COMMENT).inputValue();
+      return left === '' ? null : `once it stands there, its box still holds "${left}"`;
+    },
+  }),
 ];
 
 /** Types a day in a ruler, and watches the button after it from the moment the field has gone. */
@@ -602,7 +681,8 @@ const checks: Check[] = [
         }),
     }),
   ),
-  ...([[1440, 760, 100], [1240, 800, 130], [1440, 900, 150]] as const).map(
+  // 660 is what a browser leaves of a laptop's screen of 768.
+  ...([[1440, 660, 100], [1240, 800, 130], [1440, 900, 150]] as const).map(
     ([width, height, text]): Check => ({
       name: `sidebar: in a window ${height} high at ${text} per cent every place stands while Plan is open, and only its pages scroll`,
       story: 'frame/long-plan',
@@ -759,6 +839,7 @@ const checks: Check[] = [
     },
   },
   ...meantime,
+  ...reading,
   {
     name: 'what if: a change made while the one before it is being kept isn’t lost, and is still to be kept',
     story: 'p2-whatif/slowly',
@@ -1402,9 +1483,9 @@ const checks: Check[] = [
       const main = page.getByRole('main');
       const panel = page.getByRole('dialog', { name: pick(lang, 'The days of this report', 'مواعيد هذا التقرير') });
       const first = panel.getByRole('textbox', { name: pick(lang, 'The first one', 'أول موعد') });
-      await main.getByRole('button', { name: pick(lang, 'Change the days of', 'تغيير مواعيد') }).press('Enter');
+      await main.getByRole('button', { name: pick(lang, 'Change its days', 'تغيير مواعيدها') }).press('Enter');
       if (!(await first.inputValue())) return 'the one that has its days shows none';
-      await main.getByRole('button', { name: pick(lang, 'Set the days of', 'تحديد مواعيد') }).press('Enter');
+      await main.getByRole('button', { name: pick(lang, 'Set its days', 'تحديد مواعيدها') }).press('Enter');
       await page.waitForTimeout(700);
       if (await first.inputValue()) return `it starts on the other report’s day, ${await first.inputValue()}`;
       return (await panel.getByText(pick(lang, 'Someone stopped these reports', 'أوقف شخص آخر هذه التقارير')).count()) ? 'it says that somebody stopped it' : null;
@@ -1509,10 +1590,19 @@ const checks: Check[] = [
       await said.waitFor();
       if ((await field.inputValue()) !== words) return `opened again, it holds "${await field.inputValue()}"`;
       await panel.getByRole('button', { name: pick(lang, 'Add to the decision log', 'إضافة إلى سجل القرارات') }).click();
-      await panel.getByText(pick(lang, 'This message was removed.', 'أُزيلت هذه الرسالة.')).first().waitFor();
-      await panel.getByRole('textbox').first().waitFor({ state: 'hidden' });
-      await page.keyboard.press('Escape');
-      await panel.waitFor({ state: 'hidden' });
+      const gone = panel.getByText(pick(lang, 'This message was removed.', 'أُزيلت هذه الرسالة.'));
+      const shut = async () => {
+        await gone.first().waitFor();
+        await panel.getByRole('textbox').first().waitFor({ state: 'hidden' });
+        await page.keyboard.press('Escape');
+        await panel.waitFor({ state: 'hidden' });
+      };
+      await shut();
+      // However often it is opened from here on, the message is gone.
+      await open();
+      await shut();
+      // Only here does it come back, to show that nothing was kept of what was written about it.
+      await page.evaluate(() => window.dispatchEvent(new Event('restored')));
       await open();
       await field.waitFor();
       return (await said.count()) || (await field.inputValue()) === words ? 'the words outlived the message' : null;
@@ -2718,7 +2808,7 @@ const checks: Check[] = [
     width: 1440,
     run: async (page, lang) => {
       const panel = page.getByRole('dialog');
-      await panel.getByRole('button', { name: pick(lang, /^Correct /, /^تصحيح بيانات /) }).click();
+      await panel.getByRole('button', { name: pick(lang, /^Correct /, /^تصحيح البيانات: /) }).click();
       await panel.getByRole('textbox').first().fill('Zain Haddad');
       // As a quick press on Undo in the message over it does, which goes with that press: the keyboard is nowhere while the button that saved still looks for a place.
       await page.evaluate(() => {
@@ -2908,7 +2998,7 @@ const checks: Check[] = [
     width: 1440,
     run: async (page, lang) => {
       const panel = page.getByRole('dialog');
-      const change = page.getByRole('button', { name: lang === 'ar' ? /^تغيير مواعيد:/ : /^Change the days of:/ }).first();
+      const change = page.getByRole('button', { name: lang === 'ar' ? /^تغيير مواعيدها:/ : /^Change its days:/ }).first();
       const first = panel.getByRole('textbox', { name: pick(lang, 'The first one', 'أول موعد') });
       const save = panel.getByRole('button', { name: pick(lang, 'Set these days', 'اعتماد هذه المواعيد'), exact: true });
       const mine = pick(lang, '26 March 2027', '26 مارس 2027');
@@ -3109,7 +3199,7 @@ const checks: Check[] = [
       await boxes.nth(before.indexOf(false)).click();
       await panel.getByRole('button', { name: pick(lang, 'Save who can see it', 'حفظ من يمكنه رؤيته'), exact: true }).click();
       await panel.getByRole('alert').filter({ hasText: pick(lang, 'while you were writing', 'أثناء الكتابة') }).waitFor({ timeout: 3000 });
-      const use = panel.getByRole('button', { name: lang === 'ar' ? /^اعتماد المحفوظ الآن/ : /^Use what stands now/ });
+      const use = panel.getByRole('button', { name: lang === 'ar' ? /^اعتماد هذا/ : /^Use this/ });
       await use.click();
       const now = await on();
       if (now.filter(Boolean).length !== 1) return `${now.filter(Boolean).length} may see it, and the colleague left one`;
@@ -3286,7 +3376,7 @@ const checks: Check[] = [
   ...besidePanel('the list of tasks', 'p2-tasks/list', ['Filter', 'تصفية']),
   ...besidePanel('a plan', 'p4-plan/ready', ['Approve version', 'اعتماد النسخة']),
   ...besidePanel('documents', 'p4-documents/list', ['Add a file', 'إضافة ملف']),
-  ...besidePanel('a page of tiles', 'p4-reports/next', ['Change the days of', 'تغيير مواعيد']),
+  ...besidePanel('a page of tiles', 'p4-reports/next', ['Change its days', 'تغيير مواعيدها']),
   ...besidePanel('the conversation', 'p1-conversation/team', ['Announce', 'إعلان']),
   ...besidePanel('a list with its entry', 'p3-risks/slowOwner', ['Give it an owner', 'تعيين مسؤول']),
   {
@@ -3297,15 +3387,15 @@ const checks: Check[] = [
       const main = page.getByRole('main');
       await page.waitForFunction(() => document.documentElement.hasAttribute('data-held'), undefined, { timeout: 3000 });
       await page.waitForTimeout(300);
-      if (await main.getByTestId('tile-lead').count()) return 'it stands without them';
-      if (!(await main.getByTestId('loading').count())) return 'nothing says that it is on its way';
+      // Until then its empty shape stands there, with a dark tile of its own and nothing in it to press.
+      const waits = main.getByTestId('loading');
+      if (!(await waits.count())) return 'it stands without them';
+      const early = await main.locator('a, button, input, [role=button], [role=radio], [tabindex="0"]').count();
+      if (early) return `${early} things can be pressed in it while it is on its way`;
       await answers(page);
-      await main.getByTestId('tile-lead').waitFor({ timeout: 3000 });
-      return main
-        .getByRole('radiogroup')
-        .waitFor({ timeout: 1000 })
-        .then(() => null)
-        .catch(() => 'the changes aren’t there');
+      await page.waitForFunction(() => !document.querySelector('main [data-testid=loading]'), undefined, { timeout: 3000 });
+      // At once, and not a moment later: what comes after the page would move what is being pressed.
+      return (await main.getByRole('radiogroup').count()) ? null : 'the page stands and the changes aren’t there';
     },
   },
   {
@@ -3313,7 +3403,7 @@ const checks: Check[] = [
     story: 'p4-reports/next',
     width: 1440,
     run: async (page, lang) => {
-      await page.getByRole('main').getByRole('button', { name: pick(lang, 'Change the days of', 'تغيير مواعيد') }).first().click();
+      await page.getByRole('main').getByRole('button', { name: pick(lang, 'Change its days', 'تغيير مواعيدها') }).first().click();
       const panel = page.getByRole('dialog');
       await panel.waitFor();
       const at = await page.evaluate(() => {

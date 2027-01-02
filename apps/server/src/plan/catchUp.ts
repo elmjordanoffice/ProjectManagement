@@ -8,7 +8,7 @@
  * hands it over in the engine's terms, and words the preview with the plan's names and stored fields.
  */
 import type { Tx } from '@almodeer/db';
-import type { DayOff } from '@almodeer/domain';
+import type { DayOff, TodayMoveUnfinished } from '@almodeer/domain';
 import { firstDayFrom, type ConstraintType, type MoveFields as EngineFields } from '@almodeer/schedule';
 import { computePlan, readPlan, todayIn, type PlanData, type PlanTaskView, type TaskRow } from './snapshot';
 
@@ -34,6 +34,11 @@ export interface MovePreview {
   from: string;
   /** Unfinished tasks the plan has before today now: what the forecast assumes catches up by itself. */
   plannedBeforeToday: number;
+  /**
+   * Whether the managers are asked for the move on Today: some of that work has other days by it. A milestone that was done on
+   * another day than planned changes what follows it, which the Schedule shows; of that alone nobody is asked anything.
+   */
+  offered: boolean;
   /**
    * Every task whose dates change: work that starts on `from`, work under way whose remainder starts
    * then, and work that follows what it waits for.
@@ -100,6 +105,7 @@ export function planMoveUnfinished(data: PlanData, today: string): MovePreview {
     today,
     from: move.from,
     plannedBeforeToday: move.plannedBeforeToday,
+    offered: move.moved.some((m) => move.behind.has(m.taskId)),
     moved: move.moved.map((m) => ({ taskId: m.taskId, name: name(m.taskId), startBefore: m.startBefore, startAfter: m.startAfter, finishBefore: m.finishBefore, finishAfter: m.finishAfter, how: m.how })),
     kept: move.kept.map((k) => ({ taskId: k.taskId, name: name(k.taskId), constraint: k.constraint })),
     updates: move.edits.map((e) => ({ taskId: e.taskId, version: original.get(e.taskId)!.version, before: fieldsOf(original.get(e.taskId)!), after: fieldsOf(changed.get(e.taskId)!) })),
@@ -115,3 +121,6 @@ export function planMoveUnfinished(data: PlanData, today: string): MovePreview {
     closeFirst: (data.agile?.sprints ?? []).filter((x) => x.state === 'active' && x.endsOn < today).map((x) => ({ number: x.number, name: x.name })),
   };
 }
+
+/** What the managers are asked for of it, and null where there is nothing to ask. */
+export const offerOf = ({ offered, plannedBeforeToday, keyDate, closeFirst }: MovePreview): TodayMoveUnfinished | null => (offered ? { plannedBeforeToday, keyDate, closeFirst } : null);

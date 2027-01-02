@@ -261,7 +261,7 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
       setRefused((was) => (was?.again ? null : was));
       const r = await uploadArchiveFile(f.projectId, file!, { lifecycle: form.of.lifecycle, tags: [], roles: [], parties: [], description: said, supersedes: f.id });
       if (r.ok) {
-        form.letGo();
+        form.done();
         return r.id;
       }
       const words = r.unanswered ? saveErrorText({ m }, r.unanswered) : whyNotTaken(m, m.archive.add.errors, r.error, r.refused);

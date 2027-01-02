@@ -61,7 +61,8 @@ export const meRouter = router({
         state = await load(tx);
         if (!state.user) return null;
         if (state.organisations.length === 0) {
-          await tx.execute(sql`select app.create_organisation(${state.user.name}, 'personal')`);
+          // It is called after the person, whose own name may be longer than an organisation's.
+          await tx.execute(sql`select app.create_organisation(${[...state.user.name].slice(0, 120).join('')}, 'personal')`);
           state = await load(tx);
         }
       }
@@ -69,6 +70,15 @@ export const meRouter = router({
       return user ? { user, organisations, pending } : null;
     }),
   ),
+
+  /** On how many other devices or browsers the person is signed in, and never which. */
+  otherDevices: authedProcedure.query(async ({ ctx }) => ({ signedIn: (await ctx.devices?.count()) ?? 0 })),
+
+  /** Signs the person out on all of them. This one stays as it is. */
+  signOutOthers: authedProcedure.mutation(async ({ ctx }) => {
+    await ctx.devices?.signOut();
+    return { signedIn: 0 };
+  }),
 
   updatePreferences: authedProcedure
     .input(z.object({ locale: z.enum(['en', 'ar']).optional(), appearance: z.enum(['system', 'light', 'dark']).optional(), vibration: z.boolean().optional(), oneKeyShortcuts: z.boolean().optional() }))

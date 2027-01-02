@@ -26,9 +26,9 @@ const DRAWN = 8;
 function NoMoves({ matter }: { matter: ReplanMatter }) {
   const { day } = useDayPage();
   const reading = together(day.moves, day.work, day.read);
-  const looked = useLooked(matter.key, day.moves.data && day.work.data ? day.moves.data.updates.length > 0 : null, reading);
+  const looked = useLooked(matter.key, day.moves.data && day.work.data ? day.moves.data.offered : null, reading);
   // While the tile stands there it is asked for, whatever that answer held: there is a way to ask again, and no waiting for nothing.
-  return <Awaited looked={looked === 'gone' ? 'unread' : looked} reading={reading} blocks={[{ kind: 'drawing', height: 120 }, { kind: 'button' }]} />;
+  return <Awaited looked={looked === 'gone' ? 'unread' : looked} reading={reading} blocks={[{ kind: 'drawing', height: 140 }, { kind: 'button' }]} />;
 }
 
 /** What moving it does to go-live, and what has to come first. While no work leads to go-live, moving does nothing to it: that is a matter of its own. */
@@ -64,7 +64,7 @@ function Bars({ of: { drawn, list } }: { of: Moves }) {
   return only ? (
     <>
       <Row name={only.name} note={only.note} end={only.end} open={only.open} />
-      <View style={{ height: 30, marginTop: 4 }}>{bars}</View>
+      <View style={{ marginTop: 4 }}>{bars}</View>
     </>
   ) : (
     bars
@@ -85,7 +85,7 @@ export function ReplanTile({ matter, size }: { matter: ReplanMatter; size?: Tile
   return (
     <Tile name={name} size={size} open={{ words: say.seeAll(moves.drawn.count), onPress: () => open('moves') }}>
       <Takes matter={matter} moves={moves} />
-      <View style={{ flexGrow: 1, marginTop: 18 }}>
+      <View style={{ flexGrow: 1, marginTop: 14 }}>
         <Bars of={moves.drawn} />
       </View>
       <ReplanActs matter={matter} moves={moves} />

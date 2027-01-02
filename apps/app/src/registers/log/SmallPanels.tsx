@@ -158,11 +158,9 @@ function Thread({ of, name, w, onClose }: { name: string; w: RiskPageWords; of: 
   };
   const add = useMutation({
     meta: { saysWhy: true },
-    mutationFn: () => client.comments.add.mutate({ ...of, replyTo: to?.id ?? null, body: body.trim().slice(0, MOST) }).then(form.letGo),
-    onSuccess: async () => {
-      await refresh();
-      tell(w.commented);
-    },
+    // What was sent stands in its box until it stands among what was said.
+    mutationFn: () => client.comments.add.mutate({ ...of, replyTo: to?.id ?? null, body: body.trim().slice(0, MOST) }).then(refresh).then(form.letGo),
+    onSuccess: () => tell(w.commented),
   });
   const said = thread.data?.comments ?? [];
   const byId = new Map(said.map((x) => [x.id, x]));

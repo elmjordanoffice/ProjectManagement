@@ -64,10 +64,13 @@ export function customReportShots(): CustomReportShot[] {
       path: CUSTOM,
       prepare: risksConfirmed,
       ready: async (p, ar) => {
-        await asked(p, ar, 'show delays by vendor this year');
+        // A question with an answer wherever the pictures before this one left the project. What a vendor is late with depends on
+        // whether the client has accepted the design yet.
+        await asked(p, ar, SAVED);
         await expect(p.getByTestId('custom-answer')).toBeVisible();
-        // The one vendor's row, whose name opens what stands behind its figures. In an Arabic table a mark that keeps its direction comes first.
-        await expect(p.getByRole('main').getByRole('button', { name: /Bayan Hosting/ })).toBeVisible();
+        // A group's name opens what stands behind its figures. In an Arabic table a mark that keeps its direction comes first.
+        const { yes, no } = wordsOf(ar).m.customReports.attention;
+        await expect(p.getByRole('main').getByRole('button', { name: new RegExp(`${yes}|${no}`) })).toHaveCount(2);
       },
     },
     {

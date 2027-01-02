@@ -118,11 +118,17 @@ export type AnyItem = { [K in ContractItemKind]: { kind: K; fields: ItemFields<K
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** The years a project's days may lie in. A day far outside them is a slip of the hand, and what is counted from it may have no date at all. */
+const YEARS = { from: '1900', to: '2199' } as const;
+
 export function isIsoDate(value: string): boolean {
-  if (!ISO_DATE.test(value)) return false;
+  if (!ISO_DATE.test(value) || value.slice(0, 4) < YEARS.from || value.slice(0, 4) > YEARS.to) return false;
   const d = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(value);
 }
+
+/** A day that somebody sends. */
+export const isoDay = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
 
 /** Checks that values the schema cannot express are sound: real dates, non-negative numbers, shares up to 100%. */
 export function fieldsAreValid(item: AnyItem): boolean {

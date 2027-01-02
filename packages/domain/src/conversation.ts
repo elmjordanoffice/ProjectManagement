@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { findMentions, type Mentionable } from './mentions';
 import type { OrgRole, ProjectRole } from './roles';
 import { addCalendarDays } from './workCalendar';
+import { isoDay as DaySchema } from './contract';
 
 /** `party`, a channel with one client or vendor, is held back at the database until step 3g-b1. */
 export const CHANNEL_KINDS = ['team', 'party'] as const;
@@ -326,7 +327,6 @@ export function talkEvent(payload: string): TalkEvent | null {
 export const RecordRefSchema = z.strictObject({ type: z.enum(MESSAGE_RECORDS), id: z.uuid() });
 /** Words of any length are taken and refused by name (draftRefusal), so a person who wrote too much is told so; this bound only stops a flood. */
 const WordsSchema = z.string().max(CONVERSATION_LIMITS.words * 5);
-const DaySchema = z.iso.date();
 
 /** A message to post. `id` is the app's own (uuidv7), so sending it twice keeps it once. `channelId` null is the team's channel. */
 export const PostMessageSchema = z.strictObject({

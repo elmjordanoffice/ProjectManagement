@@ -4,12 +4,13 @@ import { useMutation } from '@tanstack/react-query';
 import { noteMeta } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { useDraft } from '../drafts/useDraft';
-import { Act, Acts, Field, NotSaved, Row, Rows, Second, Tile, Unfolds, useLook, useTell, Words } from '../kit';
+import { Act, Acts, Field, NotSaved, Row, Rows, Second, Tile, Unfolds, useLanding, useLook, useTell, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { lostOf } from '../ui/untilHere';
 import { useRefreshStatus, useStatusNotes } from './data';
 
 const MAX = 500;
+const FIELD = 'status-note';
 
 /**
  * The project manager's note beside the status, which the sponsor, the team and the observers read, with those written
@@ -50,23 +51,22 @@ function Write({ projectId }: { projectId: string }) {
   const client = useTRPCClient();
   const refresh = useRefreshStatus();
   const tell = useTell();
+  const land = useLanding();
   const draft = useDraft('statusNote', null, '');
   const body = draft.written;
   const write = useMutation({
-    mutationFn: () => client.status.writeNote.mutate({ projectId, body: body.trim() }).then(draft.letGo),
+    // What was sent stands in its box until the note stands on the page.
+    mutationFn: () => client.status.writeNote.mutate({ projectId, body: body.trim() }).then(refresh).then(draft.letGo),
     meta: { saysWhy: true },
-    onSuccess: () => {
-      tell(w.added);
-      return refresh();
-    },
+    onSuccess: () => tell(w.added),
   });
   const long = body.trim().length > MAX;
   return (
     <>
       <Brought of={draft} sends />
-      <Field label={w.label} unlabelled help={w.readers} error={long ? w.tooLong : null} kind="lines" value={body} onChange={draft.write} />
+      <Field landing={FIELD} label={w.label} unlabelled help={w.readers} error={long ? w.tooLong : null} kind="lines" value={body} onChange={draft.write} />
       <Acts>
-        <Second onPress={() => (body.trim() && !long ? write.mutate() : undefined)} waiting={write.isPending}>
+        <Second onPress={() => (long ? undefined : write.mutate())} waiting={write.isPending} notYet={body.trim() ? null : w.first} missing={() => land(FIELD)}>
           {w.write}
         </Second>
       </Acts>

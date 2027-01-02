@@ -24,6 +24,7 @@ import type { appRouter } from '../router';
 import type { Context } from '../trpc';
 import { readSharedPacks } from '../closure/store';
 import { myPerson } from '../commitments/load';
+import { offerOf } from '../plan/catchUp';
 import { todayIn } from '../plan/snapshot';
 import { asksOf } from '../routers/sponsor';
 import { composeSince, sinceFinish } from '../since/compose';
@@ -42,7 +43,7 @@ export type DigestContext = Pick<Context, 'db' | 'config' | 'ai' | 'files'> & { 
  */
 export async function callerFor(ctx: DigestContext): Promise<Caller> {
   const { appRouter } = await import('../router');
-  return appRouter.createCaller({ db: ctx.db, config: ctx.config, userId: ctx.userId, orgId: ctx.orgId, ai: ctx.ai, files: ctx.files });
+  return appRouter.createCaller({ db: ctx.db, config: ctx.config, userId: ctx.userId, orgId: ctx.orgId, ai: ctx.ai, files: ctx.files, devices: null });
 }
 
 /** Runs `fn` as the person, in the organisation open, with the pinned day where tests pin it. */
@@ -200,7 +201,7 @@ async function offersOf(call: Caller, projectId: string): Promise<TodayOffers> {
     lesson: open[0] ?? null,
     moreLessons: Math.max(0, open.length - 1),
     rehearse: rehearsal.offered,
-    moveUnfinished: move.updates.length > 0 ? { plannedBeforeToday: move.plannedBeforeToday, keyDate: move.keyDate, closeFirst: move.closeFirst } : null,
+    moveUnfinished: offerOf(move),
   };
 }
 
@@ -209,8 +210,9 @@ type Theirs = Pick<TodayDigest, 'own' | 'wordAsks' | 'moments' | 'due' | 'guest'
 const NOTHING_THEIRS: Theirs = { own: [], wordAsks: [], moments: null, due: [], guest: null, packs: [], toSign: [], given: [], asks: [], sprintDays: [] };
 
 /**
- * What was given to the reader and waits for them: the packs their party answers, the change requests it signs, and what they
- * haven't opened, the newest report given to them by name and the newest payment request given to their party.
+ * What was given to the reader and waits for them: the packs their party answers, the change requests it signs, and the newest
+ * report given to them by name and the newest payment request given to their party, until they have opened it. What was given
+ * before the newest of its kind isn't new, opened or not.
  */
 async function givenTo(tx: Tx, projectId: string, guest: boolean): Promise<Pick<TodayDigest, 'packs' | 'toSign' | 'given'>> {
   const papers = (
@@ -222,12 +224,12 @@ async function givenTo(tx: Tx, projectId: string, guest: boolean): Promise<Pick<
           union all
           select * from (
             select distinct on (kind) id, kind, title, sent_on::text from papers
-              where id not in (select id from opened)
-                and case kind
+              where case kind
                   when 'report' then exists (select 1 from person pe where pe.project_id = ${projectId} and pe.user_id = app.user_id() and recipients @> jsonb_build_array(jsonb_build_object('personId', pe.id::text)))
                   when 'payment_request' then to_party_id = app.guest_party(${projectId}) and outcome is null
                   else false end
               order by kind, sent_on desc, id desc) newest
+            where id not in (select id from opened)
           order by sent_on, id`,
     )
   ).rows;

@@ -15,6 +15,7 @@ import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
 import { renderHtml } from '../src/exports/render';
 import { NOTHING, type Hears } from '../src/live/hears';
+import { STREAMS_EACH } from '../src/live/route';
 import { LiveUpdates, type Listener } from '../src/live/updates';
 import { layoutPlan } from '../src/plans/export';
 import { baseEnv, client as clientFor, code, message, signIn as signInTo } from './helpers';
@@ -791,6 +792,23 @@ describe('live updates', () => {
     expect(next).toContain(`data: {"project":"${DEMO.project}"}`);
     expect(next).not.toMatch(/Prototype/);
     await reader.cancel();
+  });
+
+  it('holds so many streams for one person and no more, which keeps nobody else out, and gives a place back as one ends or is refused', async () => {
+    const all = (user: keyof typeof DEMO.users, count: number, query?: string) => Promise.all(Array.from({ length: count }, () => listen(user, query)));
+    await as('yousef');
+    const refused = await all('yousef', STREAMS_EACH, 'org=01a2309e-0000-7000-8000-000000000000');
+    expect(new Set(refused.map((r) => r.status))).toEqual(new Set([403]));
+    const open = await all('yousef', STREAMS_EACH);
+    expect(new Set(open.map((r) => r.status))).toEqual(new Set([200]));
+    const over = await listen('yousef');
+    expect([over.status, await over.json()]).toEqual([429, { error: 'tooManyAtOnce' }]);
+    const other = await listen('layla');
+    expect(other.status).toBe(200);
+    await open[0]!.body!.cancel();
+    const again = await listen('yousef');
+    expect(again.status).toBe(200);
+    for (const one of [other, again, ...open.slice(1)]) await one.body!.cancel();
   });
 
   it('keeps telling the people still looking after someone else leaves, however late the leaving is noticed', async () => {

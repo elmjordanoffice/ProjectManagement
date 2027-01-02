@@ -13,6 +13,9 @@ import { holdOpen, type Listener, type LiveUpdates } from './updates';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/** Each open page holds one stream, and a page out of sight none. Each takes memory, and asks the database every minute, so nobody holds more than this on one server. */
+export const STREAMS_EACH = 40;
+
 interface Deps {
   db: Db;
   /** Who sends these headers. It never prolongs their session: a page that is only left open isn't somebody at work. */
@@ -23,6 +26,22 @@ interface Deps {
 
 export function liveRoute({ db, who, updates, beatMs }: Deps) {
   const routes = new Hono();
+  const held = new Map<string, number>();
+  /** A place for one more stream of this person's, and what gives it back; null where they hold all they may. */
+  const take = (userId: string): (() => void) | null => {
+    const already = held.get(userId) ?? 0;
+    if (already >= STREAMS_EACH) return null;
+    held.set(userId, already + 1);
+    let left = false;
+    return () => {
+      if (left) return;
+      left = true;
+      const rest = held.get(userId)! - 1;
+      if (rest > 0) held.set(userId, rest);
+      else held.delete(userId);
+    };
+  };
+
   routes.get('/api/live', async (c) => {
     const { headers } = c.req.raw;
     const person = await who(headers);
@@ -30,11 +49,21 @@ export function liveRoute({ db, who, updates, beatMs }: Deps) {
     const orgId = c.req.query('org') ?? '';
     const at = c.req.query('at') ?? null;
     if (!UUID.test(orgId) || (at !== null && !UUID.test(at))) return c.json({ error: 'invalid' }, 400);
+    const free = take(person.id);
+    // The page asks again by itself, less and less often (apps/app/src/lib/stream.ts).
+    if (!free) return c.json({ error: 'tooManyAtOnce' }, 429);
     const read = () => hearsOf(db, { userId: person.id, orgId });
-    const hears = await read();
-    if (!hears) return c.json({ error: 'notAMember' }, 403);
+    const hears = await read().catch((error: unknown) => {
+      free();
+      throw error;
+    });
+    if (!hears) {
+      free();
+      return c.json({ error: 'notAMember' }, 403);
+    }
 
     return streamSSE(c, async (stream) => {
+      stream.onAbort(free);
       const one: Listener = {
         orgId,
         viewer: { userId: person.id, name: person.name },
@@ -58,6 +87,8 @@ export function liveRoute({ db, who, updates, beatMs }: Deps) {
         leave();
       } catch (error) {
         log('warn', 'live.stream_failed', fault(error));
+      } finally {
+        free();
       }
     });
   });

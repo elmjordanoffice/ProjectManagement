@@ -193,8 +193,11 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   expect(await rested(page)).toMatch(words('Go-live moves to 31 August, its contract date instead of 26 September'));
   await expect(main(page).getByText(/^21\sof\s24\scommitments\sland\safter\stheir\sdates.*was\sall\s24/)).toBeVisible();
   await act(page, 'Money').click();
-  const payments = panel(page, 'Money').getByRole('list').first().locator(':scope > *');
+  // Of the five instalments two are due on a milestone that it moves, 30% of SAR 4,800,000 each.
+  const payments = panel(page, 'Money').getByRole('list').first().getByRole('listitem');
   await expect(payments).toHaveCount(2);
+  await expect(payments.first()).toContainText(words('Acceptance of the release for user acceptance testing (Clause 8.2): SAR 1,440,000'));
+  await expect(payments.first()).toContainText(words('Invoiced when Release for user acceptance testing is done: 15 Jun · due by 30 Jul'));
   await expect(payments.last()).toContainText(words('Go-live (Clause 8.2): SAR 1,440,000'));
   await expect(payments.last()).toContainText(words('Invoiced when Go-live is done: 31 Aug · due by 15 Oct'));
   await expect(payments.last()).toContainText(/Due 45\s(calendar\s)?days after the invoice arrives \(Clause\s8\.3\)\./);

@@ -17,7 +17,7 @@
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { sql, type Tx } from '@almodeer/db';
-import { RETRO_LIMITS, RETRO_LISTS, lastTries, noteBecomes, retroView, type ColumnCategory, type RetroList, type RetroNote } from '@almodeer/domain';
+import { RETRO_LIMITS, RETRO_LISTS, lastTries, noteBecomes, retroView, type ColumnCategory, type RetroList, type RetroNote, isoDay } from '@almodeer/domain';
 import { orgProcedure, router } from '../trpc';
 import { caller, heldOnFits, notAllowed, projectDay, sprintByNumber, type SprintRow } from '../ceremonies/shared';
 
@@ -164,7 +164,7 @@ export const retrospectiveRouter = router({
   ),
 
   /** Changes the day a retrospective of continuous flow was held: the managers and the team lead. */
-  flowSave: orgProcedure.input(projectInput.extend({ retrospectiveId: z.uuid(), heldOn: z.iso.date(), version: z.number().int() })).mutation(({ ctx, input }) =>
+  flowSave: orgProcedure.input(projectInput.extend({ retrospectiveId: z.uuid(), heldOn: isoDay, version: z.number().int() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const updated = await tx.execute<{ version: number }>(
         sql`update retrospective set held_on = ${input.heldOn}::date, updated_at = now() where id = ${input.retrospectiveId} and project_id = ${input.projectId} and sprint_id is null and version = ${input.version} returning version`,
@@ -175,7 +175,7 @@ export const retrospectiveRouter = router({
   ),
 
   /** Records or changes a sprint's retrospective: held on, by default its last day. */
-  save: orgProcedure.input(projectInput.extend({ sprintId: z.uuid(), heldOn: z.iso.date(), version: z.number().int().nullable() })).mutation(({ ctx, input }) =>
+  save: orgProcedure.input(projectInput.extend({ sprintId: z.uuid(), heldOn: isoDay, version: z.number().int().nullable() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const { today } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const sprint = (await tx.execute<SprintRow>(sql`select id, number, name, goal, starts_on::text as "startsOn", ends_on::text as "endsOn", state from sprint where id = ${input.sprintId} and project_id = ${input.projectId}`)).rows[0];
