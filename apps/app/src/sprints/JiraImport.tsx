@@ -19,6 +19,7 @@ import { Facts } from '../kit/parts/Rows';
 import { Words } from '../kit/Words';
 import { pickDocument } from '../lib/files';
 import { kept, keptKey } from '../lib/kept';
+import { whyNotTaken } from '../lib/readErrorText';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSaid } from '../plan/said';
 import { useSession } from '../state/session';
@@ -29,7 +30,7 @@ import { JIRA_FILE_TYPES, MAX_JIRA_ISSUES, MAX_JIRA_MB, sendJiraFile, type JiraC
 import { useSprintWords } from './useWork';
 import { columnLabel, jiraUndoRefusal, releaseLabel } from './words';
 
-type Step = { at: 'choose' } | { at: 'reading' } | { at: 'failed'; error: JiraReadError | 'noSprintPhase' } | { at: 'preview'; file: JiraStoredFile; preview: JiraPreview };
+type Step = { at: 'choose' } | { at: 'reading' } | { at: 'failed'; error: JiraReadError | 'noSprintPhase'; refused?: unknown } | { at: 'preview'; file: JiraStoredFile; preview: JiraPreview };
 
 const NO_CHOICES: JiraChoices = { statuses: {}, versions: {}, types: {}, dueDates: false };
 
@@ -69,14 +70,14 @@ export function JiraPanel({ onClose }: { onClose: () => void }) {
     if (!picked) return;
     setStep({ at: 'reading' });
     const sent = await sendJiraFile(project.id, picked);
-    if (!sent.ok) return setStep({ at: 'failed', error: sent.error });
+    if (!sent.ok) return setStep({ at: 'failed', error: sent.error, refused: sent.refused });
     try {
       const preview = await client.jira.preview.query({ projectId: project.id, file: sent.file, choices: NO_CHOICES });
       setChoices(NO_CHOICES);
       setStep({ at: 'preview', file: sent.file, preview });
     } catch (e) {
       const code = errorCode(e);
-      setStep({ at: 'failed', error: code === 'noSprintPhase' || code === 'unreadable' ? code : 'failed' });
+      setStep({ at: 'failed', error: code === 'noSprintPhase' || code === 'unreadable' ? code : 'failed', refused: e });
     }
   };
   const bringIn = useMutation({
@@ -144,7 +145,7 @@ export function JiraPanel({ onClose }: { onClose: () => void }) {
           {step.at === 'failed' ? (
             <View role="alert">
               <Words weight="600" tone="riskInk">
-                {interpolate(w.errors[step.error], limit)}
+                {interpolate(whyNotTaken(m, w.errors, step.error, step.refused), limit)}
               </Words>
             </View>
           ) : null}

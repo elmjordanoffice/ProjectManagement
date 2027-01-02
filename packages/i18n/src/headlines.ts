@@ -1308,6 +1308,8 @@ export const headlines = {
   },
   signIn: {
     always: fixed(['Every project', 'needs a manager'], ['كل مشروع', 'يحتاج إلى من يديره']),
+    /** They didn't sign out themselves. */
+    ended: fixed(['You’ve been', 'signed out'], ['انتهت', 'جلسة الدخول']),
   },
   /** In the place of a page. */
   states: {

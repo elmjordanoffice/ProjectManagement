@@ -113,6 +113,14 @@ const en = {
       outside_records: { words: 'Deputy answers from the records only', why: null },
     },
   },
+  /** What somebody else did to a person's place while their pages stood open, said until it is read. */
+  place: {
+    gone: '{name} is no longer open to you.',
+    role: 'Your role on {name} is now: {role}.',
+    noRole: 'You no longer have a role on {name}.',
+    left: 'You’re no longer in {name}.',
+    read: 'Got it',
+  },
 };
 
 export type FrameWords = typeof en;
@@ -227,6 +235,13 @@ const ar: FrameWords = {
       not_a_question: { words: 'يُعدّ النائب الرسائل في الصفحة التي تُرسل منها', why: null },
       outside_records: { words: 'الإجابة من السجلات وحدها', why: null },
     },
+  },
+  place: {
+    gone: 'لم يعد مشروع {name} متاحًا لك.',
+    role: 'دورك في مشروع {name} الآن: {role}.',
+    noRole: 'لم يعد لك دور في مشروع {name}.',
+    left: 'انتهت عضويتك في {name}.',
+    read: 'تم الاطلاع',
   },
 };
 

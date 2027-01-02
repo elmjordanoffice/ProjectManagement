@@ -61,16 +61,17 @@ describe('the project’s details', () => {
     for (const who of ['yousef', 'omar', 'salma', 'faris'] as const) expect((await details(who)).can).toMatchObject({ editDetails: false, manage: false });
   });
 
-  it('the project manager renames the project and its client, moves its dates and changes its approach, as one change the plan hears about', async () => {
+  it('the project manager renames the project and its client, moves its dates and changes its approach, as one change that every open page hears about', async () => {
     const before = await details('layla');
     const heard: string[] = [];
-    const stop = await built.events.subscribe(DEMO.org, P, { userId: 'watcher', name: 'Watcher' }, (event) => heard.push(event));
+    const hears = { projects: new Map([[P, 'all' as const]]), channels: new Set<string>(), member: false, leads: false };
+    const stop = await built.events.open({ orgId: DEMO.org, viewer: { userId: 'watcher', name: 'Watcher' }, at: null, hears, read: () => Promise.resolve(hears), tell: (event) => void heard.push(event) });
     try {
       const result = await api('layla').projects.updateDetails.mutate({
         projectId: P, version: before.version, name: '  Qamar patient portal, phase 1  ', client: 'Qamar Health', startsOn: '2027-01-17', finishesOn: '2027-09-07', approach: 'predictive',
       });
       expect(result.version).toBe(before.version + 1);
-      await expect.poll(() => heard.includes('plan')).toBe(true);
+      await expect.poll(() => heard.includes('changed')).toBe(true);
     } finally {
       stop();
     }

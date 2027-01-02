@@ -10,7 +10,6 @@ import { headlines, interpolate, kickoffHeld, kickoffPageWords, kickoffStands, p
 import { Act, Acts, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Row, Rows, useInFrame, useLook, usePage, useTell, Words, type Headline } from '../kit';
 import { Cover, coverHeight, Filed, FiledRow, NoCover, type CoverOf } from '../kit/sheet';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
-import { usePlanLive } from '../plan/data';
 import { registerHref } from '../registers/registerHref';
 import { PAGE_HREF } from '../shell/nav';
 import { useShut } from '../state/goOn';
@@ -27,7 +26,6 @@ export default function PlansPage() {
   const back = { words: m.nav.spaces.plan, href: '/plan' };
   useInFrame({ name, back });
   // Someone else writing or approving changes what stands here.
-  usePlanLive();
   const { data, failed } = usePlansPage();
   if (failed) return <Brief name={name} waiting top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
   if (!data) return <Brief name={name} waiting top={<Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 330 }, { kind: 'button' }]} />} />;

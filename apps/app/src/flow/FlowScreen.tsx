@@ -14,7 +14,6 @@ import { Empty, Filter, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useTRPCClient } from '../lib/trpc';
-import { usePlanLive } from '../plan/data';
 import { useHeard } from '../plan/said';
 import { SaidBar } from '../schedule/Bars';
 import { useAgileNav } from '../shell/nav';
@@ -36,7 +35,6 @@ type Way = FlowViewKey | 'standup';
 
 export default function FlowScreen() {
   // Someone else's move, or a change to an item, reaches the page as it does the sprint's.
-  usePlanLive();
   const { m, layout } = useLook();
   const nav = useAgileNav();
   const board = useFlowBoard();

@@ -17,6 +17,7 @@ import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
 import { UndoProvider } from '../state/history';
 import { useSession } from '../state/session';
+import { useGoesWithProject } from '../state/usePlace';
 import { SendsWaiting } from '../task/SendsWaiting';
 import { ReadOnlyContext, isWeb } from '../ui';
 import { Account } from './Account';
@@ -106,6 +107,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [sheet, setSheet] = useState<'about' | 'how' | 'shortcuts' | 'risk' | 'decision' | null>(null);
   const shut = () => setSheet(null);
   const showHelp = useCallback(() => setSheet('shortcuts'), []);
+  useGoesWithProject(useCallback(() => setSheet((open) => (open === 'risk' || open === 'decision' ? null : open)), []));
   // Search and Deputy stand in the frame, which is inside what gives a page its way to them.
   const frame = useRef<(what: Opened) => void>(() => undefined);
   const toDeputy = () => {

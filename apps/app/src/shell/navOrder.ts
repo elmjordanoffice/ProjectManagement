@@ -353,6 +353,16 @@ export function outsideProjects(pathname: string): boolean {
   return inOrganisation(pathname) || inKnowledge(pathname) || pathname === '/settings' || pathname === NEW_PROJECT;
 }
 
+/** Whether a role has a page, where it is a page of the project at all. What it holds for them the page says itself. */
+export function mayOpen(pathname: string, role: ProjectRole | null): boolean {
+  if (pathname === ALL_TODAY) return true;
+  const theirs = ROLE_PAGES[role ?? 'none'];
+  const section = sectionFor(pathname);
+  if (section) return theirs.includes(section);
+  const space = spaceHomeOf(pathname);
+  return !space || IN_SPACE[space].some((page) => theirs.includes(page));
+}
+
 /** What a phone screen's back button returns to: a space, by its name, a page, by its own, the Organisation area's list of pages or one of them, or Knowledge. */
 export type Parent =
   | { kind: 'space'; space: Space; href: string }

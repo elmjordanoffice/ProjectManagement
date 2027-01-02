@@ -5,7 +5,7 @@
  * Names a person typed are set apart from an Arabic sentence.
  */
 import { estimateTenths, type BacklogMove } from '@almodeer/domain';
-import { contractSource, countPhrase, defaultColumnName, interpolate, isolate, noBreak, releaseName, sprintName, type Locale, type Messages } from '@almodeer/i18n';
+import { contractSource, countPhrase, defaultColumnName, interpolate, isolate, noBreak, refusalWords, releaseName, sprintName, type Locale, type Messages } from '@almodeer/i18n';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 
@@ -125,5 +125,5 @@ export function jiraUndoRefusal(m: Messages, code: string | null): string {
   if (code === 'alreadyUndone') return m.jira.alreadyUndone;
   if (code === 'notAllowed' || code === 'FORBIDDEN') return m.common.notAllowed;
   if (code === 'notFound' || code === 'NOT_FOUND') return m.common.notFound;
-  return m.jira.undoFailed;
+  return refusalWords(m, code) ?? m.jira.undoFailed;
 }

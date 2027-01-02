@@ -21,7 +21,7 @@ export const MAX_JIRA_MB = 10;
 export const MAX_JIRA_ISSUES = 2000;
 
 export type JiraReadError = 'tooLarge' | 'tooMany' | 'notJira' | 'unreadable' | 'noIssues' | 'failed';
-export type JiraReadResult = { ok: true; file: JiraStoredFile } | { ok: false; error: JiraReadError };
+export type JiraReadResult = { ok: true; file: JiraStoredFile } | { ok: false; error: JiraReadError; refused?: unknown };
 
 const KNOWN: JiraReadError[] = ['tooMany', 'notJira', 'unreadable', 'noIssues'];
 
@@ -33,10 +33,10 @@ export async function sendJiraFile(projectId: string, picked: PickedFile): Promi
   // React Native's FormData reads a file part from a URI.
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   try {
-    const { ok, body } = await sendForm<{ file: JiraStoredFile }>(`/api/projects/${projectId}/backlog/jira`, form);
+    const { ok, body, refused } = await sendForm<{ file: JiraStoredFile }>(`/api/projects/${projectId}/backlog/jira`, form);
     if (ok && body.file) return { ok: true, file: body.file };
     if (body.error === 'too_large') return { ok: false, error: 'tooLarge' };
-    return { ok: false, error: KNOWN.find((k) => k === body.error) ?? 'failed' };
+    return { ok: false, error: KNOWN.find((k) => k === body.error) ?? 'failed', refused };
   } catch {
     return { ok: false, error: 'failed' };
   }

@@ -371,7 +371,7 @@ export function whatIfShots(): WhatIfShot[] {
       path: workedOutAgain,
       // The page hears of nobody else's changes, so it still offers the move that the server refuses.
       before: async (p) => {
-        await p.route(/\/api\/projects\/[^/]+\/events/, (route) => route.abort());
+        await p.route(/\/api\/live\?/, (route) => route.abort());
       },
       ready: async (p, ar) => {
         const { bar, count } = words(ar);

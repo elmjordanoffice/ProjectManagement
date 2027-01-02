@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agileNav, type ApproachChoice, type ProjectRole } from '@almodeer/domain';
-import { ALL_TODAY, isLanding, LANDING, landingFor, needsProject, outsideProjects, PAGE_HREF, heldIn, phoneParent, sectionFor, spaceHomeOf, spaceOf, spacesFor, todayHref, type NavFacts, type NavRole, type Section, type Space, type TodayFacts } from './navOrder';
+import { ALL_TODAY, isLanding, LANDING, landingFor, mayOpen, needsProject, outsideProjects, PAGE_HREF, heldIn, phoneParent, sectionFor, spaceHomeOf, spaceOf, spacesFor, todayHref, type NavFacts, type NavRole, type Section, type Space, type TodayFacts } from './navOrder';
 
 const reads = { readsDocuments: true };
 const readsNone = { readsDocuments: false };
@@ -593,5 +593,14 @@ describe('someone whose projects couldn’t be read', () => {
   it('reads what is the same without them, and is told on every other page', () => {
     for (const path of ['/organisation', '/organisation/projects', '/organisation/projects/p1', '/knowledge', '/knowledge/library/new', '/settings', '/projects/new']) expect(outsideProjects(path), path).toBe(true);
     for (const path of ['/', '/today', '/today/all', '/plan', '/run/tasks', '/report/stages', '/sponsor', '/settings/project', '/my-tasks', '/documents/d1']) expect(outsideProjects(path), path).toBe(false);
+  });
+
+  it('are left by whoever has another role by now, where that one has no such page', () => {
+    for (const path of ['/plan/budget', '/plan/contract', '/plan/rehearsal/r1', '/report/health']) expect(mayOpen(path, 'team'), path).toBe(false);
+    for (const path of ['/plan', '/plan/schedule', '/run/tasks', '/report/reports/r1', '/today', '/today/all', '/organisation', '/knowledge/library/k1']) expect(mayOpen(path, 'team'), path).toBe(true);
+    // Their Today is another page, and an observer has no Run at all.
+    expect(mayOpen('/today', 'sponsor')).toBe(false);
+    expect(mayOpen('/run', 'observer')).toBe(false);
+    expect(mayOpen('/plan/schedule', null)).toBe(false);
   });
 });

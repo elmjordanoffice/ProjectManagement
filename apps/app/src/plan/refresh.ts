@@ -1,6 +1,6 @@
 /**
- * What the app fetches again when the plan's channel says the project changed (usePlanLive), kept
- * apart from the hooks so it can be checked without a screen.
+ * What the app fetches again after the person changed the plan, kept apart from the hooks so it can be checked without a screen.
+ * What somebody else changed is heard of in `lib/catchUp.ts`.
  */
 import type { QueryClient, QueryFilters } from '@tanstack/react-query';
 import { freshen } from '../lib/freshen';

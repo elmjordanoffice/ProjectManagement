@@ -6,6 +6,7 @@ import { dateLetter } from '../commitments/page/dateLetter';
 import { piecesOf } from '../commitments/page/view';
 import { Act, Acts, Done, Go, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
+import { refused } from '../lib/trpc';
 import { Letters } from '../run/Letters';
 import type { Asked } from './asking';
 import { useTaskPage } from './useTask';
@@ -64,7 +65,7 @@ export function AskForDate({ about, record, beside }: { about: readonly Asked[];
       {n ? (
         <Acts>
           <Go onPress={() => send(can, 'here')} waiting={sending === 'here'} landing="ask">
-            {failed?.how === 'here' ? w.question.again : n === 2 ? a.goBoth : one ? w.person(a.goOne, one.name) : w.count(a.goAll, n)}
+            {failed?.how === 'here' && !refused(failed.error) ? w.question.again : n === 2 ? a.goBoth : one ? w.person(a.goOne, one.name) : w.count(a.goAll, n)}
           </Go>
           {write ? <Act {...write} /> : null}
           {records}

@@ -343,21 +343,17 @@ function Start({ deputy }: { deputy: boolean }) {
   const { locale, m } = useLook();
   const { project } = useSession();
   const tell = useTell();
-  const [failed, setFailed] = useState(false);
   const d = m.drafting;
-  const start = useStartRegisters(
-    (result) => tell(result.deputy ? d.startedDeputy : d.started),
-    () => setFailed(true),
-  );
+  const start = useStartRegisters((result) => tell(result.deputy ? d.startedDeputy : d.started));
   return (
     <Tile size="full" name={d.startTitle}>
       <Words style={{ maxWidth: 640 }}>{deputy ? d.startBody : d.startBodyNoDeputy}</Words>
       <TileActs>
-        <Second waiting={start.isPending} onPress={() => project && (setFailed(false), start.mutate({ projectId: project.id, language: locale }))}>
+        <Second waiting={start.isPending} onPress={() => project && start.mutate({ projectId: project.id, language: locale })}>
           {d.start}
         </Second>
       </TileActs>
-      {failed ? <NotSaved why={d.startFailed} /> : null}
+      {start.error ? <NotSaved error={start.error} /> : null}
     </Tile>
   );
 }

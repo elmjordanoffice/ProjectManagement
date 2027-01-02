@@ -73,16 +73,16 @@ describe('a file that is sent from the phone', () => {
     expect((file as File).name).toBe(NAME);
     expect(kind).toBe('annex');
     asks.answer(201, '{"id":"d1"}');
-    expect(await answer).toEqual({ ok: true, body: { id: 'd1' } });
+    expect(await answer).toEqual({ ok: true, status: 201, body: { id: 'd1' } });
   });
 
   it('says what the server refused it with, and an answer that broke off is none', async () => {
     const refused = await sent();
     refused.asks.answer(413, '{"error":"too_large"}');
-    expect(await refused.answer).toEqual({ ok: false, body: { error: 'too_large' } });
+    expect(await refused.answer).toEqual({ ok: false, status: 413, body: { error: 'too_large' } });
     const broken = await sent();
     broken.asks.answer(201, '{"id":"d');
-    expect(await broken.answer).toEqual({ ok: true, body: null });
+    expect(await broken.answer).toEqual({ ok: true, status: 201, body: null });
   });
 
   it('says that nobody was reached as a browser does, and is let go of when the person turns back', async () => {

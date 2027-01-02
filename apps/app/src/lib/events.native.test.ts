@@ -32,7 +32,7 @@ beforeEach(async () => {
   streams = [];
   heard = [];
   refuses = false;
-  close = listen('/api/projects/one/events', { again: () => heard.push('again'), live: (on) => heard.push(on ? 'live' : 'not live'), on: { plan: (data) => heard.push(`plan ${data}`) } });
+  close = listen('/api/live?org=one', { ready: (quiet) => heard.push(`quiet for ${quiet}`), refused: () => heard.push('refused'), on: { changed: (data) => heard.push(`changed ${data}`) } });
   await settled();
 });
 afterEach(() => {
@@ -41,17 +41,17 @@ afterEach(() => {
 });
 
 const ready = async (at: number) => {
-  streams[at]!.say('event: ready\ndata: {}\n\n');
+  streams[at]!.say('event: ready\ndata: {"quiet":40}\n\n');
   await settled();
 };
 
 describe('hearing changes in the phone app', () => {
   it('hears them as they happen', async () => {
     await ready(0);
-    streams[0]!.say('event: plan\ndata: {"version":4}\n\n');
+    streams[0]!.say('event: changed\ndata: {"project":null}\n\n');
     await settled();
-    expect(streams[0]!.path).toBe('/api/projects/one/events');
-    expect(heard).toEqual(['live', 'again', 'plan {"version":4}']);
+    expect(streams[0]!.path).toBe('/api/live?org=one');
+    expect(heard).toEqual(['quiet for 40', 'changed {"project":null}']);
   });
 
   it('lets go while the app isn’t in front, and reads what it missed as it comes back', async () => {
@@ -65,7 +65,7 @@ describe('hearing changes in the phone app', () => {
     phone.goes('active');
     await settled();
     await ready(1);
-    expect(heard).toEqual(['live', 'again', 'live', 'again']);
+    expect(heard).toEqual(['quiet for 40', 'quiet for 40']);
   });
 
   it('opens it again after a while where it broke, or where the server refused', async () => {
@@ -73,7 +73,7 @@ describe('hearing changes in the phone app', () => {
     refuses = true;
     streams[0]!.end();
     await settled();
-    expect(heard).toEqual(['live', 'again', 'not live']);
+    expect(heard).toEqual(['quiet for 40', 'refused']);
     await vi.advanceTimersByTimeAsync(3_000);
     expect(streams).toHaveLength(1);
     refuses = false;

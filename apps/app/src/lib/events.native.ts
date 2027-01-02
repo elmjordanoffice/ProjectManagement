@@ -4,7 +4,7 @@ import { GIVEN_UP, type Events } from './events';
 import { request } from './request.native';
 
 /**
- * The server says that it is still there every 25 seconds (apps/server/src/live.ts). After twice that without a word the line is
+ * The server says that it is still there every 25 seconds (apps/server/src/live/updates.ts). After twice that without a word the line is
  * dead, which a phone isn't told as it goes from one network to another.
  */
 const SILENT_MS = 60_000;

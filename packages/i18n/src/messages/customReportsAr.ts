@@ -215,7 +215,6 @@ export const customReportsAr: typeof customReportsEn = {
     name: 'الاسم',
     needsName: 'يلزم له اسم.',
     saved: 'حُفظ لجميع فريقنا',
-    notSaved: 'لم يُحفظ. يمكن إعادة المحاولة.',
   },
   saved: {
     title: 'التقارير المحفوظة',

@@ -1,9 +1,10 @@
 /**
  * How any page opens somebody's facts: `usePersonSheet().open(id)`. What opens is src/people/PersonPanel.tsx.
  */
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { PersonPanel } from '../shell/parts';
 import { useShut } from '../state/goOn';
+import { useGoesWithProject } from '../state/usePlace';
 
 interface PersonSheetControls {
   open: (personId: string) => void;
@@ -21,6 +22,7 @@ export function PersonSheetProvider({ children }: { children: ReactNode }) {
   const controls = useMemo<PersonSheetControls>(() => ({ open: setOpenId }), []);
   // What is done in one person's sheet ends with theirs, also where somebody else's is open by then.
   const close = useShut(openId, setOpenId);
+  useGoesWithProject(useCallback(() => setOpenId(null), []));
   const shown = useMemo(() => ({ openId, close }), [openId, close]);
   return (
     <Ctx.Provider value={controls}>

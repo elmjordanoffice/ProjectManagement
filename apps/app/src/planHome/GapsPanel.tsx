@@ -81,14 +81,10 @@ function Group({ group, money }: { group: GapGroup<OpenGap>; money: Money }) {
   const [why, setWhy] = useState('');
   const [missing, setMissing] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
-  const [failed, setFailed] = useState(false);
-  const dismiss = useDismissGaps(
-    (n) => {
-      setAsking(false);
-      tell(pluralise(locale, g.dismissed, n));
-    },
-    () => setFailed(true),
-  );
+  const dismiss = useDismissGaps((n) => {
+    setAsking(false);
+    tell(pluralise(locale, g.dismissed, n));
+  });
   const { items } = group;
   const one = items.length === 1 ? items[0]! : null;
   const line = groupLine(m, locale, group, money);
@@ -110,7 +106,6 @@ function Group({ group, money }: { group: GapGroup<OpenGap>; money: Money }) {
     if (!reason) return setMissing(true);
     const left = may.filter(({ key }) => chosen.includes(key));
     if (!project || !left.length || dismiss.isPending) return;
-    setFailed(false);
     dismiss.mutate({ projectId: project.id, reason, items: left.map(({ check, key }) => ({ check: check as NeedsReason, key })) });
   };
   const id = `gap-${group.key}`;
@@ -156,7 +151,7 @@ function Group({ group, money }: { group: GapGroup<OpenGap>; money: Money }) {
           {one ? g.dismiss : g.dismissAll}
         </Go>
       </Unfolds>
-      {failed ? <NotSaved /> : null}
+      {dismiss.error ? <NotSaved error={dismiss.error} /> : null}
     </View>
   );
 }
@@ -166,11 +161,7 @@ function Dismissed({ gap, money }: { gap: DismissedGap; money: Money }) {
   const g = m.gapChecks;
   const { project } = useSession();
   const tell = useTell();
-  const [failed, setFailed] = useState(false);
-  const reopen = useReopenGap(
-    () => tell(g.reopened),
-    () => setFailed(true),
-  );
+  const reopen = useReopenGap(() => tell(g.reopened));
   const line = gapLine(m, locale, gap, money);
   return (
     <View style={ROW}>
@@ -181,11 +172,11 @@ function Dismissed({ gap, money }: { gap: DismissedGap; money: Money }) {
       <Act
         small
         said={interpolate(g.reopenFor, { line })}
-        onPress={() => project && !reopen.isPending && (setFailed(false), reopen.mutate({ projectId: project.id, check: gap.check as Parameters<typeof reopen.mutate>[0]['check'], key: gap.key }))}
+        onPress={() => project && !reopen.isPending && reopen.mutate({ projectId: project.id, check: gap.check as Parameters<typeof reopen.mutate>[0]['check'], key: gap.key })}
       >
         {g.reopen}
       </Act>
-      {failed ? <NotSaved /> : null}
+      {reopen.error ? <NotSaved error={reopen.error} /> : null}
     </View>
   );
 }

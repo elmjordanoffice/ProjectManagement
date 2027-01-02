@@ -15,7 +15,7 @@ import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useInFrame, type
 import { SLOW, useWaited } from '../kit/longWait';
 import { useDatesView } from '../living/data';
 import { guestPlanSentence, ownedPlanSentence, teamPlanSentence } from '../overview/answers';
-import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../plan/data';
+import { usePlan, useSeesPlan, type PlanSnapshot } from '../plan/data';
 import { useGoLiveWaits } from '../plan/waits';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useDraftingState, useGaps, usePrepareRegisters, useProposals } from '../registers/data';
@@ -55,7 +55,6 @@ function Home(of: OfPlan) {
   const { m } = useLook();
   const { project } = useSession();
   const sees = useSeesPlan();
-  usePlanLive();
   // Opening Plan keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
   usePrepareRegisters();
   useInFrame({ name: m.nav.spaces.plan });

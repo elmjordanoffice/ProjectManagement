@@ -156,8 +156,8 @@ export async function startConversation() {
     },
     /** Follows a signed link with nothing but the link, as a browser's picture does. */
     follow: (link: string) => built.app.fetch(new Request(`${BASE}${link}`)),
-    stream: async (who: Who | null, projectId: string = P, org: string = DEMO.org) => {
-      const res = await built.app.fetch(new Request(`${BASE}/api/projects/${projectId}/conversation/events?org=${org}`, { headers: who ? { cookie: cookies[who] } : {} }));
+    stream: async (who: Who | null, org: string = DEMO.org) => {
+      const res = await built.app.fetch(new Request(`${BASE}/api/live?org=${org}`, { headers: who ? { cookie: cookies[who] } : {} }));
       return new OpenStream(res.status, res.body!.getReader());
     },
     close: async () => {

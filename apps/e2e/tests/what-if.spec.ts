@@ -25,8 +25,8 @@ test.describe.configure({ mode: 'serial' });
 
 /** Days from the project's own day, as its calendar counts them for who listens. */
 const fromToday = (iso: string) => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse('2027-03-10T00:00:00Z')) / 86_400_000);
-/** The project's news, sent to every page that is open on it. */
-const EVENTS = /\/api\/projects\/[^/]+\/events/;
+/** What changes elsewhere, said to every page that is open. */
+const EVENTS = /\/api\/live\?/;
 const long = (iso: string) => formatDate('en', `${iso}T00:00:00Z`, 'long');
 const ids: Partial<Record<keyof typeof WHAT_IF_NAMES, string>> = {};
 /** "Go-live" as the page writes it, kept whole on its line, and set apart from the words round it. */
