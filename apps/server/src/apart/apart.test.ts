@@ -93,7 +93,7 @@ describe('a file read apart', () => {
 
   it('is ended alone when it takes more time or memory than any true file, and the next one is read', async () => {
     const said = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-    const full = () => ({ growsMb: 80, mostMb: process.memoryUsage.rss() / (1024 * 1024) + 60 });
+    const full = () => ({ takesMb: 20, mostMb: process.memoryUsage.rss() / (1024 * 1024) + 60 });
     for (const less of [() => ({ ms: 200 }), () => ({ growsMb: 40 }), full]) {
       Object.assign(READING, usual, less());
       expect(await readApart('document', empty(18))).toEqual({ ok: false, refused: 'unreadable' });
@@ -104,11 +104,13 @@ describe('a file read apart', () => {
     expect(told.map((line) => (JSON.parse(line) as { code: string }).code)).toEqual(['time', 'memory', 'memory']);
   }, 60_000);
 
-  it('is not called unreadable where other work had filled the server', async () => {
+  it('is not called unreadable where other work had filled the server, and it took no more than its turn has room for', async () => {
     vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-    Object.assign(READING, { mostMb: 60 });
-    await expect(readApart('document', empty(18))).rejects.toBeInstanceOf(Busy);
-    Object.assign(READING, usual);
+    for (const mostMb of [60, process.memoryUsage.rss() / (1024 * 1024) + 60]) {
+      Object.assign(READING, { mostMb, takesMb: 1000 });
+      await expect(readApart('document', empty(18))).rejects.toBeInstanceOf(Busy);
+      Object.assign(READING, usual);
+    }
     expect(await readApart('document', contract)).toMatchObject({ ok: true });
   }, 60_000);
 
