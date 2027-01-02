@@ -29,10 +29,13 @@ const SETTLES_MS = 150;
 const LATER_MS = 30_000;
 /** A hand that never rests is waited for no longer than this. */
 const HAND_MOST_MS = 4_000;
-/** After a reading it rests this long at least, and as many times as long as the reading took, up to the most. */
+/**
+ * After a reading it rests this long at least, and as many times as long as the reading took, up to the most: with many people on
+ * one project most of that time is the server's queue, which already spares it, and nobody's page should stand still for long.
+ */
 const REST_MS = 2_000;
 const REST_TIMES = 4;
-const REST_MOST_MS = 30_000;
+const REST_MOST_MS = 10_000;
 
 /** What of a project a change is of. */
 type Part = 'all' | 'papers' | 'talk';

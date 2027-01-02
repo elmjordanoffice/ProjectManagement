@@ -129,6 +129,15 @@ describe('it goes gently', () => {
     expect(started).toEqual([500, 5_500, 10_500, 15_500, 20_500, 25_500]);
   });
 
+  it('rests no longer than ten seconds, however slow the answer was', async () => {
+    takes = 9_000;
+    catchUp.hear({ project: QPP });
+    await after(9_500);
+    catchUp.hear({ project: QPP });
+    expect(await after(9_000)).toEqual([]);
+    expect(await after(1_500)).toEqual(ALL);
+  });
+
   it('waits for a hand that types, scrolls or presses, and not for ever', async () => {
     hand = 300;
     catchUp.hear({ project: QPP });
