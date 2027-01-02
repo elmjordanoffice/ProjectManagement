@@ -47,6 +47,11 @@ describe('readErrorText', () => {
   });
 });
 
+it.each(LOCALES)('says that what was sent is too much at once (%s)', (locale) => {
+  const t = { m: messages(locale) };
+  expect(saveErrorText(t, refusal('PAYLOAD_TOO_LARGE', 'tooLarge'))).toBe(t.m.common.saveTooLarge);
+});
+
 it('takes no blame for a refusal the server names, and gives no reason of its own', () => {
   expect(readErrorText({ m: messages('en') }, refusal('BAD_REQUEST', 'conversionNotOffered'))).toMatchObject({ fault: 'unknown', body: null, again: true });
 });

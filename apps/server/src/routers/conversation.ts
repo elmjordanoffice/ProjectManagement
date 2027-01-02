@@ -8,7 +8,7 @@
  * a quiet one (status/afterChange.ts): the status rule does not run at a message, which would leave a time.
  */
 import { sql, withContext } from '@almodeer/db';
-import { classifyArchiveFile } from '@almodeer/documents';
+import { readApart } from '../apart';
 import {
   AddSaidSchema,
   AnnounceSchema,
@@ -176,7 +176,7 @@ export const conversationRouter = router({
   fileText: orgProcedure.input(fileInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const f = await sentFile(tx, ctx, input.fileId);
-      const kind = await classifyArchiveFile(await ctx.files.get(f.file_key));
+      const kind = await readApart('archived', await ctx.files.get(f.file_key));
       return { textState: kind.ok ? kind.textState : ('none' as const), keptAs: await keptAs(tx, f) };
     }),
   ),
@@ -199,7 +199,7 @@ export const conversationRouter = router({
       ctx.run(async (tx) => {
         const f = await sentFile(tx, ctx, input.fileId);
         // What the bytes are, never what the name says, as for a task's file (routers/archive.ts).
-        const sniffed = await classifyArchiveFile(await ctx.files.get(f.file_key));
+        const sniffed = await readApart('archived', await ctx.files.get(f.file_key));
         const contentType = sniffed.ok ? sniffed.contentType : null;
         const textState = sniffed.ok ? sniffed.textState : 'none';
         if ((textState === 'image' || textState === 'scan') && !input.description) throw new TRPCError({ code: 'BAD_REQUEST', message: 'descriptionNeeded' });

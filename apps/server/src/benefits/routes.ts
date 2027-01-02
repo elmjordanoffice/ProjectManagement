@@ -10,7 +10,8 @@ import { sql, withContext, type Db } from '@almodeer/db';
 import type { Env } from '../env';
 import { sha256, type FileStore } from '../files';
 import { log } from '../logger';
-import { MAX_BENEFIT_BYTES, readBenefitSheet } from './import';
+import { readApart } from '../apart';
+import { MAX_BENEFIT_BYTES } from './import';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -51,7 +52,7 @@ export function benefitRoutes({ env, db, files, session, orgHeader }: Deps) {
       if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'noRows');
       if (file.size > MAX_BENEFIT_BYTES) return refuse(c, 413, 'tooLarge');
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const sheet = readBenefitSheet(bytes);
+      const sheet = await readApart('benefits', bytes);
       if (!sheet.ok) return refuse(c, sheet.error === 'unreadable' ? 415 : 422, sheet.error);
       // Written down first, so that a file nobody then imports is found again and goes (app.expect_import).
       await withContext(db, { userId: who.userId, orgId }, (tx) => tx.execute(sql`select app.expect_import(${projectId}, ${`${orgId}/${sha256(bytes)}`})`));

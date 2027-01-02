@@ -25,7 +25,7 @@ import { z } from 'zod';
 import { requireManager } from '../access';
 import { clauseOf, currentFacts } from '../living/load';
 import { fault, log } from '../logger';
-import { forgetKept, hasKept, keptContract, openKeptContract, sayDate } from '../newProject/files';
+import { forgetKept, hasKept, keptFiles, keptSays, openKept, sayDate } from '../newProject/files';
 import { POSITION_GAP, todayIn } from '../plan/snapshot';
 import { dateAnswer, requireAsked } from '../reading/openDates';
 import { queueReading } from '../reading/shared';
@@ -157,24 +157,28 @@ export const newProjectRouter = router({
   ),
 
   /** The contract the person chose for their next project here, with its dates and what it says of the project. Null while there is none. */
-  kept: orgProcedure.query(({ ctx }) => ctx.run(openKeptContract)),
+  kept: orgProcedure.query(async ({ ctx }) => keptSays(await ctx.run(openKept))),
 
   /** Deletes an annex of it, or with null all of it and its stored files. Returns what is left. */
-  forget: orgProcedure.input(z.object({ file: z.uuid().nullable() })).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => {
-      await forgetKept(tx, input.file);
-      return keptContract(tx);
-    }),
+  forget: orgProcedure.input(z.object({ file: z.uuid().nullable() })).mutation(async ({ ctx, input }) =>
+    keptSays(
+      await ctx.run(async (tx) => {
+        await forgetKept(tx, input.file);
+        return keptFiles(tx);
+      }),
+    ),
   ),
 
   /** Says what a date is that it leaves open: "05/06/2027" is 5 June or 6 May. Returns what the contract says then. */
-  sayDate: orgProcedure.input(dateAnswer).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => {
-      requireAsked((await keptContract(tx))?.open ?? [], input);
-      await sayDate(tx, input);
-      return keptContract(tx);
-    }),
-  ),
+  sayDate: orgProcedure.input(dateAnswer).mutation(async ({ ctx, input }) => {
+    requireAsked((await keptSays(await ctx.run(keptFiles)))?.open ?? [], input);
+    return keptSays(
+      await ctx.run(async (tx) => {
+        await sayDate(tx, input);
+        return keptFiles(tx);
+      }),
+    );
+  }),
 
   /**
    * Creates the project (section 4.2): app.create_project in one transaction with the contract that

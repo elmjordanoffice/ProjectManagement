@@ -21,6 +21,8 @@ export const shellEn = {
     offline: 'You’re offline. Pages you’ve already opened stay readable. Changes can’t be saved until you’re back online.',
     saveOffline: 'You’re offline. Nothing was saved.',
     saveUnanswered: 'No answer came back. Check your connection, then look whether this was saved.',
+    /** More at once than the server takes in, such as a very large plan pasted or imported. */
+    saveTooLarge: 'This is too much to send at once. Nothing was saved. Send it in smaller parts.',
     notAllowed: 'Your role doesn’t allow this.',
     notFound: 'This isn’t here, or it isn’t shared with you.',
   },

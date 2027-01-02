@@ -12,7 +12,7 @@ import { messages, type Locale } from '@almodeer/i18n';
 import type { Env } from '../env';
 import { log } from '../logger';
 import { lateWorkIn } from '../plan/catchUp';
-import { calendarOf, computePlan, readPlan, todayIn } from '../plan/snapshot';
+import { computePlan, readPlan, todayIn } from '../plan/snapshot';
 import { loadCommitments, myPerson, projectToday } from '../commitments/load';
 import { inContract, partyCommitments, withDaysOff, workingDays } from '../commitments/party';
 import type { PdfRenderer } from '../exports/render';
@@ -20,7 +20,8 @@ import { readStatus } from '../status/view';
 import { commitmentsXlsx, partyCommitmentsSheet, teamCommitmentsSheet } from './commitmentsExport';
 import { verifyLink } from './links';
 import { PLAN_FORMATS, PLAN_MEDIA_TYPES, renderPlanPdfHtml, writePlanXlsx, ZOOMS, type PlanFormat, type Zoom } from './planExport';
-import { MAX_IMPORT_BYTES, readPlanFile } from './planImport';
+import { readApart } from '../apart';
+import { MAX_IMPORT_BYTES } from './planImport';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -178,20 +179,19 @@ export function transferRoutes({ env, db, pdf, session, orgHeader }: Deps) {
       if (!orgId || !UUID.test(orgId) || !UUID.test(projectId)) return refuse(c, 400, 'invalid');
       const ctx = { userId: who.userId, orgId };
       // Only a manager may import, so the file is not even read for anyone else.
-      const calendar = await withContext(db, ctx, async (tx) => {
+      const project = await withContext(db, ctx, async (tx) => {
         const manages = (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${projectId}) as ok`)).rows[0]?.ok;
         if (!manages) return null;
-        const project = (
+        return (
           await tx.execute<{ working_weekdays: number[]; holidays: string[] }>(sql`select working_weekdays, holidays::text[] as holidays from project where id = ${projectId}`)
         ).rows[0];
-        return project ? calendarOf(project) : null;
       });
-      if (!calendar) return refuse(c, 403, 'not_allowed');
+      if (!project) return refuse(c, 403, 'not_allowed');
       const body = await c.req.parseBody();
       const file = body.file;
       if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
       if (file.size > MAX_IMPORT_BYTES) return refuse(c, 413, 'too_large');
-      const read = readPlanFile(new Uint8Array(await file.arrayBuffer()), calendar);
+      const read = await readApart('plan', new Uint8Array(await file.arrayBuffer()), project);
       if (!read.ok) return refuse(c, read.error === 'unsupported' ? 415 : 422, read.error);
       log('info', 'plan.import_read', { source: read.source, tasks: read.plan.tasks.length, links: read.plan.links.length });
       return c.json({ fileName: (file.name || '').split(/[\\/]/).pop()!.slice(0, 255), source: read.source, plan: read.plan });

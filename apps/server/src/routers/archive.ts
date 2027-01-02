@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { sql, type Tx } from '@almodeer/db';
-import { classifyArchiveFile } from '@almodeer/documents';
+import { readApart } from '../apart';
 import {
   ARCHIVE_CHECKS,
   ARCHIVE_FILE_KINDS,
@@ -395,7 +395,7 @@ export const archiveRouter = router({
       const a = (await tx.execute<{ project_id: string; file_key: string }>(sql`select project_id, file_key from task_attachment where id = ${input.attachmentId}`)).rows[0];
       if (!a) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       await requireManager(tx, a.project_id);
-      const sniffed = await classifyArchiveFile(await ctx.files.get(a.file_key));
+      const sniffed = await readApart('archived', await ctx.files.get(a.file_key));
       return { textState: sniffed.ok ? sniffed.textState : ('none' as const) };
     }),
   ),
@@ -425,7 +425,7 @@ export const archiveRouter = router({
         if (!a) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
         await requireManager(tx, a.project_id);
         // What the bytes are, never what the name says: a file named .pdf that is no PDF never reaches the PDF reader or the preview.
-        const sniffed = await classifyArchiveFile(await ctx.files.get(a.file_key));
+        const sniffed = await readApart('archived', await ctx.files.get(a.file_key));
         const contentType = sniffed.ok ? sniffed.contentType : null;
         const textState = sniffed.ok ? sniffed.textState : 'none';
         if ((textState === 'image' || textState === 'scan') && !input.description) throw new TRPCError({ code: 'BAD_REQUEST', message: 'descriptionNeeded' });
