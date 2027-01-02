@@ -7,14 +7,6 @@ import { DateEnd, useChainWords, useNames } from './shared';
 
 const daysSince = (day: string, today: string) => dayNumber(today) - dayNumber(day);
 
-/** Who has a late task and how far it is. With very large letters each takes a line of its own, and no dot is left at the end of one. */
-function Doing({ task: { who, done, doneOn, said }, today }: { task: LateWork; today: string }) {
-  const { locale } = useLook();
-  const say = useChainWords(today);
-  if (said) return said;
-  return <Facts of={[personName(locale, who.name), !doneOn && done !== null && done !== undefined ? say.done(done) : null]} />;
-}
-
 /** The chain as a list: every late task, what it goes through, and every commitment behind it with its own date. */
 export function useChainList({ today, late, then, waits }: ChainListProps): DrawnList {
   const { locale } = useLook();
@@ -22,14 +14,17 @@ export function useChainList({ today, late, then, waits }: ChainListProps): Draw
   const namesOf = useNames();
   const short = (on: string | null) => (on ? say.date(on, true) : null);
   const undone = late.filter((r) => !r.doneOn);
+  /** Who has a late task and how far it is. */
+  const doing = ({ who, done, doneOn, said }: LateWork) => said ?? <Facts of={[personName(locale, who.name), !doneOn && done !== null && done !== undefined ? say.done(done) : null]} />;
+  const lateBy = (on: string) => (daysSince(on, today) > 0 ? [{ words: say.workLate(daysSince(on, today)), late: true }] : []);
   const end = (on: string | null) => (on ? <DateEnd on={short(on)} lines={[]} /> : undefined);
-  const waiting = (all: ChainListProps['waits']) => all.map((r) => ({ id: r.id, name: r.name, note: namesOf(r.who), ...(r.due ? { end: end(r.due) } : {}), ...(r.open ? { open: r.open } : {}) }));
+  const waiting = (all: ChainListProps['waits']) => all.map((r) => ({ id: r.id, name: r.name, note: namesOf(r.who), ...(r.due ? { end: <DateEnd on={short(r.due)} lines={lateBy(r.due)} /> } : {}), ...(r.open ? { open: r.open } : {}) }));
   const task = (r: LateWork) => ({
     id: r.id,
     name: r.name,
-    note: <Doing task={r} today={today} />,
+    note: doing(r),
     state: r.doneOn ? ('done' as const) : ('late' as const),
-    end: r.doneOn ? <DateEnd on={short(r.doneOn)} lines={[]} /> : <DateEnd on={short(r.due)} lines={[{ words: say.workLate(daysSince(r.due, today)), late: true }]} />,
+    end: r.doneOn ? <DateEnd on={short(r.doneOn)} lines={[]} /> : <DateEnd on={short(r.due)} lines={lateBy(r.due)} />,
     open: r.open,
   });
   const finished = late.filter((r) => r.doneOn);

@@ -10,6 +10,7 @@ const later = dates.groups.later;
 const many = {
   'dates.view': {
     ...dates,
+    toSet: dates.toSet * 3,
     groups: {
       ...dates.groups,
       later: later.flatMap((row, i) =>
@@ -61,6 +62,15 @@ export default {
   points: page(),
   /** One point that no clause gives an answer to: a person writes what was agreed. */
   ownWords: page({ 'matters.questions': { ...said['matters.questions'], questions: said['matters.questions'].questions.slice(0, 1).map((q) => ({ ...q, options: null, dated: null })) } }),
+  /** Two points settled and the others open, one of which was asked and has no answer yet. */
+  partSettled: page({
+    'reading.questions': closed['reading.questions'].slice(0, 2),
+    'reading.findings': closed['reading.findings'].slice(0, 2),
+    'matters.questions': {
+      ...said['matters.questions'],
+      questions: said['matters.questions'].questions.slice(2).map((q) => (q.question ? { ...q, question: { ...q.question, said: { words: 'Not yet.', by: 'Layla Haddad', on: '2027-03-09' } } } : q)),
+    },
+  }),
   /** Nothing is open, and what payment requests rest on is confirmed. */
   settled: page({ ...closed, ...confirmed, 'dates.view': agreed }),
   many: page(many),

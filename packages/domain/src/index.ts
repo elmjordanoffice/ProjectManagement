@@ -3,6 +3,7 @@ export * from './roles';
 export * from './path';
 export * from './project';
 export * from './invitation';
+export * from './givenTo';
 export * from './contract';
 export * from './plans';
 export * from './planCompose';

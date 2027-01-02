@@ -180,6 +180,15 @@ describe('ganttAxis', () => {
     expect(names).toHaveLength(11);
     expect(lines).toHaveLength(11);
   });
+  it('says the year where a month’s name comes again, and keeps room for it', () => {
+    const [start, until] = [day('2027-01-04'), day('2028-09-20')];
+    for (const width of [600, 900, 1400]) {
+      const { names } = ganttAxis(dayScale(start, until, 0, width), start, until, false, (_, year) => (year ? 54 : 26));
+      const turn = names.findIndex((n) => n.day >= day('2028-01-01'));
+      expect(names.map((n) => n.year)).toEqual(names.map((_, i) => i === turn));
+      for (const n of names) expect(n.room).toBeGreaterThanOrEqual(n.year ? 54 : 26);
+    }
+  });
   it('marks each Sunday in weeks', () => {
     const near = dayScale(from, from + 60, 0, 60 * 13);
     const { names, lines } = ganttAxis(near, from, from + 60, true, () => 40);

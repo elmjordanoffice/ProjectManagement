@@ -34,6 +34,9 @@ export function withTyped(today: SaidToday, typed: Typed): SaidToday {
   };
 }
 
+/** Whether an answer holds nothing to save: no line, nothing stuck, and nothing said that day of how sure they are. That there is nothing is said as a line of its own. */
+export const saysNothing = ({ todayLine, stuck }: SaidToday, sure: boolean): boolean => !sure && todayLine === null && !stuck.length;
+
 /** What somebody else wrote in a field since the typing in it began. Null where nobody typed, nobody wrote, or both say the same. */
 export const saidMeanwhile = (now: string | null, before: string | null, typed: string | null): string | null =>
   now === null || typed === null || now === before || now === typed.trim() ? null : now;

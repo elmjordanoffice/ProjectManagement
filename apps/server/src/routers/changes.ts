@@ -166,7 +166,7 @@ export const changesRouter = router({
               summary: reading.summary,
               relied: reading.reliedCitationIds.map((id) => quoteById.get(id)).filter((q) => !!q),
               procedure: reading.procedureCitationIds.map((id) => quoteById.get(id)).filter((q) => !!q),
-              kept: reading.kept,
+              kept: reading.reliedCitationIds.length + reading.procedureCitationIds.length,
               dropped: reading.dropped,
               handWritten: lastCheck?.model === 'hand-written-e2e-fixture',
             }

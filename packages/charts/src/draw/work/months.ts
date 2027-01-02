@@ -107,7 +107,11 @@ export function layMonths(room: WorkRoom, { today, items, contract, monthName }:
 
   const grow = Math.min(1.5, (width / need) * 1.02);
   const wide = Math.min(34, (width - groups.length * 16 * grow) / items.length);
-  const gap = (width - items.length * wide) / groups.length;
+  // Where nothing of today's month was due yet, today stands in that month still: after the tick at its start, before its first stone.
+  const month = today.slice(0, 7);
+  const opens = groups.some((g, i) => i > 0 && g.month === month && g.items[0]!.on >= today);
+  const inside = opens ? 14 * k : 0;
+  const gap = (width - items.length * wide - inside) / groups.length;
   const s = Math.min(1.7, wide / 19);
   const base = small + 14 + marks.stone.upright[1] * s;
   let x = 0;
@@ -115,8 +119,12 @@ export function layMonths(room: WorkRoom, { today, items, contract, monthName }:
   let last: string | null = null;
   const starts = groups.map((g) => {
     const start = x;
+    if (opens && g.month === month) {
+      line = x + inside / 2;
+      x += inside;
+    }
     g.items.forEach((item, i) => {
-      if (last && last < today && item.on >= today) line = x - (i === 0 ? gap / 2 : 0);
+      if (line === null && last && last < today && item.on >= today) line = x - (i === 0 ? gap / 2 : 0);
       shapes.push(stone(item.state, x + wide / 2, base, Math.min(s, wide / (stoneWidth('open') + 3))));
       last = item.on;
       x += wide;

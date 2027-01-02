@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, confirmFacts, drawn, ensureReading, expectPage, heading, needing, openFromSidebar, setLanguage, signInAs, trpc, twoLateLead, viewOf, notShared } from './helpers';
+import { DEMO, USERS, confirmFacts, drawn, ensureReading, expectPage, heading, managersOnly, needing, openFromSidebar, setLanguage, signInAs, trpc, twoLateLead, viewOf } from './helpers';
 
 /**
  * Phase 1a journeys: the project manager asks Deputy to read the documents, reviews the facts,
@@ -46,6 +46,7 @@ test('before anybody has read the contract, its page answers with the dates it w
 });
 
 test('the project manager asks Deputy to read the documents and reviews what it read', async ({ page }) => {
+  test.setTimeout(120_000);
   await signInAs(page, USERS.layla.email);
   await setLanguage(page.request, 'en');
   await page.goto('/today');
@@ -145,6 +146,12 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await dates.getByRole('button', { name: 'Record this answer' }).click();
   await expect(dates).toContainText('Recorded today');
   await expect(heading(page, '3 points to settle in the contract')).toBeVisible();
+  // Read again, it stands among the settled ones with who answered and when, from where it can be changed.
+  await page.reload();
+  await page.getByRole('button', { name: '1 settled', exact: true }).click();
+  const kept = page.getByRole('list', { name: 'Settled points' }).getByRole('listitem');
+  await expect(kept).toContainText(/Two dates for the testing release.*15\sJune\s2027.*Layla Haddad, 10\sMarch/);
+  await expect(kept.getByRole('button', { name: 'Change: Two dates for the testing release' })).toBeVisible();
   // The Schedule keeps the one. The other is put back for the journeys that follow, where the client hasn't said.
   const settled = await taskNow();
   expect(settled.altDeadline).toBeNull();
@@ -284,7 +291,7 @@ test('only the project manager and co-manager see Deputy’s reading', async ({ 
   await expect(page.getByRole('list', { name: 'ما قُرئ منها' })).toHaveCount(0);
   await expect(page.getByText(/للمراجعة/)).toHaveCount(0);
   await page.goto('/plan/documents/review');
-  await expect(notShared(page, 'ar')).toBeVisible();
+  await expect(managersOnly(page, 'ar')).toBeVisible();
 
   // The server refuses too, whatever the app shows.
   const res = await page.request.get(`/trpc/reading.items?input=${encodeURIComponent(JSON.stringify({ json: { projectId: DEMO.project } }))}`, {

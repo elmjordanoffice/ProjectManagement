@@ -97,7 +97,7 @@ function Kept({ name, views, data, lost, manages, sees, list }: { name: string; 
 
   if (asks.is === 'none') {
     return (
-      <Brief name={name} views={views} top={<FirstDay manages={manages} today={data.today} onAdd={add} />}>
+      <Brief name={name} views={views} top={<LargeThing says={headlines.documents.none({ locale, today: data.today })} line={manages ? undefined : w.line.noneYet} />} first={add ? <FirstDay onAdd={add} /> : null}>
         {panel}
       </Brief>
     );
@@ -149,7 +149,7 @@ function Kept({ name, views, data, lost, manages, sees, list }: { name: string; 
       end={phone ? undefined : more}
       top={
         <>
-          <Says data={data} added={added} />
+          <Says data={data} manages={manages} added={added} />
           {/* Where nothing else is asked or shown under it, the ways there are the page's own. */}
           {data.before && !under ? (
             <View style={{ marginTop: 14 }}>
@@ -176,7 +176,7 @@ function Kept({ name, views, data, lost, manages, sees, list }: { name: string; 
 }
 
 /** What the page says first. */
-function Says({ data, added }: { data: Shelved; added: Added | null }) {
+function Says({ data, manages, added }: { data: Shelved; manages: boolean; added: Added | null }) {
   const { locale, m } = useLook();
   const { projectRole } = useSession();
   const theirs = projectRole === 'client_rep' || projectRole === 'vendor_rep';
@@ -199,7 +199,7 @@ function Says({ data, added }: { data: Shelved; added: Added | null }) {
   const line = {
     none: null,
     open: asks.is !== 'open' ? null : asks.sent === 'all' ? pluralise(locale, w.line.openSent, asks.n) : [theirs ? null : w.line.open, asks.sent ? pluralise(locale, w.line.openMore, asks.sent) : null].filter(Boolean).join(' '),
-    contract: w.line.noContract,
+    contract: manages ? null : contractPageWords(locale).none,
     missing: asks.is === 'missing' ? missingLine(locale, asks.files.map((f) => f.name)) : null,
     unread: data.canRead ? w.line.unread : data.unwritten ? m.reading.errors.recording_missing : m.reading.notConfigured,
     unsigned: asks.is === 'unsigned' ? interpolate(w.line.unsigned, { name: isolate(asks.code) }) : null,
@@ -274,7 +274,8 @@ function Does({ data, manages, added, pages, gaps, readout, onOpen }: {
     ) : null;
   const actions =
     manages && (main || added) ? (
-      <View key="acts" style={{ gap: 12 }}>
+      <View key="acts" style={{ gap: 14 }}>
+        {asks.is === 'contract' ? <Words style={{ maxWidth: 640 }}>{contractPageWords(locale).none}</Words> : null}
         {added ? <Done words={interpolate(w.go.added, { file: isolate(added.name) })} landing="add" /> : null}
         {main ? phone ? <View style={{ gap: 8 }}>{main}</View> : <Acts>{main}</Acts> : null}
         {reading.error ? <NotSaved error={reading.error} /> : null}
@@ -369,7 +370,7 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
   const { at, sent, put } = useAddress();
   const { order, only, narrow } = at;
   const [narrowing, setNarrowing] = useState(false);
-  const [words, setWords] = useTyped();
+  const [words, setWords, settle] = useTyped();
   const [whole, setWhole] = useState(false);
   const looking = words.trim().length > 1;
   const left = narrowed(files, narrow);
@@ -407,7 +408,7 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
   return (
     <View>
       <View ref={spot('files')} style={{ flexDirection: 'row', flexWrap: scale >= 1.5 ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: 20, rowGap: 12 }}>
-        <FindBox ref={find} words={w.find} value={words} onChange={setWords} />
+        <FindBox ref={find} words={w.find} value={words} onChange={setWords} onLeave={settle} />
         {looking || phone ? null : small ? (
           pagesOrList
         ) : (
@@ -480,44 +481,38 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
   );
 }
 
-/** The first day: the page asks for the one file that everything else is read from. The page that will stand here is the button. */
-function FirstDay({ manages, today, onAdd }: { manages: boolean; today: string; onAdd: ((adding: Adding, first?: PickedFile) => void) | null }) {
+/** The first day: the page asks for the one file that everything else is read from, and the whole of its tile takes it. */
+function FirstDay({ onAdd }: { onAdd: (adding: Adding, first?: PickedFile) => void }) {
   const { c, locale, layout, scale } = useLook();
   const w = documentsPageWords(locale);
   const desktop = layout === 'desktop';
-  const [width, high] = layout === 'phone' ? [210, 297] : [300, 424];
-  const grown = Math.min(scale, 1.4);
   return (
     <>
-      <LargeThing says={headlines.documents.none({ locale, today })} line={manages ? w.line.noContract : w.line.noneYet} />
-      {onAdd ? (
-        <>
-          <View style={{ marginTop: layout === 'phone' ? 22 : 32 }}>
-            <DropPlace words={w.first.choose} let={w.add.let} kinds={w.first.kinds} width={width * grown} high={high * grown} onPress={() => onAdd({ is: 'contract' })} onDrop={(file) => onAdd({ is: 'contract' }, dropped(file))}>
-              {() => (
-                <>
-                  <View style={{ minHeight: 48, borderRadius: 24 * grown, paddingHorizontal: 22, paddingVertical: 10, justifyContent: 'center', backgroundColor: c.accent }}>
-                    <Words weight="600" tone="onAccent" align="center">
-                      {desktop ? w.first.choose : w.first.tap}
-                    </Words>
-                  </View>
-                  {desktop ? <Words weight="500">{w.first.drop}</Words> : null}
-                  <Words as="note" tone="mute" align="center">
-                    {w.first.kinds}
-                  </Words>
-                </>
-              )}
-            </DropPlace>
-          </View>
-          <View style={{ marginTop: 20 }}>
-            <Acts>
-              <Act small onPress={() => onAdd({ is: 'other' })}>
-                {w.first.another}
-              </Act>
-            </Acts>
-          </View>
-        </>
-      ) : null}
+      <Words style={{ maxWidth: 640 }}>{contractPageWords(locale).none}</Words>
+      <View style={{ marginTop: 18 }}>
+        <DropPlace words={w.first.choose} let={w.add.let} kinds={w.first.kinds} high={layout === 'phone' ? 200 : 260} onPress={() => onAdd({ is: 'contract' })} onDrop={(file) => onAdd({ is: 'contract' }, dropped(file))}>
+          {() => (
+            <>
+              <View style={{ minHeight: 48, borderRadius: 24 * Math.min(scale, 1.4), paddingHorizontal: 22, paddingVertical: 10, justifyContent: 'center', backgroundColor: c.accent }}>
+                <Words weight="600" tone="onAccent" align="center">
+                  {desktop ? w.first.choose : w.first.tap}
+                </Words>
+              </View>
+              {desktop ? <Words weight="500">{w.first.drop}</Words> : null}
+              <Words as="note" tone="mute" align="center">
+                {w.first.kinds}
+              </Words>
+            </>
+          )}
+        </DropPlace>
+      </View>
+      <View style={{ marginTop: 20 }}>
+        <Acts>
+          <Act small onPress={() => onAdd({ is: 'other' })}>
+            {w.first.another}
+          </Act>
+        </Acts>
+      </View>
     </>
   );
 }

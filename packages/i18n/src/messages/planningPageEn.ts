@@ -1,3 +1,7 @@
+import type { Plural } from '../format';
+
+const plural = (p: Plural): Plural => p;
+
 /** Planning the next sprint (docs/ui/pages/workbench.md section 4), in English. Points and items are counted in the app's one way. */
 export const planningPageEn = {
   title: 'Plan the next sprint',
@@ -9,8 +13,24 @@ export const planningPageEn = {
   start: 'Start {sprint}',
   started: '{sprint} has started',
   over: 'Its last day has passed',
-  menu: { add: 'Add an item to the backlog', sprints: 'Add sprints until a date', jira: 'Import from Jira', backlog: 'Open the backlog' },
+  menu: { add: 'Add an item to the backlog', dates: 'Change the dates', sprints: 'Add sprints until a date', jira: 'Import from Jira', backlog: 'Open the backlog' },
   goal: { ask: 'What is {sprint} for?', name: 'The goal of {sprint}', none: 'Its goal isn’t written yet', saved: 'Goal saved' },
+  dates: {
+    title: 'The dates of {sprint}',
+    from: 'First day',
+    to: 'Last day',
+    keep: 'Change the dates',
+    /** What goes with it: the sprints after it make room, by whole weeks. */
+    later: plural({ one: 'The sprint after it starts {weeks} later.', other: 'The {count} sprints after it start {weeks} later.' }),
+    /** On a Mixed project, where a phase is as long as its sprints. */
+    after: 'Work planned after the sprints can move with them.',
+    changed: '{sprint} now runs from {dates}',
+    missing: 'Both days are needed.',
+    order: 'The last day comes before the first.',
+    taken: '{sprint} runs until {date}, so this one starts after it.',
+    over: 'That day has passed, and the sprint hasn’t started yet.',
+    long: 'A sprint runs for a month at the most.',
+  },
   /** `n` stands out in bold. */
   chosen: '{n} chosen',
   mayCome: '{n} may come back from {sprint}',

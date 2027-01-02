@@ -17,7 +17,7 @@ type Params = Partial<Record<'kind' | 'tag' | 'project' | 'client' | 'stage' | '
 export function useAddress() {
   const router = useRouter();
   const params = useLocalSearchParams<Params>();
-  const [words, type] = useTyped();
+  const [words, type, settle] = useTyped();
   const kind = ([...KINDS, 'due'] as readonly string[]).includes(params.kind ?? '') ? (params.kind as At['kind']) : null;
   const at: At = {
     kind,
@@ -32,6 +32,6 @@ export function useAddress() {
     },
     [router],
   );
-  return { at, looking: at.words.trim().length > 1 || at.tag !== null, put, type };
+  return { at, looking: at.words.trim().length > 1 || at.tag !== null, put, type, settle };
 }
 export type Address = ReturnType<typeof useAddress>;

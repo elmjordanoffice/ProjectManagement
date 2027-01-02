@@ -1,14 +1,16 @@
 import { createContext, isValidElement, useContext, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { formatNumber, partsWords, textDirection } from '@almodeer/i18n';
-import { corners } from '@almodeer/tokens';
+import { corner, corners } from '@almodeer/tokens';
 import { Icon, type IconComponent } from '../../ui/Icon';
 import { CheckIcon, MinusIcon, PlusIcon } from '../../ui/icons';
 import { isWeb } from '../../ui/web';
-import { edge } from '../edge';
+import { edge, lined, OWN_INKS } from '../edge';
+import { InPanel } from '../inPanel';
 import { useLook } from '../look';
 import { useFaded } from '../pictured';
 import { Target } from '../Target';
+import { useInTile } from '../tiles/look';
 import { Words } from '../Words';
 import { Acts, pressedIn } from './Buttons';
 import type { AnswersProps, ChoicesProps, FilterProps, StepperProps, TriesProps } from './contract';
@@ -26,9 +28,16 @@ const PAD = 18;
 const SNUG = 5;
 const DOES = 112;
 
-const round = (here: boolean, corner: 'TopStart' | 'TopEnd' | 'BottomStart' | 'BottomEnd') => (here ? { [`border${corner}Radius`]: corners.choice } : null);
+const round = (here: boolean, at: 'TopStart' | 'TopEnd' | 'BottomStart' | 'BottomEnd') => (here ? { [`border${at}Radius`]: corners.choice } : null);
 
-/** Two to four answers, or up to five figures, of equal weight, in equal parts of one frame: beside each other, four two by two unless each says what it does and has the room, and one under the other where one of them doesn't fit. */
+/** Two answers on a page go no wider than this, and more no wider than that. */
+const WIDEST = { two: 420, more: 560 } as const;
+
+/**
+ * Two to four answers, or up to five figures, of equal weight, in equal parts of one frame: beside each other, four two by two
+ * unless each says what it does and has the room, and one under the other where one of them doesn't fit. On a tile, where
+ * every other button is a soft patch without a line, answers that are only a word are patches of one size too.
+ */
 export function Answers<Id extends string>({ label, answers, chosen, onAnswer, snug = false }: AnswersProps<Id>) {
   const { c, scale, focusRing, layout } = useLook();
   const settled = useContext(Settled);
@@ -38,6 +47,9 @@ export function Answers<Id extends string>({ label, answers, chosen, onAnswer, s
   const tight = snug && layout === 'phone';
   const pad = tight ? SNUG : PAD;
   const does = answers.some((a) => a.does);
+  const tile = useInTile();
+  const inPanel = useContext(InPanel);
+  const patches = tile && !inPanel && !does ? tile : null;
   const least = does ? DOES * scale : 0;
   const fit = (n: number) => {
     const inside = room / n - pad * 2 - 2;
@@ -48,20 +60,25 @@ export function Answers<Id extends string>({ label, answers, chosen, onAnswer, s
   const four = answers.length === 4 && across === 2;
   const lines = Array.from({ length: Math.ceil(answers.length / across) }, (_, i) => answers.slice(i * across, (i + 1) * across));
   const line = { borderColor: c.control, borderStyle: 'solid' } as const;
+  const frame = patches ? { gap: 8, maxWidth: (answers.length > 2 ? WIDEST.more : WIDEST.two) * Math.max(1, scale) } : [{ borderRadius: corners.choice, overflow: 'hidden' as const }, edge(c.control)];
   return (
-    <View role="group" aria-label={label} onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={[{ borderRadius: corners.choice, overflow: 'hidden', alignSelf: 'stretch' }, edge(c.control), faded]}>
+    <View role="group" aria-label={label} onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={[{ alignSelf: 'stretch' }, frame, faded]}>
       <Gauge measure={measure} of={answers.map((a) => <Words key={a.id} weight="600" piece>{a.words}</Words>)} />
       {lines.map((parts, i) => (
-        <View key={parts[0]!.id} style={[{ flexDirection: 'row' }, i ? { borderTopWidth: 1.5, ...line } : null]}>
+        <View key={parts[0]!.id} style={[{ flexDirection: 'row' }, patches ? { gap: 8 } : i ? { borderTopWidth: 1.5, ...line } : null]}>
           {parts.map((answer, j) => {
             const on = answer.id === chosen;
             return (
               <Target
                 key={answer.id}
                 to={{ onPress: () => onAnswer(answer.id) }}
-                ring="inside"
+                ring={patches ? undefined : 'inside'}
+                gives={!!patches}
                 {...pressedIn(on)}
-                style={({ hovered, focused }) => [
+                style={({ hovered, focused }) => patches ? [
+                  { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingHorizontal: pad, paddingVertical: 8, borderRadius: 24, ...corner, backgroundColor: on ? c.ink : hovered ? patches.softHover : patches.soft },
+                  patches.line && !on ? edge(patches.line) : null,
+                ] : [
                   { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: four ? 52 : 44, justifyContent: four ? 'center' : 'flex-start', alignItems: tight && across > 1 ? 'center' : 'stretch', paddingHorizontal: pad, paddingTop: four ? 10 : 14, paddingBottom: four ? 10 : 15 },
                   j ? { borderStartWidth: 1.5, ...line } : null,
                   // The frame's own corners, so the focus ring turns them with it.
@@ -69,12 +86,12 @@ export function Answers<Id extends string>({ label, answers, chosen, onAnswer, s
                   round(!i && j === parts.length - 1, 'TopEnd'),
                   round(i === lines.length - 1 && !j, 'BottomStart'),
                   round(i === lines.length - 1 && j === parts.length - 1, 'BottomEnd'),
-                  on ? { backgroundColor: c.ink } : hovered ? { backgroundColor: c.hover } : null,
+                  on ? [{ backgroundColor: c.ink }, OWN_INKS] : hovered ? { backgroundColor: c.hover } : null,
                   // The ring's blue is too close to ink's white in the dark, so a line of the page parts them.
                   on && focused ? edge(c.paper, focusRing + 1.5) : null,
                 ]}
               >
-                <Words weight="600" tight tone={on ? 'paper' : settled ? 'mute' : 'ink'}>
+                <Words weight="600" tight align={patches ? 'center' : undefined} tone={on ? 'paper' : settled ? 'mute' : 'ink'}>
                   {answer.words}
                 </Words>
                 {answer.does ? (
@@ -125,7 +142,7 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose, a
             gives
             style={({ hovered }) => [
               { justifyContent: picture ? 'flex-start' : 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingStart: PAD, paddingEnd: PAD + TICK, minWidth: date ? room(across ? 120 : 148) : undefined, maxWidth: '100%', ...(across ? { flexGrow: 1, flexBasis: room(across === true ? 120 : across) } : whole ? { flexBasis: '100%' } : null) },
-              on ? edge(c.ink, 2) : settled ? edge(c.hair, 1) : { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift },
+              on ? edge(c.ink, 2) : settled ? edge(c.hair, 1) : { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift, ...lined(1) },
               settled && !on ? null : { backgroundColor: c.raised },
             ]}
           >
@@ -231,7 +248,7 @@ export function Filter<Id extends string>({ label, kinds, chosen, onChoose, smal
               {({ hovered }) => {
                 const said = (bold: boolean) => [words, number && (late || small) ? <Words key="n" as={as} weight={bold && !small ? '600' : '500'} tone={late ? 'lateInk' : on || hovered ? 'ink' : 'mute'}>{number}</Words> : number, calls ? <Words key="c" as={as} weight="600" tone="riskInk">{`\u00a0\u00a0${calls}`}</Words> : null];
                 return (
-                  <View style={{ paddingBottom: 6, borderBottomWidth: 2, borderColor: on ? c.ink : 'transparent', marginTop: 8 }}>
+                  <View style={[{ marginTop: 8 }, on ? { paddingBottom: 6, borderBottomWidth: 2, borderColor: c.ink } : { paddingBottom: 8 }]}>
                     <Words as={as} weight={on ? '600' : '500'} tight={!small} figures={number !== null} tone={on || hovered ? 'ink' : 'mute'}>
                       {said(on)}
                     </Words>

@@ -159,17 +159,17 @@ const restsOn = ({ words, against }: NonNullable<Headline['basis']>): ReactNode 
   </>
 );
 
-/** The name of a part, and the ways on from it: at the end of its line, or under it on a phone. One height, so two that stand side by side share a line. */
+/** The name of a part, and the ways on from it: at the end of its line, or under it on a phone. One height, so two that stand side by side share a line. What names a tile looks as `Tile`'s own name does. */
 export function Heading({ children, size = 'title', end, id, landing }: HeadingProps) {
   const { layout } = useLook();
   const node = usePlace<TextNode>(landing);
   const phone = layout === 'phone';
   // A tile starts with its name, so there the line's own room goes into the tile's.
   const tiled = !!useInTile();
-  const line = size !== 'title' ? null : tiled ? { minHeight: 44, marginTop: -8, marginBottom: -2 } : { minHeight: 48 };
+  const line = size !== 'title' ? null : tiled ? { minHeight: 44, marginTop: -8, marginBottom: -4 } : { minHeight: 48 };
   return (
     <View style={phone ? { alignItems: 'flex-start' } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', columnGap: 24, ...line }}>
-      <Words ref={node} as={size} heading={2} landing id={id} style={{ flexShrink: 1 }}>
+      <Words ref={node} as={tiled ? 'name' : size} heading={2} landing id={id} style={{ flexShrink: 1 }}>
         {children}
       </Words>
       {end ? (

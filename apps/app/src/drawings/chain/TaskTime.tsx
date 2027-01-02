@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { dayNumber, layTaskTime } from '@almodeer/charts';
-import { taskPanelWords } from '@almodeer/i18n';
+import { ownDay, taskPanelWords } from '@almodeer/i18n';
 import { useMemo } from 'react';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { useLook } from '../../kit/look';
@@ -10,7 +10,7 @@ import { Shapes } from '../Shapes';
 import type { TaskTimeProps } from './contract';
 import { placed, useAxisWords, useWorkRoom } from './shared';
 
-/** One task in time: what has happened, its date, a red tick a day past it, today, and the day given for it. */
+/** One task in time: what has happened, its date (the contract's own, where that is a day off), a red tick a day past it, today, and the day given for it. */
 export function TaskTime({ today, from, started, due, or, off, to, done, delivered, lands, milestone = false }: TaskTimeProps) {
   const { locale } = useLook();
   const w = useMemo(() => taskPanelWords(locale, today), [locale, today]);
@@ -24,7 +24,7 @@ export function TaskTime({ today, from, started, due, or, off, to, done, deliver
     today: dayNumber(today),
     from: dayNumber(from),
     started,
-    due: dayNumber(due),
+    due: dayNumber(ownDay({ on: due, off })),
     ...(or ? { or: dayNumber(or) } : {}),
     to: dayNumber(to),
     ...(done ? { done: dayNumber(done) } : {}),

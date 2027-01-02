@@ -3,6 +3,7 @@ import { ISOLATE_END, ISOLATE_START, movedText } from '@almodeer/i18n';
 import { lineWords, movedOf, shownLines, sinceOpen, withoutOpened, type SinceLineView, type SinceView } from './lines';
 
 const plain = (text: string) => text.replaceAll(ISOLATE_START, '').replaceAll(ISOLATE_END, '');
+const RIYADH = 'Asia/Riyadh';
 const line = (id: string, extra: Partial<SinceLineView> = {}): SinceLineView =>
   ({ id, at: '2026-12-11T10:05:00.000Z', day: '2027-03-10', who: 'Hana Aziz', opens: { task: 't1' }, kind: 'task_comment', task: 'Write the solution design document', ...extra }) as SinceLineView;
 
@@ -46,28 +47,30 @@ describe('how many lines show', () => {
 
 describe('a line’s words', () => {
   it('says what changed, then who and when beneath it, on the project’s own day', () => {
-    const words = lineWords('en', line('a'));
+    const words = lineWords('en', line('a'), RIYADH);
     expect(words.text).toBe('New comment on Write the solution design document.');
-    expect(words.detail).toMatch(/^Hana Aziz · 10 Mar, \d\d:\d\d$/);
-    expect(lineWords('en', line('s', { day: '2027-09-14' })).detail).toMatch(/^Hana Aziz · 14 Sep, \d\d:\d\d$/);
+    expect(words.detail).toBe('Hana Aziz · 10 Mar, 13:05');
+    expect(lineWords('en', line('s', { day: '2027-09-14' }), RIYADH).detail).toBe('Hana Aziz · 14 Sep, 13:05');
+    // Wherever the reader is, it is the project's own time, as the conversation tells it.
+    expect(lineWords('en', line('a'), 'Europe/London').detail).toBe('Hana Aziz · 10 Mar, 10:05');
   });
 
   it('gives when alone where no one is named, and the day an item became late', () => {
-    expect(lineWords('en', line('b', { who: null })).detail).toMatch(/^10 Mar, \d\d:\d\d$/);
+    expect(lineWords('en', line('b', { who: null }), RIYADH).detail).toBe('10 Mar, 13:05');
     const overdue = line('c', { kind: 'overdue', task: 'Solution design accepted', due: '2027-03-07', overdueOn: '2027-03-08', who: null } as Partial<SinceLineView>);
-    expect(lineWords('en', overdue)).toEqual({ text: 'Solution design accepted was due on 7 March 2027 and is not done.', detail: 'Late since 8 March 2027' });
-    expect(plain(lineWords('ar', overdue).text)).toBe('كان موعد «Solution design accepted» في 7 مارس 2027، ولم يُنجَز بعد.');
+    expect(lineWords('en', overdue, RIYADH)).toEqual({ text: 'Solution design accepted was due on 7 March 2027 and is not done.', detail: 'Late since 8 March 2027' });
+    expect(plain(lineWords('ar', overdue, RIYADH).text)).toBe('كان موعد «Solution design accepted» في 7 مارس 2027، ولم يُنجَز بعد.');
   });
 
   it('says of the reader’s own held-up work that it waits, never that it is late', () => {
     const own = line('d', { kind: 'overdue', task: 'Solution design accepted', due: '2027-03-07', waits: true, who: null } as Partial<SinceLineView>);
-    expect(lineWords('en', own)).toEqual({ text: 'Solution design accepted was due on 7 March 2027 and is not done.', detail: 'It cannot start until earlier work is done' });
-    expect(lineWords('ar', own).detail).toBe('لا يمكن أن يبدأ حتى يُنجز عمل قبله');
+    expect(lineWords('en', own, RIYADH)).toEqual({ text: 'Solution design accepted was due on 7 March 2027 and is not done.', detail: 'It cannot start until earlier work is done' });
+    expect(lineWords('ar', own, RIYADH).detail).toBe('لا يمكن أن يبدأ حتى يُنجز عمل قبله');
   });
 });
 
 describe('what moved since the last look at a space', () => {
-  const view = (lines: SinceLineView[], extra: Partial<SinceView> = {}): SinceView => ({ firstVisit: false, lastLookDay: '2027-03-05', lines, earlier: 0, olderCut: false, newest: null, ...extra });
+  const view = (lines: SinceLineView[], extra: Partial<SinceView> = {}): SinceView => ({ firstVisit: false, lastLookDay: '2027-03-05', timeZone: RIYADH, lines, earlier: 0, olderCut: false, newest: null, ...extra });
 
   const said = (space: 'plan' | 'run', seen: SinceView | undefined) => {
     const moved = movedOf(seen);

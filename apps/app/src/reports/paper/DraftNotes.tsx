@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { deputyDoneWords, formatDate, inMarks, interpolate, isolate, isolateName, joinList, personName, pluralise, reportPaperWords, typedFigure, type Locale, type Messages } from '@almodeer/i18n';
-import { Act, Acts, Demo, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type PartNote } from '../../kit';
+import { Act, Acts, Demo, NotSaved, Second, Unfolds, useEnded, useLanding, useLook, useTell, Words, type PartNote } from '../../kit';
 import { NoteCard } from '../../kit/sheet';
 import { useSaid } from '../../plan/said';
 import { useDid } from '../../state/history';
@@ -76,6 +76,7 @@ export function useDraftNotes(props: DraftNotesProps): (keys: readonly string[])
   return (keys) => {
     if (keys[0] === OPENING) return { asks: settling.waits.includes(OPENING), words: <Opening {...props} /> };
     const lines = keys.flatMap((key) => quietLines(locale, props, key));
+    const later = keys.flatMap((key) => laterLines(page, key));
     const asks = keys.filter((key) => settling.waits.includes(key));
     const held = keys.filter((key) => laid.blocks.find((b) => b.key === key)?.leftOut);
     const gone = keys.some((key) => laid.blocks.find((b) => b.key === key) === undefined) ? page.removed : [];
@@ -83,7 +84,7 @@ export function useDraftNotes(props: DraftNotesProps): (keys: readonly string[])
     const share = held.some((key) => key !== 'budget') && page.entryChoices.length > 0;
     // Left out from the part's own menu. A card says it itself.
     const failed = stays(steps.set, ...keys.filter((key) => !asks.includes(key)).map((key) => ({ of: 'block' as const, key: key as BlockKey })));
-    if (!asks.length && !lines.length && !gone.length && !share && !failed) return undefined;
+    if (!asks.length && !lines.length && !later.length && !gone.length && !share && !failed) return undefined;
     return {
       asks: asks.length > 0,
       words: (
@@ -92,6 +93,11 @@ export function useDraftNotes(props: DraftNotesProps): (keys: readonly string[])
           {asks.map((key) => (
             <OursAlone key={key} id={key} of={settling.asides.get(key)!} {...props} />
           ))}
+          {later.length ? (
+            <Folds rest={later.slice(1)}>
+              <Quiet>{later[0]}</Quiet>
+            </Folds>
+          ) : null}
           {[...lines, ...leftOut(locale, m, gone)].map((line) => (
             <Quiet key={line}>{line}</Quiet>
           ))}
@@ -114,6 +120,29 @@ export const Quiet = ({ children }: { children: ReactNode }) => (
   </Words>
 );
 
+/** One of several lines that say the same of different work, and the others behind a press. */
+export function Folds({ rest, children }: { rest: readonly string[]; children: ReactNode }) {
+  const { locale } = useLook();
+  const [all, setAll] = useState(false);
+  return (
+    <View style={{ rowGap: 6 }}>
+      {children}
+      <Unfolds open={all} style={{ rowGap: 6 }}>
+        {rest.map((line) => (
+          <Quiet key={line}>{line}</Quiet>
+        ))}
+      </Unfolds>
+      {rest.length && !all ? (
+        <Acts>
+          <Act small onPress={() => setAll(true)}>
+            {pluralise(locale, reportPaperWords(locale).before.later.more, rest.length)}
+          </Act>
+        </Acts>
+      ) : null}
+    </View>
+  );
+}
+
 export const SHARED = ['risks', 'issues'] as const;
 
 /** What a client's report carries of our registers was marked safe by a person, for any report: before it is approved it is seen once more. */
@@ -123,7 +152,10 @@ export function goesWith(key: string, page: ManagedReport, laid: LaidReport, pap
   return paper.parts.flatMap((p) => (p.kind === 'rows' && p.blocks.includes(key) ? p.rows : [])).filter((r) => r.id && ids.includes(r.id)).map((r) => inMarks(r.name));
 }
 
-/** What is only worth knowing of a part: what of ours goes with it, how the plan has moved, and what a person changed by hand. */
+/** How the plan has moved: each piece of work in the part that comes later than the day its reader is given. */
+const laterLines = (page: ManagedReport, key: string): string[] => (page.notes.blocks.find((n) => n.block === key)?.notes ?? []).flatMap((n) => (n.is === 'later' ? [n.text] : []));
+
+/** What else is only worth knowing of a part: what of ours goes with it, and what a person changed by hand. */
 function quietLines(locale: Locale, { page, laid, paper, settling }: DraftNotesProps, key: string): string[] {
   const { note: w, before } = reportPaperWords(locale);
   const names = goesWith(key, page, laid, paper);
@@ -132,7 +164,7 @@ function quietLines(locale: Locale, { page, laid, paper, settling }: DraftNotesP
     ...(names.length ? [`${pluralise(locale, before.goes[key as (typeof SHARED)[number]], names.length)} ${pluralise(locale, before.goes.safe, names.length, { names: joinList(locale, names) })}`] : []),
     ...(settling.isSettled(key) ? [w.included] : []),
     // The column says once, at its head, that nothing in it is in the report.
-    ...said.flatMap((n) => (n.is === 'outside' ? [] : [n.text])),
+    ...said.flatMap((n) => (n.is === 'outside' || n.is === 'later' ? [] : [n.text])),
     ...typedLines(locale, laid, key),
   ];
 }

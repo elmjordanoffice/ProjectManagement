@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { asHeading } from '@almodeer/i18n';
 import { anotherDay, asked, chooseDay, more, option } from './decision-pages';
-import { DEMO, USERS, answerTo, confirmDates, darkTile, drawn, expectPage, heading, needing, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, trpc, trpcRefusal, zipEntry, notShared, expectDemo } from './helpers';
+import { DEMO, USERS, answerTo, confirmDates, darkTile, drawn, expectPage, heading, managersOnly, needing, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, trpc, trpcRefusal, zipEntry, expectDemo } from './helpers';
 
 /**
  * Step 3b, the budget, the decision log and the change log (docs/spaces-and-registers.md section
@@ -71,6 +71,8 @@ test.beforeAll(async ({ browser }) => {
 
 /** Signs out whoever is signed in on this page, then signs someone else in, reading in English. */
 async function switchTo(page: Page, who: keyof typeof USERS, to: string | null) {
+  // Off the app first: an open page loads itself again once somebody else is signed in, which would break off the way to the next one.
+  if (to !== null) await page.goto('about:blank');
   await page.context().clearCookies();
   await signInAs(page, USERS[who].email, null);
   await setLanguage(page.request, 'en');
@@ -163,9 +165,9 @@ test('R5: the budget, a finance import left out where it matches no line, and it
   await page.getByRole('link', { name: 'Back to Budget', exact: true }).click();
   await expectBudget(page, BUDGET);
 
-  // Omar opens a link to it: he is told it isn't shared with him, and no figure of it stands there.
+  // Omar opens a link to it: he is told that it is for whoever manages the project, and no figure of it stands there.
   await switchTo(page, 'omar', '/plan/budget');
-  await expect(notShared(page)).toBeVisible();
+  await expect(managersOnly(page)).toBeVisible();
   await expect(page.getByRole('main').getByText('Budget', { exact: true })).toBeVisible();
   await expect(page.getByRole('main').getByText(/SAR/)).toHaveCount(0);
 
@@ -304,11 +306,11 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   await record.getByRole('button', { name: 'Record the request', exact: true }).click();
 
   // The request stands open in its own words, with the day to weigh it by from clause 10.1: ten working days from 10 March 2027.
-  await expect(page.getByText('Recorded as CR1', { exact: true })).toBeVisible();
+  await expect(page.getByText(drawn('Recorded as CR-1'), { exact: true })).toBeVisible();
   await expect(page.getByText(/^To be weighed by 24\s+March,\s+10\s+working\s+days\s+from\s+today/)).toBeVisible();
   await page.getByRole('link', { name: 'Answer it', exact: true }).click();
   await expect(requested(page, TRAINING)).toBeVisible();
-  await expect(page.getByText(/^Request\s+CR1\.\s+Your\s+answer\s+by\s+24\s+March,\s+10\s+working\s+days\s+left/)).toBeVisible();
+  await expect(page.getByText(/^Request\s+CR-\u2060?1\.\s+Your\s+answer\s+by\s+24\s+March,\s+10\s+working\s+days\s+left/)).toBeVisible();
   // Deputy's hand-written reading: a change, relying on clauses 2.3 and 2.4, marked as written by hand for the demo.
   await expect(page.getByText('Deputy reads this as a change')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'The clauses behind it', exact: true }).click();
@@ -334,7 +336,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   }
   const log = await trpc<{ log: { id: string; label: string; request: string }[] }>(page.request, 'changes.list', { projectId: DEMO.project }, 'query');
   const byText = new Map(log.log.map((r) => [r.request, r]));
-  expect([TRAINING, PHARMACY, RENEWALS].map((x) => byText.get(x)?.label)).toEqual(['CR1', 'CR2', 'CR3']);
+  expect([TRAINING, PHARMACY, RENEWALS].map((x) => byText.get(x)?.label)).toEqual(['CR-1', 'CR-2', 'CR-3']);
 
   // Layla decides the training request as a change, with a reason.
   await switchTo(page, 'layla', `/plan/scope/changes/${trainingId}`);
@@ -367,6 +369,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   const xml = zipEntry(await readFile((await download.path())!), 'word/document.xml')!;
   expect(xml).toContain('Training 60 Client staff as trainers before go-live');
   expect(xml).toContain('SAR 96,000.00, excluding VAT.');
+  await files.getByRole('button', { name: 'Close', exact: true }).click();
 
   await page.getByRole('button', { name: 'Mark as sent', exact: true }).click();
   const sent = page.getByRole('dialog', { name: 'The day it went' });
@@ -382,7 +385,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
 
   // Signing it changes nothing by itself: the page has what is left, each with what does it, until it is done or set aside.
   const left = page.getByRole('list', { name: 'What it changes here' });
-  await expect(left.getByRole('listitem')).toHaveText([/^The contract’s date/, /^The feeSAR 96,000\.00, excluding VAT\./, /^The work/]);
+  await expect(left.getByRole('listitem')).toHaveText([/^The contract’s date/, /^The feeSAR\s96,000\.00, excluding VAT\./, /^The work/]);
   await left.getByRole('link', { name: 'Add the work to the plan', exact: true }).click();
   const added = page.getByRole('dialog', { name: 'Add a task' });
   await expect(added.getByText('Twenty more Client staff trained as trainers, in a second round.')).toBeVisible();
@@ -410,12 +413,12 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   await expect(stands(page, 'It is in the contract')).toBeVisible();
 
   await page.goto('/plan/scope?view=changes');
-  await expect(heading(page, 'Every request has its answer')).toBeVisible();
+  await expect(heading(page, 'No request is waiting')).toBeVisible();
   const list = page.getByRole('list', { name: 'What was asked for' });
   for (const [text, ...line] of [
-    [TRAINING, 'CR1', 'Signed'],
-    [PHARMACY, 'CR2', 'Client to say more'],
-    [RENEWALS, 'CR3', 'In the contract'],
+    [TRAINING, drawn('CR-1'), 'Signed'],
+    [PHARMACY, drawn('CR-2'), 'Client to say more'],
+    [RENEWALS, drawn('CR-3'), 'In the contract'],
   ] as const) {
     const row = list.getByRole('listitem').filter({ hasText: drawn(text) });
     for (const part of line) await expect(row).toContainText(part);
@@ -434,6 +437,10 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
 });
 
 test('R7: looking back on the seeded decision, the hosting decision with Deputy’s options, and who reads it', async ({ page }) => {
+  // An answer pressed before the decision was read is sent as soon as it is, so nothing of it may come yet, also not from the
+  // copy that the device keeps.
+  const held = await answerTo(page, 'decisions.get');
+  held.hold();
   await switchTo(page, 'layla', '/today');
   // Today asks how it turned out, in one press, and opens the decision itself for a note beside the answer. The journeys before
   // this one leave more that needs Layla than Today has tiles for, so it may wait as a line until it is brought to the front.
@@ -441,13 +448,10 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputy�
   await expect(lookBack.getByRole('heading', { level: 2, name: 'How did this decision turn out?', exact: true })).toBeVisible();
   await expect(lookBack).toContainText(SEEDED);
   for (const outcome of ['Better', 'As expected', 'Mixed', 'Worse']) await expect(lookBack.getByRole('button', { name: outcome, exact: true })).toBeVisible();
-  // An answer pressed before the decision was read is sent as soon as it is. Here it never reaches the server, and the page says so.
-  const held = await answerTo(page, 'decisions.get');
-  held.hold();
+  // The answer never reaches the server here, and the page says so, once it was sent.
   const sent = (url: URL) => url.pathname.includes('decisions.recordOutcome');
   await page.route(sent, (route) => route.abort());
-  await page.reload();
-  await (await needing(page, 'How did this decision turn out?', SEEDED)).getByRole('button', { name: 'Mixed', exact: true }).click();
+  await lookBack.getByRole('button', { name: 'Mixed', exact: true }).click();
   await expect(lookBack.getByRole('alert')).toHaveCount(0);
   held.serve();
   await expect(lookBack.getByRole('alert')).toBeVisible();
@@ -603,7 +607,7 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   await expect(asked(page, slipName)).toBeVisible();
   const slipId = page.url().split('/').pop()!;
   await expect(main.getByText(/^Yousef Karim said on 10\sMarch that it will miss its date\.$/)).toBeVisible();
-  await expect(main.getByText('Its deadline is 30 April 2027 (Annex B, M3).')).toBeVisible();
+  await expect(main.getByText(/^Its deadline is 30\sApril \(Annex\sB,\sM3\)\.$/)).toBeVisible();
   await expect(main.getByText(/^It (holds|doesn’t hold) go-\u2060?live\.$/)).toBeVisible();
   for (const way of [/^Move the date/, /^Change the plan/, /^Accept the slip/]) await expect(option(page, way)).toBeVisible();
   await expect(main.getByRole('button', { name: 'Ask Deputy for options' })).toHaveCount(0);

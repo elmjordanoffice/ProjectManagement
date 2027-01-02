@@ -1,8 +1,8 @@
 import { memo, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { Text, View, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { dayScale, ganttMarks, ganttRange, type DayScale, type GanttReading, type Shape } from '@almodeer/charts';
-import type { SayPart, ScheduleWords } from '@almodeer/i18n';
+import { dayScale, ganttMarks, ganttRange, monthStarts, namedMonths, yearsSaid, type DayScale, type GanttReading, type Shape } from '@almodeer/charts';
+import { ownDay, type SayPart, type ScheduleWords } from '@almodeer/i18n';
 import type { Due } from '../kit/hand';
 import { MarksKey } from '../drawings/Key';
 import { Diamond, Face } from '../drawings/marks';
@@ -17,6 +17,7 @@ import { rowState, washOf, washOver, type Wash } from '../plan/todayState';
 import { sprintLabel } from '../sprints/words';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
+import { Measured } from '../ui/Measured';
 import { CaretDownIcon, CaretRightIcon, DotsThreeIcon } from '../ui/icons';
 import { domProps, isWeb, web } from '../ui/web';
 import { mark } from './mark';
@@ -198,11 +199,11 @@ export function ByDate(p: PhoneProps) {
     return Math.ceil(Math.max((locale === 'ar' ? 68 : 52) * scale, ...[...days].map((day) => faces.wide(day, 'note', '600')))) + 1;
   }, [sections, faces, w, locale, scale]);
   const title = (section: DateSection) => {
-    if (section.month) return section.month.slice(0, 4) === today.slice(0, 4) ? w.month(section.month, true) : `${w.month(section.month, true)} ${section.month.slice(0, 4)}`;
+    if (section.month) return section.month.slice(0, 4) === today.slice(0, 4) ? w.wholeMonth(section.month) : `${w.wholeMonth(section.month)} ${section.month.slice(0, 4)}`;
     return { late: w.phone.late, toStart: w.phone.toStart, waiting: w.state.waiting, progress: w.phone.progress }[section.id as 'late'] ?? '';
   };
   return (
-    <View onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
+    <Measured onSize={(size) => setWide(size.width)}>
       {wide
         ? sections.map((section, i) => {
             const past = section.id === 'done';
@@ -258,7 +259,7 @@ export function ByDate(p: PhoneProps) {
             );
           })
         : null}
-    </View>
+    </Measured>
   );
 }
 
@@ -344,7 +345,7 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
   const { c, scale: k } = useLook();
   const faces = useFaces();
   const [wide, setWide] = useState(0);
-  const due = contract ? dayNumber(contract.on) : null;
+  const due = contract ? dayNumber(ownDay(contract)) : null;
   const [from, to] = useMemo(
     () => ganttRange([...every.flatMap(({ work }) => [work.from, work.to, ...(work.now ?? []), ...work.dues, ...(work.began ? [work.began] : []), ...(work.ended ? [work.ended] : []), ...(work.delivered ? [work.delivered] : [])]), ...(due === null ? [] : [due])], dayNumber(today)),
     [every, due, today],
@@ -357,14 +358,11 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
     const c0 = due === null ? null : scale.at(due + 1);
     const said = contract ? w.dueDays(contract) : '';
     const apart = c0 === null || Math.abs(c0 - t0) > (faces.wide(said, 'small', '600') + faces.wide(w.axis.today, 'small', '600')) / 2 + 8;
-    // A month in three has room for its name; with very large letters, two in a year.
-    const months: { x: number; on: string }[] = [];
-    for (let day = from; day < to; day++) {
-      const on = isoOf(day);
-      const m = Number(on.slice(5, 7));
-      if (on.endsWith('-01') && (k > 1.5 ? (m - 1) % 6 === 0 : (m - 1) % 3 === 0) && scale.at(day) + faces.wide(w.month(on), 'small', '400') + 5 < wide) months.push({ x: scale.at(day), on });
-    }
-    const lead = months[0] === undefined || months[0].x > faces.wide(w.month(isoOf(from)), 'small', '400') + 10 ? isoOf(from) : null;
+    // A month in three has room for its name; with very large letters or a year to say, one in six or fewer.
+    const widthOf = (day: number, year: boolean) => faces.wide(w.month(isoOf(day), year), 'small', '400');
+    const quarters = monthStarts(from - 1, to - 1).filter((day) => Number(isoOf(day).slice(5, 7)) % 3 === 1);
+    const months = namedMonths(quarters, scale.at, widthOf, (days) => yearsSaid([from, ...days]).slice(1)).filter((m) => m.x + m.w + 5 < wide);
+    const lead = months[0] === undefined || months[0].x > widthOf(from, false) + 10 ? from : null;
     const over = (x: number, words: string, tone: 'today' | 'ink') => {
       const room = faces.wide(words, 'small', '600') + 6;
       return (
@@ -381,10 +379,10 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
           <Strokes ground={c.paper} width={wide} height={height} of={[...months.map(({ x }): Shape => ({ d: `M${x} ${top}V${height}`, line: 'hair', width: 1 })), ...(c0 === null ? [] : [upright(c0, height, 'ink', 1.5, top)]), upright(t0, height, 'today', 2, top)]} />
           {over(t0, w.axis.today, 'today')}
           {c0 !== null && apart ? over(c0, said, 'ink') : null}
-          {[...(lead ? [{ x: -5, on: lead }] : []), ...months].map(({ x, on }) => (
+          {[...(lead === null ? [] : [{ x: -5, on: lead, year: false }]), ...months].map(({ x, on, year }) => (
             <View key={on} aria-hidden style={{ position: 'absolute', bottom: 2, start: x + 5 }}>
               <Words as="small" tone="mute" piece>
-                {w.month(on)}
+                {w.month(isoOf(on), year)}
               </Words>
             </View>
           ))}
@@ -400,7 +398,7 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
     else groups.push({ phase: null, rows: [row] });
   }
   return (
-    <View onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
+    <Measured onSize={(size) => setWide(size.width)}>
       {/* The sprints are a list of days in words, so the days drawn begin after them. */}
       {lane?.sprints.length ? <SprintRows lane={lane} w={w} /> : null}
       <View style={{ paddingTop: 4, paddingBottom: 6 }}>
@@ -421,7 +419,7 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
             </View>
           ))
         : null}
-    </View>
+    </Measured>
   );
 }
 

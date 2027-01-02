@@ -6,7 +6,7 @@
 export * from './sizes';
 export { clamp, curve, estimateTextWidth, LABEL_SLACK, labelRoom, mirrorSpan, mirrorX, polyline, round } from './geometry';
 export type { Point } from './geometry';
-export { dayNumber, isoOfDay, monthStarts } from './time';
+export { dayNumber, isoOfDay, monthStarts, yearsSaid } from './time';
 export { proportionalWidths, WORK_PARTS } from './workBar';
 export type { WorkPartKind } from './workBar';
 export { LABEL_WRAP, layoutMilestoneList, layoutMilestoneTrack, milestoneLabelRoom, milestoneStates, monthGridlines, monthTicks, packLabels, trackX } from './milestones';

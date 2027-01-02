@@ -1,13 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import type { TileSize } from '@almodeer/tokens';
-import { landsWords, ownDay, unlinkedItsWords } from '@almodeer/i18n';
+import { landsWords, ownDay, sinceLineText, unlinkedItsWords } from '@almodeer/i18n';
 import { Face, useSlipList } from '../../drawings';
 import { DatedRow, DayCards, Facts, Lines, ListPanel, Row, Rows, Tile, useLook, Words, type DayCardsProps } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { personOf } from '../../registers/log/who';
 import { registerHref } from '../../registers/registerHref';
 import { usePeople } from '../../screens/hooks';
-import { lineWords } from '../../since/lines';
 import type { SponsorHome } from '../../status/data';
 import { topRisks } from '../../status/words';
 import { useDayPage } from '../day';
@@ -25,10 +24,11 @@ export function DatesTile({ home }: { home: SponsorHome }) {
   const { open, over, say: words, shut, today } = useDayPage();
   const say = useSponsorWords();
   const lands = landsWords(locale, today);
-  const dates = otherDates(home.milestones, say.dates.pace, unlinkedItsWords(locale).title);
+  // What they rest on is said once, under the name. Where some have no day at the pace, each of those says that it rests on the plan.
+  const rests = home.milestones.some((m) => !m.key && m.due && m.atPace) ? 'pace' : 'plan';
+  const dates = otherDates(home.milestones, rests === 'pace' ? say.dates.plan : null, unlinkedItsWords(locale).title);
   const every = everyDate(home.milestones);
-  // Those that rest on the plan say so once, under the name; one that rests on the pace says it itself.
-  const planned = dates.some((d) => d.lands && !d.note);
+  const landing = dates.some((d) => d.lands && !d.note);
   const cards = nextDates(dates, DATES)
     .map((d): DayCardsProps['cards'][number] => {
       const { words: stands, late } = lands.dateStands({ due: d.due, lands: d.lands, met: d.met, metOn: d.metOn, delivered: d.delivered });
@@ -40,7 +40,7 @@ export function DatesTile({ home }: { home: SponsorHome }) {
     })
     .sort((a, b) => a.on.localeCompare(b.on));
   return (
-    <Tile size="full" name={say.dates.title} under={planned ? say.dates.plan : undefined} open={every && every.milestones.length > cards.length ? { words: say.dates.all, onPress: () => open('dates') } : undefined}>
+    <Tile size="full" name={say.dates.title} under={landing ? say.dates[rests] : undefined} open={every && every.milestones.length > cards.length ? { words: say.dates.all, onPress: () => open('dates') } : undefined}>
       <DayCards cards={cards} none="" />
       {every ? <EveryDate of={every} today={today} open={over === 'dates'} onClose={shut} /> : null}
     </Tile>
@@ -119,7 +119,7 @@ export function NewsTile({ of, size }: { of: ReturnType<typeof useNews>; size: T
     <Tile size={size} name={say.since.title} open={{ words: say.since.all, onPress: () => page.open('since') }}>
       <Rows>
         {of.slice(0, NEWS).map((line) => (
-          <DatedRow key={line.id} when={{ on: line.overdueOn ?? line.day }} today={page.today} name={<Words weight="500">{lineWords(locale, line).text}</Words>} note={line.who} open={{ onPress: () => follow(line) }} />
+          <DatedRow key={line.id} when={{ on: line.overdueOn ?? line.day }} today={page.today} name={<Words weight="500">{sinceLineText(locale, line)}</Words>} note={line.who} open={{ onPress: () => follow(line) }} />
         ))}
       </Rows>
     </Tile>

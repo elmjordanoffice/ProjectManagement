@@ -47,9 +47,10 @@ export function Forms({ over, onClose }: { over: Over | null; onClose: () => voi
 
 /** Whatever stands open over the day, one at a time. */
 export function Panels() {
-  const { day, letter, over, pm, shut, visit } = useDayPage();
+  const { day, letter, open, over, pm, shut, visit } = useDayPage();
   const chain = visit.shown.find((matter) => matter.kind === 'chain');
   const late = visit.shown.find(isLate);
+  const { letter: reading, listed = false } = over !== null && typeof over === 'object' && 'letter' in over ? over : { letter: null };
   const writes = over !== null && typeof over === 'object' && 'write' in over ? visit.questions.find((q) => q.key === over.write) : undefined;
   const about = over !== null && typeof over === 'object' ? visit.shown.find((matter) => ('newDay' in over && matter.key === over.newDay) || ('asked' in over && matter.key === over.asked)) : undefined;
   return (
@@ -59,7 +60,7 @@ export function Panels() {
       {over === 'waits' ? <WaitsPanel plan={day.plan.data} onClose={shut} /> : null}
       {over === 'chain' && chain?.kind === 'chain' ? <ChainPanel matter={chain} /> : null}
       {over === 'late' && late ? <LatePanel matter={late} /> : null}
-      {late ? <LateLetters matter={late} /> : null}
+      {late ? <LateLetters matter={late} reading={reading} onReading={(next) => (next ? open({ letter: next, listed }) : listed ? open('late') : shut())} /> : null}
       {about?.kind === 'entry' ? <EntryDay key={about.key} matter={about} /> : null}
       {about?.kind === 'request' ? <RequestDay key={about.key} matter={about} /> : null}
       {about?.kind === 'sponsor' ? <AskedPanel key={about.key} matter={about} /> : null}
@@ -210,10 +211,10 @@ export function SinceLines({ of: { list, first, follow, markAll }, label }: { of
         <Loading blocks={[{ kind: 'rows', count: 4 }]} />
       ) : list.isError && !view ? (
         <NotLoaded error={list.error} onRetry={() => void list.refetch()} />
-      ) : shown.length ? (
+      ) : view && shown.length ? (
         <Rows label={label}>
           {shown.map((line) => {
-            const { text, detail } = lineWords(locale, line);
+            const { text, detail } = lineWords(locale, line, view.timeZone);
             return <Row key={line.id} landing={`since:${line.id}`} name={<Words weight="500">{text}</Words>} note={detail} open={{ onPress: () => follow(line) }} />;
           })}
         </Rows>

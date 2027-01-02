@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import type { RaidKind } from '@almodeer/domain';
 import { headlines, type RiskPageWords } from '@almodeer/i18n';
 import { Stone } from '../../drawings';
-import { Act, Acts, Band, Brief, Col, Cols, Go, LargeThing, NotSaved, Row, Rows, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, Band, Brief, Go, Heading, LargeThing, NotSaved, Row, Rows, useLook, useTell } from '../../kit';
 import { useSession } from '../../state/session';
 import { useDraftingState, useStartRegisters } from '../data';
 import { ToRehearsal } from './ToRehearsal';
@@ -52,7 +52,7 @@ export function FirstDay({ page, w, onAdd }: { page: LogPage; w: RiskPageWords; 
                 <Acts>
                   <Act onPress={onAdd}>{w.first.one}</Act>
                 </Acts>
-              ) : page.started ? (
+              ) : page.started && !page.offered ? (
                 <Go wide={phone} onPress={onAdd}>
                   {w.first.one}
                 </Go>
@@ -72,20 +72,12 @@ export function FirstDay({ page, w, onAdd }: { page: LogPage; w: RiskPageWords; 
       }
     >
       <Band>
-        <Words as="title" heading={2}>
-          {w.first.title}
-        </Words>
-        <View style={{ marginTop: 8 }}>
-          <Cols>
-            <Col of={7}>
-              <Rows label={w.first.title}>
-                {KINDS.map((kind) => (
-                  <Row key={kind} mark={<Stone state="open" />} name={w.first[kind][0]} plain note={w.first[kind][1]} />
-                ))}
-              </Rows>
-            </Col>
-          </Cols>
-        </View>
+        <Heading>{w.first.title}</Heading>
+        <Rows label={w.first.title}>
+          {KINDS.map((kind) => (
+            <Row key={kind} mark={<Stone state="open" />} name={w.first[kind][0]} plain note={w.first[kind][1]} />
+          ))}
+        </Rows>
       </Band>
     </Brief>
   );

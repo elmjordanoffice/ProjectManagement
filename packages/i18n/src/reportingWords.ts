@@ -8,8 +8,8 @@
  */
 import { eitherOf } from './bothDays';
 import { clauseLabel } from './clauseLabel';
-import { dayOffInFull, type OffDay } from './dayOff';
-import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
+import { dayOffInFull, dueInside, type OffDay } from './dayOff';
+import { formatDate, formatNumber, formatTime, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { currencyName, formatMoneyMinor } from './moneyFormat';
@@ -63,6 +63,13 @@ function dueText(locale: Locale, date: string, source: string | null, form: 'wit
 const dayText = (locale: Locale, date: string, source: string | null, off?: OffDay | null): string =>
   off ? dayOffInFull(locale, off, source && contractSource(locale, source)) : dueText(locale, date, source);
 
+/** And inside brackets that stand already: "(31 August 2027, Clause 4.4)", "(28 August 2027, a Saturday, so by 26 August, Clause 4.4)". */
+function dayInside(locale: Locale, { due, source, off }: { due: string; source: string | null; off?: OffDay | null }): string {
+  if (!off) return dueText(locale, due, source, 'comma');
+  const date = dueInside(locale, { on: due, off }, (on) => (on === off.by && on.slice(0, 4) === off.on.slice(0, 4) ? formatDate(locale, on, 'dayMonth') : longDate(locale, on)));
+  return source ? interpolate(words(locale).due.comma, { date, source: contractSource(locale, source) }) : date;
+}
+
 const nextDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 // ---------------------------------------------------------------------------------------------
@@ -93,8 +100,7 @@ export function behindUpdatedLine(locale: Locale, at: Date | string, timeZone: s
 function whenOf(locale: Locale, at: Date | string, timeZone: string, day?: string): { date: string; time: string } {
   const when = typeof at === 'string' ? new Date(at) : at;
   const date = day ? longDate(locale, day) : new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'long', year: 'numeric', timeZone }).format(when);
-  const time = new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(when);
-  return { date, time };
+  return { date, time: formatTime(locale, when, timeZone) };
 }
 
 /** "Counts from 24 March 2027 if it still holds: 3 of 10 working days so far.", under a reason the managers see under "Not counting yet". Before its first working day is over, only the day. */
@@ -169,7 +175,7 @@ export function reasonLines(locale: Locale, reason: ReasonForWords, reader: Stat
       return reason.items.map((i) =>
         interpolate(r.duty_missed, {
           duty: own(locale, i.label),
-          due: i.clause ? interpolate(words(locale).due.clause, { date: longDate(locale, i.due), clause: own(locale, i.clause) }) : dueText(locale, i.due, null),
+          due: dueText(locale, i.due, i.clause),
         }),
       );
     case 'payment_overdue':
@@ -279,11 +285,11 @@ export function zoneName(locale: Locale, timeZone: string): string {
  * Schedule has one; `rule` is the rule's version and the day it came into use (packages/domain
  * `STATUS_RULE`).
  */
-export function ruleWording(locale: Locale, input: { /** Untold for whoever isn't given it: that no milestone carries the date would be false there. */ key: { name: string; due: string; source: string | null } | null | 'untold'; timeZone: string; rule: { version: number; since: string } }): RuleWording {
+export function ruleWording(locale: Locale, input: { /** Untold for whoever isn't given it: that no milestone carries the date would be false there. */ key: { name: string; due: string; source: string | null; off?: OffDay | null } | null | 'untold'; timeZone: string; rule: { version: number; since: string } }): RuleWording {
   const w = words(locale);
   const r = w.rule;
   const keyLine = input.key === 'untold' ? r.offTrack.untold : input.key
-    ? interpolate(r.offTrack.keyDate, { key: own(locale, input.key.name), due: dueText(locale, input.key.due, input.key.source, 'comma') })
+    ? interpolate(r.offTrack.keyDate, { key: own(locale, input.key.name), due: dayInside(locale, input.key) })
     : r.offTrack.noKeyDate;
   return {
     title: r.title,
@@ -319,7 +325,7 @@ function conditions(locale: Locale, reason: ReasonForWords, context: ReasonConte
     case 'payment_overdue':
       return reason.items.map((i) => interpolate(c.payment_overdue, { payment: own(locale, i.label) }));
     case 'likely_after_contract':
-      return [interpolate(c.likely_after_contract, { contract: day(reason.contract) })];
+      return [interpolate(c.likely_after_contract, { contract: reason.off ? dayText(locale, reason.contract, null, reason.off) : day(reason.contract) })];
     case 'cost_forecast_over':
       return [c.cost_forecast_over];
     case 'owed_work_at_risk': {

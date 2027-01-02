@@ -5,7 +5,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { StakeholderPageWords } from '@almodeer/i18n';
 import { calendarOf } from '../commitments/page/useSayWhen';
 import { Countdown, Face } from '../drawings';
@@ -16,6 +16,7 @@ import { usePlan } from '../plan/data';
 import { useMessages, usePageViews, useStakeholders, type Item, type OpenGap, type StakeholderRow } from '../registers/data';
 import { ExportOf } from '../registers/log/ExportOf';
 import { ScheduleRowSheet } from '../reports/ScheduleRowSheet';
+import { NothingYours } from '../shell/NoPage';
 import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
 import { useDid } from '../state/history';
@@ -35,11 +36,16 @@ export function Stakeholders() {
   const views = usePageViews('stakeholders');
   const { read, error, retry } = useStakes();
   // Nobody is sent away before it is known that the page isn't theirs.
-  if (!views.offered.length && !views.waits && !views.failed) return <Redirect href="/plan" />;
+  if (!views.offered.length && !views.waits && !views.failed) return <TheirsAlone />;
   if (read) return <Loaded read={read} />;
   return (
     <Framed waiting large={error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />
   );
+}
+
+function TheirsAlone() {
+  const { m } = useLook();
+  return <NothingYours name={m.nav.team} back={{ words: m.nav.spaces.plan, href: '/plan' }} />;
 }
 
 function Framed({ large, locked, waiting, children }: { large: ReactNode; locked?: ReactNode; waiting?: boolean; children?: ReactNode }) {
@@ -295,7 +301,7 @@ function Drafts({ read, w, acts, open, onAside }: { read: StakesRead; w: Stakeho
   };
   const everything = () => all.mutate({ people, messages }, { onSuccess: () => tell(w.allConfirmedOf(n)) });
   return (
-    <View style={{ maxWidth: 820 }}>
+    <View>
       <Heading
         end={
           n > 1 ? (

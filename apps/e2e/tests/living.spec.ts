@@ -30,7 +30,7 @@ import {
   darkTile,
   leads,
   tile,
-  notShared,
+  managersOnly,
 } from './helpers';
 import { asShown, line, openPhase, openTask as pressTask, panelOf, setState } from './plan-pages';
 
@@ -65,7 +65,7 @@ const REPORT = 'Send the Client a written progress report';
 const STEERING = 'Report progress to the steering committee';
 const TEST_DATA = 'Provide anonymised test data for user acceptance testing';
 /** What nothing dates yet, and what is said once nothing is left there. */
-const UNDATED = /^\d+ promises? (has|have) no date yet$/;
+const UNDATED = /^(\d+ promises? needs? a date|No date is left to set)$/;
 /** The release for testing has two dates until somebody settles them, and what counts from it has them too. A journey before this one may have. */
 const ALL_DATED = /^(Every promise in the contract has its date|(One promise has|\d+ promises have) two dates, every other has its date)$/;
 const HANDBOOK = 'Operations handbook';
@@ -106,6 +106,8 @@ test.beforeAll(async ({ browser }) => {
 
 /** Signs out whoever is signed in on this page, then signs someone else in. */
 async function switchTo(page: Page, who: keyof typeof USERS, path: string | null) {
+  // Off the app first: an open page loads itself again once somebody else is signed in, which would break off the way to the next one.
+  if (path !== null) await page.goto('about:blank');
   await page.context().clearCookies();
   await signInAs(page, USERS[who].email, null);
   // The app keeps the language on the account, and an earlier look in Arabic may have left it there.
@@ -414,7 +416,21 @@ test('J1: the project manager confirms About the contract and every date the con
   sheet = await setDate(page, REPORT);
   await sheet.getByRole('textbox', { name: 'First date' }).fill('2027-03-11');
   for (const day of ['Thursday, 11 March 2027', 'Thursday, 25 March 2027', 'Thursday, 8 April 2027']) await expect(sheet.getByRole('region', { name: 'Next dates' })).toContainText(day);
-  await confirmRule(sheet);
+  // What was written stands in its fields while the page is read again after it, however slow the connection.
+  let answer = () => {};
+  const slow = new Promise<void>((resolve) => (answer = resolve));
+  const again = page.waitForRequest(/\/trpc\/[^?]*dates\.view/);
+  await page.route(/\/trpc\/[^?]*dates\.view/, async (route) => {
+    await slow;
+    await route.continue();
+  });
+  const saved = page.waitForResponse(/\/trpc\/[^?]*dates\.save/);
+  await sheet.getByRole('button', { name: 'Confirm the rule' }).click();
+  await Promise.all([saved, again]);
+  expect(await sheet.getByRole('textbox', { name: 'First date' }).inputValue()).toMatch(/^11\sMarch\s2027$/);
+  answer();
+  await expect(sheet).toBeHidden();
+  await page.unroute(/\/trpc\/[^?]*dates\.view/);
   await expect((await openPromise(page, STEERING)).getByText('Waits for the rhythm above')).toBeVisible();
   await page.keyboard.press('Escape');
   sheet = await setDate(page, STEERING);
@@ -581,28 +597,35 @@ test('a rule sheet opens at once and stays the same sheet when code’s proposal
 
 test('a date of the contract opens its milestone, which takes the place of the date and of the list it was pressed in', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-  const date = await openDate(page, /August 2027|Later/, 'Go-live');
+  const date = await openDate(page, /August 2027|Later/, /Go-\u2060?live/, 'Go-live');
   await date.getByRole('button', { name: 'Open it in the Schedule' }).click();
   await expect(panelOf(page, 'Go-live').getByText('A milestone promised to Qamar Health Cluster')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(1);
+  // The milestone stands over the end of the page, where the list is asked for.
+  await panelOf(page, 'Go-live').getByRole('button', { name: 'Close', exact: true }).click();
   // Closed by hand, a date goes back to the list, as before.
-  await (await openDate(page, /August 2027|Later/, 'Go-live')).getByRole('button', { name: 'Close', exact: true }).click();
+  await (await openDate(page, /August 2027|Later/, /Go-\u2060?live/, 'Go-live')).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Dates in the contract' })).toBeVisible();
 });
 
-test('a rule that somebody else changed while it is being changed here is shown as it stands, and is written over only after that', async ({ page }) => {
-  type Rule = { id: string; label: string; remindDays: number; owedBy: string; fact: { id: string } };
+type Rule = { id: string; label: string; remindDays: number; owedBy: string; fact: { id: string } };
+/** The report's rule as it stands in the project, for whoever has the page. */
+async function reportRule(page: Page) {
   type View = { groups: Record<string, { rule: Rule | null }[]>; versions: Record<string, number> };
+  const view = await trpc<View>(page.request, 'dates.view', { projectId: DEMO.project }, 'query');
+  const rule = Object.values(view.groups).flat().find((r) => r.rule?.label === REPORT)!.rule!;
+  return { rule, version: view.versions[rule.id]! };
+}
+/** Saves it with a change, or as it is, from outside any page. */
+async function saveReportRule(page: Page, change: Partial<Rule> = {}) {
+  const { rule, version } = await reportRule(page);
+  await trpc(page.request, 'dates.save', { projectId: DEMO.project, id: rule.id, version, rule: { ...rule, factId: rule.fact.id, silenceFactId: null, ...change } }, 'mutation');
+}
+
+test('a rule that somebody else changed while it is being changed here is shown as it stands, and is written over only after that', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-  const stands = async () => {
-    const view = await trpc<View>(page.request, 'dates.view', { projectId: DEMO.project }, 'query');
-    const rule = Object.values(view.groups).flat().find((r) => r.rule?.label === REPORT)!.rule!;
-    return { rule, version: view.versions[rule.id]! };
-  };
-  const elsewhere = async (change: Partial<Rule>) => {
-    const { rule, version } = await stands();
-    await trpc(page.request, 'dates.save', { projectId: DEMO.project, id: rule.id, version, rule: { ...rule, factId: rule.fact.id, silenceFactId: null, ...change } }, 'mutation');
-  };
+  const stands = () => reportRule(page);
+  const elsewhere = (change: Partial<Rule>) => saveReportRule(page, change);
   const { remindDays, owedBy } = (await stands()).rule;
   const [theirs, mine] = [remindDays + 4, remindDays + 1];
   await (await openDate(page, 'Coming up', REPORT)).getByRole('button', { name: 'Change the rule' }).click();
@@ -645,10 +668,15 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   const form = panelOf(page, 'When was it delivered?');
   await form.getByRole('textbox', { name: 'The day' }).fill('2027-03-10');
   await expect(form.getByRole('radio', { name: /^Review each deliverable/, checked: true })).toBeVisible();
-  // Every payment term is listed with its clause, and nothing is picked for the manager.
+  // Every share of the fee is listed with its clause, and the one whose words name this milestone is chosen already.
   const instalments = form.getByRole('radiogroup', { name: 'The payment it releases' });
-  await expect(instalments.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(instalments.getByRole('radio', { checked: true })).toHaveAccessibleName(/^Acceptance of the solution design document\b/);
+  // One that the contract ties to another milestone says which, and the one of this milestone says nothing.
+  const another = form.getByText(/^The contract ties this payment to another milestone, Go-\u2060?live\. Check that this delivery releases it\.$/);
+  await instalments.getByRole('radio', { name: /^Go-\u2060?live\b/ }).click();
+  await expect(another).toBeVisible();
   await instalments.getByRole('radio', { name: /^Acceptance of the solution design document\b.*Clause 8\.2$/ }).click();
+  await expect(another).toHaveCount(0);
   await form.getByRole('button', { name: 'Save 10 March', exact: true }).click();
   await expect(panel.getByText('The delivery is recorded.')).toBeVisible();
   await expect(way(panel, 'Delivered')).toContainText(/Today, 10\sMarch/);
@@ -668,7 +696,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await page.goto('/plan/contract?view=dates');
   await expectPage(page, 'Contract');
   const list = await datesList(page);
-  await expect(datesOf(list, 'Passed and not marked')).toHaveCount(0);
+  await expect(datesOf(list, 'Past, and not marked as done')).toHaveCount(0);
   await expect(dateRow(list, 'Earlier', 'waiting for the client')).toContainText(M2);
   await expect(dateRow(list, 'When something happens', `Review of ${M2}`)).toContainText('24 Mar');
   const review = await openDate(page, 'When something happens', `Review of ${M2}`);
@@ -808,6 +836,8 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
     const fetched = page.waitForResponse((r) => r.request().method() === 'GET' && (r.headers()['content-disposition'] ?? '').startsWith('attachment'));
     await sheet.getByRole('button', { name: 'Download', exact: true }).click();
     const [done, link] = await Promise.all([file, fetched]);
+    await expect(sheet.getByRole('status')).toHaveText({ Word: 'Word file downloaded', PDF: 'PDF downloaded' }[format]);
+    await sheet.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(sheet).toBeHidden();
     // The link is signed for this person and lasts five minutes; asked again, it answers with the file's media type.
     const again = await page.request.get(link.url());
@@ -893,7 +923,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await page.goto('/plan/schedule');
   await line(page, M2).click();
   await panelOf(page, M2).getByRole('button', { name: 'Mark it met', exact: true }).click();
-  await expect(panelOf(page, M2).getByText(/^Met on 10\sMarch$/)).toBeVisible();
+  await expect(panelOf(page, M2).getByText(/^Met on 10\sMarch, 3\sdays\slate$/)).toBeVisible();
   await expect.poll(toMark).toEqual([]);
   await page.goto('/today');
   await expect(darkTile(page)).toBeVisible();
@@ -1015,7 +1045,7 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
   expect(await trpcRefusal(page.request, 'outgoing.markSent', { id: eventRequestId, version: row.version, sentOn: '2027-03-10', share: [] }, 'mutation')).toEqual(REFUSED);
 });
 
-test('a delivery made again by mistake is undone: the first stands with its day and what the client asked for, and each step before it can be taken back', async ({ page }) => {
+test('a delivery made again by mistake is undone: the first stands with its day and what the client asked for, and each step before it can be taken back', async ({ page, browser }) => {
   test.setTimeout(240_000);
   const CHANGES = 'Name who signs for the hospital.';
   const taken = taskPanelWords('en', '2027-03-10').path.back;
@@ -1031,17 +1061,25 @@ test('a delivery made again by mistake is undone: the first stands with its day 
   };
   await recordFirst();
 
-  // Its Undo goes through and the answer is slow, so the project's news has the page read again first and no delivery is left on it.
-  // What went is said all the same, and nothing says that it wasn't saved.
+  // Its Undo goes through and the answer is slow. Meanwhile the co-manager changes something else, so the page is read again first
+  // and no delivery is left on it. What went is said all the same, and nothing says that it wasn't saved.
   let answers = () => {};
   const held = new Promise<void>((resolve) => (answers = resolve));
+  let went = () => {};
+  const gone = new Promise<void>((resolve) => (went = resolve));
   const removal = (url: URL) => url.pathname.includes('acceptance.remove');
   await page.route(removal, async (route) => {
     const response = await route.fetch();
+    went();
     await held;
     await route.fulfill({ response });
   });
+  const hana = await (await browser.newContext()).newPage();
+  await signInAs(hana, USERS.hana.email, null);
   await way(panel, 'Delivered').getByRole('button', { name: 'Undo', exact: true }).click();
+  await gone;
+  await saveReportRule(hana);
+  await hana.context().close();
   await expect(way(panel, 'Delivered')).toContainText('Not yet');
   answers();
   await expect(page.getByRole('status').filter({ hasText: taken.remove.told })).toBeAttached();
@@ -1219,10 +1257,10 @@ test('J3: the co-manager stops a rule and confirms one in its place; keeping a f
 
 test('J3: only the managers see the contract’s dates', async ({ page }) => {
   for (const who of ['yousef', 'omar'] as const) {
-    // Asked for the contract's dates, by their address or by the old one, they read that it isn't theirs, and Plan offers no Contract.
+    // Asked for the contract's dates, by their address or by the old one, they read that it is for whoever manages the project, and Plan offers no Contract.
     for (const path of ['/plan/contract?view=dates', '/commitments?view=dates']) {
       await switchTo(page, who, path);
-      await expect(notShared(page)).toBeVisible();
+      await expect(managersOnly(page)).toBeVisible();
       await expect(page.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Contract', exact: true })).toHaveCount(0);
       await expect(page.getByText(M2)).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Show as a list' })).toHaveCount(0);

@@ -3,7 +3,7 @@
  * column and a sprint keep the name their team gave them, and everything somebody typed stands apart in an Arabic line.
  */
 import { countPhrase, onTheWayText, sprintName, workPhrase, type CountUnitWord } from './agileWords';
-import { formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
+import { formatNumber, formatTime, interpolate, pluralise, type Locale, type Plural } from './format';
 import { flowAr } from './messages/flowAr';
 import { flowEn } from './messages/flowEn';
 import { agileAr } from './messages/agileAr';
@@ -51,6 +51,8 @@ export function sprintPageWords(locale: Locale, today: string) {
     /** Someone by the name they are called: "Record Reem’s answer". */
     first: (text: string, name: string) => interpolate(text, { name: personName(locale, firstName(name)) }),
     own: (name: string) => isolateName(locale, name),
+    /** Whether a line for the day is the answer that there is nothing, in whichever language it was pressed. */
+    isNothing: (line: string) => line === sprintPageEn.standup.nothing || line === sprintPageAr.standup.nothing,
     names: (list: readonly string[]) => nameList(locale, list),
     /** Parties in a sentence. Their names are longer than people's, so one may go on to the next line. */
     parties: (list: readonly string[]) => joinList(locale, list.map((name) => isolateName(locale, name))),
@@ -72,7 +74,7 @@ export function sprintPageWords(locale: Locale, today: string) {
     /** A number of points or items and its counted phrase, for a sentence that takes one or the other. */
     amount: (text: { points: string; items: string }, unit: CountUnitWord, value: number, params: Record<string, string | number> = {}) => interpolate(text[unit], { ...params, n: n(value), count: countPhrase(locale, unit, value) }),
     /** The reader's own clock: when somebody answered. */
-    time: (at: string) => new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(at)),
+    time: (at: string) => formatTime(locale, at),
     span: (from: string, to: string) => interpolate(w.dates, { from: s.day(from), to: s.day(to) }),
     /** How many days it still has: "2 working days to go", "its last day", or that they are over. */
     togo: (days: number | null, over: boolean) => (over ? w.ended : days === null ? '' : days <= 1 ? w.lastDay : count(w.toGo, days)),

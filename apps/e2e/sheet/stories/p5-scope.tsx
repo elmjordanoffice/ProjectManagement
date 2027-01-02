@@ -10,7 +10,7 @@ import { ReaderChecks } from '@/registers/scope/ReaderChecks';
 import { ScopeWaiting, type ScopeViews } from '@/registers/scope/ScopeFrame';
 import { ScopeTable } from '@/registers/scope/ScopeTable';
 import { ScopeView, type ScopeViewProps } from '@/registers/scope/ScopeView';
-import { byHand, check, contract, dates, deliverables, deliveredWork, excusedGap, gaps, ITEMS, linked, openGap, reads, request, TEST, TITLE, TODAY } from '@/registers/scope/test/qamar';
+import { byHand, check, contract, dates, deliverables, deliveredWork, excusedGap, gaps, handedOver, ITEMS, linked, openGap, reads, request, TEST, TITLE, TODAY } from '@/registers/scope/test/qamar';
 import type { Stories } from '../story';
 import { manager, whole } from './frame';
 
@@ -70,8 +70,8 @@ const underway: Partial<ScopeReads> = {
   gaps: gaps([excusedGap('training', 'The trainers sign for them at the end of each session')], [openGap('design', 1)]),
   tasks: deliveredWork('uat', '2027-03-05').map((one) => (one.id === 'm-design' ? { ...one, status: 'done', late: false } : one)),
   deliveries: [
-    { task: { id: 'm-design' }, status: 'deemed' },
-    { task: { id: 'm-uat' }, status: 'delivered' },
+    handedOver('m-design', 'deemed'),
+    handedOver('m-uat', 'delivered'),
   ],
 };
 
@@ -80,7 +80,7 @@ const ASKERS = [
   { id: 'faris', name: 'Faris Nasser', party: 'Al-Qamar Health Group', side: 'client' as const },
   { id: 'layla', name: 'Layla Haddad', party: 'Rafid Digital', side: 'internal' as const },
 ];
-const CHANGES: ChangesActs = { record: async () => ({ id: 'request-1', label: 'CR1' }), reword: none, setAssessBy: none, exportLink: async () => ({ url: '' }) };
+const CHANGES: ChangesActs = { record: async () => ({ id: 'request-1', label: 'CR-1' }), reword: none, setAssessBy: none, exportLink: async () => ({ url: '' }) };
 const changes = (more: Partial<ChangesSeen> = {}, props: Partial<ChangesViewProps> = {}) =>
   page(<ChangesView seen={{ projectId: 'p-1', today: TODAY, readOnly: false, log: [], askers: ASKERS, edge, ...more }} acts={CHANGES} views={views('changes')} tableHref="/plan/scope?view=changes&table=1" {...props} />);
 const ASKED = request(1, 'Can patients also book for their children?');

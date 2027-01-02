@@ -20,10 +20,12 @@ export interface FindBoxProps {
   };
   value: string;
   onChange: (words: string) => void;
+  /** The keyboard, or a press elsewhere, has left the field. */
+  onLeave: () => void;
 }
 
 /** Finds something on a page as its words are typed. */
-export function FindBox({ ref: input, words: w, value, onChange }: FindBoxProps) {
+export function FindBox({ ref: input, words: w, value, onChange, onLeave }: FindBoxProps) {
   const { c, dir, rtl, focusRing, layout, letters, scale } = useLook();
   const [on, setOn] = useState(false);
   const phone = layout === 'phone';
@@ -44,7 +46,10 @@ export function FindBox({ ref: input, words: w, value, onChange }: FindBoxProps)
         placeholder={scale >= 1.4 ? w.short : w.hint}
         placeholderTextColor={c.mute}
         onFocus={() => setOn(true)}
-        onBlur={() => setOn(false)}
+        onBlur={() => {
+          setOn(false);
+          onLeave();
+        }}
         onKeyPress={(e) => e.nativeEvent.key === 'Escape' && onChange('')}
         {...domProps({ dir: value ? 'auto' : dir })}
         style={[letters('body'), { flex: 1, minWidth: 0, color: c.ink, paddingVertical: 10, textAlign: rtl ? 'right' : 'left' }, web({ outlineStyle: 'none' })]}

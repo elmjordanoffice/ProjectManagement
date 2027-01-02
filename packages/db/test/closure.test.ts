@@ -9,7 +9,7 @@
  * On the demo's Qamar patient portal, with two files added to its archive for the test: one shared with Qamar
  * Health Cluster, which a pack proposes, and one the client never had, which is flagged.
  */
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Conn, DEMO, OTHER, U, prepareTestDatabase, type Query } from './harness';
 import { OBSERVER, addObserver } from './registers-fixture';
@@ -215,6 +215,16 @@ describe('who reads a pack, and who sends and answers it', () => {
     });
   });
 
+  it('keeps no file of a cancelled one (migration 0216)', async () => {
+    await app.as(U.layla.id, ORG, async (q) => {
+      const files = async () => (await q('select id from paper_file where outgoing_id = $1', [pack])).length;
+      await q("select app.keep_paper($1, null, (select approval_id from app.kept_paper($1, null, 'pdf', 'en', null)), 'pdf', 'en', null, $2, $3)", [pack, key('1'), '1'.repeat(64)]);
+      expect(await files()).toBe(1);
+      await q('select app.cancel_outgoing($1, $2)', [pack, await version(q, pack)]);
+      expect(await files()).toBe(0);
+    });
+  });
+
   it('refuses ticking the team or observers for a pack holding payments, or files shared with neither, allows the sponsor, and needs recipients of the party', async () => {
     await app.as(U.layla.id, ORG, async (q) => {
       expect(await q('select role::text as role, reason from app.report_share_refusals($1)', [pack])).toEqual([
@@ -273,6 +283,50 @@ describe('who reads a pack, and who sends and answers it', () => {
     }
   });
 
+  it('keeps the first file made of its approval, for whoever may take the pack along and for nobody else, and lets every other file go (migration 0216)', async () => {
+    const kept = (q: Query, answer: string | null = null, t: string | null = null) =>
+      q("select approval_id, file_key from app.kept_paper($1, $2, 'pdf', 'en', $3)", [t ? null : pack, t, answer]);
+    const keep = async (q: Query, c: string, { approval, t = null, answer = null, k = key(c) }: { approval: string; t?: string | null; answer?: string | null; k?: string }) =>
+      (await q("select app.keep_paper($1, $2, $3, 'pdf', 'en', $4, $5, $6) as key", [t ? null : pack, t, approval, answer, k, c.repeat(64)]))[0]!.key;
+    const gone = async (k: string) => (await owner.as(null, null, (o) => o('select 1 as n from conversation_file_removed where file_key = $1', [k]))).length > 0;
+    const approval = (await owner.as(null, null, (o) => o('select id from outgoing_approval where outgoing_id = $1 order by approved_at desc limit 1', [pack])))[0]!.id as string;
+
+    // Nothing for whoever doesn't read the pack: not the approval, and nothing is kept for them.
+    for (const who of EVERYONE) {
+      await app.as(ROLES[who], ORG, async (q) => {
+        const reads = ['manager', 'co_manager', 'sponsor', 'client_rep'].includes(who);
+        expect([who, await kept(q)]).toEqual([who, reads ? [{ approval_id: approval, file_key: null }] : []]);
+        expect([who, await keep(q, '1', { approval })]).toEqual([who, reads ? key('1') : null]);
+      });
+    }
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => expect([await kept(q), await keep(q, '1', { approval })]).toEqual([[], null]));
+
+    // The client took it along first: it is what the manager and the link give from then on, and what they made leaves storage.
+    await app.commitAs(U.salma.id, ORG, async (q) => expect(await keep(q, '1', { approval })).toBe(key('1')));
+    await app.commitAs(U.layla.id, ORG, async (q) => {
+      expect(await keep(q, '2', { approval })).toBe(key('1'));
+      expect(await kept(q)).toEqual([{ approval_id: approval, file_key: key('1') }]);
+      // Of an answer it is another paper, which stands beside the one that was sent.
+      expect(await keep(q, '3', { approval, answer: 'a'.repeat(64) })).toBe(key('3'));
+      expect(await kept(q, 'a'.repeat(64))).toEqual([{ approval_id: approval, file_key: key('3') }]);
+      expect(await attempt(q, "select app.keep_paper($1, null, $2, 'docx', 'en', null, $3, $4)", [pack, approval, `${OTHER.org}/${'4'.repeat(64)}`, '4'.repeat(64)])).toMatch(/not a file of this organisation/);
+      // Under an approval that stands no more, none is kept.
+      expect(await keep(q, '4', { approval: OTHER.approval })).toBeNull();
+    });
+    await app.commitAs(null, null, async (q) => expect([await kept(q, null, token), await keep(q, '5', { approval, t: token })]).toEqual([[{ approval_id: approval, file_key: key('1') }], key('1')]));
+    await app.as(null, null, async (q) => expect(await kept(q, null, randomBytes(32).toString('base64url'))).toEqual([]));
+    expect([await gone(key('1')), await gone(key('2')), await gone(key('5'))]).toEqual([false, true, true]);
+    // The rows themselves are the managers' alone.
+    for (const who of EVERYONE) await app.as(ROLES[who], ORG, async (q) => expect([who, (await q('select id from paper_file where outgoing_id = $1', [pack])).length]).toEqual([who, ['manager', 'co_manager'].includes(who) ? 2 : 0]));
+
+    // Approved again: its files go, and leave storage.
+    await owner.as(null, null, async (o) => {
+      await o("insert into outgoing_approval (id, org_id, project_id, outgoing_id, content_hash, approved_by, approved_at) select app.uuidv7(), org_id, project_id, id, content_hash, created_by, now() from outgoing where id = $1", [pack]);
+      expect(await o('select id from paper_file where outgoing_id = $1', [pack])).toEqual([]);
+      expect(await o('select file_key from conversation_file_removed where file_key = any($1) order by 1', [[key('1'), key('3')]])).toEqual([{ file_key: key('1') }, { file_key: key('3') }]);
+    });
+  });
+
   it('lets only the party answer in the app, and only the project manager record a paper answer', async () => {
     for (const who of EVERYONE.filter((w) => w !== 'client_rep')) {
       await app.as(ROLES[who], ORG, async (q) => {
@@ -317,6 +371,50 @@ describe('who reads a pack, and who sends and answers it', () => {
       expect(await attempt(q, "select app.record_pack_answer($1, $2, true, current_date, null)", [pack, await version(q, pack)])).toMatch(/alreadyAnswered/);
     });
   });
+
+  it('says the answer to whoever holds the link, and lets only a manager make a task of what it was accepted with, once', async () => {
+    const answer = (t: string) => app.as(null, null, (q) => q('select outcome, via, by_name, reason from app.pack_link_answer($1)', [t]));
+    expect(await answer(token)).toEqual([{ outcome: 'signed', via: 'app', by_name: 'Salma Rahman', reason: 'The Arabic user guide follows in April.' }]);
+    expect(await answer(randomBytes(32).toString('base64url'))).toEqual([]);
+    const [{ id: task }] = (await owner.as(null, null, (o) => o('select id from plan_task where project_id = $1 order by id limit 1', [P]))) as [{ id: string }];
+    for (const who of EVERYONE.filter((w) => w !== 'manager' && w !== 'co_manager')) {
+      await app.as(ROLES[who], ORG, async (q) => expect([who, await attempt(q, 'select app.make_exceptions_a_task($1, $2)', [pack, task])]).toEqual([who, expect.stringMatching(/pack not found/)]));
+    }
+    await app.as(U.hana.id, ORG, async (q) => {
+      expect(await attempt(q, 'select app.make_exceptions_a_task($1, $2)', [pack, randomUUID()])).toMatch(/task not found/);
+      await q('select app.make_exceptions_a_task($1, $2)', [pack, task]);
+      expect(await q('select exceptions_task_id from closure_pack where outgoing_id = $1', [pack])).toEqual([{ exceptions_task_id: task }]);
+      expect(await attempt(q, 'select app.make_exceptions_a_task($1, $2)', [pack, task])).toMatch(/noLongerValid/);
+    });
+  });
+
+  it('has the task made of its exceptions again once that is put back, unless another was made of them since', () =>
+    app.as(U.layla.id, ORG, async (q) => {
+      const made = async () => (await q('select exceptions_task_id as id from closure_pack where outgoing_id = $1', [pack]))[0]!.id as string | null;
+      const create = async () =>
+        (
+          await q(
+            `insert into plan_task (id, org_id, project_id, position, name, duration, created_by)
+             select app.uuidv7(), $1, $2, max(position) + 1024, 'The Arabic user guide', 5, app.user_id() from plan_task where project_id = $2 returning id`,
+            [ORG, P],
+          )
+        )[0]!.id as string;
+      const gone = async (id: string) =>
+        (await q("select app.delete_tasks($1, (select jsonb_build_array(jsonb_build_object('id', id, 'version', version)) from plan_task where id = $2)) as trash", [P, id]))[0]!.trash as string;
+      const first = await create();
+      await q('select app.make_exceptions_a_task($1, $2)', [pack, first]);
+      const trash = await gone(first);
+      expect(await made()).toBeNull();
+      await q('select * from app.restore_tasks($1)', [trash]);
+      expect(await made()).toBe(first);
+      expect(await attempt(q, 'select app.make_exceptions_a_task($1, $2)', [pack, first])).toMatch(/noLongerValid/);
+
+      const again = await gone(first);
+      const second = await create();
+      await q('select app.make_exceptions_a_task($1, $2)', [pack, second]);
+      await q('select * from app.restore_tasks($1)', [again]);
+      expect(await made()).toBe(second);
+    }));
 
   it('serves the link with no session, opening only its own pack, until it is revoked; it outlives archiving', async () => {
     const open = (t: string) => app.commitAs(null, null, (q) => q('select available, org_name, project_name, party_name, jsonb_array_length(items) as items from app.pack_by_link($1)', [t]));

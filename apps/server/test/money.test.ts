@@ -213,7 +213,8 @@ describe('decisions', () => {
         ],
       },
     ]);
-    expect((await l.api('yousef').decisions.list.query({ projectId: P })).decisions.map((d) => d.id)).toContain(DESIGN_REVIEW.id);
+    // Somebody of the team reads the decision, and isn't asked to look back on it.
+    expect((await l.api('yousef').decisions.list.query({ projectId: P })).decisions.find((d) => d.id === DESIGN_REVIEW.id)).toMatchObject({ status: 'decided', toLookBack: false });
     expect((await l.api('omar').decisions.list.query({ projectId: P })).decisions.map((d) => d.id)).not.toContain(DESIGN_REVIEW.id);
     for (const who of ['salma', 'rami', 'faris'] as const) expect((await l.api(who).decisions.list.query({ projectId: P })).decisions).toEqual([]);
   });
@@ -505,6 +506,22 @@ describe('issues decided with options worded by code, slips and risks raised fro
     const own = (await l.api('layla').decisions.list.query({ projectId: P })).decisions.find((d) => d.kind === 'slip' && d.taskId === planId('handover'))!;
     expect(own.involved).toEqual([]);
     expect((await l.api('omar').decisions.list.query({ projectId: P })).decisions.filter((d) => d.kind === 'slip')).toEqual([]);
+
+    // The late work is done: the question closes by itself with the day it was done, nobody decides it, and it is open again where the work isn't done after all.
+    const layla = l.api('layla');
+    const found = async () => (await layla.decisions.list.query({ projectId: P })).decisions.find((d) => d.id === own.id)!;
+    const tell = async (status: 'done' | 'not_started') => {
+      const task = (await layla.plan.get.query({ projectId: P })).tasks.find((t) => t.id === own.taskId)!;
+      await layla.tasks.updateProgress.mutate({ taskId: task.id, version: task.version, status });
+    };
+    await tell('done');
+    expect(await found()).toMatchObject({ status: 'closed', closedOn: TODAY, decidedOn: null, late: false });
+    const shut = await layla.decisions.get.query({ projectId: P, id: own.id });
+    expect([shut.decision.status, shut.canDecide]).toEqual(['closed', false]);
+    await expect(layla.decisions.decide.mutate({ id: own.id, version: shut.decision.version, optionId: 'accept_slip', reason: 'It lands late.', agreedWith: [], lookBackOn: null, language: 'en' })).rejects.toSatisfy((e) => message(e) === 'workDone');
+    expect((await layla.dates.prepare.mutate({ projectId: P })).slips).toBe(0);
+    await tell('not_started');
+    expect(await found()).toMatchObject({ status: 'open', closedOn: null });
   });
 
   it('"Raise a risk from this consequence" drafts a risk linked to the decision, which a manager confirms', async () => {
@@ -544,7 +561,7 @@ describe('client requests and change requests', () => {
     expect([recorded.number, recorded.assessBy]).toEqual([1, '2027-03-24']);
     await l.built.worker.drain();
     const page = await l.api('hana').changes.get.query({ projectId: P, id: training });
-    expect(page.request).toMatchObject({ label: 'CR1', status: 'assessing', assessBy: '2027-03-24', assessRule: { clause: '10.1' }, from: { name: 'Salma Rahman' } });
+    expect(page.request).toMatchObject({ label: 'CR-1', status: 'assessing', assessBy: '2027-03-24', assessRule: { clause: '10.1' }, from: { name: 'Salma Rahman' } });
     // The clause counts working days, so what is left is counted on them too.
     expect(page.daysLeft).toEqual({ n: 10, unit: 'working_days' });
     expect(page.reading).toMatchObject({ reading: 'change', handWritten: true, dropped: 0 });
@@ -599,7 +616,11 @@ describe('client requests and change requests', () => {
     expect(copied).toContain('Fee: SAR 48,000.00');
     const sent = await l.api('layla').changes.markSent.mutate({ id: doc.id, version: approved.version, sentOn: TODAY, share: [] });
     expect((await l.api('layla').changes.list.query({ projectId: P })).log.find((x) => x.id === training)!.status).toBe('sent');
+    // It needs Salma on her Today until she has signed it, and nobody else.
+    const toSign = async (who: 'salma' | 'omar') => (await l.api(who).matters.list.query({ projectId: P })).matters.flatMap((m) => (m.kind === 'sign' ? [m.paper] : []));
+    expect([await toSign('salma'), await toSign('omar')]).toEqual([[{ id: doc.id, title: expect.any(String), sentOn: TODAY }], []]);
     await l.api('layla').changes.outcome.mutate({ id: doc.id, version: sent.version, outcome: 'signed', on: TODAY });
+    expect(await toSign('salma')).toEqual([]);
     // Salma, of the party it is addressed to, reads it under Sent with each quote as its clause number only.
     const shared = (await l.api('salma').outgoing.list.query({ projectId: P, view: 'sent' })).find((x) => x.id === doc.id)!;
     expect(shared).toMatchObject({ kind: 'change_request', amount: null });
@@ -638,9 +659,9 @@ describe('client requests and change requests', () => {
     expect((await decideAs(renewals.id, 'in_scope', 'Clause 2.1 includes prescription renewal requests.')).reading).toMatchObject({ reading: 'in_scope' });
     const log = await l.api('layla').changes.list.query({ projectId: P });
     expect(log.log.map((x) => [x.label, x.status])).toEqual([
-      ['CR1', 'signed'],
-      ['CR2', 'waiting'],
-      ['CR3', 'in_scope'],
+      ['CR-1', 'signed'],
+      ['CR-2', 'waiting'],
+      ['CR-3', 'in_scope'],
     ]);
     expect(changeSentence('en', log.log.map((x) => x.status))).toBe('3 client requests: 1 in scope, 1 waiting for the client, 1 change signed.');
     expect(changeSentence('ar', log.log.map((x) => x.status))).toBe('3 طلبات من العميل، منها طلب واحد ضمن النطاق، وطلب واحد بانتظار ردّ العميل، وتغيير واحد موقّع.');
@@ -670,9 +691,9 @@ describe('client requests and change requests', () => {
     const xlsx = await download((await l.api('hana').changes.exportLink.mutate({ projectId: P, format: 'xlsx', language: 'en' })).url);
     const book = readXlsx(new Uint8Array(await xlsx.arrayBuffer()));
     expect(book.ok && book.sheets[0]!.rows.slice(1).map((r) => [r[0]!.value, r[6]!.value])).toEqual([
-      ['CR1', 'Change signed'],
-      ['CR2', 'Being assessed'],
-      ['CR3', 'In scope'],
+      ['CR-1', 'Change signed'],
+      ['CR-2', 'Being assessed'],
+      ['CR-3', 'In scope'],
     ]);
     const pdf = await download((await l.api('hana').changes.exportLink.mutate({ projectId: P, format: 'pdf', language: 'ar' })).url);
     expect(pdf.status).toBe(200);
@@ -692,7 +713,7 @@ describe('client requests and change requests', () => {
   });
 
   it('changes who asked for a client’s request to a person of the client’s or nobody, and keeps whom an older one names', async () => {
-    const open = (await l.api('hana').changes.list.query({ projectId: P })).log.find((x) => x.label === 'CR2')!;
+    const open = (await l.api('hana').changes.list.query({ projectId: P })).log.find((x) => x.label === 'CR-2')!;
     const read = async () => (await l.api('hana').changes.get.query({ projectId: P, id: open.id })).request;
     const change = async (fromPersonId: string | null, request: string, version?: number) => l.api('hana').changes.edit.mutate({ id: open.id, version: version ?? (await read()).version, request, receivedOn: TODAY, fromPersonId });
     await change(PEOPLE.khalid, 'Khalid asked');

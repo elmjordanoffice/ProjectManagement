@@ -18,6 +18,7 @@ import { CLIENT_ADDRESS, clientAddress, proxiesFrom } from './clientAddress';
 import { signInWays, type Env } from './env';
 import type { ServerFileStore } from './files';
 import { fileStoreFrom } from './fileStore';
+import { LOOKS_SUM } from './first';
 import { fault, log } from './logger';
 import { Health, healthRoutes } from './health';
 import { Busy } from './line';
@@ -96,7 +97,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     secureHeaders({
       contentSecurityPolicy: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
+        scriptSrc: ["'self'", LOOKS_SUM],
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:', 'blob:'],
         fontSrc: ["'self'", 'data:'],
@@ -205,7 +206,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.route('/', fileRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
   app.route('/', archiveRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
   app.route('/', exportRoutes({ env, db, pdf }));
-  app.route('/', outgoingRoutes({ env, db, pdf }));
+  app.route('/', outgoingRoutes({ env, db, files, pdf }));
   app.route('/', transferRoutes({ env, db, pdf, session, orgHeader: ORG_HEADER }));
   app.route('/', backlogExportRoutes({ env, db }));
   app.route('/', newProjectFileRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));

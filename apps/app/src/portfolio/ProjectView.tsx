@@ -35,14 +35,15 @@ import { workedOutOn } from './workedOut';
 
 export interface ProjectViewProps {
   data: PortfolioProject;
-  /** Opens the project itself, or a page of it; none for someone who isn't on it. */
+  /** Opens the project itself; none for someone who isn't on it. */
   onOpen: (() => void) | null;
+  /** Goes into one of its registers; none for someone who doesn't read them all, and would be refused there. */
   onEnter: (() => void) | null;
   onAgain: () => void;
 }
 
 export function ProjectView({ data, onOpen, onEnter, onAgain }: ProjectViewProps) {
-  const { locale } = useLook();
+  const { locale, m } = useLook();
   const { row, today, manager, budget } = data;
   const w = portfolioPageWords(locale);
   const back = { words: w.title, href: PROJECTS };
@@ -55,12 +56,27 @@ export function ProjectView({ data, onOpen, onEnter, onAgain }: ProjectViewProps
   const beside = attention && !!counts && work.open + work.done > 0;
   const late = counts ? <LateTile key="late" one over={row.doneOn !== null} of={work} size={beside ? 'beside' : 'half'} /> : null;
   const into = (page: string, name: string): Way | undefined => (onEnter ? { href: page, before: onEnter, words: name } : undefined);
+  const decisions = openThings([row]).decisions;
+  // What nothing is recorded of needs no tile of its own: they stand together, once there is more than one.
+  const empty: (readonly [string, string])[] = [
+    ...(counts && !attention && !budget ? [[w.one.money.name, w.one.money.none] as const] : []),
+    ...(counts && !registerLines(locale, counts) ? [[w.one.registers.name, w.one.registers.none] as const] : []),
+    ...(counts && !decisions.open ? [[w.open.decisions.name, w.open.decisions.none] as const] : []),
+    ...(row.benefits.length ? [] : [[m.portfolio.project.benefits.title, portfolioBenefitsLine(locale, []).replace(/\.$/, '')] as const]),
+  ];
+  const together = empty.length > 1;
+  const shows = (name: string) => !together || !empty.some(([of]) => of === name);
   const tiles: ReactNode[] = [
     counts && attention && !beside ? late : null,
-    counts && !attention ? <Money key="money" budget={budget} /> : null,
-    counts ? <Registers key="registers" counts={counts} open={into('/plan/risks', w.one.registers.open)} /> : null,
-    counts ? <DecisionsTile key="decisions" of={{ ...openThings([row]).decisions, in: [] }} size="half" open={into('/run/decisions', w.one.decisions)} /> : null,
-    <Benefits key="benefits" of={row.benefits} />,
+    counts && !attention && shows(w.one.money.name) ? <Money key="money" budget={budget} /> : null,
+    counts && shows(w.one.registers.name) ? <Registers key="registers" counts={counts} open={into('/plan/risks', w.one.registers.open)} /> : null,
+    counts && shows(w.open.decisions.name) ? <DecisionsTile key="decisions" of={{ ...decisions, in: [] }} size="half" open={into('/run/decisions', w.one.decisions)} /> : null,
+    shows(m.portfolio.project.benefits.title) ? <Benefits key="benefits" of={row.benefits} /> : null,
+    together ? (
+      <Tile key="empty" name={w.one.nothing}>
+        <Pairs of={empty} />
+      </Tile>
+    ) : null,
     closing ? <Closure key="closure" counts={counts} /> : null,
     attention ? null : <Ask key="ask" {...{ manager, onOpen }} />,
   ].filter(Boolean);

@@ -13,7 +13,8 @@ import { useReportsReach } from '../reports/data';
 import { useProject } from '../screens/hooks';
 import { LANDING, useNav } from '../shell/nav';
 import { useSession } from '../state/session';
-import { readsStatus, useManages } from '../status/data';
+import { useManages } from '../status/data';
+import { readsStatus } from '../status/reads';
 import { Managers } from './Managers';
 import { Readers } from './Readers';
 import { ToThem } from './ToThem';
@@ -36,7 +37,7 @@ function Home() {
   const project = useProject();
   const name = m.nav.spaces.report;
   useInFrame({ name });
-  if (!project.data) return <Coming title={name} failed={project.error} onRetry={() => void project.refetch()} />;
+  if (!project.data) return <Coming title={name} tiles="home" failed={project.error} onRetry={() => void project.refetch()} />;
   const { phase: stage } = project.data;
   if (!readsStatus(projectRole, orgRole)) return <ToThem stage={stage} />;
   return manages ? <Managers stage={stage} /> : <Readers stage={stage} />;

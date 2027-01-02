@@ -54,6 +54,7 @@ export const refusalsEn = {
     managerNotMember: 'Whoever manages the project has to be a member of the organisation. Choose somebody who is.',
     managerNeeded: 'Choose who manages the project first.',
     managerNotOnProject: 'Whoever managed the project isn’t on it any more. Choose somebody who is.',
+    lastManager: 'The project needs a project manager. Invite another one first.',
     keeperLeft: 'Whoever kept this has left, so nobody can be asked about it.',
 
     // The project itself.

@@ -6,7 +6,7 @@
  */
 import { onlineManager } from '@tanstack/react-query';
 import { refusalWords, unfitWords, type Messages, type Unfit } from '@almodeer/i18n';
-import { hadLeft } from './heard';
+import { hadLeft, stayedHere } from './heard';
 import { PartLost } from './part';
 import { errorCode, httpStatus, refused } from './trpc';
 
@@ -114,10 +114,10 @@ export function whyRefused(m: Messages, error: unknown): string | undefined {
 export const whyNotTaken = <Why extends string>(m: Messages, words: Record<Why | 'failed', string>, error: Why | 'failed', answer: unknown): string =>
   error === 'failed' && (httpStatus(answer) ?? 500) < 500 ? saveErrorText({ m }, answer) : words[error];
 
-/** Whether a change got no answer: one made offline never left the device, and one whose answer was lost on the way may have been kept. */
+/** Whether a change got no answer: one made offline never left the device, also once it is online again, and one whose answer was lost on the way may have been kept. */
 export function unheard(error: unknown): 'offline' | 'unanswered' | null {
   if (faultOf(error) !== 'unreachable') return null;
-  return hadLeft(error) || onlineManager.isOnline() ? 'unanswered' : 'offline';
+  return stayedHere(error) || (!hadLeft(error) && !onlineManager.isOnline()) ? 'offline' : 'unanswered';
 }
 
 /** Why a save failed, where a page has no words of its own for it. One that may have been kept asks the person to look. */
@@ -129,7 +129,8 @@ export function saveErrorText(t: Words, error: unknown): string {
     case 'notAllowed':
       return t.m.common.notAllowed;
     case 'unreachable':
-      return unheard(error) === 'offline' ? t.m.common.saveOffline : t.m.common.saveUnanswered;
+      if (unheard(error) === 'unanswered') return t.m.common.saveUnanswered;
+      return onlineManager.isOnline() ? t.m.common.saveStayed : t.m.common.saveOffline;
     case 'busy':
       return t.m.common.errorBusy;
     default:

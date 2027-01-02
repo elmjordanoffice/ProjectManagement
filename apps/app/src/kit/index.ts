@@ -1,7 +1,7 @@
 /** The new look's frames and words. Each track's parts come through its own index. */
 export { Alone, AloneHead, type AloneProps } from './Alone';
 export { Band, Brief } from './Brief';
-export { edge } from './edge';
+export { edge, OWN_INKS } from './edge';
 export { FACE_CUT, FaceRow, type FaceRowProps } from './FaceRow';
 export { Pictured } from './pictured';
 export { useFollow } from './follow';

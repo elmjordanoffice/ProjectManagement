@@ -58,8 +58,8 @@ export interface RowSaid {
 export type RowAt = SaidAt & { all: AllDayWords };
 
 /**
- * A matter as a row: what is to be done, and which record it is about. One's own work, and a decision asked of the reader,
- * go by their own names: they are the thing itself. `open` is how many of its questions still wait.
+ * A matter as a row: what is to be done, and which record it is about. One late task, one's own work, and a decision asked of
+ * the reader go by their own names: they are the thing itself. `open` is how many of its questions still wait.
  */
 export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
   const { locale, m, say, today, all } = row;
@@ -67,12 +67,13 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
   const asked = (by: string | null, on: string | null): RowNote[] => (by && on ? [{ words: all.askedByOf(by, on) }] : []);
   if (matter.kind === 'sprint') {
     const { card } = matter;
+    // What may still be changed is said in the place of its day, which stands at the row's end.
     const warning = sprintCardWarning(locale, card);
-    const warned = warning ? [{ words: warning }] : [];
-    if (card.kind === 'review_and_retrospective') return said([...warned, { words: all.sprint.toRecord }], all.ends(card.number, card.on));
-    if (card.kind === 'plan_sprint') return said(warned, all.starts(card.number, card.on));
-    if (card.kind === 'start_sprint') return said([{ words: all.sprint.toStart }], all.starts(card.number, card.on));
-    if (card.kind === 'close_sprint') return said([{ words: all.sprint.toClose }], all.overOf(card.number));
+    const until = (day: string, on: string) => [{ words: warning && on >= today ? warning : day }];
+    if (card.kind === 'review_and_retrospective') return said(until(all.ends(card.on), card.on), all.sprintOf('review', card.number));
+    if (card.kind === 'plan_sprint') return said(until(all.starts(card.on), card.on), all.sprintOf('plan', card.number));
+    if (card.kind === 'start_sprint') return said([{ words: all.starts(card.on) }], all.sprintOf('start', card.number));
+    if (card.kind === 'close_sprint') return said([{ words: all.sprint.over }], all.sprintOf('close', card.number));
     return said(card.kind === 'standup' ? [] : [{ words: sprintCardText(locale, card) }]);
   }
   if (isAside(matter)) {
@@ -80,6 +81,13 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
     return said([...(record ? [{ words: record, record: true }] : []), ...(words ? [{ words }] : []), ...note]);
   }
   switch (matter.kind) {
+    case 'chain':
+    case 'late': {
+      const { tasks } = matter;
+      const how = [{ words: say.late(Math.max(...tasks.map((t) => t.daysLate)), tasks.every((t) => t.milestone)), late: true }, ...(tasks.every((t) => t.askedOn === today) ? [{ words: say.askedToday(false) }] : [])];
+      if (tasks.length > 1) return said(how);
+      return { name: tasks[0]!.name, record: true, notes: [...tasks[0]!.owners.slice(0, 1).map((who) => ({ words: say.person(who.name) })), ...how] };
+    }
     case 'own': {
       const { name, due, otherDue, off, lateBy, milestone } = matter.commitment;
       const day = matter.state === 'late' ? [{ words: say.late(lateBy, milestone), late: true }] : due ? [{ words: all.dueOf(dueDay({ due, otherDue, off })) }] : [];
@@ -88,14 +96,11 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
     case 'asked':
       return { name: matter.taskName, record: true, notes: asked(matter.askedBy, matter.askedOn) };
     case 'decide':
-      return { name: matter.ask.question, record: true, notes: [...(matter.ask.why ? [{ words: matter.ask.why, record: true }] : []), ...(matter.ask.remindedOn ? [{ words: sponsorDayWords(locale, today).reminder(matter.ask.remindedOn) }] : [])] };
+      return { name: matter.ask.question, record: true, notes: [...(matter.ask.why ? [{ words: matter.ask.why, record: true }] : []), ...(matter.ask.remindedOn ? [{ words: sponsorDayWords(locale, today).reminder(matter.ask.remindedOn) }] : []), ...(matter.ask.askedBack ? [{ words: sponsorDayWords(locale, today).askedBack(matter.ask.askedBack) }] : [])] };
     case 'answer':
       return said([{ words: partyDayWords(locale, today).asked(matter.delivery), record: matter.delivery.things.length > 0 }, { words: say.fill(say.matter.delivered, { date: say.date(matter.delivery.deliveredOn) }) }]);
     case 'look_back':
-      return said(
-        [{ words: matter.decision.question, record: true }, ...(matter.decision.decidedOn ? [{ words: say.decidedOn(matter.decision.decidedOn, false) }] : [])],
-        all.look,
-      );
+      return said([{ words: matter.decision.question, record: true }], all.look);
     case 'unassigned': {
       const [one, ...others] = matter.work;
       const more = matter.work.length - NAMED;
@@ -114,10 +119,35 @@ export function rowSaid(matter: Matter, row: RowAt, open?: number): RowSaid {
       return said([others.length ? { words: joinList(locale, matter.milestones.map(({ name }) => name)), record: true } : late > 0 ? { words: say.late(late, true), late: true } : { words: all.dueOf(dueDay(one!)) }]);
     }
     case 'replan':
-      return said(matter.replan.keyDate ? [{ words: all.movesOf(matter.replan.keyDate) }] : []);
+      return said(matter.replan.keyDate ? [{ words: all.movesOf(matter.replan.keyDate) }] : [], all.moveOf(matter.replan.plannedBeforeToday));
     default:
       return said([]);
   }
+}
+
+/**
+ * The one fact that stands under a matter's name in the list. What its day at the row's end says already isn't said again, and
+ * what belongs to a decision or a question is read where the row opens it. `waits` is whether any of its questions still does.
+ */
+export function rowFact(matter: Matter, row: RowAt, waits = true): RowNote | null {
+  const { locale, say, today, all } = row;
+  const soon = (on: string) => on >= today && calendarDaysBetween(today, on) < 2;
+  const words = (of: string | null): RowNote | null => (of ? { words: of } : null);
+  switch (matter.kind) {
+    case 'questions':
+      return waits && matter.on ? words(all.firstNeeded(matter.on)) : null;
+    case 'look_back':
+      return words(matter.decision.decidedOn && say.decidedOn(matter.decision.decidedOn, false));
+    case 'decide':
+      return words(matter.ask.remindedOn && sponsorDayWords(locale, today).reminder(matter.ask.remindedOn));
+    case 'answer':
+      return words(say.fill(say.matter.delivered, { date: say.date(matter.delivery.deliveredOn) }));
+    case 'own':
+      return words(matter.askedBy && matter.askedOn && all.askedByOf(matter.askedBy, matter.askedOn));
+    case 'sprint':
+      if ('on' in matter.card && matter.card.on && soon(matter.card.on) && !sprintCardWarning(locale, matter.card)) return null;
+  }
+  return rowSaid(matter, row).notes.find((note) => !note.late) ?? null;
 }
 
 /** What a row's button opens: its project's Today, one of its pages, a task, a form, or the matter itself in a panel. */
@@ -129,7 +159,7 @@ export interface RowAct {
 
 const GUESTS: readonly ProjectRole[] = ['client_rep', 'vendor_rep'];
 
-/** What can be done from a row. Asking for a date is the row's own (`LateRow`), and has nothing here. */
+/** What can be done about a matter, the first of it what its row opens: a late task, or that project's Today where there are several. */
 export function rowActs(matter: Matter, { locale, m, say, today, all }: RowAt, role: ProjectRole | null, words: { late: string; open: string }): RowAct[] {
   const w = all.act;
   // The project's Today, on its own; or with one of its panels open.
@@ -144,6 +174,9 @@ export function rowActs(matter: Matter, { locale, m, say, today, all }: RowAt, r
   // Whoever is asked from outside answers beside what the contract gives them, on the project's own page.
   const guest = role !== null && GUESTS.includes(role);
   switch (matter.kind) {
+    case 'chain':
+    case 'late':
+      return [matter.tasks.length === 1 ? { words: say.openTasks(1), opens: { task: matter.tasks[0]!.taskId } } : project(say.openTasks(matter.tasks.length))];
     case 'own':
     case 'asked':
       return guest ? [project(matter.state === 'late' ? words.late : words.open)] : [{ words: matter.state === 'late' ? words.late : words.open, opens: { panel: true } }];
@@ -174,11 +207,28 @@ interface OnProject {
   project: Pick<TodayProject, 'id' | 'name'>;
 }
 
+/** The pieces of work that the list names. */
+const toldIn = (matters: readonly Matter[]): Set<string> => new Set(matters.flatMap((m) => ('tasks' in m ? m.tasks.map((t) => t.taskId) : m.kind === 'own' ? [m.commitment.taskId] : m.kind === 'asked' ? [m.taskId] : [])));
+
 /** The reader's own commitments that others wait on and that are no matter yet, the soonest due first. How many wait is all that is told. */
 export function waitedOn(digests: readonly TodayDigest[], matters: readonly Matter[]): (OnProject & { of: TodayCommitment })[] {
-  const told = new Set(matters.flatMap((m) => ('tasks' in m ? m.tasks.map((t) => t.taskId) : m.kind === 'own' ? [m.commitment.taskId] : m.kind === 'asked' ? [m.taskId] : [])));
+  const told = toldIn(matters);
   return digests
     .flatMap(({ project, own }) => own.filter((of) => of.waiting > 0 && of.due !== null && !told.has(of.taskId)).map((of) => ({ project, of })))
+    .sort((a, b) => a.of.due!.localeCompare(b.of.due!));
+}
+
+/**
+ * For whoever stands for a client or a vendor: what comes next from them on each project, where it isn't in the list, the soonest
+ * first. One whose day went by without being late waits for ours, and is still what comes next, as their project's own page has it.
+ */
+export function comesNext(digests: readonly TodayDigest[], matters: readonly Matter[], today: string): (OnProject & { of: TodayCommitment })[] {
+  const told = toldIn(matters);
+  return digests
+    .flatMap(({ project, guest }) => {
+      const of = guest?.owes.find((c) => c.due !== null && !c.overdue && !told.has(c.taskId) && (c.needs > 0 || (c.otherDue ?? c.due) >= today));
+      return of ? [{ project, of }] : [];
+    })
     .sort((a, b) => a.of.due!.localeCompare(b.of.due!));
 }
 

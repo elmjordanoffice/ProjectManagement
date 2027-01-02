@@ -6,7 +6,7 @@ import { corners } from '@almodeer/tokens';
 import { faultOf, readErrorText, saveErrorText, whyRefused } from '../../lib/readErrorText';
 import { Icon } from '../../ui/Icon';
 import { LockSimpleIcon, WifiSlashIcon } from '../../ui/icons';
-import { edge } from '../edge';
+import { edge, lined } from '../edge';
 import type { Way } from '../hand';
 import { useLongWait } from '../longWait';
 import { useLook } from '../look';
@@ -29,7 +29,7 @@ function useUnderHeading(): boolean {
 }
 
 /** Blocks the size of what is coming, so nothing moves when it is there. What a page says in large stands over its tiles, so on one no room is kept for it. */
-export function Loading({ blocks: all }: LoadingProps) {
+export function Loading({ blocks: all, named }: LoadingProps) {
   const { locale, still, layout, letters, scale } = useLook();
   const under = useUnderHeading();
   const blocks = under && all.length > 1 ? all.filter((block) => block.kind !== 'large') : all;
@@ -46,9 +46,7 @@ export function Loading({ blocks: all }: LoadingProps) {
   return (
     <Animated.View
       testID="loading"
-      role="img"
-      accessible
-      aria-label={partsWords(locale).loading}
+      {...(named ? null : { role: 'img' as const, accessible: true, 'aria-label': partsWords(locale).loading })}
       style={[{ alignSelf: 'stretch', gap: 12 }, still ? null : { animationName: breath, animationDuration: 1200, animationIterationCount: 'infinite', animationDirection: 'alternate', animationTimingFunction: 'ease-in-out' }]}
     >
       {blocks.map((block, i) => (
@@ -260,7 +258,7 @@ function Value({ from, onPress, children }: { from: string; onPress: () => void;
       style={({ hovered }) => [
         { justifyContent: 'center', minHeight: 52, paddingVertical: 10, paddingHorizontal: 18, borderRadius: corners.choice, backgroundColor: c.raised },
         layout === 'phone' ? null : { flex: 1 },
-        { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift },
+        { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift, ...lined(1) },
       ]}
     >
       <Words as="note" tone="mute">

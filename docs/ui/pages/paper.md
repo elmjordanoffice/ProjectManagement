@@ -66,7 +66,7 @@ A state in `code` has a picture; the others are described here and follow the sa
 **Compact line.** The other language and *Download*; the company's name is on the sheet, so it isn't said twice. No sidebar: this person has no account and is asked for nothing but to read.
 
 - The sheet of page 1, in the middle of the window, without a note, a dotted line or a tick. On a phone it runs to the foot; nothing floats over it. It carries the date the author settled, 30 May, and its basis. The browser prints the sheet alone.
-- **States:** open; `expired` or stopped: "This link no longer opens. Ask Sarab Systems for a new one", and nothing about the project.
+- **States:** open; `expired` or stopped: "This link no longer opens. Ask Sarab Systems for a new one", on the app's own ground under its logo, and nothing about the project.
 - A signed-in client reads the same sheet inside the app, in the frame of their own pages, with Deputy.
 - **Fed by** `liveLink.open` with the token; signed in, `reports.get` (view `shared`).
 

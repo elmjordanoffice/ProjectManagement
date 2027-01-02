@@ -21,6 +21,7 @@ export const sponsorAr: typeof sponsorEn = {
     label: 'ملاحظة بجانب الحالة',
     readers: 'يقرأ هذه الملاحظة من يشارك في إدارة المشروع والفريق والراعي والمراقبون في هذا المشروع.',
     write: 'إضافة الملاحظة',
+    first: 'يلزم كتابة الملاحظة أولًا.',
     added: 'أُضيفت الملاحظة',
     tooLong: 'تتسع الملاحظة لـ500 حرف على الأكثر.',
   },
@@ -35,6 +36,7 @@ export const sponsorAr: typeof sponsorEn = {
     replyingTo: 'ردًّا على {name}',
     cancelReply: 'إلغاء الرد',
     first: 'يلزم كتابة التعليق أولًا.',
+    question: { label: 'سؤالك', add: 'إرسال السؤال', added: 'أُرسل السؤال', first: 'يلزم كتابة السؤال أولًا.' },
     replyFirst: 'يلزم كتابة الرد أولًا.',
     meta: '{name}، {date}',
     readers: {

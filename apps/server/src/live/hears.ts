@@ -4,6 +4,7 @@
  * something about their own place changes. Migration 0226 says of each change whom it is for.
  */
 import { sql, withContext, type Db } from '@almodeer/db';
+import { channelsRead } from '../conversation/reader';
 
 /** Whom a change is for (migration 0226). */
 export type Audience = 'all' | 'ours' | 'managers' | 'leads' | 'org';
@@ -60,12 +61,11 @@ export const readsProposals = ({ projects }: Hears, project: string): boolean =>
 /** Asks the database. Null where the person isn't in the organisation. */
 export async function hearsOf(db: Db, who: { userId: string; orgId: string }): Promise<Hears | null> {
   return withContext(db, who, async (tx) => {
-    const { rows } = await tx.execute<{ role: string | null; projects: Record<string, Reads>; channels: string[] }>(sql`
+    const { rows } = await tx.execute<{ role: string | null; projects: Record<string, Reads> }>(sql`
       select app.org_role() as role,
-        coalesce((select jsonb_object_agg(p.id, case when app.manages_project(p.id) then 'managers' when app.sees_plan(p.id) then 'ours' else 'all' end) from project p), '{}') as projects,
-        array(select id::text from conversation_channel) as channels`);
-    const { role, projects, channels } = rows[0]!;
+        coalesce((select jsonb_object_agg(p.id, case when app.manages_project(p.id) then 'managers' when app.sees_plan(p.id) then 'ours' else 'all' end) from project p), '{}') as projects`);
+    const { role, projects } = rows[0]!;
     if (!role) return null;
-    return { projects: new Map(Object.entries(projects)), channels: new Set(channels), member: role !== 'guest', leads: ['owner', 'admin', 'portfolio_lead'].includes(role) };
+    return { projects: new Map(Object.entries(projects)), channels: new Set(await channelsRead(tx)), member: role !== 'guest', leads: ['owner', 'admin', 'portfolio_lead'].includes(role) };
   });
 }

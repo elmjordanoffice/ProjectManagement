@@ -62,7 +62,7 @@ export function MovedPanel({ space, view, onClose }: { space: 'plan' | 'run'; vi
       {shown.length > 0 ? (
         <Rows label={m.since.title}>
           {shown.map((line) => {
-            const { text, detail } = lineWords(locale, line);
+            const { text, detail } = lineWords(locale, line, view.timeZone);
             return <Row key={line.id} landing={`since:${line.id}`} name={<Words weight="500">{text}</Words>} note={detail} open={{ onPress: () => follow(line) }} />;
           })}
         </Rows>

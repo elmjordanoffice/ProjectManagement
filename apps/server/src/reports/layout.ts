@@ -10,7 +10,7 @@
  */
 import { benefitLine } from '../benefits/report';
 import { createHash } from 'node:crypto';
-import { calendarDaysBetween, deliveredOf, MEASURE_INFO, NO_VALUE, REPORT_KINDS, shownStatus, type DayOff, type Dimension, type Measure, type ProjectStatus, type ReportAudience } from '@almodeer/domain';
+import { calendarDaysBetween, deliveredOf, MEASURE_INFO, NO_VALUE, REPORT_KINDS, shownStatus, withOff, type DayOff, type Dimension, type Measure, type ProjectStatus, type ReportAudience } from '@almodeer/domain';
 import {
   audienceName,
   budgetWords,
@@ -610,7 +610,7 @@ export function forecastOf(block: Extract<ContentBlock, { key: 'status' }>, show
   return {
     case: f.case,
     key: f.keyName ? { name: f.keyName } : null,
-    contract: contract ? { date: contract, source: f.contractSource } : null,
+    contract: contract ? { date: contract, source: f.contractSource, ...withOff({ off: f.contractOff }) } : null,
     earliest: shown.date(block.figures.earliest),
     likely,
     pace: f.pace,

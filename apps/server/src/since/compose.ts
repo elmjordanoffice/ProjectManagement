@@ -15,8 +15,10 @@ import { createHash } from 'node:crypto';
 import { sql, type Tx } from '@almodeer/db';
 import {
   addCalendarDays,
+  calendarFor,
   currencyDigits,
   finishOf,
+  fromOwnDay,
   inSpace,
   newlyOverdue,
   overdueFrom,
@@ -30,6 +32,7 @@ import {
   sinceReader,
   shownStatus,
   type Commitment,
+  type Confidence,
   type DecisionKind,
   type ProjectClock,
   type ProjectRole,
@@ -40,9 +43,11 @@ import {
   type SinceSpace,
 } from '@almodeer/domain';
 import type { SinceAsksWord, SinceChoiceWord, SinceLineForWords } from '@almodeer/i18n';
+import type { Calendar } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { loadCommitments } from '../commitments/load';
 import { optionsOf } from '../decisions/load';
+import { daysOff, type DatedBy } from '../living/daysOff';
 import { todayIn, type PlanTaskView } from '../plan/snapshot';
 import type { StatusRun } from '../status/pipeline';
 import { agileLines } from './agile';
@@ -95,6 +100,8 @@ export interface SinceView {
   firstVisit: boolean;
   /** The project's day of the last clearing, for "since you last looked, on {date}". */
   lastLookDay: string;
+  /** The project's own, whose clock each line's time is told by. */
+  timeZone: string;
   lines: SinceViewLine[];
   /** Lines newer than the last clearing that the list, full at 200, does not hold; they clear with the rest. */
   earlier: number;
@@ -203,23 +210,25 @@ async function comments(r: Reading): Promise<SinceLine[]> {
   });
 }
 
-/** New check-ins: the managers every one, a team member those on the commitments they wait on. Never the sponsor, and never the reader's own. */
+/** What each owner says now of a commitment: the managers of every one, a team member of those they wait on. Never the sponsor, and never the reader's own. What was said before that was taken back by it. */
 async function checkins(r: Reading): Promise<SinceLine[]> {
   const waitedOn = r.reader === 'team' ? [...teamTasks(r).waitedOn] : null;
   if (waitedOn?.length === 0) return [];
-  const rows = await r.tx.execute<{ id: string; task_id: string; task: string; at: Date; who: string; total: number }>(
-    sql`select k.id, k.task_id, t.name as task, k.created_at as at, pe.name as who, count(*) over ()::int as total
+  const rows = await r.tx.execute<{ id: string; task_id: string; task: string; said: Confidence; at: Date; who: string; total: number }>(
+    sql`select k.id, k.task_id, t.name as task, k.confidence as said, k.created_at as at, pe.name as who, count(*) over ()::int as total
         from commitment_checkin k
         join plan_task t on t.id = k.task_id
         join person pe on pe.id = k.person_id
         where k.project_id = ${r.projectId} and k.created_at > ${r.floor}
           and k.created_by <> app.user_id() and pe.user_id is distinct from app.user_id()
+          and not exists (select 1 from commitment_checkin newer
+                          where newer.task_id = k.task_id and newer.person_id = k.person_id and (newer.created_at, newer.id) > (k.created_at, k.id))
           ${waitedOn ? sql`and k.task_id = any(${sql.param(waitedOn)}::uuid[])` : sql``}
         order by k.created_at desc, k.id
         limit ${SINCE_MAX_LINES}`,
   );
   beyond(r, rows.rows);
-  return rows.rows.map((k) => ({ kind: 'checkin', task: k.task, id: lineId(`checkin:${k.id}`), at: iso(k.at), who: k.who, opens: { task: k.task_id } }));
+  return rows.rows.map((k) => ({ kind: 'checkin', task: k.task, said: k.said, id: lineId(`checkin:${k.id}`), at: iso(k.at), who: k.who, opens: { task: k.task_id } }));
 }
 
 type ChangeRow = { at: Date; subject_type: string; subject_id: string | null; action: string; fields: string[] | null; actor_id: string | null; actor_name: string | null; events: number; total: number };
@@ -414,6 +423,9 @@ async function baselines(r: Reading): Promise<SinceLine[]> {
 export interface SinceFinish {
   shown: ShownStatus | null;
   finished: { on: string | null; days: number | null } | null;
+  /** The milestone whose contract date the finish is counted to, and the calendar that tells whether that date is a day off. */
+  goLive: (DatedBy & { deadline: string }) | null;
+  calendar: Calendar;
   /** The contract date's own milestone is delivered and waits for its party: no line then gives a date the finish is expected on. */
   delivered: boolean;
   /** When the plan was marked done or the client accepted, which can come after the day it was delivered; null with no such day recorded. */
@@ -425,10 +437,12 @@ export interface SinceFinish {
 /** The finish a list reads, from the run of the rule that every reading of the list makes first; null when nobody could run it. */
 export const sinceFinish = (run: StatusRun | null): SinceFinish | null => {
   if (!run) return null;
-  const { finished, key, delivered } = finishOf(run.result.forecast);
+  const { finished, key, contract, delivered } = finishOf(run.result.forecast);
   return {
     shown: run.result.noStatus ? null : shownStatus(run.result.status, finished !== null),
     finished: finished && { on: finished.on, days: finished.days },
+    goLive: finished && key && contract ? { id: key.taskId, deadline: contract.date, deadlineSource: contract.source } : null,
+    calendar: calendarFor(run.read.evidence.schedule),
     delivered: !!delivered,
     from: (finished && key && run.read.doneFrom.get(key.taskId)) ?? null,
     none: new Set(run.none.map(({ at }) => at)),
@@ -451,6 +465,10 @@ async function statusLines(r: Reading): Promise<SinceLine[]> {
     )
   ).rows;
   const finished = r.finish?.finished ?? null;
+  // The line names the contract's date, so it counts from the contract's own day, for whoever can read its clause.
+  const goLive = r.finish?.goLive;
+  const off = goLive && (await daysOff(r.tx, r.projectId, [goLive], r.finish!.calendar)).get(goLive.id);
+  const ended = finished && goLive && finished.days !== null ? { ...finished, days: fromOwnDay(finished.days, goLive.deadline, off) } : finished;
   // A snapshot of a finished project holds the day it was done as its finish, and was recorded once it counted as done:
   // one recorded on the day it was delivered, before the client answered, may give that same day as its likely finish.
   // A leader's rows hold no date, so theirs is the newest.
@@ -473,7 +491,7 @@ async function statusLines(r: Reading): Promise<SinceLine[]> {
         status: now.none ? null : now.status,
         since: s.since_on,
         likely: now.likely,
-        finished: finishedNow && !leader ? finished : null,
+        finished: finishedNow && !leader ? ended : null,
         before,
         id: lineId(`status:${s.snapshot_id ?? `${iso(s.updated_at)}:${s.status}`}`),
         at: iso(s.updated_at),
@@ -639,7 +657,7 @@ export async function composeSince(
   const seenAt = new Date(visit.seen_at);
   const clock: ProjectClock = { today: todayIn(head.time_zone, input.pinned), timeZone: head.time_zone, now };
   const lastLookDay = projectDayOf(clock, seenAt);
-  if (visit.first_visit) return { firstVisit: true, lastLookDay, lines: [], earlier: 0, olderCut: false, newest: null, window: [] };
+  if (visit.first_visit) return { firstVisit: true, lastLookDay, timeZone: clock.timeZone, lines: [], earlier: 0, olderCut: false, newest: null, window: [] };
 
   const reader = sinceReader(head.role);
   const kinds = new Set(SINCE_KINDS_FOR[reader]);
@@ -704,5 +722,5 @@ export async function composeSince(
   );
   // Each line is dated on the project's calendar, as its other days are, so a pinned day dates the list too.
   const dated = list.lines.map((l): SinceViewLine => Object.assign({}, l, { day: l.day ?? projectDayOf(clock, new Date(l.at)) }));
-  return { firstVisit: false, lastLookDay, ...list, lines: dated, earlier: list.earlier + r.unreturned };
+  return { firstVisit: false, lastLookDay, timeZone: clock.timeZone, ...list, lines: dated, earlier: list.earlier + r.unreturned };
 }

@@ -22,6 +22,7 @@ export const sponsorEn = {
     label: 'A note beside the status',
     readers: 'The co-manager, the team, the sponsor and observers on this project can read this.',
     write: 'Add the note',
+    first: 'Write the note first.',
     added: 'Note added',
     tooLong: 'A note holds up to 500 characters.',
   },
@@ -38,6 +39,8 @@ export const sponsorEn = {
     cancelReply: 'Cancel the reply',
     /** Beside the button while nothing is written. */
     first: 'Write your comment first.',
+    /** In the box of whoever asks before deciding. */
+    question: { label: 'Your question', add: 'Ask', added: 'Question sent', first: 'Write your question first.' },
     replyFirst: 'Write your reply first.',
     meta: '{name}, {date}',
     readers: {

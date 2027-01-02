@@ -235,6 +235,7 @@ One field for a name and for a question. It belongs to no page, so it stands in 
 
 - Someone already on the project, or already invited, is said under the address, with *Copy the link again* for the second.
 - **What the invited person opens** (`received`) is a brief of its own: "You're invited / to a project", who asks and as what, *Join the project*, *Not now*. Beside it, or under it on a phone, the project's own card: its line from the start to the date in the contract, with today on it, and over that line their own task as it stands, "28 days late, due 10 Feb". Nobody joins to find that out. Their own face is ink, as it is on every page of theirs. Until they sign in, only the first line and the two ways in show.
+- **Somebody who has the app open already** reads the same in one line over the page they open it on, a Today or the organisation's projects: who invites them, to what and as what, with *Read and answer*. It stays there until it is answered, withdrawn or over.
 - `expired` says the same for an invitation that is for another account, withdrawn or over, shows the account they are signed in with and offers *Use another account*. It doesn't say which of the three it is.
 - **Moved or merged:** the role's explanation out of its own card; the organisation role is set from the project role and changed on Members.
 - **States:** (none); `person`; `link`; `sent`; `received`; `expired`.

@@ -3,4 +3,4 @@
  * one address and nothing more: no sign in it can fill in a subject, or name somebody else to send to.
  */
 export const mailTo = (email: string, mail?: { subject: string; body: string }): string =>
-  `mailto:${encodeURIComponent(email).replaceAll('%40', '@').replaceAll('%2B', '+')}${mail ? `?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}` : ''}`;
+  `mailto:${encodeURIComponent(email).replaceAll('%40', '@').replaceAll('%2B', '+')}${mail ? `?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body.replaceAll('\n', '\r\n'))}` : ''}`;

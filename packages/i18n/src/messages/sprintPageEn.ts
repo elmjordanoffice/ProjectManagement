@@ -196,6 +196,9 @@ export const sprintPageEn = {
     themselves: '{name}’s own answer',
     yoursToday: 'Your answer, today',
     today: 'What will you work on today?',
+    /** The answer of a day with nothing to add, pressed as one. */
+    nothing: 'Nothing today',
+    sayFirst: 'Write a line, or press “Nothing today”',
     answers: 'Answers today',
     toldTo: 'As told to {name}',
     line: 'Today: {line}',

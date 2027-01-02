@@ -21,6 +21,7 @@ import {
   type ChangePart,
   type ChangeStatus,
   type DecisionOption,
+  type DecisionState,
   type DueUnit,
   type OutgoingOutcome,
   type OutgoingStatus,
@@ -137,7 +138,7 @@ export interface ChangeLogItem {
   assessBy: string | null;
   assessRule: { id: string; label: string; clause: string | null } | null;
   status: ChangeStatus;
-  decision: { id: string; status: 'open' | 'decided'; chosen: string | null; reason: string | null; decidedOn: string | null; version: number } | null;
+  decision: { id: string; status: DecisionState; chosen: string | null; reason: string | null; decidedOn: string | null; version: number } | null;
   document: { id: string; status: OutgoingStatus; outcome: OutgoingOutcome | null; sentOn: string | null; outcomeOn: string | null; effects: ChangeRequestContent['effects'] } | null;
   /** What it leaves to do in the project once it is signed, and what became of each. */
   parts: ChangeLeft[] | null;

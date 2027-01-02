@@ -26,6 +26,7 @@ import {
   type DayOff,
   type RingRecords,
   type RiskRating,
+  withOwnDay,
 } from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { loadNotHeard } from '../foresight/notHeard';
@@ -34,6 +35,7 @@ import { loadCommitments } from '../commitments/load';
 import { changeItem, readChangeDocs, readChanges } from '../decisions/changes';
 import { readDecisions } from '../decisions/load';
 import { loadDue } from '../living/load';
+import { asksFor } from '../living/payments';
 import { computePlan, readPlan } from '../plan/snapshot';
 import { workload } from '../plan/workload';
 import { gapInput } from '../registers/gaps';
@@ -106,7 +108,7 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
   const acceptances = (
     await tx.execute<{ id: string; name: string; accepted_on: string; sent: boolean }>(
       sql`select a.id, t.name, coalesce(a.accepted_on, a.deemed_on)::text as accepted_on,
-                 exists (select 1 from outgoing o where o.acceptance_id = a.id and o.kind = 'payment_request' and o.status = 'sent') as sent
+                 exists (select 1 from outgoing o where ${asksFor} and o.kind = 'payment_request' and o.status = 'sent') as sent
           from acceptance a join plan_task t on t.id = a.task_id
           where a.project_id = ${projectId} and a.status in ('accepted', 'deemed') order by a.accepted_on, a.id`,
     )
@@ -123,7 +125,7 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
     )
   ).rows.filter((s) => stakeholderQuarter(s.influence, s.interest) === 'manage_closely' && s.now !== null && s.wanted !== null);
 
-  // Resources: people over capacity this week or next, counted, never named; and work with no one on it.
+  // Resources: people over capacity this week or next, counted, never named; and work with no one on it who is still on the project.
   const plan = await readPlan(tx, projectId, userId);
   let over: number | null = null;
   let tasks: RingRecords['tasks'] = { count: 0, unassigned: [] };
@@ -132,7 +134,8 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
     const load = workload(snapshot, planCalendar, { from: today, weeks: LOAD_WEEKS });
     over = load.people.length === 0 ? null : load.people.filter((p) => overCapacity(p.cells)).length;
     const unfinished = snapshot.tasks.filter((t) => !t.summary && t.status !== 'done');
-    tasks = { count: unfinished.length, unassigned: unfinished.filter((t) => t.assignees.length === 0).map((t) => ({ id: t.id, name: t.name })) };
+    const gone = new Set(snapshot.people.filter((p) => !p.onProject).map((p) => p.id));
+    tasks = { count: unfinished.length, unassigned: unfinished.filter((t) => t.assignees.every((a) => gone.has(a.personId))).map((t) => ({ id: t.id, name: t.name })) };
   }
 
   return {
@@ -163,7 +166,7 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
       ...withOff(c),
       owners: c.owners.map((o) => ({ name: nameOf(o.personId), confidence: o.confidence, on: o.checkedOn })),
     })),
-    forecast: forecast.contract ? { ...forecast, contract: { ...forecast.contract, ...withOff({ off: off.get(forecast.key?.taskId ?? '') }) } } : forecast,
+    forecast: withOwnDay(forecast, off.get(forecast.key?.taskId ?? '')),
     dependencies: nullWhenNone(kindOf('dependency').map((e) => ({ id: e.id, title: e.title, open: isOpenEntry({ kind: 'dependency', status: e.status }), neededBy: field(e, 'neededBy') }))),
     duties: ruleCount.length === 0 ? null : evidence.duties,
     lines: gaps.lines.map((l) => ({ id: l.id, name: l.name, plannedMinor: BigInt(l.plannedMinor), spentMinor: BigInt(l.spentMinor) })),

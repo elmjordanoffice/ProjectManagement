@@ -1,8 +1,11 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useLocalSearchParams } from 'expo-router';
+import { withOff } from '@almodeer/domain';
 import { headlines, ownDay } from '@almodeer/i18n';
 import { useLook, useInFrame } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
+import { useCalendar } from '../../plan/data';
 import { useSession } from '../../state/session';
 import { isAside } from '../aside';
 import { AsideTile } from '../AsideParts';
@@ -28,7 +31,7 @@ import { FirstTile, OursTile, PieceNext, PieceTile, SaidTile } from './Lead';
 import { OwedTile } from './Owed';
 import { dueFrom, hasContract, managerOf, marksOf, namedIn, nextDay, onlyOwes, partyLead, sidesOf, type Owe, type PartyLead } from './party';
 import { ClauseCards, RightsTile } from './Rights';
-import { ANY_DAY, PartyContext, useParty, usePartySides, usePartyWords, type PartySides } from './usePartyDay';
+import { PartyContext, useParty, usePartySides, usePartyWords, type PartySides } from './usePartyDay';
 
 /**
  * Today for a client's or a vendor's representative: what waits for them, one thing in hand at a time, which leaves the page once
@@ -39,14 +42,16 @@ export function PartyToday({ projectId }: { projectId: string }) {
   const { m } = useLook();
   const read = useDay(projectId, { plan: false });
   const reads = useParty(projectId);
-  const day: Day = useMemo(() => ({ ...read, calendar: ANY_DAY }), [read]);
   const between = reads.between.data;
+  const calendar = useCalendar(between);
+  const day: Day = useMemo(() => ({ ...read, calendar }), [read, calendar]);
+  const { accept } = useLocalSearchParams<{ accept?: string }>();
   const { org } = useSession();
   if (!day.list || !between) return <NoDay name={m.nav.spaces.today} read={!day.list ? day.read : reads.between} />;
   const sides: PartySides = { between, sides: sidesOf(between), reads, manager: managerOf(reads.people.data?.parties ?? []), us: org.name, readsContract: hasContract(reads.papers.data ?? []) };
   return (
-    <DayProvider key={projectId} day={day} asked={null} leaves>
-      <Morning />
+    <DayProvider key={projectId} day={day} asked={accept === 'open' ? 'accept' : null} leaves>
+      <Morning opens={accept === 'open'} />
       <PartyContext value={sides}>
         <ClauseCards>
           <TheDay />
@@ -93,13 +98,13 @@ function useCalm(own: Owe | null): { calm: CalmOf | null; comes: boolean } {
   // The papers say whether they can read the contract, and so whether a day may be said to be the contract's.
   const comes = read.isPending || reads.project.isPending || reads.papers.isPending;
   if (comes || project?.live?.done) return { calm: null, comes };
-  const goLive: GoLive | null = project?.contract ? { is: 'asked', contract: project.contract } : null;
+  const goLive: GoLive | null = project?.contract ? { is: 'asked', contract: project.contract, ...withOff(project) } : null;
   const dates = marksOf(sides, project?.contract ?? null);
   const line = horizonOf(dates, goLive, today, reads.project.data?.startsOn);
   if (!line) return { calm: null, comes: false };
   const next = nextDay(sides, own, today);
   // Neither side owes the other a day that is still to come: what the line goes to is go-live itself.
-  if (!next) return { calm: { line, dates, goLive: null, next: goLive && { due: { on: goLive.contract }, name: say.tiles.goLive, ...(readsContract ? {} : { whose: 'next' as const }) }, ours: false }, comes: false };
+  if (!next) return { calm: { line, dates, goLive: null, next: goLive && { due: { on: goLive.contract, ...withOff(goLive) }, name: say.tiles.goLive, ...(readsContract ? {} : { whose: 'next' as const }) }, ours: false }, comes: false };
   const { piece, mine } = next;
   const due = dueFrom(piece, today);
   const whose = namedIn(piece, readsContract) ? {} : { whose: mine && !piece.agreed ? ('yours' as const) : ('next' as const) };
@@ -166,7 +171,8 @@ function TheDay() {
   const near: Standing | null = nearby === 'people' ? { key: 'people', tile: (size) => <PeopleTile reads={reads} size={size} /> } : nearby ? { key: 'papers', tile: (size) => <PapersTile reads={reads} size={size} /> } : rights;
   const besides = !phone && (waits.length === 1 || ours !== null);
   const owes = between.youOwe.length + between.youAreOwed.length > 0 && !onlyOwes(sides, only ?? ours ?? (calm ? next : null));
-  const said = told ?? next;
+  // Only whoever is on the piece is asked about it; to somebody else of their side the question would stand there with no way to answer.
+  const said = told ?? (next && lastWord(between, next) !== null ? next : null);
   const also: Standing[] = [...(said ? [{ key: 'said', tile: (size) => <SaidTile next={said} size={size} /> } satisfies Standing] : []), ...(next?.needs ? [{ key: 'first', tile: (size) => <FirstTile next={next} size={size} /> } satisfies Standing] : [])];
   const date = say.day(today);
   const foot = [useToCheckWay(), useSinceWay(), useStandupWay(), ...useOutWays()];

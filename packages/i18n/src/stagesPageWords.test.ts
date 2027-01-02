@@ -21,6 +21,11 @@ describe('why a check stands where it does', () => {
     expect(read(readinessReason('en', item('handover_met', { handover: { on: '2027-03-08', party: 'Qamar Health Cluster', via: 'app' } }), true))).toBe('Closure pack accepted on 8 March 2027 · Qamar Health Cluster');
   });
 
+  it('counts two payments as two, and says the contract hasn’t been read whether or not it is there', () => {
+    expect(both((l) => readinessReason(l, item('payments_claimed', { count: 2 }), true))).toEqual(['The 2 payments due have their payment requests sent', 'أُرسل طلبا الدفعتين المستحقتين']);
+    expect(both((l) => readinessReason(l, item('reading_not_done'), true))).toEqual(['The contract hasn’t been read yet', 'لم يُقرأ العقد بعد']);
+  });
+
   it('says whose word it waits for where only a person can tell', () => {
     expect(both((l) => readinessReason(l, item('needs_your_mark'), true))).toEqual(['Yours to confirm', 'التأكيد عليك']);
     expect(both((l) => readinessReason(l, item('needs_your_mark'), false))).toEqual(['The project manager confirms it', 'تؤكده إدارة المشروع']);

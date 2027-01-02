@@ -51,6 +51,12 @@ export function standsSaid(at: HeadlineAt, home: Stood, start: string | null): H
   }
 }
 
+/**
+ * What stands at the head of the page where nothing waits for them: the line of time, or its place while the page is being read.
+ * A project that has ended, is archived or has no date to draw has neither, and how it stands comes first.
+ */
+export const quietly = ({ waits, line, loaded }: { waits: number; line: boolean; loaded: boolean }): 'line' | 'comes' | null => (waits ? null : line ? 'line' : loaded ? null : 'comes');
+
 /** Why it stands so, a line for each cause, or why there is no status yet. A date of the contract that was missed is said shortly, with where the contract sets it, unless it gave two days or a day off. */
 export function reasonsOf(locale: Locale, status: SponsorHome['status'], say: Pick<SponsorDayWords, 'missed'>): { key: string; text: string; source?: string | null }[] {
   if (status.noStatus) return whyLines(locale, status);
@@ -64,12 +70,12 @@ export function reasonsOf(locale: Locale, status: SponsorHome['status'], say: Pi
 /** The day the contract gives for it. */
 export const dueOf = (m: SponsorHome['milestones'][number]): Due => dueDay({ due: m.due!, otherDue: m.other?.date ?? null, ...(m.off ? { off: m.off } : {}) });
 
-/** Each date of the contract but go-live, soonest first, with where it lands, or that no work leads to it yet. One that rests on the pace alone says so, since the others rest on the plan. */
-export function otherDates(milestones: SponsorHome['milestones'], paceWords: string, noWork: string): ContractDay[] {
+/** Each date of the contract but go-live, soonest first, with where it lands, or that no work leads to it yet: at the pace so far, as the rest of the page counts. One that rests on the plan alone says so, in `planWords`. */
+export function otherDates(milestones: SponsorHome['milestones'], planWords: string | null, noWork: string): ContractDay[] {
   return milestones
     .filter((m) => !m.key && m.due)
     .sort((a, b) => a.due!.localeCompare(b.due!) || a.name.localeCompare(b.name))
-    .map((m) => ({ id: m.id, name: m.name, due: dueOf(m), lands: m.restToPlan ?? m.atPace, met: m.done, metOn: m.doneOn, delivered: m.delivered ?? null, note: m.unlinked ? noWork : !m.done && !m.delivered && !m.restToPlan && m.atPace ? paceWords : null }));
+    .map((m) => ({ id: m.id, name: m.name, due: dueOf(m), lands: m.atPace ?? m.restToPlan, met: m.done, metOn: m.doneOn, delivered: m.delivered ?? null, note: m.unlinked ? noWork : !m.done && !m.delivered && !m.atPace && m.restToPlan ? planWords : null }));
 }
 
 /** The dates that stand on the page: the next ones that aren't met, and beside them the last that were while there is room. */

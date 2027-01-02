@@ -32,7 +32,7 @@ test('search finds a task by name or row number, opens it in the task panel, and
   const actions = page.getByRole('group', { name: 'Do', exact: true });
   await expect(actions.getByRole('option')).toHaveText([/^Add a risk/, /^Add a question to decide/, /^Add someone/, /^Every action/]);
   await actions.getByRole('option', { name: /^Every action/ }).click();
-  for (const action of ['Add task', 'Add milestone', 'Prepare for a meeting', 'Add a document', 'Go to today in the plan', 'My tasks', 'Board', 'Workload', 'Commitments late or at risk', 'New project', 'Keyboard shortcuts']) {
+  for (const action of ['Add a task', 'Add a milestone', 'Prepare for a meeting', 'Add a document', 'Go to today in the plan', 'My tasks', 'Board', 'Workload', 'Commitments late or at risk', 'New project', 'Keyboard shortcuts']) {
     await expect(page.getByRole('option', { name: new RegExp(`^${action}`) })).toBeVisible();
   }
   await expect(page.getByRole('group', { name: 'Opened lately' })).toHaveCount(0);
@@ -111,7 +111,7 @@ test('search offers a client representative only their own commitments and none 
   // The spaces and the pages they may read, and then the keys of the keyboard: nothing else can be done from here.
   await expect(page.getByRole('option')).toHaveText(['Plan', 'Run', 'Report', 'Every pageDocuments, People, Commitments and 2 other pages', 'Keyboard shortcuts']);
   await expect(page.getByRole('option', { name: /^Commitments late or at risk/ })).toHaveCount(0);
-  await expect(page.getByRole('option', { name: /^Add task/ })).toHaveCount(0);
+  await expect(page.getByRole('option', { name: /^Add a task/ })).toHaveCount(0);
   await expect(page.getByRole('option', { name: /^Prepare for a meeting/ })).toHaveCount(0);
   await searchField(page).fill('anonymised');
   const own = page.getByRole('option', { name: /^Anonymised test data from the client/ });
@@ -132,7 +132,7 @@ test('every keyboard shortcut is on one sheet, opened with ? or from search and 
   await expect(sheet.getByRole('heading', { name: 'Schedule' })).toBeVisible();
   await expect(sheet.getByRole('heading', { name: 'Lists' })).toBeVisible();
   await expect(sheet.getByRole('listitem', { name: 'Indent: Alt+Shift+→' })).toBeVisible();
-  await expect(sheet.getByRole('listitem', { name: /^Search or jump to anything: Ctrl\+K$/ })).toBeVisible();
+  await expect(sheet.getByRole('listitem', { name: /^Search, or ask: Ctrl\+K$/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
 
@@ -443,6 +443,18 @@ test('the Board stands in rows by person or by phase, and Back returns to the vi
   await page.goForward();
   await expect(page).toHaveURL(/view=board/);
   await expect(page).toHaveURL(/group=phase/);
+
+  // Forward pressed at once after Back leaves both as they were.
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        addEventListener('popstate', () => setTimeout(() => (history.forward(), done()), 3), { once: true });
+        history.back();
+      }),
+  );
+  await expect(views.getByRole('button', { name: 'Board', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(600);
+  await expect(page).toHaveURL(/view=board&group=phase/);
 });
 
 test('the Commitments list keeps its own filters: they combine, live in the address, and come back on the next visit', async ({ page }) => {

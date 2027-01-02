@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { asHeading, detailLine, direction, formatAmountMinor, formatDate, interpolate, isolate, lineDirection, pluralise, splitIsolates, textDirection } from './format';
+import { asHeading, detailLine, direction, formatAmountMinor, formatDate, formatTime, interpolate, isolate, lineDirection, pluralise, splitIsolates, textDirection } from './format';
 import { arabicMillions, formatMoney, formatMoneyMinor } from './moneyFormat';
 import { budgetSentence, changeSentence, codeOptionText, decisionQuestion, decisionSentence } from './moneyWords';
 
 describe('formatting', () => {
+  it('says the time of day in 24 hours in both languages', () => {
+    expect([formatTime('en', '2027-03-10T18:40:00Z', 'Asia/Riyadh'), formatTime('ar', '2027-03-10T18:40:00Z', 'Asia/Riyadh'), formatTime('ar', new Date('2027-03-09T21:05:00Z'), 'Asia/Riyadh')]).toEqual(['21:40', '21:40', '00:05']);
+  });
+
   it('sets direction by language', () => {
     expect(direction('ar')).toBe('rtl');
     expect(direction('en')).toBe('ltr');

@@ -20,7 +20,7 @@ import {
 } from '@almodeer/charts';
 import { changeParts, decisionCounts, decisionMarks, sponsorAsked, minorToDecimal, type ChangeStatus } from '@almodeer/domain';
 import type { WriteSheet, WriteValue } from '@almodeer/documents';
-import { budgetSentence as budgetWords, changeSentence as changeWords, codeOptionText, decisionQuestion, decisionSentence, formatDate, formatMoneyMinor, interpolate, messages, type Locale } from '@almodeer/i18n';
+import { budgetSentence as budgetWords, changeSentence as changeWords, clauseNumber, codeOptionText, decisionQuestion, decisionSentence, formatDate, formatMoneyMinor, interpolate, messages, type Locale } from '@almodeer/i18n';
 import type { ExportDoc } from '../exports/render';
 import type { BudgetPage } from '../budget/load';
 import type { ChangeLogItem } from '../decisions/changes';
@@ -203,7 +203,7 @@ function optionWords(language: Locale, o: OptionView | null): string {
 
 /** A clause cited by an option reads as the clause it is; anything else by its label. */
 function citeWords(language: Locale, c: { kind: string; label: string }): string {
-  return c.kind === 'clause' ? interpolate(messages(language).money.decisions.clauseCite, { clause: c.label }) : c.label;
+  return c.kind === 'clause' ? interpolate(messages(language).money.decisions.clauseCite, { clause: clauseNumber(c.label) }) : c.label;
 }
 
 export function decisionsFile(decisions: readonly (DecisionListItem & { allOptions: OptionView[]; replacesQuestion: string | null })[], today: string, h: ExportHeader, language: Locale): RegisterFile {
@@ -284,7 +284,7 @@ export function changesFile(log: readonly ChangeLogItem[], h: ExportHeader, lang
   const words = Object.fromEntries(parts.map((p) => [p.status, `${c.statuses[p.status]} ${p.count}`])) as Record<ChangeStatus, string>;
   const svg = partsBarSvg(bar, words, sentence, dir);
   const columns = [c.columns.number, c.columns.origin, c.columns.request, c.columns.from, c.columns.receivedOn, c.columns.assessBy, c.columns.status, c.columns.decision, c.columns.document, c.columns.effects];
-  const assess = (x: ChangeLogItem) => (x.assessBy ? `${day(x.assessBy)}${x.assessRule ? ` · ${x.assessRule.clause ? interpolate(c.clause, { clause: x.assessRule.clause }) : x.assessRule.label}` : ` · ${c.enteredByManager}`}` : c.noRule);
+  const assess = (x: ChangeLogItem) => (x.assessBy ? `${day(x.assessBy)}${x.assessRule ? ` · ${x.assessRule.clause ? interpolate(c.clause, { clause: clauseNumber(x.assessRule.clause) }) : x.assessRule.label}` : ` · ${c.enteredByManager}`}` : c.noRule);
   const decision = (x: ChangeLogItem) => {
     if (!x.decision || x.decision.status === 'open') return '';
     const label = x.decision.chosen ? (m.money.options as Record<string, { label: string }>)[x.decision.chosen]?.label ?? x.decision.chosen : '';
@@ -316,7 +316,7 @@ export function changesFile(log: readonly ChangeLogItem[], h: ExportHeader, lang
       name: e.sources,
       rtl: language === 'ar',
       widths: [8, 30, 14],
-      rows: [[c.columns.number, c.columns.rule, c.columns.clause], ...log.filter((x) => x.assessRule).map((x) => [x.label, x.assessRule!.label, x.assessRule!.clause ?? ''])],
+      rows: [[c.columns.number, c.columns.rule, c.columns.clause], ...log.filter((x) => x.assessRule).map((x) => [x.label, x.assessRule!.label, x.assessRule!.clause ? clauseNumber(x.assessRule!.clause) : ''])],
     },
   ];
   return { doc, sheets, name: head.name };

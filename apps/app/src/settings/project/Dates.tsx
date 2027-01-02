@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { clauseLabel, formatDate, interpolate, isolateName, settingsPageWords } from '@almodeer/i18n';
+import { clauseLabel, dayOffInFull, formatDate, interpolate, isolateName, settingsPageWords } from '@almodeer/i18n';
 import { Act, DayField, Facts, Unfolds, useLook, Words } from '../../kit';
 import { parseDay } from '../../lib/dates';
 import type { PlanSnapshot } from '../../plan/data';
@@ -57,7 +57,7 @@ export function Dates({ project, snapshot, one, asked }: { project: Project; sna
 }
 
 /** The contract's date, named after its milestone, with where the contract says it; or the date both sides agreed to, with the contract's own beside it. */
-function Contract({ project: { finishesOn, agreedFinish, keyDate, can }, snapshot, one }: { project: Project; snapshot: PlanSnapshot | undefined; one: One }) {
+function Contract({ project: { finishesOn, off, agreedFinish, keyDate, can }, snapshot, one }: { project: Project; snapshot: PlanSnapshot | undefined; one: One }) {
   const { locale } = useLook();
   const { dates: w } = settingsPageWords(locale);
   const key = snapshot?.keyDate ?? null;
@@ -74,7 +74,7 @@ function Contract({ project: { finishesOn, agreedFinish, keyDate, can }, snapsho
   return (
     <Held
       name={name}
-      value={finishesOn ? long(finishesOn) : w.none}
+      value={finishesOn ? (off ? dayOffInFull(locale, off) : long(finishesOn)) : w.none}
       note={
         note.length ? (
           <View>

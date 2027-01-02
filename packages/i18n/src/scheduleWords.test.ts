@@ -21,6 +21,7 @@ describe('the days of the Schedule', () => {
     ar.day('2028-03-10');
     ar.month('2027-03-01');
     ar.month('2027-03-01', true);
+    ar.wholeMonth('2027-03-01');
     for (const [tag] of dates.mock.calls) expect(tag).toBe(intlTag('ar'));
     expect(ar.day('2028-03-10')).not.toMatch(/[٠-٩]/);
   });

@@ -150,8 +150,8 @@ describe('a client and a vendor', () => {
     expect(rest.length).toBeGreaterThan(20);
     const told = await everythingFor(who);
     expect([...told].flatMap(([route, answer]) => rest.filter((t) => JSON.stringify(answer).includes(t.id)).map((t) => `${route}: ${t.name}`))).toEqual([]);
-    // One count of our work is theirs to know: how many pieces of it come before theirs (docs/ui/pages/roles.md section 3). How many wait behind anything isn't.
-    expect([...told].flatMap(([route, answer]) => countsOfWork(answer, route)).filter((at) => !/^commitments\.(party\.commitments|between\.youOwe)\[\d+\]\.needs$/.test(at))).toEqual([]);
+    // One count of our work is theirs to know: how many pieces of it come before theirs (docs/ui/pages/roles.md section 3), on their commitments and on Today. How many wait behind anything isn't.
+    expect([...told].flatMap(([route, answer]) => countsOfWork(answer, route)).filter((at) => !/^(commitments\.(party\.commitments|between\.youOwe)|today\.project\.guest\.owes)\[\d+\]\.needs$/.test(at))).toEqual([]);
     // How many documents and people the project has is said of those they can open.
     const [{ documentCount, peopleCount }, documents, people] = (['projects.get', 'projects.documents', 'projects.people'] as const).map((route) => told.get(route)) as [{ documentCount: number; peopleCount: number }, unknown[], { parties: { people: unknown[] }[] }];
     expect({ documentCount, peopleCount }).toEqual({ documentCount: documents.length, peopleCount: people.parties.flatMap((p) => p.people).length });
@@ -313,13 +313,13 @@ describe('a client and a vendor', () => {
     });
 
     /** Go-live asked for by the same clause, while `read` looks. */
-    async function liveOnSaturday<T>(source: string | null, read: () => Promise<T>): Promise<T> {
+    async function liveOnSaturday<T>(source: string | null, read: () => Promise<T>, held = SATURDAY.by): Promise<T> {
       const live = (await owner.query<{ id: string; deadline: string; deadline_source: string | null; finishes_on: string }>("select t.id, t.deadline::text, t.deadline_source, p.finishes_on::text from plan_task t join project p on p.id = t.project_id where p.id = $1 and t.deadline = p.finishes_on", [P])).rows[0]!;
       const ask = async (day: string, from: string | null) => {
         await owner.query('update plan_task set deadline = $2, deadline_source = $3 where id = $1', [live.id, day, from]);
         await owner.query('update project set finishes_on = $2 where id = $1', [P, day]);
       };
-      await ask(SATURDAY.by, source);
+      await ask(held, source);
       try {
         return await read();
       } finally {
@@ -338,20 +338,21 @@ describe('a client and a vendor', () => {
           expect(likely.map((r) => r.off), who).toEqual(likely.map(() => SATURDAY));
           if (who === 'layla') expect(likely.length).toBeGreaterThan(0);
         }
-        // How far it lands from the contract's date is counted from the working day, as it was.
+        // How far it lands from the contract's date is counted from that date, which is what the sentence names.
         const { against } = (await api('layla').status.read.query({ projectId: P }))!.forecast!;
-        expect(against!.days).toBe(Math.round((Date.parse((await finishOf('layla')).finish!.atPace!.on) - Date.parse(SATURDAY.by)) / 86_400_000));
+        expect(against!.days).toBe(Math.round((Date.parse((await finishOf('layla')).finish!.atPace!.on) - Date.parse(SATURDAY.on)) / 86_400_000));
       });
     });
 
-    it('is go-live’s working day alone to a client or a vendor, and to whoever can’t read the clause', async () => {
+    it('is go-live’s own day to a client or a vendor too while they can read the clause, and its working day alone to whoever can’t', async () => {
       await liveOnSaturday('Annex B, B.5', async () => {
         for (const who of ['salma', 'rami'] as const) {
-          const told = await finishOf(who);
-          expect([told.contract, told.finish], who).toEqual([SATURDAY.by, null]);
+          expect(await finishOf(who), who).toMatchObject({ contract: SATURDAY.by, finish: null, inContract: true, off: SATURDAY });
+          expect((await api(who).projects.get.query({ projectId: P })).off, who).toEqual(SATURDAY);
+          await owner.query('update source_document set shared_with_parties = array_remove(shared_with_parties, $2) where project_id = $1', [P, parties[who]]);
+          const told = [await finishOf(who), await api(who).projects.get.query({ projectId: P })];
+          expect(told[0], who).toMatchObject({ contract: SATURDAY.by, finish: null, inContract: false });
           expect(JSON.stringify(told), who).not.toMatch(/2027-05-15|"off"|B\.5|source/);
-          // They can read that clause, and it gives another day than the one they are told, so nothing says that the contract does.
-          expect(told.inContract, who).toBe(false);
         }
         const roles = (await owner.query<{ id: string; shared_with_roles: string }>("select id, shared_with_roles::text from source_document where project_id = $1 and kind in ('contract', 'annex')", [P])).rows;
         await owner.query("update source_document set shared_with_roles = '{}' where id = any($1)", [roles.map((d) => d.id)]);
@@ -362,6 +363,27 @@ describe('a client and a vendor', () => {
         }
       });
       expect(await liveOnSaturday(null, async () => (await finishOf('layla')).finish!.contract)).toEqual({ date: SATURDAY.by, source: null });
+    });
+
+    it('is said with its working day to everybody who is told that it is the contract’s, where the project holds the day off itself', async () => {
+      await liveOnSaturday('Annex B, B.5', async () => {
+        for (const who of WHO) {
+          const told = await finishOf(who);
+          expect([who, told.contract, told.inContract, told.off, (await api(who).projects.get.query({ projectId: P })).off]).toEqual([who, SATURDAY.on, true, SATURDAY, SATURDAY]);
+          if (told.finish) expect(told.finish.contract!.off, who).toEqual(SATURDAY);
+        }
+        expect((await api('faris').portfolio.list.query()).rows.find((r) => r.id === P)).toMatchObject({ contract: SATURDAY.on, off: SATURDAY });
+        expect((await api('omar').status.read.query({ projectId: P }))!.rule.key).toMatchObject({ due: SATURDAY.on, off: SATURDAY });
+        // Once the annex isn't shared with them the day stands alone.
+        await owner.query('update source_document set shared_with_parties = array_remove(shared_with_parties, $2) where project_id = $1', [P, parties.rami]);
+        const told = [await finishOf('rami'), await api('rami').projects.get.query({ projectId: P })];
+        expect(told[0]).toMatchObject({ contract: SATURDAY.on, inContract: false });
+        expect(JSON.stringify(told)).not.toMatch(/2027-05-13|"off"|B\.5|source/);
+      }, SATURDAY.on);
+      // A date that no clause gives is that date, to everybody.
+      await liveOnSaturday(null, async () => {
+        for (const who of WHO) expect([who, 'off' in (await finishOf(who)), 'off' in (await api(who).projects.get.query({ projectId: P }))]).toEqual([who, false, false]);
+      }, SATURDAY.on);
     });
 
     it('stands on Project health beside every date that rests on it, and changes nothing that is counted there', async () => {
@@ -375,12 +397,12 @@ describe('a client and a vendor', () => {
         expect(said.forecast.contract).toEqual({ date: SATURDAY.by, source: 'Annex B, B.5', off: SATURDAY });
         expect(said.of).toEqual(expect.arrayContaining([['finish_after_contract', 'Go-live', SATURDAY.by, SATURDAY], ['dates_expected_missed', 'Go-live', SATURDAY.by, SATURDAY]]));
         expect(said.of.every(([, , , off]) => off)).toBe(true);
-        // With a clause that isn't in the contract the same dates count alike.
+        // With a clause that isn't in the contract the same dates count alike. How far the finish lands is then counted from the day the plan keeps, two days before.
         await owner.query("update plan_task set deadline_source = 'Annex B, B.99' where project_id = $1 and deadline = $2", [P, SATURDAY.by]);
         const plain = await health();
         expect(plain.states).toEqual(said.states);
         expect(plain.of.map(([, , , off]) => off)).toEqual(said.of.map(() => null));
-        expect([plain.forecast.contract, plain.forecast.against]).toEqual([{ date: SATURDAY.by, source: 'Annex B, B.99' }, said.forecast.against]);
+        expect([plain.forecast.contract, plain.forecast.against]).toEqual([{ date: SATURDAY.by, source: 'Annex B, B.99' }, { ...said.forecast.against!, days: said.forecast.against!.days! + 2 }]);
       });
       for (const id of [idOf('salma'), idOf('rami')]) await owner.query("update plan_task set deadline_source = 'Annex B, B.5' where id = $1", [id]);
     });

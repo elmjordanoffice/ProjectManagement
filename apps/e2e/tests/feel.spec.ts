@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { en, interpolate, isolate, scheduleWords } from '@almodeer/i18n';
-import { DEMO, USERS, drawn, expectAccessible, heading, holdReads, openFromSidebar, plansPages, projectButton, setLanguage, signInAs, startRegisters, trpc, viewOf } from './helpers';
+import { DEMO, USERS, answerTo, drawn, expectAccessible, heading, holdReads, openFromSidebar, plansPages, projectButton, setLanguage, setLook, signInAs, startRegisters, trpc, viewOf } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
 
@@ -2119,6 +2119,33 @@ test.describe('what was just taken back is done again before the page has read e
     await expect.poll(async () => (await kept()).lookBackOn).toBe(first);
   });
 
+  test('of the work planned before today, which is offered again as it was and never as a move of nothing', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/today');
+    const moving = page.getByRole('main').getByRole('button', { name: /^Move \d+ tasks?$/ });
+    const offered = (await moving.textContent())!;
+    await page.evaluate(() => {
+      const nothing = () => [...document.querySelectorAll('button, [role=button]')].some((b) => b.textContent === 'Move 0 tasks') && document.body.setAttribute('data-moved-nothing', '');
+      new MutationObserver(nothing).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await moving.click();
+    await expect(undo(page)).toBeVisible();
+    await expect(moving).toHaveCount(0);
+
+    // What needs her is read again, and what the move would do is still to come.
+    const preview = await answerTo(page, 'plan.moveUnfinishedPreview');
+    preview.hold();
+    await undo(page).click();
+    await expect(page.getByText('Undone.', { exact: true }).first()).toBeVisible();
+    await expect(moving).toHaveText(offered);
+    await moving.click();
+    preview.serve();
+    await expect(moving).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+    await undo(page).click();
+    await expect(moving).toHaveText(offered);
+    await expect(page.locator('body[data-moved-nothing]')).toHaveCount(0);
+  });
+
   test('on who may learn from a lesson', async ({ page }) => {
     await signInAs(page, USERS.layla.email, null);
     // A project that holds an entry counts as started: Deputy's first drafts, which the journeys after this one read, come before it.
@@ -2156,7 +2183,7 @@ test.describe('what was just taken back is done again before the page has read e
     await trpc(page.request, 'registers.setAside', { table: 'register_entry', id, version: (await kept()).version, reason: 'Written down by a test.' }, 'mutation');
   });
 
-  test('of an item of the Library, which is then said to be right as it stands, or is retired', async ({ page }) => {
+  test('of an item of the Library, which is then changed again, said to be right as it stands, or retired', async ({ page }) => {
     await signInAs(page, USERS.hana.email, null);
     const TITLE = 'Booking the training rooms';
     const item = { kind: 'guide', title: TITLE, body: 'Ask the clinic manager two weeks ahead.', fields: {}, tags: [], reviewOn: '2027-03-01', links: [] };
@@ -2177,7 +2204,17 @@ test.describe('what was just taken back is done again before the page has read e
       return arrive;
     };
 
-    let arrive = await changedAndBack('Booking rooms for training');
+    let arrive = await changedAndBack('Training rooms, and who books them');
+    await panel.getByRole('button', { name: 'Change it', exact: true }).click();
+    await expect(panel.getByLabel('Title')).toHaveValue(TITLE);
+    await panel.getByLabel('Title').fill('Who books the rooms');
+    await panel.getByRole('button', { name: 'Save', exact: true }).click();
+    arrive();
+    await expect(page.getByRole('dialog', { name: 'Who books the rooms', exact: true })).toBeVisible();
+    await undo(page).click();
+    await expect.poll(async () => (await kept()).title).toBe(TITLE);
+
+    arrive = await changedAndBack('Booking rooms for training');
     await panel.getByRole('button', { name: 'Still right', exact: true }).click();
     arrive();
     await expect(panel.getByText('The next check is on 10 March 2028')).toBeVisible();
@@ -2215,4 +2252,99 @@ test.describe('what is filled in wrongly', () => {
       await sheet.getByRole('button', { name: w.create }).click({ force: true });
       await expect(sheet.getByRole('textbox').last()).toBeFocused();
     });
+});
+
+/** What a browser prints, as the page stands between the two things it says (apps/app/src/theme/onPaper.web.ts). */
+const printing = (page: Page, now: 'beforeprint' | 'afterprint') => page.evaluate((what) => void window.dispatchEvent(new Event(what)), now);
+
+test.describe('a page that is printed', () => {
+  test.afterEach(({ page }) => setLook(page.request, 'en', 'light'));
+
+  for (const locale of ['en', 'ar'] as const) {
+    test(`is all of the page and none of its bars, dark on white, and the screen is then as it was, in ${locale}`, async ({ page }) => {
+      await signInAs(page, USERS.layla.email, null);
+      await setLook(page.request, locale, 'dark');
+      await page.goto('/today');
+      const main = page.getByRole('main');
+      const title = main.getByRole('heading', { level: 1 });
+      await expect(title).toBeVisible();
+      await expect(main.getByTestId('loading')).toHaveCount(0);
+      await expect(page.getByTestId('tile').last()).toBeVisible();
+      const scroller = () => main.evaluate((el) => [...el.querySelectorAll('*')].map((part) => part.scrollTop).find((top) => top > 0) ?? 0);
+      await main.hover();
+      await page.mouse.wheel(0, 300);
+      await expect.poll(scroller).toBe(300);
+
+      await printing(page, 'beforeprint');
+      const sheet = await main.evaluate((el) => {
+        const light = (colour: string) => (colour.match(/[\d.]+/g) ?? []).slice(0, 3).every((part) => Number(part) > 200);
+        /** What words stand on: the nearest ground under them, and the sheet where there is none. */
+        const ground = (words: Element | null): string => (words ? [getComputedStyle(words).backgroundColor].find((colour) => !/, 0\)$/.test(colour)) ?? ground(words.parentElement) : 'rgb(255, 255, 255)');
+        const within = el.getBoundingClientRect();
+        return {
+          bars: [...document.querySelectorAll<HTMLElement>('[role="navigation"]')].filter((bar) => bar.offsetParent !== null).length,
+          ground: getComputedStyle(document.documentElement).backgroundColor,
+          whole: el.scrollHeight <= el.clientHeight + 1 && document.documentElement.scrollHeight > window.innerHeight,
+          // No words are as light as what they stand on, and nothing reaches past the sheet.
+          faint: [...el.querySelectorAll<HTMLElement>('[data-testid^="tile"] [dir], [data-testid^="tile"] h2')].filter((words) => words.offsetParent !== null && light(getComputedStyle(words).color) && light(ground(words))).map((words) => words.innerText),
+          past: [...el.querySelectorAll<HTMLElement>('[data-testid^="tile"]')].filter((tile) => tile.getBoundingClientRect().left < within.left - 1 || tile.getBoundingClientRect().right > within.right + 1).length,
+          starts: Math.round(within.left),
+        };
+      });
+      expect(sheet).toEqual({ bars: 0, ground: 'rgb(255, 255, 255)', whole: true, faint: [], past: 0, starts: 0 });
+      await expect(title).toBeVisible();
+
+      await printing(page, 'afterprint');
+      await expect(page.getByRole('navigation').first()).toBeVisible();
+      expect(await scroller()).toBe(300);
+      expect(await page.evaluate(() => [document.documentElement.style.colorScheme, document.querySelectorAll('[data-printed]').length])).toEqual(['dark', 0]);
+    });
+  }
+
+  test('has every row of the Schedule and all its days, whichever way it was being read', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/plan/schedule');
+    const days = page.getByRole('region', { name: scheduleWords('en', '2027-03-10').timeline });
+    await expect(days.getByRole('listitem').first()).toBeVisible();
+    await printing(page, 'beforeprint');
+    const cut = await page.getByRole('main').evaluate((el) => [...el.querySelectorAll<HTMLElement>('[role="listitem"]')].filter((row) => row.getBoundingClientRect().right > el.getBoundingClientRect().right + 1 || row.offsetHeight === 0).length);
+    expect(cut).toBe(0);
+    await printing(page, 'afterprint');
+  });
+
+  test('has every column of a table that is wider than a sheet, from the right in Arabic', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, null);
+    await setLook(page.request, 'ar', 'light');
+    await page.goto('/plan/schedule');
+    await page.getByRole('main').getByRole('button', { name: scheduleWords('ar', '2027-03-10').table, exact: true }).click();
+    const table = page.getByRole('main').getByRole('table');
+    await expect(table.getByRole('row').nth(3)).toBeVisible();
+    await printing(page, 'beforeprint');
+    const edges = await table.evaluate((el) => {
+      const sheet = document.documentElement.getBoundingClientRect();
+      const cells = [...el.querySelectorAll('[role="cell"], [role="columnheader"]')].map((cell) => cell.getBoundingClientRect());
+      return { left: Math.min(...cells.map((cell) => cell.left)) >= sheet.left - 1, right: Math.max(...cells.map((cell) => cell.right)) <= document.querySelector('#root')!.getBoundingClientRect().right + 1 };
+    });
+    expect(edges).toEqual({ left: true, right: true });
+    await printing(page, 'afterprint');
+  });
+
+  test('leaves the reader of the conversation at the message they were at', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, null);
+    const words = (n: number) => `Message ${n} to print.${'\nAnd another line of it.'.repeat(5)}`;
+    for (let n = 1; n <= 12; n += 1) await trpc(page.request, 'conversation.post', { projectId: DEMO.project, channelId: null, id: crypto.randomUUID(), words: words(n) }, 'mutation');
+    await page.goto('/run/conversation');
+    const said = page.getByRole('log');
+    await expect(said.getByText('Message 12 to print.')).toBeVisible();
+    await said.hover();
+    await page.mouse.wheel(0, -300);
+    const stands = () => said.evaluate((el) => Math.round(el.scrollTop));
+    await page.waitForTimeout(500);
+    const left = await stands();
+    expect(left).toBeGreaterThan(0);
+    await printing(page, 'beforeprint');
+    await page.waitForTimeout(200);
+    await printing(page, 'afterprint');
+    await page.waitForTimeout(300);
+    expect(await stands()).toBe(left);
+  });
 });

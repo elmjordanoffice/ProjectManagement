@@ -153,7 +153,7 @@ describe('the large thing’s fixed forms', () => {
   });
 
   it('put a stone before the status word, on the line that holds it, and nowhere else', () => {
-    expect(headlines.report.sees(en, { status: 'risk' })).toMatchObject({ lines: ['The sponsor sees', 'At risk'], stone: 'risk', stoneLine: 1 });
+    expect(headlines.report.sees(en, { status: 'risk' })).toMatchObject({ lines: ['The sponsor sees', '“At risk”'], stone: 'risk', stoneLine: 1 });
     expect(headlines.project.status(ar, { status: 'off', on: '2027-03-08' })).toMatchObject({ stone: 'late', stoneLine: 0 });
     const stones = EVERY.filter(({ form, examples }) => form(en, examples[0]).stone).map(({ path }) => path);
     expect(stones).toEqual(['report.sees', 'sponsor.status', 'project.status']);

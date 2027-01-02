@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chancesSaid, slipText, type SlipBit } from '@almodeer/i18n';
-import { areasOf, askOf, checkedOf, countAreas, datesOf, finishOf, healthAt, heldOver, isDated, linesOf, methodOf, releasesOf, standsFirst, viewsOf } from './compose';
+import { areasOf, askOf, checkedOf, countAreas, datesOf, finishOf, healthAt, heldOver, isDated, linesOf, lowAmong, methodOf, releasesOf, standsFirst, viewsOf } from './compose';
 import type { HealthSeen } from './contract';
 import { lineOf, titleOf } from './words';
 import { budgetOf, CHANCES, empty, LOAD, MIXED_EARLY, MIXED_FORECAST, OUTSIDE, PACE, PAST, RECORDS, seenOf, SPRINT_FORECAST, SPRINTS, RELEASES, TOO_EARLY, UNLINKED } from './test/portal';
@@ -66,6 +66,22 @@ describe('the seven areas', () => {
     const schedule = area(none, 'schedule');
     expect(schedule).toMatchObject({ little: true, lead: null });
     expect(askOf(at(none), schedule, none)).toEqual({ words: 'Open the contract’s dates', opens: { href: '/plan/contract?view=dates' } });
+  });
+});
+
+describe('the tiles of the other areas', () => {
+  const others = (recorded: number, little: number) => Array.from({ length: recorded + little }, (_, i) => ({ little: i >= recorded }));
+  it('stand two to a row at the end where nothing is recorded of them', () => {
+    expect(lowAmong(others(3, 2))).toBe(2);
+    expect(lowAmong(others(0, 6))).toBe(6);
+  });
+  it('fill the row of those before them first', () => {
+    expect(lowAmong(others(2, 3))).toBe(2);
+    expect(lowAmong(others(4, 1))).toBe(0);
+  });
+  it('never leave one with a row to itself', () => {
+    expect(lowAmong(others(2, 4))).toBe(0);
+    expect(lowAmong(others(0, 5))).toBe(0);
   });
 });
 

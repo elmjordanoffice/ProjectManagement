@@ -22,6 +22,7 @@ import { createCalendar } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import type { appRouter } from '../router';
 import type { Context } from '../trpc';
+import { readSharedPacks } from '../closure/store';
 import { myPerson } from '../commitments/load';
 import { todayIn } from '../plan/snapshot';
 import { asksOf } from '../routers/sponsor';
@@ -98,7 +99,7 @@ function commitmentLine(c: Commitment, me: string | null, today: string, nameOf:
     reasons: [...c.reasons],
     heldUp: c.heldUp,
     heldUpBy: c.heldUpBy.map((h) => ({ ...h, owners: h.owners.map(nameOf).filter(Boolean), yours: isOwnCause(h, c.owners.map((o) => o.personId), me) })),
-    forProjectTeam: false,
+    needs: 0,
     waiting: waitingOn(c, me),
     teamWaits: false,
     downstream: c.downstream,
@@ -160,7 +161,7 @@ function guestOwes(party: Awaited<ReturnType<Caller['commitments']['party']>>): 
       reasons: c.overdue ? ['overdue' as const] : [],
       heldUp: c.waitsToStart,
       heldUpBy: c.heldUpBy.map((h) => ({ ...h, owners: [], yours: false })),
-      forProjectTeam: c.needs > 0,
+      needs: c.needs,
       waiting: c.waiting.length,
       teamWaits: c.teamWaits,
       downstream: 0,
@@ -204,8 +205,40 @@ async function offersOf(call: Caller, projectId: string): Promise<TodayOffers> {
 }
 
 /** The part of a digest that waits for the person themselves, by the role they hold: what their matters are made of (`mattersOf`). */
-type Theirs = Pick<TodayDigest, 'own' | 'wordAsks' | 'moments' | 'due' | 'guest' | 'asks'> & { /** The days of the sprints and the releases, for the team. */ sprintDays: SprintDay[] };
-const NOTHING_THEIRS: Theirs = { own: [], wordAsks: [], moments: null, due: [], guest: null, asks: [], sprintDays: [] };
+type Theirs = Pick<TodayDigest, 'own' | 'wordAsks' | 'moments' | 'due' | 'guest' | 'packs' | 'toSign' | 'given' | 'asks'> & { /** The days of the sprints and the releases, for the team. */ sprintDays: SprintDay[] };
+const NOTHING_THEIRS: Theirs = { own: [], wordAsks: [], moments: null, due: [], guest: null, packs: [], toSign: [], given: [], asks: [], sprintDays: [] };
+
+/**
+ * What was given to the reader and waits for them: the packs their party answers, the change requests it signs, and what they
+ * haven't opened, the newest report given to them by name and the newest payment request given to their party.
+ */
+async function givenTo(tx: Tx, projectId: string, guest: boolean): Promise<Pick<TodayDigest, 'packs' | 'toSign' | 'given'>> {
+  const papers = (
+    await tx.execute<{ id: string; kind: 'report' | 'payment_request' | 'change_request'; title: string; sent_on: string }>(
+      sql`with papers as (select o.id, o.kind::text as kind, o.title, o.sent_on, o.recipients, o.to_party_id, o.outcome from app.shared_outgoing(${projectId}) o),
+               opened as (select unnest(l.opened) as id from last_seen l where l.project_id = ${projectId} and l.user_id = app.user_id() and l.space = 'matters')
+          select id, kind, title, sent_on::text from papers
+            where kind = 'change_request' and to_party_id = app.guest_party(${projectId}) and outcome is null
+          union all
+          select * from (
+            select distinct on (kind) id, kind, title, sent_on::text from papers
+              where id not in (select id from opened)
+                and case kind
+                  when 'report' then exists (select 1 from person pe where pe.project_id = ${projectId} and pe.user_id = app.user_id() and recipients @> jsonb_build_array(jsonb_build_object('personId', pe.id::text)))
+                  when 'payment_request' then to_party_id = app.guest_party(${projectId}) and outcome is null
+                  else false end
+              order by kind, sent_on desc, id desc) newest
+          order by sent_on, id`,
+    )
+  ).rows;
+  const packs = guest ? (await readSharedPacks(tx, projectId)).filter((p) => p.outcome === null) : [];
+  const asked = packs.length ? (await tx.execute<{ party: string | null }>(sql`select app.guest_party(${projectId}) as party`)).rows[0]!.party : null;
+  return {
+    packs: packs.filter((p) => p.to_party_id === asked).map((p) => ({ id: p.id, title: p.title, sentOn: p.sent_on, answerBy: p.content.answerBy })).sort((a, b) => a.answerBy.localeCompare(b.answerBy)),
+    toSign: papers.flatMap((p) => (p.kind === 'change_request' ? [{ id: p.id, title: p.title, sentOn: p.sent_on }] : [])),
+    given: papers.flatMap((p) => (p.kind === 'change_request' ? [] : [{ id: p.id, kind: p.kind, title: p.title, sentOn: p.sent_on }])),
+  };
+}
 
 /** What waits for someone who doesn't manage the project; `list` is a team member's commitments. */
 async function theirsOn(ctx: DigestContext, call: Caller, { projectId, role, today }: { projectId: string; role: ProjectRole; today: string }): Promise<Theirs> {
@@ -228,6 +261,7 @@ async function theirsOn(ctx: DigestContext, call: Caller, { projectId, role, tod
     // A client answers deliveries; a vendor is asked none.
     theirs.guest = { partyName: party.partyName, owes: guestOwes(party), deliveries: role === 'client_rep' ? await call.acceptance.waiting({ projectId }) : [] };
   }
+  if (role !== 'observer') Object.assign(theirs, await asPerson(ctx, (tx) => givenTo(tx, projectId, guest)));
   if (role === 'sponsor') {
     // A project where the person is sponsor gives its questions and values due only: no check-in, confidence, prompt or review (decision E32).
     theirs.asks = await asPerson(ctx, (tx) => asksOf(tx, projectId, today));
@@ -292,6 +326,9 @@ async function compose(ctx: DigestContext, project: Held, role: ProjectRole): Pr
     own: theirs.own,
     atRisk: [],
     guest: theirs.guest,
+    packs: theirs.packs,
+    toSign: theirs.toSign,
+    given: theirs.given,
     asks: theirs.asks,
     wordAsks: theirs.wordAsks,
     notHeard: null,

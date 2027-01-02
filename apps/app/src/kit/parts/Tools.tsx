@@ -3,8 +3,8 @@ import { corners } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { CaretDownIcon } from '../../ui/icons';
 import { Tooltip } from '../../ui/Tooltip';
-import { domProps, web } from '../../ui/web';
-import { edge } from '../edge';
+import { domProps, OFF_PAPER, web } from '../../ui/web';
+import { edge, lined, OWN_INKS } from '../edge';
 import { Grown } from '../frame/Grown';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
@@ -24,6 +24,7 @@ export function Tool({ icon, label, onPress, directional = false, off = false, o
   return (
     <Target
       ref={place}
+      {...OFF_PAPER}
       to={{ onPress: off ? () => undefined : onPress }}
       off={off}
       aria-label={label}
@@ -92,7 +93,7 @@ export function Either<Id extends string>({ label, ways, chosen, onChoose }: Eit
               tall ? [{ flexGrow: 1 }, web({ minWidth: 'min-content' })] : null,
               i ? null : { borderTopStartRadius: corners.field, borderBottomStartRadius: corners.field },
               i === ways.length - 1 ? { borderTopEndRadius: corners.field, borderBottomEndRadius: corners.field } : null,
-              on ? { backgroundColor: c.ink } : hovered ? { backgroundColor: c.hover } : null,
+              on ? [{ backgroundColor: c.ink }, OWN_INKS] : hovered ? { backgroundColor: c.hover } : null,
               // The ring's blue is too close to ink's white in the dark, so a line of the page parts them.
               on && focused ? edge(c.paper, focusRing + 1.5) : null,
             ]}
@@ -138,6 +139,7 @@ export function FootBar({ children, acts, tight = false, wordy = false, place = 
         borderRadius: corners.card,
         backgroundColor: c.raised,
         boxShadow: `0 0 0 1px ${c.hair}, ${float}`,
+        ...lined(1),
       }}
     >
       {loose && acts ? <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: WORDS_WIDE, flexDirection: 'row', alignItems: 'center', columnGap }}>{children}</View> : children}

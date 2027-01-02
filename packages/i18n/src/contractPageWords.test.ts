@@ -32,7 +32,7 @@ describe('what a delay costs', () => {
   it('gives the rate and the cap, and no sum before the fee is confirmed', () => {
     const said = penaltyWords('en', '2027-03-10', weekly, '2027-08-31')!;
     expect(plain(said.rate)).toBe('0.5% of the fee for each week after 31 August');
-    expect(said.cap).toBe(', up to 10%');
+    expect(said.cap).toBe(' up to 10%');
     expect(said.sum).toBeNull();
     expect(plain(penaltyWords('ar', '2027-03-10', weekly, '2027-08-31')!.rate)).toContain('من الأتعاب عن كل أسبوع بعد 31 أغسطس');
   });
@@ -59,7 +59,7 @@ describe('what a delay costs', () => {
 describe('the page’s counts', () => {
   it('are words in Arabic for one and two', () => {
     const w = contractPageWords('ar');
-    expect([1, 2, 3, 13].map((n) => pluralise('ar', w.undated.title, n))).toEqual(['التزام تعاقدي واحد بلا موعد بعد', 'التزامان تعاقديان بلا موعد بعد', '3 التزامات تعاقدية بلا موعد بعد', '13 التزامًا تعاقديًا بلا موعد بعد']);
+    expect([1, 2, 3, 13].map((n) => pluralise('ar', w.undated.title, n))).toEqual(['التزام تعاقدي واحد بحاجة إلى موعد', 'التزامان تعاقديان بحاجة إلى موعد', '3 التزامات تعاقدية بحاجة إلى موعد', '13 التزامًا تعاقديًا بحاجة إلى موعد']);
     expect([2, 3, 5].map((n) => useAllWords('en', n))).toEqual(['Use both', 'Use all three', 'Use all 5']);
     expect(ofHundred('en', 12.5)).toBe('12.5%');
   });

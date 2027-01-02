@@ -416,7 +416,11 @@ for (const { name, managed } of [
       await page.getByRole('button', { name: 'Go on to people' }).click();
       await says(page, 'Who is on it?');
       await page.getByRole('button', { name: 'Start the project' }).click();
-      await expect(page).toHaveURL(`${origin}/plan/contract`);
+      // It opens on its own Today, and its contract is where the dates of it stand.
+      await expect(page).toHaveURL(`${origin}/today`);
+      await expect(page.getByText('Lab move').first()).toBeVisible();
+      await shot(page, '6-today');
+      await page.goto(`${origin}/plan/contract`);
       await says(page, 'The contract names 2 dates');
       await shot(page, '6-contract');
       await page.goto(`${origin}/plan/documents`);

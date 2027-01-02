@@ -22,7 +22,7 @@ export const stagesViewAr: typeof stagesViewEn = {
     stillOpen: plural({ zero: 'لا بند مفتوح', one: 'بقي بند واحد مفتوحًا', two: 'بقي بندان مفتوحين', few: 'بقيت {count} بنود مفتوحة', many: 'بقي {count} بندًا مفتوحًا', other: 'بقي {count} بند مفتوحًا' }),
   },
   todo: {
-    contractUnderstood: 'إكمال قراءة العقد ومراجعة معلوماته',
+    contractUnderstood: 'قراءة العقد ومراجعة معلوماته',
     objectiveStated: 'كتابة هدف العميل الحقيقي في جملة واحدة',
     sponsorNamed: 'تسمية الراعي',
     rehearsalHeld: 'التمرين على ما قد يُخفق المشروع',

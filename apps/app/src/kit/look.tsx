@@ -32,6 +32,10 @@ export interface Look {
   /** The window's class: it picks the frame and the type. How a page is arranged follows its content's own width (`usePage`). */
   layout: LayoutClass;
   frame: Frame;
+  /** The page is being printed. */
+  paper: boolean;
+  /** A dark ground is either not seen or takes its words along, on paper and in a system's own colours: the lead tile is a plain one. */
+  flat: boolean;
   /** Where the content starts and ends, and what is between its columns. */
   columns: (typeof columns)[Frame];
   window: { width: number; height: number };
@@ -78,10 +82,10 @@ const NO_BLUR = Platform.OS === 'web' && typeof CSS !== 'undefined' && !CSS.supp
 export function LookProvider({ railed = false, alone = false, children }: { railed?: boolean; alone?: boolean; children: ReactNode }) {
   const t = useTheme();
   const scale = useTextScale();
-  const { locale, dir, isRTL, m, appearance, layout, width, height, touch, keyboard } = t;
-  const { moreContrast, reduceMotion, reduceTransparency } = t.prefs;
+  const { locale, dir, isRTL, m, appearance, layout, width, height, paper, touch, keyboard } = t;
+  const { moreContrast, reduceMotion, reduceTransparency, ownColours } = t.prefs;
   const look = useMemo<Look>(() => {
-    const frame = frameOf(width, railed);
+    const frame = paper ? 'paper' : frameOf(width, railed);
     return {
       locale,
       dir,
@@ -92,7 +96,9 @@ export function LookProvider({ railed = false, alone = false, children }: { rail
       appearance,
       layout,
       frame,
-      columns: alone ? aloneColumns[layout] : columns[frame],
+      paper,
+      flat: paper || ownColours,
+      columns: alone && !paper ? aloneColumns[layout] : columns[frame],
       window: { width, height },
       scale,
       touch,
@@ -103,7 +109,7 @@ export function LookProvider({ railed = false, alone = false, children }: { rail
       focusRing: focusWidth(moreContrast),
       letters: lettersOf(locale, layout, scale),
     };
-  }, [locale, dir, isRTL, m, appearance, layout, width, height, touch, keyboard, moreContrast, reduceMotion, reduceTransparency, scale, railed, alone]);
+  }, [locale, dir, isRTL, m, appearance, layout, width, height, paper, touch, keyboard, moreContrast, reduceMotion, reduceTransparency, ownColours, scale, railed, alone]);
   return <LookContext.Provider value={look}>{children}</LookContext.Provider>;
 }
 

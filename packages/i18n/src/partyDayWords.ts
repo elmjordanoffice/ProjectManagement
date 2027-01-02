@@ -36,6 +36,7 @@ export function partyDayWords(locale: Locale, today: string) {
     ...w,
     date,
     needs: (n: number) => pluralise(locale, w.steps.needs, n, spelt(n)),
+    neededFor: (piece: string) => interpolate(w.steps.piece, { name: isolateName(locale, piece) }),
     /** `alone`: what it waits for stands beside it, so "both" is enough. */
     waits: (n: number, alone = false) => (alone && n === 2 ? w.steps.both : pluralise(locale, w.steps.waits, n, spelt(n))),
     /** The date of something they owe. One that was only agreed at first is never called due. */

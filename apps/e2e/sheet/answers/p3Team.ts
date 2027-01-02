@@ -43,6 +43,7 @@ export const reads = (who: Reader = 'layla'): Answers => ({
   'projects.people': who === 'salma' ? told.salmaPeople : people,
   'projects.documents': today['projects.documents'],
   'invitations.list': [],
+  'invitations.expired': [],
   'registerPages.reach': told.reach[who === 'hana' ? 'layla' : who],
   'registerPages.deliverables': manages(who) ? deliverables : null,
   'matrix.letters': who === 'salma' ? { canManage: false, letters: [], drafts: [] } : letters[runs(who)],

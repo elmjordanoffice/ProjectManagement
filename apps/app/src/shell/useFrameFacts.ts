@@ -90,9 +90,9 @@ function useGoLive(): { goLive: ReturnType<typeof goLiveOf>; coming: boolean } {
   const { finish, loading } = useFinish(project?.id);
   const asks = !!project && !loading && !finish;
   const { data, isLoading } = useQuery(useTRPC().status.finishes.queryOptions(undefined, { enabled: asks }));
-  const { live = null, inContract = false } = data?.find((p) => p.projectId === project?.id) ?? {};
+  const read = data?.find((p) => p.projectId === project?.id);
   const coming = opening || loading || (asks && isLoading);
-  return useMemo(() => ({ goLive: details && !coming ? goLiveOf(finish, live, details, inContract) : null, coming }), [details, coming, finish, live, inContract]);
+  return useMemo(() => ({ goLive: details && !coming ? goLiveOf(finish, read?.live ?? null, details, read) : null, coming }), [details, coming, finish, read]);
 }
 
 /**

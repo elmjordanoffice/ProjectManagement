@@ -247,8 +247,7 @@ test('on Run whoever the app reaches is asked with one press and whoever it can�
   try {
     // Dana has no account: the letter that Commitments has for her opens at once, and says why it is one.
     await write.click();
-    const letter = page.getByRole('dialog', { name: 'Message' });
-    await expect(letter.getByText('Dana Yassin', { exact: true })).toBeVisible();
+    const letter = page.getByRole('dialog', { name: 'Write to Dana Yassin' });
     await expect(letter.getByRole('textbox', { name: 'Subject' })).toHaveValue(new RegExp(UX));
     await expect(letter.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
     await letter.getByRole('button', { name: 'Close', exact: true }).click();
@@ -547,11 +546,13 @@ test('a client sees how their commitments and ours wait on one another, and neve
   await expect(main).not.toContainText(/Sami Odeh|Tariq Habib/);
 });
 
-test('a vendor’s page shows both lists, and says so when one is empty', async ({ page }) => {
+test('a vendor’s page shows both lists, and what their own piece waits for stands in the second', async ({ page }) => {
   await signInAs(page, USERS.rami.email, '/run/commitments');
   await expect(heading(page, 'Commitments')).toBeVisible();
   for (const list of [OWES, OWED]) await expect(page.getByRole('heading', { name: list })).toBeVisible();
-  await expect(tile(page, OWED).getByText('You aren’t waiting for the project team')).toBeVisible();
+  const first = page.getByRole('list', { name: OWED }).getByRole('listitem');
+  await expect(first).toHaveText(/The delivery you need first\s*For Production environment ready/);
+  await expect(page.getByText('You aren’t waiting for the project team')).toHaveCount(0);
   // The hosting they owe waits for one piece of ours: they read that it does, and neither which it is nor how it stands. They have
   // said how sure they are of it, which can still be changed, so it isn't said that nothing is needed of them.
   const hosting = page.getByRole('list', { name: OWES }).getByRole('listitem').filter({ hasText: 'Production environment ready' });
@@ -756,6 +757,52 @@ test('when commitments do not load, Today says so and tries again, never that no
   await expect(alerts).toHaveCount(0);
   await expect(main.getByRole('button', { name: new RegExp(`^${SDD} Yousef Karim`) })).toBeVisible();
   // A read that is still on its way when the test ends would be told as the next test's failure.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('an offer to move work that comes with no work is asked for once more, and then has its work, says so or is gone', async ({ page }) => {
+  // How often the server's answer is given with no work to move in it, as one that was read before the rest of the page is, and whether the move is still among what needs her.
+  let without = 1;
+  let needed = true;
+  await page.route(
+    (url) => /plan\.moveUnfinishedPreview|matters\.list/.test(url.pathname),
+    async (route) => {
+      const response = await route.fetch();
+      const procedures = decodeURIComponent(new URL(route.request().url()).pathname).split('/trpc/')[1]!.split(',');
+      const body = (await response.json()) as { result?: { data: { json: { updates?: unknown[]; matters?: { kind: string }[] } } } }[];
+      for (const [i, one] of body.entries()) {
+        const answer = one.result?.data.json;
+        if (procedures[i] === 'plan.moveUnfinishedPreview' && answer && without-- > 0) answer.updates = [];
+        if (procedures[i] === 'matters.list' && answer?.matters && !needed) answer.matters = answer.matters.filter((matter) => matter.kind !== 'replan');
+      }
+      await route.fulfill({ response, json: body });
+    },
+  );
+  await signInAs(page, USERS.layla.email, '/today');
+  const main = page.getByRole('main');
+  const offer = tile(page, /^\d+ tasks are still planned before today$/);
+  const moves = offer.getByRole('button', { name: /^Move \d+ tasks$/ });
+  await expect(moves).toBeVisible();
+  const things = async () => Number((await main.getByText(/^\d+\sthings need you$/).innerText()).match(/\d+/)![0]);
+  const before = await things();
+
+  // The same again and again while the move still needs her: nobody waits for what doesn't come, and there is one way on.
+  without = Infinity;
+  await page.reload();
+  await expect(offer.getByRole('alert')).toContainText('This didn’t load', { timeout: 20_000 });
+  await expect(offer.getByTestId('loading')).toHaveCount(0);
+  without = 0;
+  await offer.getByRole('button', { name: 'Try again' }).click();
+  await expect(moves).toBeVisible();
+
+  // Moved elsewhere meanwhile: once what needs her is read again there is nothing to offer, and it isn't counted.
+  without = Infinity;
+  await page.reload();
+  await expect(offer.getByRole('alert')).toBeVisible({ timeout: 20_000 });
+  needed = false;
+  await offer.getByRole('button', { name: 'Try again' }).click();
+  await expect(offer).toHaveCount(0);
+  await expect.poll(things).toBe(before - 1);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 

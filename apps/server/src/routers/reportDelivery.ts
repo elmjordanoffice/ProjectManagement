@@ -3,6 +3,7 @@
  * the external live link, and "Mark as sent" with who it went to and who reads it in the app. A
  * report's page mounts the sheets these serve.
  *
+ * - Whoever it was given to takes its PDF, the one that its link gives.
  * - The managers export, and read the live links made and how often each was opened.
  * - Only the project manager makes and revokes a live link and marks a report sent.
  * - Each needs the latest approval to match the report exactly, as for every outgoing document
@@ -13,7 +14,7 @@
  *   app.mark_outgoing_sent refuses the same ticks when called directly.
  */
 import { randomBytes } from 'node:crypto';
-import { dayOnCalendar, exportLanguages, isIsoDate, LIVE_LINK_DAYS, REPORT_FORMATS, REPORT_LANGUAGES, SHARE_ROLES, templateFits, type RoleRefusal } from '@almodeer/domain';
+import { dayOnCalendar, exportLanguages, givenTo, isIsoDate, LIVE_LINK_DAYS, REPORT_FORMATS, REPORT_LANGUAGES, SHARE_ROLES, templateFits, type ProjectRole, type RoleRefusal } from '@almodeer/domain';
 import { sql } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -23,7 +24,9 @@ import { todayOf } from '../living/load';
 import { approvalDay } from '../living/outgoing';
 import { todayIn } from '../plan/snapshot';
 import { orgProcedure, router } from '../trpc';
-import { mustReadReport, readTemplates, reportApproved, reportTitles, requireReportApproved, templateServesAudience } from '../delivery/load';
+import { givenReport, signGivenReport } from '../delivery/routes';
+import { answerDays } from '../reports/jobs';
+import { mustReadReport, OPEN_WORK, ROLE_HERE, readTemplates, reportApproved, reportTitles, requireReportApproved, templateServesAudience } from '../delivery/load';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
@@ -79,6 +82,14 @@ export const reportDeliveryRouter = router({
         };
       }),
     ),
+
+  /** A five-minute link to the PDF of a report that was given to the reader, in one of its languages. */
+  givenLink: orgProcedure.input(idInput.extend({ projectId: z.uuid(), language: z.enum(['en', 'ar']) })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      if (!(await givenReport(tx, input.projectId, input.id, input.language))) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      return { url: signGivenReport(ctx.config, input, { userId: ctx.userId, orgId: ctx.orgId }) };
+    }),
+  ),
 
   /**
    * The live links made for the report, newest first, each with who made it, its days on the
@@ -180,8 +191,8 @@ export const reportDeliveryRouter = router({
       const today = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
       const refusals = (await tx.execute<RoleRefusal & Record<string, unknown>>(sql`select role::text as role, reason from app.report_share_refusals(${row.id})`)).rows;
       const people = (
-        await tx.execute<{ id: string; name: string; party_id: string; party: string; party_kind: string }>(
-          sql`select pe.id, pe.name, pa.id as party_id, pa.name as party, pa.kind::text as party_kind
+        await tx.execute<{ id: string; name: string; party_id: string; party: string; open: number; role: ProjectRole | null }>(
+          sql`select pe.id, pe.name, pa.id as party_id, pa.name as party, ${OPEN_WORK} as open, ${ROLE_HERE} as role
               from person pe join party pa on pa.id = pe.party_id
               where pe.project_id = ${row.project_id}
               order by pa.id = ${row.to_party_id} desc nulls last, pa.kind = 'internal' desc, pa.name, pe.name`,
@@ -208,6 +219,9 @@ export const reportDeliveryRouter = router({
             )
           ).rows
         : [];
+      // Everybody of the client's it is for, or whoever is the sponsor here. The team's is for nobody by name.
+      const near = people.filter((p) => (row.audience === 'client' ? p.party_id === row.to_party_id : row.audience === 'sponsor' && p.role === 'sponsor'));
+      const first = givenTo(near.map((p) => ({ id: p.id, open: p.open, represents: p.role === (row.audience === 'client' ? 'client_rep' : 'sponsor') })));
       return {
         title: row.title,
         titles: reportTitles(row),
@@ -220,9 +234,12 @@ export const reportDeliveryRouter = router({
         today,
         approvedOn: approvalDay(row, today),
         refusals,
+        /** Whom it is proposed as given to, by the key of their line; nobody where the project's records don't say. */
+        proposed: first ? `person:${first}` : null,
+        /** `near` is one it is written for. */
         recipients: [
-          ...people.map((p) => ({ key: `person:${p.id}`, pick: { personId: p.id }, name: p.name, party: p.party, partyId: p.party_id })),
-          ...groups.map((g) => ({ key: `stakeholder:${g.id}`, pick: { stakeholderId: g.id }, name: g.name, party: g.party, partyId: g.party_id })),
+          ...people.map((p) => ({ key: `person:${p.id}`, pick: { personId: p.id }, name: p.name, party: p.party, partyId: p.party_id, near: near.includes(p) })),
+          ...groups.map((g) => ({ key: `stakeholder:${g.id}`, pick: { stakeholderId: g.id }, name: g.name, party: g.party, partyId: g.party_id, near: row.audience === 'client' && g.party_id === row.to_party_id })),
         ],
       };
     }),
@@ -231,7 +248,8 @@ export const reportDeliveryRouter = router({
   /**
    * The project manager sent the approved report from their own mail: the day, who it went to,
    * frozen as names and parties, and who reads it in the app. A tick the report's contents forbid is
-   * refused by the database (shareRefused), as the sheet shows it.
+   * refused by the database (shareRefused), as the sheet shows it. One made by hand answers the days
+   * it covers that a rule had set for such a report.
    */
   markSent: orgProcedure
     .input(idInput.extend({ version: z.number().int(), sentOn: isoDate, share: z.array(z.enum(SHARE_ROLES)).max(3), recipients: z.array(recipientInput).min(1).max(50) }))
@@ -268,6 +286,7 @@ export const reportDeliveryRouter = router({
                                               null, null, ${JSON.stringify(frozen)}::jsonb) as v`,
           )
         ).rows[0]!.v;
+        await answerDays(tx, row, ctx.userId, ctx.config.ALMODEER_TODAY);
         return { version };
       }),
     ),

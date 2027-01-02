@@ -5,7 +5,7 @@ import { interpolate, type Locale } from '@almodeer/i18n';
 import { BAR_GROWS, bandPad, corners, WIDE, type StyleName } from '@almodeer/tokens';
 import { Icon } from '../ui/Icon';
 import { CaretLeftIcon } from '../ui/icons';
-import { domProps, web } from '../ui/web';
+import { domProps, isWeb, web } from '../ui/web';
 import { BESIDE_TOOLS } from './besideTools';
 import { PageArea, type Page } from './Page';
 import { slides } from './frame/useAside';
@@ -36,6 +36,8 @@ const CARDS = 480;
 const OUTLINE = 156;
 /** Sheets that lie beside each other are as wide together as this. */
 const ACROSS = 1120;
+/** Printed, the page is this sheet and nothing beside it (`theme/onPaper.web.ts`). */
+const ITSELF = isWeb ? { dataSet: { sheet: '' } } : {};
 /** Under this width of its content the page has no column of notes. */
 const WITH_NOTES = 1000;
 /** Under this width of the sheet its outline gives up its room, and the page shows it as a list that opens. */
@@ -148,7 +150,7 @@ export function Paper(props: PaperProps) {
 }
 
 function OnGround({ name, state, steps, version, back, end, outline, language, label, above, below, aside: says, after = false, cards = false, stored = false, across = false, follows = false, foot, footAlone = false, alone = false, scrollRef, onScroll, page: own, children }: PaperProps & { /** The look of a page of its own, which the sheet and what stands beside it keep. */ page: Look }) {
-  const { dir, layout, locale, scale, window } = useLook();
+  const { dir, layout, locale, paper, scale, window } = useLook();
   const { c, columns, lift } = own;
   // With larger letters the page's one line takes two, and nothing in it is cut.
   const large = scale > 1.4;
@@ -262,14 +264,15 @@ function OnGround({ name, state, steps, version, back, end, outline, language, l
                         <Sheet
                           none={stored || across}
                           onLayout={(e) => setFrom(e.nativeEvent.layout.y)}
+                          {...ITSELF}
                           role="article"
                           aria-label={label ?? name}
                           {...domProps({ lang: speaks, dir: speaks === 'ar' ? 'rtl' : 'ltr' })}
                           style={[
                             { direction: speaks === 'ar' ? 'rtl' : 'ltr' },
                             { paddingHorizontal: margin },
-                            stored || across ? null : { paddingTop: phone ? 28 : 56, paddingBottom: phone ? 32 : 64 },
-                            across ? null : phone ? { borderTopWidth: over || (aside && !after) || alone ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : stored ? null : { borderRadius: 4, boxShadow: round ? `0px 0px 0px 1.5px ${round}` : lift },
+                            stored || across || paper ? null : { paddingTop: phone ? 28 : 56, paddingBottom: phone ? 32 : 64 },
+                            across || paper ? null : phone ? { borderTopWidth: over || (aside && !after) || alone ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : stored ? null : { borderRadius: 4, boxShadow: round ? `0px 0px 0px 1.5px ${round}` : lift },
                           ]}
                         >
                           <SheetContext.Provider value={place}>

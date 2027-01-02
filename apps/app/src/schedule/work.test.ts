@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { scheduleWords } from '@almodeer/i18n';
 import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
+import { isoOf } from '../plan/scale';
 import { washOf, washOver } from '../plan/todayState';
 import { byDate, conflictsOf, countsOf, daysFromToday, daysOf, heardRow, keptRows, keyOf, onlyToStart, owes, pastDates, rowsOf, sayingsOf, standingOf, standingToday, type ScheduleRow } from './work';
 
@@ -41,6 +42,14 @@ const plan = (tasks: PlanTask[], more: Partial<PlanSnapshot> = {}) => ({ tasks, 
 const only = (more: Partial<PlanTask>): ScheduleRow => ({ ...rowsOf(plan([task(more)])).get('a')!, folded: false });
 const says = (more: Partial<PlanTask>, reading: 'plan' | 'today' = 'plan', locale: 'en' | 'ar' = 'en') =>
   sayingsOf(only(more), reading, today, scheduleWords(locale, today), { names: true }).map((s) => s.parts.map((p) => p.words).join(''));
+
+describe('the contract’s mark of a row', () => {
+  it('stands on the contract’s own day, a day off or not', () => {
+    const due = { milestone: true, deadlines: [{ date: '2027-05-13', source: 'Annex B, B.5' }] } as Partial<PlanTask>;
+    expect(only(due).work.dues.map(isoOf)).toEqual(['2027-05-13']);
+    expect(only({ ...due, off: { on: '2027-05-15', by: '2027-05-13', holiday: false } }).work.dues.map(isoOf)).toEqual(['2027-05-15']);
+  });
+});
 
 describe('the rows after a change', () => {
   const tasks = [task({ id: 'phase', summary: true }), task({ id: 'design', parentId: 'phase' }), task({ id: 'review', parentId: 'phase', waiting: true, waitingOn: ['design'] }), task({ id: 'other' })];

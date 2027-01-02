@@ -72,7 +72,7 @@ export const ritualsAr: typeof ritualsEn = {
     sprintDoneOnly: '{sprint}: المنجز {done}',
     releaseDone: '{release}: أُنجز {done} من {scope}',
     plannedOn: 'المخطَّط {date}',
-    likelyOn: 'المتوقَّع {date}',
+    likelyOn: '{date} بالوتيرة الحالية',
     likelyAtPace: 'المتوقَّع {date} بالوتيرة الحالية',
     due: '{date} · {source}',
     dueOnly: '{date}',
@@ -95,6 +95,7 @@ export const ritualsAr: typeof ritualsEn = {
   },
 
   errors: {
+    nothingSaid: 'تُكتب خطة اليوم، أو يُختار «لا شيء اليوم».',
     answeredByThem: 'الإجابة التي قدّمها الشخص نفسه لهذا اليوم وصلت، فتبقى كما هي.',
     notYet: 'يُسجَّل هذا ابتداءً من آخر أيام الدورة.',
     heldOnOutside: 'اختر يومًا من آخر أيام الدورة إلى اليوم.',

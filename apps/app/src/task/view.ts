@@ -8,6 +8,8 @@ import type { StoneState } from '@almodeer/charts';
 import type { Commitment, CommitmentsData } from '../commitments/data';
 import type { Due } from '../kit/hand';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
+import { pastDates } from '../schedule/work';
+import type { ActivityItem } from './useTask';
 
 export type FaceSide = 'you' | 'us' | 'client' | 'vendor';
 
@@ -27,6 +29,12 @@ export interface Owner {
   note: string | null;
   /** Whoever wrote the answer down for them. */
   recordedBy: string | null;
+}
+
+/** Who said something of a task last, and when. What was changed of it, or that it was added, is among the items but was said by nobody. */
+export function lastSaid(items: readonly ActivityItem[]): { by: string | null; on: string } | null {
+  const last = items.findLast((i) => i.kind !== 'change');
+  return last ? { by: last.kind === 'comment' ? last.authorName : last.personName, on: last.on } : null;
 }
 
 type People = Pick<PlanSnapshot, 'people' | 'myPersonId'>;
@@ -126,10 +134,19 @@ export function stoneOf(standing: StoneState, owners: readonly Pick<Owner, 'conf
   return fresh.includes('will_miss') ? 'late' : fresh.includes('at_risk') ? 'risk' : standing;
 }
 
-/** Of the owners' fresh answers, the one that says the most trouble. */
-export function troubled(owners: readonly Pick<Owner, 'confidence' | 'stale'>[]): 'will_miss' | 'at_risk' | null {
+/** Of the owners' fresh answers, the one that says the most trouble. Nothing said of its date holds once it is done or delivered. */
+export function troubled(task: Pick<PlanTask, 'status'> & Partial<Pick<PlanTask, 'delivered'>>, owners: readonly Pick<Owner, 'confidence' | 'stale'>[]): 'will_miss' | 'at_risk' | null {
+  if (task.status === 'done' || task.delivered) return null;
   const fresh = owners.filter((o) => !o.stale).map((o) => o.confidence);
   return fresh.includes('will_miss') ? 'will_miss' : fresh.includes('at_risk') ? 'at_risk' : null;
+}
+
+/** That it is done: the day, and how late that was. */
+export function doneWords(task: Pick<PlanTask, 'milestone' | 'doneOn'>, c: Pick<Commitment, 'due' | 'otherDue'> | null, w: TaskPanelWords): string {
+  const d = w.done;
+  if (!task.doneOn) return task.milestone ? d.met : d.plain;
+  const late = c ? pastDates(task.doneOn, c.otherDue ? [c.due, c.otherDue] : [c.due], w.schedule, task.milestone) : null;
+  return `${w.fill(task.milestone ? d.metOn : d.on, { date: w.long(task.doneOn) })}${late ? `${w.comma}${late}` : ''}`;
 }
 
 /** A piece of work that waits on this one, as a row says it. */

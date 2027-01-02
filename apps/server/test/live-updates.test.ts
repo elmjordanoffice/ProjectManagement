@@ -46,6 +46,7 @@ const SAYS_NOTHING: Record<string, string> = {
   message_proposal: 'the conversation says it on its own channel',
   message_ref: 'written with the message it is in, which says so',
   new_project_file: 'a person’s own, before there is a project',
+  paper_file: 'the file of a paper as it was first taken along, which no page shows',
   passage: 'written while a file is read, and the file says when that is done',
   past_member: 'written as somebody leaves, which says so',
   people_prompt: 'a person’s own, and is said where it is answered',

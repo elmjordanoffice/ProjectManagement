@@ -5,7 +5,7 @@ import type { TileSize } from '@almodeer/tokens';
 import { sponsorDayWords } from '@almodeer/i18n';
 import { useSponsorAnswer } from '../../decisions/useSponsorAnswer';
 import { Brought } from '../../drafts/Brought';
-import { Act, Acts, Answers, Choices, Done, Field, Go, LeadFoot, LeadLine, NotSaved, Panel, Second, Third, Tile, Unfolds, useBringUp, useLook, usePlace, Words } from '../../kit';
+import { Act, Acts, Answers, Choices, Done, Facts, Field, Go, LeadFoot, LeadLine, NotSaved, Panel, Second, Third, Tile, Unfolds, useBringUp, useLook, usePlace, Words } from '../../kit';
 import { errorCode } from '../../lib/trpc';
 import { Talk } from '../../status/Talk';
 import { useDayPage } from '../day';
@@ -71,26 +71,32 @@ export function DecideTile({ matter, managerName }: { matter: DecideMatter; mana
           <When matter={matter} />
         </View>
       </HandSays>
-      {phone ? null : (
-        <View style={{ marginTop: 20, maxWidth: 520 }}>
-          <Deciding key={ask.id} matter={matter} managerName={managerName} />
-        </View>
-      )}
       <LeadFoot>
         {phone ? (
-          <Go arrow wide onPress={() => setAnswering(true)} said={say.about(say.decide, ask.question)} landing={matter.key}>
-            {say.decide}
-          </Go>
-        ) : null}
-        <Second wide={phone} onPress={() => open({ ask: ask.id })} said={say.about(say.ask, ask.question)}>
-          {say.ask}
-        </Second>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          <>
+            <Go arrow wide onPress={() => setAnswering(true)} said={say.about(say.decide, ask.question)} landing={matter.key}>
+              {say.decide}
+            </Go>
+            <Second wide onPress={() => open({ ask: ask.id })} said={say.about(say.ask, ask.question)}>
+              {say.ask}
+            </Second>
+          </>
+        ) : (
+          <View style={{ flexBasis: '100%', maxWidth: 520 }}>
+            <Deciding key={ask.id} matter={matter} managerName={managerName} />
+          </View>
+        )}
+        {/* The answers are the tile's own. What puts them off is quiet. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 }}>
           {phone ? (
             <Third {...page} said={about}>
               {words.matter.openDecision}
             </Third>
-          ) : null}
+          ) : (
+            <Third onPress={() => open({ ask: ask.id })} said={say.about(say.ask, ask.question)}>
+              {say.ask}
+            </Third>
+          )}
           {leave ? (
             <Third onPress={leave.press} landing={matter.key} said={say.about(leave.words, ask.question)}>
               {leave.words}
@@ -115,20 +121,23 @@ export function DecideTile({ matter, managerName }: { matter: DecideMatter; mana
   );
 }
 
-/** By when, in red once it has passed, and when they were reminded of it. */
+/** By when, in red once it has passed, when they were reminded of it, and that they asked something first. */
 function When({ matter: { ask } }: { matter: DecideMatter }) {
   const { today } = useDayPage();
   const say = useSponsorWords();
-  if (!ask.decideBy && !ask.remindedOn) return null;
+  if (!ask.decideBy && !ask.remindedOn && !ask.askedBack) return null;
   return (
-    <Words as="note" tone="mute">
-      {ask.decideBy ? (
-        <Words weight="600" tone={ask.decideBy < today ? 'lateInk' : 'ink'} piece>
-          {say.by(ask.decideBy)}
-        </Words>
-      ) : null}
-      {ask.remindedOn ? `${ask.decideBy ? ' · ' : ''}${say.reminder(ask.remindedOn)}` : ''}
-    </Words>
+    <Facts
+      of={[
+        ask.decideBy ? (
+          <Words as="note" weight="600" tone={ask.decideBy < today ? 'lateInk' : 'ink'} piece>
+            {say.by(ask.decideBy)}
+          </Words>
+        ) : null,
+        ask.remindedOn ? say.reminder(ask.remindedOn) : null,
+        ask.askedBack ? say.askedBack(ask.askedBack) : null,
+      ]}
+    />
   );
 }
 
@@ -227,7 +236,7 @@ export function AskFirst({ asks }: { asks: readonly DecideMatter['ask'][] }) {
         <Words as="name" record="whole">
           {ask.question}
         </Words>
-        <Talk target={{ projectId, subjectType: 'decision', subjectId: ask.id, readers: { kind: 'decision' } }} />
+        <Talk target={{ projectId, subjectType: 'decision', subjectId: ask.id, readers: { kind: 'decision' }, asks: true }} />
       </View>
     </Panel>
   ));

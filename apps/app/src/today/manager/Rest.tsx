@@ -33,7 +33,7 @@ export function ComingTile({ size, of, every }: { size: TileSize; of: Readonly<R
   const cards: DayCardsProps['cards'] = of.slice(0, DAYS).map((row) => ({ ...cardOf(row, say), open: go(row.opens) }));
   return (
     <Tile size={size} name={say.parts.coming} open={of.length > DAYS ? { words: say.seeAll(every), onPress: () => open('coming') } : undefined}>
-      <DayCards cards={cards} none={say.tiles.comingNone} />
+      <DayCards cards={cards} none="" />
     </Tile>
   );
 }
@@ -92,7 +92,7 @@ export function SpareTile({ size, name, of: rows }: { size: TileSize; name: stri
   const shown = kindsShown(rows);
   return (
     <Tile size={size} name={name} open={rows.length > shown.length ? { words: say.seeAll(rows.length), onPress: () => open('spare') } : undefined}>
-      <CountList none={say.tiles.spareNone} rows={shown.map((row) => ({ id: row.id, count: row.count, words: row.words, open: go(row), ...(row.offered ? { end, did } : {}) }))} />
+      <CountList none="" rows={shown.map((row) => ({ id: row.id, count: row.count, words: row.words, open: go(row), ...(row.offered ? { end, did } : {}) }))} />
       {failed}
     </Tile>
   );

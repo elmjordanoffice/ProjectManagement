@@ -87,7 +87,7 @@ export function InvitationPanel({ invitation: { id, email, role, link, worksUnti
     void put(link).then((ok) => {
       if (ok) say.success(w.copied);
     });
-  const mail = () => void Linking.openURL(mailTo(email, { subject: interpolate(w.subject, named), body: interpolate(w.body, named).replaceAll('\n', '\r\n') })).catch(() => undefined);
+  const mail = () => void Linking.openURL(mailTo(email, { subject: interpolate(w.subject, named), body: interpolate(w.body, named) })).catch(() => undefined);
   const withdraw = () =>
     save(async () => {
       await client.invitations.revoke.mutate({ id });

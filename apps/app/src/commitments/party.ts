@@ -68,6 +68,9 @@ export function partyDate(m: Messages, locale: Locale, c: { due: string; agreed:
 /** What a commitment of the person's side that can't start yet waits for: "two deliveries from the project team", with their own side's pieces by name. */
 export const waitsForPieces = (locale: Locale, c: Pick<OwesRow, 'heldUpBy' | 'needs'>): string => comesFirstText(locale, c.heldUpBy.map((h) => h.name), c.needs);
 
+/** What is open on their side and can't start before the project team delivers: their side waits for that, also where none of it is promised to them by name. */
+export const waitForTeam = <T extends PartyRow>(rows: readonly T[]) => oweRows(rows).filter((c) => !c.kept && !c.delivered && c.waitsToStart && c.needs > 0);
+
 /**
  * Who waits on a row, as a sentence: "The project team waits on it.", with their own people by name and never ours (E165).
  * While it waits for the project team first, that the team waits on it too isn't said. Null when nobody waits.

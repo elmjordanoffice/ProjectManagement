@@ -14,6 +14,7 @@ import { optionLabel, questionOf } from '../money/decisionWords';
 import { ExportPanel } from '../registers/ExportPanel';
 import { useDecisionsViews, type Entry } from '../registers/data';
 import { ExportOf } from '../registers/log/ExportOf';
+import { NothingYours } from '../shell/NoPage';
 import { useSession } from '../state/session';
 import { DotsThreeIcon } from '../ui/icons';
 import { useDecisionWords } from './parts';
@@ -32,6 +33,7 @@ export function TablePage({ of }: { of: Register }) {
   if (shown.includes(of)) return of === 'log' ? <Decisions offered={shown} /> : <Lessons offered={shown} />;
   // The other of the two is shown to whoever may read that one alone.
   if (shown[0]) return <Redirect href={`${HOME[shown[0]]}/table` as Href} />;
+  if (!waits && !failed) return <NothingYours name={w.views[of]} back={{ words: m.nav.spaces.run, href: '/run' }} />;
   const back = waits || failed ? { words: w.views[of], href: HOME[of] } : { words: m.nav.spaces.run, href: '/run' };
   return <Framed back={back}>{failed ? <NotLoaded error={failed.error} onRetry={failed.retry} /> : waits ? <Loading blocks={[{ kind: 'rows', count: 8 }]} /> : <NotShared back={back} />}</Framed>;
 }
@@ -82,7 +84,7 @@ function Decisions({ offered }: { offered: readonly Register[] }) {
 const stoneOf = (d: DecisionItem) => (d.status === 'open' ? (d.late ? 'late' : 'open') : 'done');
 
 function DecisionTable({ log, offered }: { log: DecisionLog; offered: readonly Register[] }) {
-  const { m, layout } = useLook();
+  const { locale, m, layout } = useLook();
   const router = useRouter();
   const client = useTRPCClient();
   const { project } = useSession();
@@ -94,7 +96,7 @@ function DecisionTable({ log, offered }: { log: DecisionLog; offered: readonly R
   const kinds = m.money.decisions.kinds;
   return (
     <>
-      <Framed at="log" offered={offered} {...(rows.length ? { count: w.countOf(rows.length), onExport: () => setExporting(true) } : null)}>
+      <Framed at="log" offered={offered} {...(rows.length ? { count: formatNumber(locale, rows.length), onExport: () => setExporting(true) } : null)}>
         {rows.length ? (
           <FullTable
             label={w.table}

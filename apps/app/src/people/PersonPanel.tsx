@@ -7,9 +7,9 @@
  * and nothing of the plan they can't open.
  */
 import { useMemo, useState, type ReactNode } from 'react';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { managesOrganisation } from '@almodeer/domain';
+import { canTakeOffProject, managesOrganisation } from '@almodeer/domain';
 import { commitmentPageWords, type CommitmentPageWords, type TeamPageWords } from '@almodeer/i18n';
 import { Say } from '../commitments/page/Say';
 import { landsLate, piecesOf, standing, type Piece } from '../commitments/page/view';
@@ -17,19 +17,20 @@ import { useCommitments, type CommitmentsData } from '../commitments/data';
 import { Face } from '../drawings';
 import { Act, Acts, AwaitedPanel, Facts, Lines, Loading, NotLoaded, Panel, Row, Rows, useCopy, useLook, Words } from '../kit';
 import { useLooked } from '../lib/looked';
-import { mailTo } from '../lib/mailTo';
 import { useTRPC } from '../lib/trpc';
+import { WritePanel } from '../matters/WriteTo';
 import { usePlan, useSeesPlan, type PlanSnapshot } from '../plan/data';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { usePeople, useProject } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { CorrectPanel } from '../team/CorrectPanel';
-import { guestSays, invitable, Make, stateOf } from '../team/Crew';
+import { dayOf, guestSays, invitable, Make, stateOf } from '../team/Crew';
 import { InvitationGone } from '../team/InvitationGone';
 import { InvitationPanel } from '../team/InvitationPanel';
 import { InvitePanel } from '../team/InvitePanel';
-import { EIGHT, faceOf, useInvitations, useTeamWords } from '../team/useTeam';
-import { invitationOf, type Member, type Party } from '../team/view';
+import { OffPanel } from '../team/OffPanel';
+import { EIGHT, faceOf, useExpired, useInvitations, useTeamWords } from '../team/useTeam';
+import { expiredOf, invitationOf, type Member, type Party } from '../team/view';
 import { Weeks, WeeksHead } from '../team/Weeks';
 import type { Workload } from '../tasks/weeks';
 import { rolesOf } from './roleLine';
@@ -64,25 +65,30 @@ export function PersonPanel({ personId, onClose }: PersonPanelProps) {
 
 function Shown({ person, party, parties, w, onClose }: { person: Member; party: Party; parties: readonly Party[]; w: TeamPageWords; onClose: () => void }) {
   const { m } = useLook();
-  const { me, orgRole, project: here } = useSession();
+  const { me, orgRole, project: here, projectRole } = useSession();
   const sees = useSeesPlan();
   const project = useProject();
   const invitations = useInvitations();
+  const expired = useExpired();
   const { copy, byHand } = useCopy();
-  const [beside, setBeside] = useState<{ what: 'invite' | 'correct' } | { what: 'invitation'; id: string } | null>(null);
+  const [beside, setBeside] = useState<{ what: 'invite' | 'correct' | 'off' | 'write' } | { what: 'invitation'; id: string } | null>(null);
   const invites = !!project.data?.can.invite && !here?.archivedOn;
   const edits = !!project.data?.can.manage && !here?.archivedOn;
   const owns = managesOrganisation(orgRole);
+  const leaves = person.email !== me.user.email && canTakeOffProject(projectRole, person.projectRole);
   // Whoever may invite reads who was invited already: until that is there, nobody is said to have no way in, or invited again.
   const asks = invites && !person.hasAccount && !invitations.data;
   const sent = asks ? undefined : invitationOf(person, invitations.data ?? []);
+  const late = asks ? null : expiredOf(person, expired.data ?? [], invitations.data ?? []);
   const { email } = person;
   const p = w.person;
-  if (beside?.what === 'invite') return <InvitePanel parties={parties} start={person} adds={edits} w={w} onClose={onClose} onMade={(id) => setBeside({ what: 'invitation', id })} />;
-  if (beside?.what === 'correct') return <CorrectPanel person={person} sent={sent ?? null} w={w} onBack={() => setBeside(null)} onClose={onClose} />;
+  if (beside?.what === 'invite') return <InvitePanel parties={parties} start={person} again={late ?? undefined} adds={edits} w={w} onClose={onClose} onMade={(id) => setBeside({ what: 'invitation', id })} />;
+  if (beside?.what === 'correct') return <CorrectPanel person={person} sent={sent ?? null} w={w} onBack={() => setBeside(null)} onOff={leaves ? () => setBeside({ what: 'off' }) : null} onClose={onClose} />;
+  if (beside?.what === 'off') return <OffPanel person={person} sent={sent ?? null} w={w} onBack={() => setBeside({ what: 'correct' })} onClose={onClose} />;
+  if (beside?.what === 'write') return <WritePanel to={faceOf(person, party.kind, me.user.email)} email={email!} back={{ words: person.name, onPress: () => setBeside(null) }} onClose={onClose} />;
   if (beside?.what === 'invitation') return <InvitationPanel id={beside.id} read={{ parties, me: me.user.email }} w={w} onClose={onClose} />;
   // Whether our own people can sign in isn't a guest's to be told; that somebody is gone from the project is.
-  const none = person.onProject ? w.noAccount : m.registerPages.notOnProject;
+  const none = late ? w.expiredOn(dayOf(late.expiresAt)) : person.onProject ? w.noAccount : m.registerPages.notOnProject;
   const shut = person.hasAccount || asks || (orgRole === 'guest' && person.onProject) ? null : sent ? stateOf(sent, w) : none;
   return (
     <Panel open onClose={onClose} title={person.name} named mark={<Face {...faceOf(person, party.kind, me.user.email)} size="medium" />} sub={<Facts of={rolesOf(m, person)} />}>
@@ -109,12 +115,12 @@ function Shown({ person, party, parties, w, onClose }: { person: Member; party: 
           ) : (
             <Acts>
               {shut && invites && (sent || invitable(person, owns)) ? (
-                <Act small said={sent ? w.openOfOf(person.name) : w.inviteOf(person.name)} onPress={() => setBeside(sent ? { what: 'invitation', id: sent.id } : { what: 'invite' })}>
-                  {sent ? w.link.open : w.invite}
+                <Act small said={sent ? w.openOfOf(person.name) : late ? w.anewOfOf(person.name) : w.inviteOf(person.name)} onPress={() => setBeside(sent ? { what: 'invitation', id: sent.id } : { what: 'invite' })}>
+                  {sent ? w.link.open : late ? w.link.anew : w.invite}
                 </Act>
               ) : null}
               {email && email !== me.user.email ? (
-                <Act small said={w.messageToOf(person.name)} onPress={() => void Linking.openURL(mailTo(email))}>
+                <Act small said={w.messageToOf(person.name)} onPress={() => setBeside({ what: 'write' })}>
                   {w.message}
                 </Act>
               ) : null}

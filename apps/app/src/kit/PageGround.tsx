@@ -6,7 +6,7 @@ import { ToFrameContext, useOwnHead } from './frame/room';
 import { PageItself } from './Ground';
 import { useLook } from './look';
 import { OnTile, TileLetters, useTiled } from './tiles/look';
-import { web } from '../ui/web';
+import { isWeb, web } from '../ui/web';
 
 /**
  * What every page stands on: the pale grey under its tiles, with its light in the corners, still while the page scrolls over
@@ -31,6 +31,10 @@ function useLight() {
 }
 
 function Lit({ children }: { children: ReactNode }) {
+  // What the page was sent with has stood in for this ground until now (apps/server/src/first.ts).
+  useLayoutEffect(() => {
+    if (isWeb) document.getElementById('first')?.remove();
+  }, []);
   const { dir } = useLook();
   const { under } = useTiled();
   const { framed } = useOwnHead();

@@ -4,7 +4,7 @@ This is how the app looks and moves now, and why. It was brought in line with th
 
 Section 15 is the look of a page: its ground, its tiles, its letters. The sections before it say what holds everywhere: colour, type, space, glass, motion, the frame, the parts, access and the drawings. Where it and the code differ, one of the two is mended, so that they never say two things.
 
-Tokens live in `packages/tokens` as TypeScript and are the only source of colour, type, space, radius, elevation, material and motion values in the app and the exports. No component hard-codes a value. A page asks `useLook()` (`apps/app/src/kit/look.tsx`) for them. The older sets in `color.ts`, `type.ts`, `shape.ts` (`radius`) and `elevation.ts` serve only the messages, the hover labels, the first skeleton while a page's code loads, and the charts of reports and exports.
+Tokens live in `packages/tokens` as TypeScript and are the only source of colour, type, space, radius, elevation, material and motion values in the app and the exports. No component hard-codes a value. A page asks `useLook()` (`apps/app/src/kit/look.tsx`) for them. The older sets in `color.ts`, `type.ts`, `shape.ts` (`radius`) and `elevation.ts` serve only the messages, the hover labels, and the charts of reports and exports.
 
 ## 1. What we take from Apple's guidelines
 
@@ -165,7 +165,7 @@ Rules:
 - Latin is drawn a little tighter the larger it is: −0.042 em on a desktop's `lead`, −0.022 on its `title`, −0.013 on its `name`, −0.005 on `body`, none below. Arabic is never tracked.
 - Arabic lines are taller, about 1.4 for a large thing and 1.75 for text, because Arabic letterforms have tall ascenders and deep descenders.
 - Numbers use tabular figures wherever they align (IDs such as MDR-142, dates in lists, amounts, durations).
-- Digits are Western (0–9) in both languages, which is the norm in Gulf business documents. Eastern Arabic digits that are typed are read as the same number. Contract quotes always show the digits the contract used.
+- Digits are Western (0–9) in both languages, which is the norm in Gulf business documents. Inter draws them on an Arabic page too, in a sentence as in a figure, so that a tile never holds two kinds of them. The time of day is in 24 hours in both languages, "21:40". Eastern Arabic digits that are typed are read as the same number. Contract quotes always show the digits the contract used.
 - Text scales with the reader's setting up to 200%. What is already large grows less, so that a headline keeps its lines: `lead` to 1.3 times, `title` to 1.6. The words of the bars stop at 1.3. Layouts reflow rather than truncate.
 - A record's name may take two lines before it is cut, three once letters are over 1.15 times their size and four from 1.6. Its whole name is always heard.
 - No word is broken in the middle. Where the longest word of a paper's name in a phone's bar, of a title or a heading on its sheet, or of a slide's title has no room at the size the reader asks for, all of that line is set smaller, and never under its usual size (`useGrowth`).
@@ -189,7 +189,7 @@ Rules:
 | A page's words | 312 and 64 | 136 and 64 | 124 and 40 | 20 and 20 |
 | Tiles and tools, whose own edges stand further out | 276 and 28 | 124 and 28 | 116 and 20 | 12 and 12 |
 
-A page of tiles is as wide as its window allows, to 1120, and to 1280 in a window wider than 1680 (UX-61; section 15.4). A tool such as the Schedule fills its window; other content is never wider than 1560. A paper keeps the width of its sheet and stands in the middle where a wide window leaves room beside it. A page that stands alone, with no bars round it, is at most 1120 wide.
+A page of tiles is as wide as its window allows, to 1600, which is the whole of a window of 1920 (UX-61; section 15.4). A tool such as the Schedule fills its window; other content is never wider than 1560. A paper keeps the width of its sheet and stands in the middle where a wide window leaves room beside it. A page that stands alone, with no bars round it, is at most 1120 wide.
 
 **Touch.** Control sizes follow the pointer, not the width (UX-35, UX-53): on a phone, and on any screen whose main pointer is coarse (a tablet, or a touch laptop), whatever is pressed is at least 44 by 44. With a mouse on the same width it keeps its pointer size.
 
@@ -498,7 +498,7 @@ The parts are in `apps/app/src/kit/parts`; `contract.ts` there says what each is
 | `Act` | A plain action: ink words, 600, with a line under them. Links are the same: no words are blue because they can be pressed |
 | `Done` | What a press did, in the place of its button, with *Undo* |
 | `Menu`, `Tool`, `Drop` | Small ways out of a button; a button that is one shape, whose name is heard and shows under a pointer; words that open a menu |
-| `MessageButton`, `MessagePanel` | A drafted message, addressed, every word open to change. The button is named by what comes out of it. Almodeer sends nothing by itself |
+| `MessageButton`, `MessagePanel` | A drafted message: its title says whom it is written to, and every word is open to change. The button is named by what comes out of it. Almodeer sends nothing by itself |
 
 - An action is 44 high on a desktop and a tablet, 50 on a phone, 52 on a lead tile; a small one 36 with a mouse. On a phone's lead tile the actions are as wide as the tile, one under the other.
 - **Not possible yet** is `fill` with muted words, never a faded orange. It can still be reached, and says beside itself what is missing.
@@ -509,7 +509,7 @@ The parts are in `apps/app/src/kit/parts`; `contract.ts` there says what each is
 
 | Part | What it is |
 |---|---|
-| `Answers` | Two to four answers of equal weight in one frame |
+| `Answers` | Two to four answers of equal weight: in one frame where each says what it does, and in a panel; on a tile, answers that are only a word are soft patches of one size |
 | `Choices`, `DayChoice` | Things to choose one from, each on a card of its own; one day of the next weeks |
 | `Tries` | Changes that a drawing beside them bends to. Pressed again, one lets go |
 | `Views`, `Filter`, `Either`, `Showing`, `Pills` | The ways to look at a page, as underlined words; the kinds of one list, with their counts, and none that holds nothing; two readings of one drawing; a phone's one control for all of these; in a panel, what a list can be narrowed by |
@@ -526,7 +526,7 @@ The parts are in `apps/app/src/kit/parts`; `contract.ts` there says what each is
 |---|---|
 | `Rows`, `Row`, `DatedRow`, `CountRow` | One record a row, a line of 1 between them. The whole row is pressed; a source in its note keeps its own press. In a dated row the date stands first, in a column of its own |
 | `Facts`, `Fact` | What is said about a thing, with a dot between two facts only while they share a line |
-| `StonesKey` | What the stones of a list mean, said once under it |
+| `StonesKey` | What the stones mean, in the same stones, said once under a list or a tile's own, or at the end of a group's heading |
 | `SourceLink`, `SourceCard`, `Quote` | Where the words before it stand, as a clause and a page. It opens the document's own words beside itself |
 | `Unfolds`, `Locked` | What opens under its line; what only this person may see, folded each time its page opens, which never says what or how much is in it |
 | `OpenList` | A list with one entry open beside it, or in its place on a phone |
@@ -554,6 +554,7 @@ The parts are in `apps/app/src/kit/parts`; `contract.ts` there says what each is
 |---|---|
 | A message at the window's foot (`apps/app/src/ui/Toast.tsx`) | A short confirmation, or what went wrong, three at most, with *Undo* where there is one. It stays at least 5 seconds, and as long as a pointer or the keyboard is on it. It is for what has no place of its own on the page: where a button is still there, `Done` stands in its place instead |
 | `Loading` | Blocks the size of what is coming, after 300 ms, so nothing moves when it is there |
+| `Coming`, `PageShape` | A page before it can be drawn. A press stays on the page it was made on until the next one can be drawn, for up to 300 ms; after that the grey has the page's own shape on the page's own ground, with its dark tile where it has one |
 | `NotLoaded`, `NotSaved`, `NoConnection` | What went wrong, in the place of that part only and in ink, since nothing of the person's is late. It says which it is in plain words (`readErrorText`, `docs/architecture.md` section 7), and offers *Try again* only where that could help. Without a connection one line stands over every page for as long as it lasts |
 | `ChangedMeanwhile` | Somebody else changed what was being edited: both values, as two choices, neither offered first |
 | `NotShared` | The same words whether it doesn't exist or isn't theirs, so nothing leaks |
@@ -865,7 +866,7 @@ The second line of a tile is #5D5D66 on every tone, 5.0:1 or more.
 
 ### 15.4 The grid
 
-A page is as wide as its window allows, to 1120. A window wider than 1680 gives it more, point for point, to 1280: at 1360 what a row says at its two ends no longer read as one. It stands in the middle of its room there, and from 1840 on it starts where the pages start that fill their window, so that going from Plan to the Schedule moves nothing. A paper, a text and a tool that fills its window keep their own widths. A paper starts at the edge its page's name starts at, and stands in the middle of its row, with its outline and its notes, once 200 or more would be left empty beside them. Its tiles stand by the width they really get, not by the window's: twelve columns from 900, six from 560, a phone's two below. The reader's text size counts as width taken away, so at 200% a desktop's page stands as a tablet's does.
+A page is as wide as its window allows, to 1600, which fills a window of 1920. It starts where the pages start that fill their window, so that going from Plan to the Schedule moves nothing. Tiles and drawings take that room and lines of words don't: a sentence ends at 720. A row goes to its tile's edge, where its figure, its face or its caret stands, and its hairline leads the eye there. A paper, a text and a tool that fills its window keep their own widths. A paper starts at the edge its page's name starts at, and stands in the middle of its row, with its outline and its notes, once 200 or more would be left empty beside them. Its tiles stand by the width they really get, not by the window's: twelve columns from 900, six from 560, a phone's two below. The reader's text size counts as width taken away, so at 200% a desktop's page stands as a tablet's does.
 
 | Size | Of twelve | Of six | On a phone |
 |---|---|---|---|
@@ -875,7 +876,7 @@ A page is as wide as its window allows, to 1120. A window wider than 1680 gives 
 | `small` | 3 | 3 | two to a row, one once letters are 1.3 times their size |
 | `full` | 12 | 6 | a row |
 
-They stand in the order they are read, and a row that isn't full is filled by the tiles in it, so there is never a hole. Tiles in a row share a height. A tile is 28 round, 24 inside (the lead one 28) and 14 from the next; on a phone 26, 20 and 10. A card inside one is 22 round.
+They stand in the order they are read, and a row that isn't full is filled by the tiles in it, so there is never a hole. Tiles in a row share a height. On Today the first thing that is as high as the one in hand stands beside it, or the first two that take little room, one over the other; the rest stand under both, in their order. A tile is 28 round, 24 inside, whichever it is, and 14 from the next; on a phone 26, 20 and 10. A card inside one is 22 round.
 
 ### 15.5 Letters and numerals
 
@@ -899,7 +900,7 @@ They stand in the order they are read, and a row that isn't full is filled by th
 | `LeadLine`, `LateRows`, `LeadFoot` | The lead tile: a figure and the sentence it begins (under it where the figure is a sum), one or two late things in plain rows, one line of faces or of words, which may be the way to all of them (`behind.open`: a caret stands at its end, and its words are heard after the line's own), the orange action and a quiet one. What the action did (`done`) has a line of its own over the buttons that are left, and so has whoever it doesn't reach (`apart`), so the buttons stay in their row |
 | `Figure`, `FigureLine` | A tile's one number, and what it counts beside it with one quieter line (section 15.5) |
 | `CardStack` | Several of the same thing. The front card is answered in place; an answer brings the next one forward, with the keyboard on it and *Undo* beside what was recorded. A press on a card behind brings it to the front, and so does a thumb that takes the front card aside. The answer that was pressed is lit while it is on its way (`chosen`). Three show, however many there are |
-| `CountStones` | A stone for each thing, by how it stands, with a key, or with the one sentence they add up to in its place (`tells`): fourteen to a row, twenty once there are more than 56. Past a hundred nobody counts, and they are one bar in parts |
+| `CountStones` | A stone for each thing, by how it stands, the same stones as in a list, with a key in them, or with the one sentence they add up to in its place (`tells`): fourteen to a row, twenty once there are more than 56, and twice as many in a wide tile. Past a hundred nobody counts, and they are one bar in parts |
 | `TrackBars`, `SumBar` | Bars on a track, two beside each other in a tile of 720 or more, each opening its own sheet where it has one; one sum in its parts, with what is not used hatched |
 | `Coming` | The page while what it shows is on its way, in the places its tiles will have, or what went wrong and the way to try again |
 | `PinGrid` | Days pinned on a grid of months, the late stretch hatched. Time runs from right to left in Arabic |

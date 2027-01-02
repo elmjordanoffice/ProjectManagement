@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { goes, lostAnswer, wasKept } from './heard';
+import { goes, lostAnswer, neverLeft, wasKept } from './heard';
 import { postForm } from './postForm';
 import { BUSY } from './readErrorText';
 import { FileRefused, refusedWith } from './refusal';
@@ -36,7 +36,7 @@ export async function sendForm<Answer>(path: string, form: FormData, { org, sign
     const answer = (body ?? {}) as Sent<Answer>['body'];
     return { ok, body: answer, refused: status >= 400 && status < 500 ? new FileRefused(answer.error ?? '', status) : undefined };
   } catch (error) {
-    if (online) lostAnswer(error);
+    (online ? lostAnswer : neverLeft)(error);
     throw error;
   } finally {
     landed();

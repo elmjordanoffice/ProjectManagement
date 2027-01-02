@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   canInviteToProject,
+  canTakeOffProject,
   invitationExpiry,
   invitationInput,
   isIsoDate,
@@ -45,6 +46,11 @@ describe('who may invite', () => {
     expect(canInviteToProject({ orgRole: 'guest', projectRole: 'client_rep' }, 'client_rep')).toBe(false);
     expect(canInviteToProject({ orgRole: 'admin', projectRole: null }, 'manager')).toBe(true);
     expect(canInviteToProject({ orgRole: 'portfolio_lead', projectRole: null }, 'team')).toBe(false);
+  });
+
+  it('lets whoever manages the project take somebody off it, and only a PM take off a PM', () => {
+    const may = (taker: Parameters<typeof canTakeOffProject>[0]) => (['manager', 'co_manager', 'team', 'sponsor', null] as const).map((role) => canTakeOffProject(taker, role));
+    expect([may('manager'), may('co_manager'), may('team'), may(null)]).toEqual([[true, true, true, true, true], [false, true, true, true, true], Array(5).fill(false), Array(5).fill(false)]);
   });
 
   it('makes client and vendor representatives guests', () => {

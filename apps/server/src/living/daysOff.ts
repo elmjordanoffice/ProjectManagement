@@ -41,10 +41,13 @@ export async function clausesRead(tx: Tx, projectId: string, sources: readonly s
   return new Set(sources.filter((source) => clauses.some((c) => isClauseOf(source, c))));
 }
 
-/** The day off behind each due date that stands for one, by its task, from the clauses this reader may read; `as`, from those a sponsor may. */
+/** Whether a date can have a day off to be said with it: only a day off itself does, or a day with one after it. */
+export const nearDayOff = (due: string, cal: WorkCalendar): boolean => !cal.isWorkday(due) || !cal.isWorkday(addCalendarDays(due, 1));
+
+/** The day off behind each due date that stands for one, or is one, by its task, from the clauses this reader may read; `as`, from those a sponsor may. */
 export async function daysOff(tx: Tx, projectId: string, tasks: readonly DatedBy[], cal: WorkCalendar, as?: 'sponsor'): Promise<Map<string, DayOff>> {
-  // Only a day with a day off after it can stand for one, and only a clause that is named can be read.
-  const asked = tasks.flatMap((t) => (t.deadline && t.deadlineSource && !cal.isWorkday(addCalendarDays(t.deadline, 1)) ? [{ id: t.id, due: t.deadline, source: t.deadlineSource }] : []));
+  // Only a clause that is named can be read.
+  const asked = tasks.flatMap((t) => (t.deadline && t.deadlineSource && nearDayOff(t.deadline, cal) ? [{ id: t.id, due: t.deadline, source: t.deadlineSource }] : []));
   if (!asked.length) return new Map();
   const clauses = await clausesNamed(tx, projectId, asked.map((a) => a.source), as);
   const read = await datesRead(tx, projectId, clauses);

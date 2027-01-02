@@ -167,6 +167,15 @@ describe('a milestone delivered and waiting for its party (E168)', () => {
     expect(waiting.money.penalties[0]).toMatchObject({ readings: { earliest: reading, likely: reading }, asIs: { earliest: reading, likely: reading } });
     expect(workOutScenario(delivered('2027-03-25'), longer, 'plan').money.penalties[0]).toMatchObject({ readings: { earliest: null, likely: null } });
   });
+
+  it('counts the penalty from the contract’s own day where that is a day off, and never from the working day before it', () => {
+    const p = plan({ today: '2027-04-04', off: { [T.golive]: { on: '2027-03-27', by: '2027-03-25', holiday: false } } });
+    const at = (on: string) => workOutScenario({ ...p, schedule: { ...p.schedule, tasks: p.schedule.tasks.map((t) => (t.id === T.golive ? { ...t, deliveredOn: on } : t)) } }, [], 'plan').money.penalties[0]!;
+    // On the Saturday the contract gives, no penalty; a week after the working day before it is no full week yet.
+    expect(at('2027-03-27')).toMatchObject({ anchor: { deadline: '2027-03-27' }, readings: { earliest: null } });
+    expect(at('2027-04-01').readings.earliest).toMatchObject({ daysLate: 5, fullWeeks: 0, fullMinor: '0' });
+    expect(at('2027-04-03').readings.earliest).toMatchObject({ daysLate: 7, fullWeeks: 1, fullMinor: '2400000' });
+  });
 });
 
 describe('working out a scenario (section 6.3)', () => {

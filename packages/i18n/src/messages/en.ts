@@ -163,6 +163,8 @@ export const en = {
     planGuestNextAgreed: 'The next, {name}, was first agreed for {date}.',
     /** Before the next one: what has passed its date and is not done, the earliest named. `when` is one of the two below. */
     planGuestPassed: plural({ one: '{name} {when} and is not done.', other: '{count} are past their dates and not done. The earliest, {name}, {when}.' }),
+    /** What is theirs to do, past its date, and can't be done until the other side's part is there. */
+    planGuestHeld: plural({ one: '{name} {when} and waits for {team} first.', other: '{count} wait for {team} first. The earliest, {name}, {when}.' }),
     planGuestWasDue: 'was due {date}',
     planGuestWasAgreed: 'was first agreed for {date}',
     /** For those who read the Schedule: the commitments owed to the client, then the key date. */
@@ -344,8 +346,8 @@ export const en = {
     critical: plural({ one: '1 critical task left', other: '{count} critical tasks left' }),
     readOnly: 'You can see the plan. The project manager and co-manager change it.',
     updated: 'The plan was updated.',
-    addTask: 'Add task',
-    addMilestone: 'Add milestone',
+    addTask: 'Add a task',
+    addMilestone: 'Add a milestone',
     indent: 'Indent',
     outdent: 'Outdent',
     moveUp: 'Move up',
@@ -662,12 +664,20 @@ export const en = {
   },
   /** Drafting the registers for the project manager (docs/spaces-and-registers.md section 8). */
   drafting: {
-    startTitle: 'The registers are empty',
-    startBody: 'Almodeer composes now what comes straight from the contract and the team list, and Deputy drafts the rest when it is set up. Nothing counts until a manager confirms it.',
-    startBodyNoDeputy: 'Almodeer composes now what comes straight from the contract and the team list. Deputy isn’t set up on this server, so the rest is yours to add.',
+    startTitle: 'No risks written down yet',
+    startBody: 'Deputy can draft the first ones from the contract, with what is to be delivered and who is involved. Nothing counts until you confirm it.',
+    startBodyNoDeputy: 'What is to be delivered and who is involved can come from the contract and the team list now. The risks are yours to add.',
     start: 'Start the registers',
     started: 'The registers are started. The drafts composed from the contract and the team list are ready to confirm.',
     startedDeputy: 'The registers are started. Deputy is drafting the rest.',
+    /** They hold what a person wrote by hand, and Deputy hasn't drafted any of it. */
+    offer: {
+      title: 'Deputy hasn’t drafted the registers yet',
+      body: 'What is in them stays as it is. Almodeer adds what comes straight from the contract and the team list, and Deputy drafts the rest. Nothing counts until a manager confirms it.',
+      yes: 'Have Deputy draft them',
+      no: 'No, thanks',
+      refused: 'Deputy won’t draft the registers',
+    },
     drafting: 'Deputy is drafting the registers',
     failed: 'Deputy stopped before it finished drafting. What Almodeer composed is kept.',
     waitingTitle: 'Drafts to confirm',
@@ -795,13 +805,13 @@ export const en = {
   dates: {
     weekdayRange: '{first} to {last}',
     groups: {
-      passed: 'Passed and not marked',
+      passed: 'Past, and not marked as done',
       coming_up: 'Coming up',
       later: 'Later',
       earlier: 'Earlier',
     },
     nonWorking: '(a {weekday}, not a working day)',
-    passed: 'Passed and not marked',
+    passed: 'Past, and not marked as done',
     source: {
       clause: 'Clause {clause}',
       contract: 'The contract',
@@ -1510,8 +1520,6 @@ export const en = {
     language: 'Language',
     download: 'Download',
     preparing: 'Preparing the file',
-    pdfMade: 'PDF downloaded',
-    excelMade: 'Excel file downloaded',
     failed: 'The file couldn’t be prepared. Try again.',
     docTitle: 'Schedule',
     datesShown: 'Dates shown: {from} to {to}',
@@ -1569,6 +1577,12 @@ export const en = {
       one: '1 task that waits for nothing keeps its start from the file, as “start no earlier than”.',
       other: '{count} tasks that wait for nothing keep their start from the file, as “start no earlier than”.',
     }),
+    fromToday: plural({
+      one: '1 task with no date, and nothing before it, starts from today.',
+      other: '{count} tasks with no date, and nothing before them, start from today.',
+    }),
+    unread: 'Not read: {columns}.',
+    heading: '“{name}”',
     progressFound: plural({ one: 'Progress comes too: 1 task is under way or done.', other: 'Progress comes too: {count} tasks are under way or done.' }),
     peopleTitle: 'People',
     inTeam: 'In the team: {names}',
@@ -1654,7 +1668,7 @@ export const en = {
       everywhere: 'Everywhere',
       plan: 'Schedule',
       lists: 'Lists',
-      search: 'Search or jump to anything',
+      search: 'Search, or ask',
       deputy: 'Open or close Deputy',
       sidebar: 'Fold or unfold the sidebar',
       help: 'Show these shortcuts',

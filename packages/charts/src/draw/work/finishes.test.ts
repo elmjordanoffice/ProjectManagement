@@ -78,6 +78,11 @@ describe('several projects on one calendar', () => {
     expect(keys).toEqual(['quarter:2026-04-01:year', 'quarter:2026-07-01:', 'quarter:2026-10-01:', 'quarter:2027-01-01:year', 'quarter:2027-04-01:', 'quarter:2027-07-01:']);
   });
 
+  it('says the year at the next April too, where six months stand between two names', () => {
+    const named = [350, 320].map((width) => lay(width, 1, [WADI, LAB]).laid.places.filter((p) => p.key.startsWith('quarter:')).map((p) => p.key));
+    for (const keys of named) expect(keys).toEqual(['quarter:2026-04-01:year', 'quarter:2026-10-01:', 'quarter:2027-04-01:year']);
+  });
+
   it('leaves the rest for the list past eight, and never one alone', () => {
     const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...WADI, id: `p${i}` }));
     expect(lay(1064, 1, many(9)).laid.left).toBe(0);

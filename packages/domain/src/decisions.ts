@@ -9,7 +9,7 @@
 import { z } from 'zod';
 import { isIsoDate } from './contract';
 import { resolveFactLink, type CurrentFact } from './factLink';
-import { toLookBackOn, type DecisionEvidence, type DecisionOption, type DecisionOutcome, type DecisionStatus } from './registers';
+import { toLookBackOn, type DecisionEvidence, type DecisionOption, type DecisionOutcome, type DecisionState } from './registers';
 import type { OutgoingOutcome, OutgoingStatus } from './outgoing';
 import type { HeldUpBy } from './commitments';
 import { addCalendarDays } from './workCalendar';
@@ -144,7 +144,7 @@ export const CHANGE_STATUSES = ['assessing', 'in_scope', 'waiting', 'drafted', '
 export type ChangeStatus = (typeof CHANGE_STATUSES)[number];
 
 export interface ClassifyingDecision {
-  status: DecisionStatus;
+  status: DecisionState;
   chosenOption: string | null;
 }
 
@@ -194,6 +194,7 @@ export const DeputyReadingSchema = z.strictObject({
   /** The clauses it relies on, and those on how changes are agreed, as citations of the decision. */
   reliedCitationIds: z.array(z.uuid()).min(1).max(8),
   procedureCitationIds: z.array(z.uuid()).max(8),
+  /** Of its quotes, how many are in the contract word for word and how many were left out. */
   kept: z.number().int().min(0),
   dropped: z.number().int().min(0),
   /** What Deputy did, where this reading is logged. */
@@ -268,7 +269,7 @@ export function changeLeft(effects: ChangeRequestContent['effects'], carried: Ca
 
 export interface LoggedDecision {
   id: string;
-  status: DecisionStatus;
+  status: DecisionState;
   /** The project manager asked the sponsor, whose answer it waits for while it is open. */
   askedOfSponsor: boolean;
   decideBy: string | null;
@@ -304,7 +305,7 @@ export function decisionCounts(decisions: readonly Omit<LoggedDecision, 'id'>[],
 }
 
 /** Who was asked the questions still waiting for a sponsor's answer: their name when one person was, and none when more than one were. Null when nothing waits. */
-export function sponsorAsked(decisions: readonly { status: DecisionStatus; askedOf: { name: string; me: boolean } | null }[]): { name: string | null; me: boolean } | null {
+export function sponsorAsked(decisions: readonly { status: DecisionState; askedOf: { name: string; me: boolean } | null }[]): { name: string | null; me: boolean } | null {
   const asked = decisions.filter((d) => d.status === 'open').flatMap((d) => d.askedOf ?? []);
   if (asked.length === 0) return null;
   return { name: asked.every((a) => a.name === asked[0]!.name) ? asked[0]!.name : null, me: asked.every((a) => a.me) };
@@ -357,11 +358,11 @@ export function decisionsInOrder<T extends Pick<LoggedDecision, 'status' | 'deci
 export const DECISION_FILTERS = ['open', 'lookback', 'decided'] as const;
 export type DecisionFilter = (typeof DECISION_FILTERS)[number];
 
-/** Whether a decision is in a filter of the log: open, to look back on, or decided. */
+/** Whether a decision is in a filter of the log: open, to look back on, or decided, among which those stand that closed by themselves. */
 export function inDecisionFilter(d: LoggedDecision, filter: DecisionFilter, today: string): boolean {
   if (filter === 'open') return d.status === 'open';
   if (filter === 'lookback') return toLookBackOn(d, today);
-  return d.status === 'decided';
+  return d.status !== 'open';
 }
 
 /** A dot on the decision log's date line: an open decision at its "decide by" date, a decided one at its look-back date. */

@@ -204,6 +204,19 @@ test('M3: B3 too early, one value of three; B2 met; a verdict without a reason r
   for (const tile of ['Where each value came from', 'Verdict']) await expect(layla.getByRole('heading', { level: 2, name: tile })).toHaveCount(0);
   await expect(layla.getByRole('button', { name: /^Record / })).toHaveCount(0);
   await expectAccessible(layla);
+  // Once it is set, its target is read on the page before there is a value to draw it against.
+  await layla.getByRole('button', { name: 'Set how it is measured' }).click();
+  const set = layla.getByRole('dialog', { name: 'How it is measured' });
+  await set.getByRole('textbox', { name: 'What is counted, in a word or two' }).fill('% of bookings');
+  await set.getByRole('button', { name: 'Higher', exact: true }).click();
+  await set.getByRole('textbox', { name: 'The target, as a figure' }).fill('60');
+  await set.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(measureOf(layla, 'Target')).toContainText('60');
+  // What is still missing is asked for, and nothing says that what was just saved isn't set.
+  await expect(layla.getByText('What you set is saved', { exact: true })).toBeVisible();
+  await expect(stands(layla, 'How often is it measured?')).toBeVisible();
+  await expect(layla.getByRole('button', { name: 'Set how often' })).toBeVisible();
+  await expect(layla.getByRole('main').getByText(/isn’t set yet/)).toHaveCount(0);
 });
 
 test('M4: Hana undoes the import, imports the values file again after reading what it holds, and once more finds each value already recorded', async ({ browser }) => {

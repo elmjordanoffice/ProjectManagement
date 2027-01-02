@@ -177,7 +177,7 @@ export function AskAct({ of, by, children, more }: { of: readonly OwnPiece[]; by
       {error && !open ? <NotSaved error={error} /> : null}
       {children}
       {leave || more ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 }}>
           {leave ? <Third onPress={() => (busy ? undefined : leave())}>{words.notNow.act}</Third> : null}
           {more}
         </View>
@@ -407,6 +407,19 @@ export function Question({ c, by, headed = true, leaves = !headed, onSent }: { c
   );
 }
 
+/** What the reader last said of it, over the page, where nothing beside the question says it. */
+function LastSaid({ c, by }: { c: OwnPiece; by: Asker }) {
+  const say = useMineWords();
+  const word = lastWord(by, c);
+  if (!word?.checkedOn || (word.confidence === null && word.expectedOn === null)) return null;
+  const [said] = say.lastSaid({ percent: 0, level: word.confidence, on: word.checkedOn, day: word.expectedOn });
+  return (
+    <Words as="note" tone="mute" style={{ marginBottom: 12 }}>
+      {said}
+    </Words>
+  );
+}
+
 /** One piece in a panel, for a row that says its day is in doubt. */
 export function AskPanel({ c, by, onClose }: { c: OwnPiece | null; by: Asker; onClose: () => void }) {
   // Its words stay while the panel leaves.
@@ -417,6 +430,7 @@ export function AskPanel({ c, by, onClose }: { c: OwnPiece | null; by: Asker; on
   return (
     <Panel open={c !== null} onClose={onClose} title={shown.name} fills>
       <View style={{ paddingTop: 8 }}>
+        <LastSaid c={shown} by={by} />
         <Question key={shown.taskId} c={shown} by={by} onSent={onClose} />
       </View>
     </Panel>

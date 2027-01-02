@@ -30,6 +30,7 @@ import { deputyHasTime } from '../deputyDay';
 import { todayOf } from '../living/load';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { peopleOf, personRef, registerRole } from '../registers/load';
+import { askedBackOn } from '../decisions/askedBack';
 import { liveDocument, mustReadChange, readChangeDocs } from '../decisions/changes';
 import { queueDecisionJob } from '../decisions/jobs';
 import { createDecision, decide } from '../decisions/record';
@@ -103,7 +104,7 @@ export const decisionsRouter = router({
         today,
         canManage: role === 'manager',
         canDecide: await isProjectManager(tx, input.projectId),
-        decisions: decisionsInOrder(rows.map((r) => listItem(r, ppl, tasks, today, me))),
+        decisions: decisionsInOrder(rows.map((r) => listItem(r, ppl, tasks, today, { me, manages: role === 'manager' }))),
       };
     }),
   ),
@@ -186,7 +187,7 @@ export const decisionsRouter = router({
       // A reminder is between the project's managers and the sponsor it went to; anyone else the decision involves reads none.
       const clock = await projectClock(tx, row.project_id, ctx.config.ALMODEER_TODAY);
       const remindedOn = managing || mine ? dayOrNone(clock, row.reminded_at) : null;
-      const ask = row.asks && addressedTo && (managing || row.asked_at) ? { person: addressedTo, asks: row.asks, askedAt: row.asked_at, askedOn: dayOrNone(clock, row.asked_at), askedBy: row.asked_by_name, askedByMe: row.asked_by === ctx.userId, remindedOn, mine } : null;
+      const ask = row.asks && addressedTo && (managing || row.asked_at) ? { person: addressedTo, asks: row.asks, askedAt: row.asked_at, askedOn: dayOrNone(clock, row.asked_at), askedBy: row.asked_by_name, askedByMe: row.asked_by === ctx.userId, remindedOn, mine, askedBack: row.asked_at && row.status === 'open' ? ((await askedBackOn(tx, row.project_id, ctx.config.ALMODEER_TODAY)).get(row.id) ?? null) : null } : null;
       return {
         ask,
         sponsors: managing ? await sponsorsOf(tx, row.project_id) : [],
@@ -195,7 +196,7 @@ export const decisionsRouter = router({
         risks,
         canRaiseRisk: managing && row.status === 'decided',
         today,
-        decision: { ...listItem(shown!, ppl, tasks, today), context: row.context, newDueOn: row.new_due_on, outcomeOn: row.outcome_on, outcomeBy: row.outcome_by_name, version: row.version },
+        decision: { ...listItem(shown!, ppl, tasks, today, { manages: managing }), context: row.context, newDueOn: row.new_due_on, outcomeOn: row.outcome_on, outcomeBy: row.outcome_by_name, version: row.version },
         options: optionsOf(shown!).map(optionView),
         canManage: managing,
         // A question asked of the sponsor is theirs to answer, on their home.

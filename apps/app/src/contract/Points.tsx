@@ -1,23 +1,26 @@
 /**
  * The points a contract leaves open, each a question with the answers its own clauses give (docs/ui/pages/roles.md section
- * 17). An answer joins the project's sources and can't be taken back, so choosing one shows what it does and a second press
- * records it. One that was answered keeps its place until the page is left.
+ * 17). An answer joins the project's sources, so choosing one shows what it does and a second press records it. One that was
+ * answered keeps its place until the page is left, and stands among the settled ones after, where it can be changed.
  */
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { contractPageWords, interpolate, ofHundred, questionWords, type QuestionAnswer } from '@almodeer/i18n';
+import { answeredBy, contractPageWords, contractPaperWords, interpolate, ofHundred, pluralise, questionWords, type QuestionAnswer } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { useForm } from '../drafts/useDraft';
-import { Act, Acts, Answers, Field, Go, NotSaved, Panel, Second, useLook, usePage, useTell, Words } from '../kit';
+import { Act, Acts, Answers, Field, Go, NotSaved, Panel, Second, Target, Unfolds, useLook, usePage, useTell, Words } from '../kit';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { answering, NO_WORDS, type AskedQuestion } from '../matters/questions';
 import { PAGE_HREF } from '../shell/nav';
 import { useSession } from '../state/session';
+import { Icon } from '../ui';
+import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
+import { domProps } from '../ui/web';
 import { AskOne } from './AskOne';
 import { Clause, type ClauseAt } from './clauses';
 import type { ContractData, ContractShare, FactClauses } from './useContract';
-import { useRefreshContract } from './useContract';
+import { useOpenAgain, useRefreshContract, useSettledPoints } from './useContract';
 
 interface Settled {
   asked: AskedQuestion;
@@ -32,6 +35,8 @@ export interface Answered {
   /** The open points with those settled on this visit, each where it stood. */
   points: { asked: AskedQuestion; settled: Settled | null }[];
   answer: (asked: AskedQuestion, given: { words: string; on?: string | undefined; open?: boolean | undefined; fromClient: boolean; /** Called once the server has it. */ sent?: (() => void) | undefined }) => void;
+  /** It was opened again, so what this visit says of it is over. */
+  forget: (key: string) => void;
   saving: string | null;
   failed: { key: string; error: unknown } | null;
 }
@@ -46,12 +51,13 @@ export function useAnswering(asked: readonly AskedQuestion[]): Answered {
   const { locale } = useLook();
   const tell = useTell();
   const save = useMutation(trpc.matters.answer.mutationOptions());
-  const points = asked.filter((a) => !a.of.findings.some((f) => Object.values(kept).some((k) => k.asked.key !== a.key && k.asked.of.findings.some((x) => x.id === f.id)))).map((a): Answered['points'][number] => ({ asked: a, settled: kept[a.key] ?? null }));
+  const points = asked.map((a): Answered['points'][number] => ({ asked: a, settled: kept[a.key] ?? null }));
   for (const settled of Object.values(kept).sort((a, b) => a.at - b.at)) {
     if (!points.some((p) => p.asked.key === settled.asked.key)) points.splice(settled.at, 0, { asked: settled.asked, settled });
   }
   return {
     points,
+    forget: (key) => setKept((was) => Object.fromEntries(Object.entries(was).filter(([k]) => k !== key))),
     saving: save.isPending && save.variables ? save.variables.key : null,
     failed,
     answer: (one, { words, sent, ...given }) => {
@@ -115,6 +121,23 @@ function Stands({ asked, share, clauses }: { asked: AskedQuestion; share: Contra
   );
 }
 
+/** An answer recorded on this visit can be changed where it stands, as soon as the server gives the point back as a settled one. */
+function ChangeIt({ asked, of, small }: { asked: AskedQuestion; of: Answered; small: boolean }) {
+  const { locale } = useLook();
+  const w = contractPageWords(locale);
+  const point = useSettledPoints().find((p) => p.key === asked.key);
+  const again = useOpenAgain(() => of.forget(asked.key));
+  if (!point) return null;
+  return (
+    <>
+      <Act small={small} waiting={again.waiting} onPress={() => again.open(point)} said={`${w.change}: ${asked.says.title}`}>
+        {w.change}
+      </Act>
+      {again.error ? <NotSaved error={again.error} why={errorCode(again.error) === 'changedElsewhere' ? w.answeredElsewhere : undefined} /> : null}
+    </>
+  );
+}
+
 /** The ways to answer one point: what its clauses give, or its file, or the person's own words. Once it is answered, what was said. */
 export function AnswerWays({ point, of, readOnly, small = false, beside }: {
   point: Answered['points'][number];
@@ -139,14 +162,17 @@ export function AnswerWays({ point, of, readOnly, small = false, beside }: {
   let ways: ReactNode;
   if (settled) {
     ways = (
-      <Words weight="600" landing>
-        {settled.open ? w.notYetRecorded : settled.words}
-        {settled.open ? null : (
-          <Words as="note" weight="400" tone="mute">
-            {` ${w.recorded}`}
-          </Words>
-        )}
-      </Words>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 2 }}>
+        <Words weight="600" landing>
+          {settled.open ? w.notYetRecorded : settled.words}
+          {settled.open ? null : (
+            <Words as="note" weight="400" tone="mute">
+              {` ${w.recorded}`}
+            </Words>
+          )}
+        </Words>
+        {settled.open || readOnly ? null : <ChangeIt asked={asked} of={of} small={small} />}
+      </View>
     );
   } else if (readOnly) {
     ways = null;
@@ -202,6 +228,11 @@ export function AnswerWays({ point, of, readOnly, small = false, beside }: {
   }
   return (
     <>
+      {asked.last && !settled ? (
+        <Words as="note" tone="mute" style={{ marginBottom: 8 }}>
+          {asked.last}
+        </Words>
+      ) : null}
       {ways}
       {failed ? <NotSaved error={failed} why={errorCode(failed) === 'changedElsewhere' ? contractPageWords(locale).answeredElsewhere : undefined} /> : null}
       {/* Recorded, it is done with: the point says the answer in its place. */}
@@ -290,37 +321,66 @@ export function WriteAnswer({ asked, saving, failed, onClose, onRecord }: { aske
   );
 }
 
-/** What was settled, once nothing is open: each point on one line. */
-export function SettledPoints({ rows }: { rows: readonly { id: string; /** What it was, by its short name. */ name: string; answer: string; end: string | null; change: (() => void) | null }[] }) {
+/** What was settled before this visit, each point on one line: in a fold of its own while others are open, and by itself once none is. */
+export function WasSettled({ of, today, readOnly }: { of: Answered; today: string; readOnly: boolean }) {
   const { c, locale } = useLook();
   const w = contractPageWords(locale);
-  return (
-    <View role="list" aria-label={w.settled} style={{ marginVertical: -11 }}>
-      {rows.map((row, i) => (
-        <View key={row.id} role="listitem" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 16, rowGap: 2, paddingVertical: 11, borderBottomWidth: i < rows.length - 1 ? 1 : 0, borderBottomColor: c.hair }}>
-          {/* Each is a record in its own language, so each reads in its own direction. */}
-          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 240, flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
-            <Words weight="600" record="whole" balance={false} style={{ flexShrink: 1 }}>
-              {row.name}
-            </Words>
-            <Words record="whole" balance={false} style={{ flexShrink: 1 }}>
-              {row.answer}
-            </Words>
-          </View>
-          {row.end ? (
-            <Words as="note" tone="mute">
-              {row.end}
-            </Words>
-          ) : null}
-          {row.change ? (
-            <View style={{ marginVertical: -12 }}>
-              <Act small onPress={row.change} said={`${w.change}: ${row.name}`}>
-                {w.change}
-              </Act>
+  const again = useOpenAgain((point) => of.forget(point.key));
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const rows = useSettledPoints().filter((p) => !of.points.some((x) => x.asked.key === p.key));
+  if (!rows.length) return null;
+  const list = (
+    <View role="list" aria-label={w.settled}>
+      {rows.map((row, i) => {
+        const by = answeredBy(locale, today, row);
+        return (
+          <View key={row.id} role="listitem" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 16, rowGap: 2, paddingVertical: 11, borderBottomWidth: i < rows.length - 1 ? 1 : 0, borderBottomColor: c.hair }}>
+            {/* Each is a record in its own language, so each reads in its own direction. */}
+            <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 240, flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
+              <Words weight="600" record="whole" balance={false} style={{ flexShrink: 1 }}>
+                {row.name}
+              </Words>
+              <Words record="whole" balance={false} style={{ flexShrink: 1 }}>
+                {row.answer}
+              </Words>
             </View>
-          ) : null}
-        </View>
-      ))}
+            {by ? (
+              <Words as="note" tone="mute">
+                {by}
+              </Words>
+            ) : null}
+            {readOnly ? null : (
+              <View style={{ marginVertical: -12 }}>
+                <Act small waiting={again.waiting} onPress={() => again.open(row)} said={`${w.change}: ${row.name}`}>
+                  {w.change}
+                </Act>
+              </View>
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
+  const failed = again.error ? <NotSaved error={again.error} why={errorCode(again.error) === 'changedElsewhere' ? w.answeredElsewhere : undefined} /> : null;
+  if (!of.points.length) {
+    return (
+      <>
+        <View style={{ marginVertical: -11 }}>{list}</View>
+        {failed}
+      </>
+    );
+  }
+  return (
+    <View style={{ borderTopWidth: 1, borderColor: c.hair }}>
+      <Target to={{ onPress: () => setOpen(!open) }} ring="inside" aria-expanded={open} {...domProps({ 'aria-controls': open ? id : undefined })} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Words weight="500">{pluralise(locale, contractPaperWords(locale).state.settled, rows.length)}</Words>
+        <Icon icon={open ? CaretUpIcon : CaretDownIcon} weight="bold" size={14} color={c.mute} />
+      </Target>
+      <Unfolds bring open={open} id={id}>
+        {list}
+      </Unfolds>
+      {failed}
     </View>
   );
 }

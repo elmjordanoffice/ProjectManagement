@@ -6,6 +6,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { contractPageWords } from '@almodeer/i18n';
+import { useLook, useTell } from '../kit';
 import { freshen } from '../lib/freshen';
 import { useTRPC } from '../lib/trpc';
 import { useDatesView, useManages } from '../living/data';
@@ -14,6 +16,7 @@ import { useSession } from '../state/session';
 import { citedAt, type ClauseAt } from './clauses';
 import { deliverableNames } from './deliverableNames';
 import { isReading, stageOf } from './reading';
+import { settledPoints, type SettledPoint } from './settled';
 
 export type ContractView = AppRouterOutputs['contractPage']['view'];
 export type ContractShare = ContractView['shares'][number];
@@ -92,34 +95,7 @@ export function useStartReading() {
   return { start: () => start.mutate({ projectId: project!.id }), waiting: start.isPending, error: start.error };
 }
 
-/** A point of the contract that was settled: what it was, what was said, and when. */
-export interface SettledPoint {
-  id: string;
-  name: string;
-  answer: string;
-  on: string | null;
-  /** What takes it back, where something does: an answer to a question joined the sources and stays. */
-  finding: { id: string; version: number } | null;
-  /** The words it was asked of, the issue's own first. */
-  citations: Findings[number]['citations'];
-}
-
-type Questions = AppRouterOutputs['reading']['questions'];
-type Findings = AppRouterOutputs['reading']['findings'];
-
-/** The settled points, each once: an answer that closed an issue stands under the issue's own name. */
-export function settledPoints(questions: Questions, findings: Findings): SettledPoint[] {
-  const closed = findings.filter((f) => f.status !== 'open');
-  const answered = questions.flatMap((q) => (q.status === 'answered' && q.answer ? [{ ...q, answer: q.answer }] : []));
-  const under = (q: { answer: string }) => closed.find((f) => f.note === q.answer.slice(0, 2000));
-  const taken = new Set(answered.map((q) => under(q)?.id));
-  return [
-    ...answered.map((q) => ({ id: q.id, name: under(q)?.title ?? q.text, answer: q.answer, on: q.answeredOn, finding: null, citations: [...(under(q)?.citations ?? []), ...q.citations] })),
-    ...closed.filter((f) => !taken.has(f.id)).map((f) => ({ id: f.id, name: f.title, answer: f.note ?? '', on: null, finding: { id: f.id, version: f.version }, citations: f.citations })),
-  ];
-}
-
-/** What was settled before this visit, asked for only where nothing is open. */
+/** What was settled, asked for only where it is shown. */
 export function useSettledPoints(): SettledPoint[] {
   const trpc = useTRPC();
   const { project } = useSession();
@@ -127,6 +103,31 @@ export function useSettledPoints(): SettledPoint[] {
   const questions = useQuery(trpc.reading.questions.queryOptions({ projectId: project?.id ?? '' }, on));
   const findings = useQuery(trpc.reading.findings.queryOptions({ projectId: project?.id ?? '' }, on));
   return questions.data && findings.data ? settledPoints(questions.data, findings.data) : [];
+}
+
+/** Opens a settled point again with everything its answer settled. */
+export function useOpenAgain(onOpen?: (point: SettledPoint) => void) {
+  const trpc = useTRPC();
+  const refresh = useRefreshContract();
+  const { project } = useSession();
+  const { locale } = useLook();
+  const tell = useTell();
+  const open = useMutation(trpc.matters.openAgain.mutationOptions());
+  return {
+    waiting: open.isPending,
+    error: open.error,
+    open: (point: SettledPoint) =>
+      open.mutate(
+        { projectId: project!.id, ...point.opens },
+        {
+          onSuccess: async () => {
+            await refresh();
+            onOpen?.(point);
+            tell(contractPageWords(locale).openAgain);
+          },
+        },
+      ),
+  };
 }
 
 export type ContractData = NonNullable<ReturnType<typeof useContract>['data']>;

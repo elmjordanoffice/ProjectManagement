@@ -14,6 +14,7 @@ import { uncounted, weeksOf, type Workload } from '../tasks/weeks';
 export type Party = AppRouterOutputs['projects']['people']['parties'][number];
 export type Member = Party['people'][number];
 export type Invitation = AppRouterOutputs['invitations']['list'][number];
+export type Expired = AppRouterOutputs['invitations']['expired'][number];
 
 /** The parts that run the project come first, whoever holds them. */
 const PLACE: Record<ProjectRole, number> = { manager: 0, co_manager: 1, sponsor: 2, team: 3, client_rep: 3, vendor_rep: 3, observer: 5 };
@@ -31,11 +32,30 @@ export const inOrder = (people: readonly Member[]): Member[] => people.map((p, i
 /** Who speaks for a party: whoever signs in for it, else the first it names, of those on the project. */
 export const speaksFor = (party: Party): Member | null => stillOn(party).find((p) => p.projectRole === 'client_rep' || p.projectRole === 'vendor_rep') ?? stillOn(party)[0] ?? null;
 
+/** A name as it is compared with another: its case, marks, spaces and the forms of alef aside. */
+const nameOf = (name: string) =>
+  name
+    .normalize('NFKD')
+    .replace(/[\p{M}ـ\p{P}]/gu, '')
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, ' ');
+/** Somebody on the project who has this name already, and where they come from. */
+export function namesakeOf(name: string, parties: readonly Party[]): { name: string; from: string } | null {
+  const of = nameOf(name);
+  if (!of) return null;
+  for (const party of parties) for (const person of stillOn(party)) if (nameOf(person.name) === of) return { name: person.name, from: party.name };
+  return null;
+}
+
 const sameEmail = (a: string | null, b: string) => a?.trim().toLowerCase() === b.trim().toLowerCase();
 /** Somebody's open invitation: `null` where they have none, `undefined` where the invitations aren't there, so nobody knows whether they have one. */
 export const invitationOf = (person: Pick<Member, 'email'>, open: readonly Invitation[] | null): Invitation | null | undefined => (open ? (open.find((i) => sameEmail(person.email, i.email)) ?? null) : undefined);
+/** Somebody's invitation that ran out unused, where no other is open. */
+export const expiredOf = (person: Pick<Member, 'email' | 'hasAccount'>, expired: readonly Expired[], open: readonly Invitation[] | null): Expired | null =>
+  person.hasAccount || invitationOf(person, open) !== null ? null : (expired.find((i) => sameEmail(person.email, i.email)) ?? null);
 /** The invitations of those the project doesn't name yet. */
-export const strangers = (open: readonly Invitation[], parties: readonly Party[]): Invitation[] => open.filter((i) => !parties.some((p) => p.people.some((x) => sameEmail(x.email, i.email))));
+export const strangers = <I extends { email: string }>(open: readonly I[], parties: readonly Party[]): I[] => open.filter((i) => !parties.some((p) => p.people.some((x) => sameEmail(x.email, i.email))));
 
 /** What the weeks ahead say in words: in how many there is more than days for, and the most there is in one. */
 export interface Over {
@@ -43,19 +63,15 @@ export interface Over {
   /** The days a week has, where every week has the same. */
   days: number | null;
   most: number;
-  /** The first day of the first week with the most. */
-  on: string;
 }
 
 const same = (days: readonly number[]): number | null => (days.length && days.every((d) => d === days[0]) ? days[0]! : null);
 /** The days a week has, where all of these have the same: a week with a day off has its own. */
 export const daysIn = (weeks: readonly { workdays: number }[]): number | null => same(weeks.map((w) => w.workdays));
 
-export function overOf(weeks: readonly LoadWeek[], starts: readonly string[]): Over | null {
-  const over = weeks.map((week, i) => ({ week, i })).filter(({ week }) => daysOver(week) > 0);
-  if (!over.length) return null;
-  const most = over.reduce((a, b) => (b.week.days > a.week.days ? b : a));
-  return { weeks: over.length, days: same(over.map(({ week }) => week.line)), most: most.week.days, on: starts[most.i]! };
+export function overOf(weeks: readonly LoadWeek[]): Over | null {
+  const over = weeks.filter((week) => daysOver(week) > 0);
+  return over.length ? { weeks: over.length, days: same(over.map(({ line }) => line)), most: Math.max(...over.map(({ days }) => days)) } : null;
 }
 
 /** Late work of theirs that no week counts, the latest first, with how late it is where it was owed on a day. */
@@ -145,15 +161,14 @@ export function teamHeadline(at: HeadlineAt, parties: readonly Party[], waits: {
 }
 
 /** Whose weeks hold more work than days, in the order the page names them: never by how much. */
-export function tooMuch(parties: readonly Party[], load: Pick<Workload, 'people' | 'weeks'> | null): { person: Member; over: Over }[] {
-  const starts = load?.weeks.map((w) => w.start) ?? [];
+export function tooMuch(parties: readonly Party[], load: Pick<Workload, 'people'> | null): { person: Member; over: Over }[] {
   const of = new Map(load?.people.map((p) => [p.personId, p]));
   return parties
     .filter((p) => p.kind === 'internal')
     .flatMap((p) => inOrder(stillOn(p)))
     .flatMap((person) => {
       const has = of.get(person.id);
-      const over = has ? overOf(weeksOf(has), starts) : null;
+      const over = has ? overOf(weeksOf(has)) : null;
       return over ? [{ person, over }] : [];
     });
 }

@@ -1,7 +1,7 @@
-import { Children, isValidElement, useContext, useId, useState, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, useContext, useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { columnDate, formatNumber, opening, ownDay, partsWords, rowPeople, slipSoBy } from '@almodeer/i18n';
-import { marks } from '@almodeer/tokens';
+import { LINE_MOST, marks } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
 import { CaretDownIcon, CaretRightIcon, CaretUpIcon, LockSimpleIcon } from '../../ui/icons';
@@ -11,24 +11,34 @@ import { useLook } from '../look';
 import { useFaded } from '../pictured';
 import { Target, type TargetNode } from '../Target';
 import { Words, type TextNode, type WordsProps } from '../Words';
-import type { CountRowProps, DatedRowProps, FactsProps, LockedProps, RowProps, RowsProps, StonesKeyProps } from './contract';
+import type { CountRowProps, DatedRowProps, FactOfProps, FactsProps, LockedProps, RowProps, RowsProps, StonesKeyProps } from './contract';
 import { Acts, AtEnd, LEVEL } from './Buttons';
 import { usePlace } from './landing';
 import { Unfolds } from './Unfolds';
 
 /** Rows under each other. Only a line parts them. */
-export function Rows({ label, children }: RowsProps) {
-  const { c } = useLook();
+export function Rows({ label, shares = false, children }: RowsProps) {
+  const { c, scale } = useLook();
+  const room = shares ? <View aria-hidden style={{ flexGrow: 1, maxHeight: SHARE * scale }} /> : null;
   return (
-    <View role="list" aria-label={label} style={{ alignSelf: 'stretch' }}>
+    <View role="list" aria-label={label} style={{ alignSelf: 'stretch', flexGrow: shares ? 1 : undefined }}>
       {Children.toArray(children).map((row, i) => (
-        <View key={i} role="listitem" style={i ? { borderTopWidth: 1, borderColor: c.hair } : null}>
-          {row}
-        </View>
+        <Fragment key={i}>
+          {i ? (
+            <>
+              {room}
+              <View aria-hidden style={{ height: 1, flexShrink: 0, backgroundColor: c.hair }} />
+              {room}
+            </>
+          ) : null}
+          <View role="listitem">{row}</View>
+        </Fragment>
       ))}
     </View>
   );
 }
+/** The most room that a row takes over and under it, where it shares in what a taller tile beside it leaves. */
+const SHARE = 12;
 
 /** Between two facts: the dot in the middle of it. Two spaces and a dot of the note's own letters. */
 const DOT = 12;
@@ -59,6 +69,39 @@ export function Facts({ of }: FactsProps) {
   );
 }
 
+/**
+ * One fact and whose it is, on one line: "Decided 24 February · Qamar patient portal". The fact stands whole and the name
+ * takes what is left, cut at a word's end. Where hardly anything is left, as with large letters, it has a line of its own, and
+ * on a phone wherever it wouldn't stand whole.
+ */
+export function FactOf({ fact, name }: FactOfProps) {
+  const { layout, scale } = useLook();
+  const dot = DOT * scale;
+  const part = (words: ReactNode, grows: boolean) => (
+    <View style={[LEVEL, { flexDirection: 'row', maxWidth: '100%' }, grows ? { flexGrow: 1, flexShrink: 1, flexBasis: layout === 'phone' ? 'auto' : NAME_FROM * scale } : null]}>
+      <Words as="note" tone="mute" align="center" hidden style={{ width: dot, flexShrink: 0 }}>
+        ·
+      </Words>
+      <View style={[LEVEL, { flexGrow: grows ? 1 : 0, flexShrink: 1, minWidth: 0 }]}>{words}</View>
+    </View>
+  );
+  return (
+    <View style={[LEVEL, { overflow: 'hidden', alignSelf: 'stretch' }]}>
+      <View style={[LEVEL, { flexDirection: 'row', flexWrap: 'wrap', marginStart: -dot }]}>
+        {fact ? part(fact, false) : null}
+        {part(
+          <Words as="note" tone="mute" record={1} balance={false}>
+            {name}
+          </Words>,
+          true,
+        )}
+      </View>
+    </View>
+  );
+}
+/** Less of a name than this says nothing. */
+const NAME_FROM = 100;
+
 /** Several things said of a record, each on a line of its own. */
 export function Lines({ of }: FactsProps) {
   return (
@@ -81,8 +124,9 @@ function Name({ name, whole = false, weight, open, label, here, landing }: { nam
   const link = usePlace<TargetNode>(open ? landing : undefined);
   const alone = usePlace<TextNode>(open ? undefined : landing);
   const inPanel = useContext(InPanel);
+  const { scale } = useLook();
   const words = (under: boolean) => (
-    <Words ref={alone} landing={!open && !!landing} record={typeof name === 'string' && (whole ? 'whole' : true)} balance tight={inPanel ? 'panel' : true} weight={weight} style={under ? { textDecorationLine: 'underline' } : undefined}>
+    <Words ref={alone} landing={!open && !!landing} record={typeof name === 'string' && (whole ? 'whole' : true)} balance tight={inPanel ? 'panel' : true} weight={weight} style={{ maxWidth: LINE_MOST * scale, textDecorationLine: under ? 'underline' : undefined }}>
       {name}
     </Words>
   );
@@ -101,14 +145,15 @@ function Name({ name, whole = false, weight, open, label, here, landing }: { nam
 
 /** What is said under a name. `Facts` and `Lines` set their own words. */
 export function Under({ note }: { note: ReactNode }) {
+  const maxWidth = LINE_MOST * useLook().scale;
   if (note === null || note === undefined || note === false || note === '') return null;
   // What somebody wrote is a line in its own language, not a run inside the reader's.
-  if (isValidElement<WordsProps>(note) && note.type === Words && note.props.record) return <Words as="note" tone="mute" balance={false} {...note.props} />;
-  return typeof note === 'object' && 'type' in note && (note.type === Facts || note.type === Lines) ? (
+  if (isValidElement<WordsProps>(note) && note.type === Words && note.props.record) return <Words as="note" tone="mute" balance={false} {...note.props} style={[{ maxWidth }, note.props.style]} />;
+  return typeof note === 'object' && 'type' in note && (note.type === Facts || note.type === FactOf || note.type === Lines) ? (
     note
   ) : (
     // No line of it is left with one short word.
-    <Words as="note" tone="mute" style={web({ textWrap: 'pretty' })}>
+    <Words as="note" tone="mute" style={[{ maxWidth }, web({ textWrap: 'pretty' })]}>
       {note}
     </Words>
   );
@@ -117,11 +162,13 @@ export function Under({ note }: { note: ReactNode }) {
 const frame = (phone: boolean) => ({ minHeight: phone ? 52 : 50, paddingVertical: 10 });
 
 /** One record: its mark, its name with what is said of it, and what stands at its end. A stone and what is at the end stand on the name's own line, a face and the caret at the row's middle. */
-export function Row({ mark, face, name, whole, plain = false, note, acts, end, open, caret = false, here = false, landing }: RowProps) {
+export function Row({ mark, face, name, whole, plain = false, note, runs = false, acts, end, open, caret = false, here = false, landing }: RowProps) {
   const { c, layout, scale } = useLook();
   const faded = useFaded();
   const stacked = useStacked();
   const gap = useContext(InPanel) ? 12 : 16;
+  const called = <Name name={name} whole={whole} weight={plain ? '500' : '600'} open={open} here={here} landing={landing} />;
+  const ends = stacked ? null : <End>{end}</End>;
   return (
     <View style={[{ flexDirection: 'row', alignItems: face && acts ? 'flex-start' : 'center', gap }, frame(layout === 'phone')]}>
       {face}
@@ -129,12 +176,19 @@ export function Row({ mark, face, name, whole, plain = false, note, acts, end, o
         {/* One column, whichever stone it is, so that every name starts at the same place. */}
         {mark ? <View style={{ minWidth: marks.stone.flat[0] * scale, alignItems: 'center' }}>{mark}</View> : null}
         <View style={[LEVEL, { flex: 1, minWidth: 0 }]}>
-          <Name name={name} whole={whole} weight={plain ? '500' : '600'} open={open} here={here} landing={landing} />
+          {runs ? (
+            <View style={[LEVEL, { flexDirection: 'row', alignItems: 'baseline', gap }]}>
+              <View style={[LEVEL, { flex: 1, minWidth: 0 }]}>{called}</View>
+              {ends}
+            </View>
+          ) : (
+            called
+          )}
           <Under note={note} />
           <OnRow acts={acts} />
           {stacked ? <End under>{end}</End> : null}
         </View>
-        {stacked ? null : <End>{end}</End>}
+        {runs ? null : ends}
       </View>
       {caret ? (
         <View style={faded}>
@@ -233,12 +287,13 @@ export function CountRow({ count, words, open, end, did }: CountRowProps) {
   );
 }
 
-/** What each stone in a list means, once under it. */
-export function StonesKey({ of }: StonesKeyProps) {
+/** What each stone means, once: under a list or a tile's stones, or at the end of a heading for all that stands under it. */
+export function StonesKey({ of, atEnd = false }: StonesKeyProps) {
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 4, marginTop: 14 }}>
+    // At the end of a heading it keeps to the heading's width, and with larger text it takes more lines.
+    <View style={{ flexShrink: 1, maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4, marginTop: atEnd ? 0 : 12 }}>
       {of.map(({ state, words }) => (
-        <View key={state} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 7, maxWidth: '100%' }}>
+        <View key={state} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, maxWidth: '100%' }}>
           <Stone state={state} />
           <Words as="small" tone="mute" style={{ flexShrink: 1 }}>
             {words}

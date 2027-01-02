@@ -32,6 +32,7 @@ import { DonePart } from './DonePart';
 import { Fills, Follows } from './Fills';
 import { useGiveDate } from './GiveDate';
 import { useInBacklog } from './inBacklog';
+import { useKnownAs } from './known';
 import { LeadPart, PersonRow, Stands, Time } from './Lead';
 import { Invited, NewPerson } from './NewPerson';
 import { NotesFold } from './Notes';
@@ -56,6 +57,7 @@ const FORMS = ['deliver', 'again', 'record', 'count', 'undeliver'] as const;
 
 export function TaskPanel({ taskId, part, onAnswered, onSee, onClose }: { taskId: string; /** Where it opens; by itself, at its top. */ part?: TaskPart; /** Told what the party answered to its delivery, and the panel closes on it. */ onAnswered?: OnAnswered; onSee: (taskId: string) => void; onClose: () => void }) {
   const { plan, w, page, looked: inPlan, said, change } = useTask(taskId, { see: onSee, close: onClose, part, onAnswered });
+  const known = useKnownAs(taskId);
   const { isItem, asTask, looked, reading } = useInBacklog(taskId, inPlan, plan, !page && !!plan.data?.agile);
   if (isItem) return <ItemPanel itemId={taskId} onClose={onClose} onTask={asTask} />;
   // In neither of the two: it may have been deleted.
@@ -65,7 +67,8 @@ export function TaskPanel({ taskId, part, onAnswered, onSee, onClose }: { taskId
       <AwaitedPanel
         looked={looked}
         reading={reading}
-        title={looked === 'unread' ? w.failed : w.loading}
+        title={looked === 'unread' ? w.failed : (known ?? w.loading)}
+        named={looked !== 'unread' && known !== null ? true : undefined}
         gone={w.gone}
         blocks={[{ kind: 'title' }, { kind: 'drawing', height: 72 }, { kind: 'button' }, { kind: 'rows', count: 3 }]}
         onClose={onClose}
@@ -102,7 +105,7 @@ function Opened({ page }: { page: TaskPage }) {
         <Question owner={owner} />
       </Panel>
     );
-  if (form) return <Panel {...inside} title={form.title} foot={form.foot}>{form.body}</Panel>;
+  if (form) return form.over ?? <Panel {...inside} title={form.title} foot={form.foot}>{form.body}</Panel>;
   if (link) return <Panel {...inside} title={link.title} foot={link.foot}>{link.body}</Panel>;
   if (step.at === 'name') return <Panel {...inside} title={w.name.title} foot={name.foot}>{name.body}</Panel>;
   if (step.at === 'addLink' && canEdit)
@@ -164,7 +167,7 @@ function Sub() {
   if (mine && lead !== 'path') {
     const others = owners.filter((o) => !o.me).map((o) => o.name);
     const late = task.late && c ? pastDates(today, c.otherDue ? [c.due, c.otherDue] : [c.due], w.schedule, task.milestone) : null;
-    const trouble = task.delivered ? null : troubled(owners);
+    const trouble = troubled(task, owners);
     const names = { names: w.names(others) };
     if (!late && !trouble) return others.length ? w.fill(s.yoursWith, names) : s.yours;
     return (

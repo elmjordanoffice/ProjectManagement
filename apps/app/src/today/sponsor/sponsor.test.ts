@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SponsorHome } from '../../status/data';
-import { calmDates, dueOf, everyDate, nextDates, nextOf, otherDates, reasonsOf, standsSaid, statusSaid, statusStands, stoodOf, valueDue } from './sponsor';
+import { calmDates, dueOf, everyDate, nextDates, nextOf, otherDates, quietly, reasonsOf, standsSaid, statusSaid, statusStands, stoodOf, valueDue } from './sponsor';
 
 type Milestone = SponsorHome['milestones'][number];
 const milestone = (over: Partial<Milestone> & Pick<Milestone, 'id'>): Milestone => ({ name: over.id, key: false, done: false, doneOn: null, due: null, source: null, other: null, restToPlan: null, atPace: null, late: false, after: false, ...over });
@@ -86,21 +86,21 @@ describe('how it stands, in the page’s words', () => {
 });
 
 describe('the contract’s other dates', () => {
-  it('leave go-live out, stand soonest first and say which rest on the pace', () => {
-    expect(otherDates(all, 'at the pace so far', 'no work leads to it yet')).toEqual([
-      { id: 'design', name: 'design', due: { on: '2027-03-07' }, lands: '2027-04-04', met: false, metOn: null, delivered: null, note: null },
-      { id: 'release', name: 'release', due: { on: '2027-06-15', or: '2027-06-22' }, lands: '2027-07-30', met: false, metOn: null, delivered: null, note: 'at the pace so far' },
+  it('leave go-live out, stand soonest first at the pace so far, and say which rest on the plan alone', () => {
+    expect(otherDates(all, 'if the rest goes to plan', 'no work leads to it yet')).toEqual([
+      { id: 'design', name: 'design', due: { on: '2027-03-07' }, lands: '2027-04-04', met: false, metOn: null, delivered: null, note: 'if the rest goes to plan' },
+      { id: 'release', name: 'release', due: { on: '2027-06-15', or: '2027-06-22' }, lands: '2027-07-30', met: false, metOn: null, delivered: null, note: null },
     ]);
   });
   it('keep one that waits on the day it was delivered, with nothing said to land', () => {
     const delivered = { on: '2027-03-10', daysAfter: 3, to: 'client' as const };
-    expect(otherDates([{ ...design, restToPlan: null, atPace: null, delivered }], 'at the pace so far', 'no work leads to it yet')).toMatchObject([{ lands: null, met: false, delivered, note: null }]);
+    expect(otherDates([{ ...design, restToPlan: null, atPace: null, delivered }], 'if the rest goes to plan', 'no work leads to it yet')).toMatchObject([{ lands: null, met: false, delivered, note: null }]);
     expect(everyDate([{ ...design, restToPlan: null, atPace: null, delivered }])!.milestones).toMatchObject([{ metOn: null, delivered }]);
   });
   it('say of one that no work leads to that there is none, and no day for it', () => {
-    expect(otherDates([{ ...design, restToPlan: null, atPace: null, unlinked: true }, release], 'at the pace so far', 'no work leads to it yet')).toMatchObject([
+    expect(otherDates([{ ...design, restToPlan: null, atPace: null, unlinked: true }, release], 'if the rest goes to plan', 'no work leads to it yet')).toMatchObject([
       { id: 'design', due: { on: '2027-03-07' }, lands: null, met: false, note: 'no work leads to it yet' },
-      { id: 'release', lands: '2027-07-30', note: 'at the pace so far' },
+      { id: 'release', lands: '2027-07-30', note: null },
     ]);
   });
   it('show the next that are not met, and the last that were while there is room', () => {
@@ -119,5 +119,15 @@ describe('the contract’s other dates', () => {
     ]);
     expect(list.lands.live).toEqual({ plan: '2027-09-26', pace: '2027-12-08' });
     expect(everyDate([])).toBeNull();
+  });
+});
+
+describe('the head of the page where nothing waits', () => {
+  it('is the line of time, its place while the page is read, and nothing once it is known that there is no line', () => {
+    expect(quietly({ waits: 0, line: true, loaded: true })).toBe('line');
+    expect(quietly({ waits: 0, line: false, loaded: false })).toBe('comes');
+    // A project that has ended has no line, for the sponsor and in the managers' view of their page.
+    expect(quietly({ waits: 0, line: false, loaded: true })).toBeNull();
+    expect([quietly({ waits: 1, line: true, loaded: true }), quietly({ waits: 1, line: false, loaded: false })]).toEqual([null, null]);
   });
 });

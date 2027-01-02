@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { ENTRY_STATUSES_3B, type RaidKind } from '@almodeer/domain';
-import { deliveredText, formatDate, headlines, interpolate, sourceLabel, type RiskPageWords } from '@almodeer/i18n';
+import { deliveredText, headlines, interpolate, slipDay, sourceLabel, type RiskPageWords } from '@almodeer/i18n';
 import { DayRuler, Face, RatingPick, RatingSquare, type Grade, type RatingSoFar } from '../../drawings';
 import { Brought } from '../../drafts/Brought';
 import { useDraft } from '../../drafts/useDraft';
@@ -97,7 +97,7 @@ const WORD_OF: Record<AnswerSaid, 'stillLikely' | 'happened' | 'closed' | 'resol
 export type SaidNow = AnswerSaid | 'open';
 
 /** Where it stands today, in one press by its owner or a manager. `asked` where the page's own headline asks it: the answers then stand under that and need no heading. */
-export function Stands({ page, e, w, changes, said, onSaid, asked = false }: Changing & { said: SaidNow | null; onSaid: (said: SaidNow | null) => void; asked?: boolean }) {
+export function Stands({ page, e, w, changes, said, onSaid, became = null, asked = false }: Changing & { said: SaidNow | null; onSaid: (said: SaidNow | null) => void; /** The draft that came of its answer, which still waits for the managers. */ became?: { onOpen: () => void } | null; asked?: boolean }) {
   const { m, locale, layout } = useLook();
   const tell = useTell();
   const kind = e.kind as RaidKind;
@@ -146,6 +146,11 @@ export function Stands({ page, e, w, changes, said, onSaid, asked = false }: Cha
         ) : (
           <View style={{ alignItems: 'flex-start', gap: 4 }}>
             <Words>{e.closedOn ? w.closedAs(e.status, e.closedOn) : word}</Words>
+            {became ? (
+              <Act small onPress={became.onOpen}>
+                {w.becameIssue}
+              </Act>
+            ) : null}
             {e.canSetStatus ? (
               <Act small onPress={() => say('open')} landing={`stands:${e.id}`}>
                 {does.reopen}
@@ -319,11 +324,12 @@ export function Record({ page, e, detail, w }: Of & { detail: EntryDetail | unde
   const quotes = detail?.quotes ?? [];
   const sources = sourcesOf(e, page.log);
   const feminine = e.kind === 'issue' || e.kind === 'dependency';
+  const day = (on: string) => slipDay({ locale, today: page.log.today }, on);
   const facts = [
-    interpolate(feminine ? p.raisedOnFeminine : p.raisedOn, { date: formatDate(locale, e.raisedOn, 'long') }),
-    e.lastReviewedOn ? interpolate(w.record.reviewed, { date: formatDate(locale, e.lastReviewedOn, 'long') }) : null,
-    e.closedOn && e.open === false ? interpolate(w.record.closed, { date: formatDate(locale, e.closedOn, 'long') }) : null,
-    detail?.checkin ? interpolate(w.record.checkin, { name: w.person(detail.checkin.person ?? ''), date: formatDate(locale, detail.checkin.checkedOn, 'long') }) : null,
+    interpolate(feminine ? p.raisedOnFeminine : p.raisedOn, { date: day(e.raisedOn) }),
+    e.lastReviewedOn ? interpolate(w.record.reviewed, { date: day(e.lastReviewedOn) }) : null,
+    e.closedOn && e.open === false ? interpolate(w.record.closed, { date: day(e.closedOn) }) : null,
+    detail?.checkin ? interpolate(w.record.checkin, { name: w.person(detail.checkin.person ?? ''), date: day(detail.checkin.checkedOn) }) : null,
     page.manages && e.sharing === 'external_safe' ? w.record.external : null,
   ].filter((x): x is string => !!x);
   return (

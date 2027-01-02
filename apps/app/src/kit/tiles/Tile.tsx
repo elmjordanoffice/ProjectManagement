@@ -5,6 +5,7 @@ import { Face } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
 import { ArrowUpRightIcon } from '../../ui/icons';
 import { Tooltip } from '../../ui/Tooltip';
+import { OFF_PAPER } from '../../ui/web';
 import { PageArea, usePage, type Page } from '../Page';
 import { edge } from '../edge';
 import { Ground } from '../Ground';
@@ -111,7 +112,7 @@ export function Tile(props: TileProps) {
   return <Raised {...props} />;
 }
 
-/** A tile, or a page's part as a tile (`band`): with the lead tile's room at its edges, and more between the parts of its column. */
+/** A tile, or a page's part as a tile (`band`): with more between the parts of its column. */
 export function Raised({ tone = 'plain', size = 'half', fits = false, ...rest }: TileProps & { band?: boolean }) {
   const { scale } = useLook();
   const { space } = useTiled();
@@ -135,7 +136,7 @@ function Inside({ name, record, under, who, open, tone = 'plain', band = false, 
   const { appearance, layout, plain, rtl, scale } = useLook();
   const { space, line } = useTiled();
   const lead = tone === 'lead';
-  const pad = lead || band ? space.leadPad : space.pad;
+  const { pad } = space;
   const between = band ? bandBetween[layout] : pad;
   const room = useMemo(() => ({ width: Math.floor(width - pad * 2), columns, pad }), [width, pad, columns]);
   // With larger text a narrow tile's name has no room for a long word beside the face and the arrow: they stand over it.
@@ -182,7 +183,7 @@ export function CornerArrow({ way, beside = false }: { way: Way; beside?: boolea
   const { soft, softHover, line } = useTiled();
   const { words, said, ...to } = way;
   return (
-    <Target to={to as Press} aria-label={said ?? words} ring="none" style={{ width: HIT, height: HIT, margin: (ROUND - HIT) / 2 - 4, alignSelf: beside ? 'center' : 'flex-start', alignItems: 'center', justifyContent: 'center' }}>
+    <Target {...OFF_PAPER} to={to as Press} aria-label={said ?? words} ring="none" style={{ width: HIT, height: HIT, margin: (ROUND - HIT) / 2 - 4, alignSelf: beside ? 'center' : 'flex-start', alignItems: 'center', justifyContent: 'center' }}>
       {({ hovered, focused, named }) => (
         <>
           <View style={[{ width: ROUND, height: ROUND, borderRadius: ROUND / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? softHover : soft }, line ? edge(line) : null, focused ? edge(c.focus, 3) : null]}>

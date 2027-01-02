@@ -15,7 +15,7 @@ import { useSession } from '../state/session';
 import { useChooses, useSendsFiles } from './choose';
 import { useKeeps, type NewProjectSetup } from './data';
 import { draftKey, draftOf, emptyDraft, keepDraft, useDraftOf, type Draft, type Step } from './draft';
-import { goingOf, keepGoing, sentOf, useGoing, type Going } from './going';
+import { goingOf, keepGoing, sentOf, shownContract, useGoing, type Going } from './going';
 import { fillFromContract, isBegun, runsInSprints, templateOf, update, wayOf, type NewProjectForm, type OrgTemplate, type PersonRow } from './form';
 import type { KeptContract, KeptFile } from './kept';
 import { letGo, letGoAll, sendAgain, useRising, type Rising } from './rising';
@@ -92,7 +92,7 @@ export function StartProvider({ setup, kept: held, children }: { setup: NewProje
   const sent = own ? null : sentOf(key);
   const draft = own ?? sent?.draft ?? empty;
   // The contract is the project's as soon as that is there, and the page keeps showing it until it is left.
-  const kept = sent ? sent.kept : held;
+  const kept = shownContract(key, held, !!own);
   const { form, taken } = draft;
   const codes = useMemo(() => new Set([...setup.codes, ...taken]), [setup.codes, taken]);
   const w = newProjectPageWords(locale);

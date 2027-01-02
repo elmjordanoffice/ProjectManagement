@@ -7,7 +7,6 @@ import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { exportLanguages, LIVE_LINK_DAYS, type ReportLanguage } from '@almodeer/domain';
 import { interpolate, isolateName, joinList, outgoingPageWords, personName, pluralise, reportPaperWords, slipDay } from '@almodeer/i18n';
-import type { AppRouterOutputs } from '@almodeer/server/router';
 import { Act, Acts, Filter, Go, NotSaved, Second, useLanding, useLook, useTell, Words } from '../../kit';
 import { BesideCard, BesideCards } from '../../kit/sheet';
 import { kept, keptKey } from '../../lib/kept';
@@ -16,7 +15,6 @@ import { Note, opened, People, ShownLink } from '../../links/giving';
 import { HowPanel, type HowSent } from '../../links/HowPanel';
 import { Links } from '../../links/LinksPanel';
 import type { Made } from '../../links/made';
-import { usePeople } from '../../screens/hooks';
 import { useSession } from '../../state/session';
 import { lostOf, untilHere } from '../../ui/untilHere';
 import { useReportLinks } from '../delivery/data';
@@ -28,8 +26,6 @@ import { ShownAlready } from './Meanwhile';
 import { sinceSays } from './parts';
 import { useTakeFile } from './takeFile';
 import type { ReportSteps } from './useReportSteps';
-
-type Sending = AppRouterOutputs['reportDelivery']['sendOptions'];
 
 interface GivenProps {
   page: ManagedReport;
@@ -246,19 +242,6 @@ function Since({ page, steps: { takeOver } }: Pick<GivenProps, 'page' | 'steps'>
   );
 }
 
-/**
- * Whoever at its reader's side reads reports like it, the client's representative or the sponsor, is ticked beforehand. Near are
- * all it is written for: everybody at the client, or the sponsor. A person says anyone else.
- */
-function useFirst(page: ManagedReport, sending: Sending | undefined): { ticked: string[]; near: string[] } {
-  const people = usePeople().data;
-  const role = page.audience === 'client' ? 'client_rep' : page.audience === 'sponsor' ? 'sponsor' : null;
-  const names = role ? (people?.parties ?? []).flatMap((p) => p.people.filter((x) => x.projectRole === role).map((x) => x.name)) : [];
-  const theirs = (sending?.recipients ?? []).filter((r) => page.audience !== 'client' || r.party === page.party);
-  const first = theirs.find((r) => names.includes(r.name));
-  return { ticked: first ? [first.key] : [], near: (page.audience === 'client' ? theirs : theirs.filter((r) => names.includes(r.name))).map((r) => r.key) };
-}
-
 /** Whether it reached them: who has it, and since which day. Almodeer can't know, so a person says it. */
 function Reached(props: GivenProps) {
   const { page, steps, manager, isManager, readOnly, taken } = props;
@@ -272,11 +255,10 @@ function Reached(props: GivenProps) {
   const marks = isManager && !readOnly;
   const options = useQuery(trpc.reportDelivery.sendOptions.queryOptions({ id: page.id }, { enabled: marks }));
   const sending = options.data;
-  const first = useFirst(page, sending);
   const [kept, setKept] = useState<HowSent | null>(null);
   const [open, setOpen] = useState(false);
   const { today } = page;
-  const how = kept ?? { on: today, share: [], to: first.ticked };
+  const how = kept ?? { on: today, share: [], to: sending?.proposed ? [sending.proposed] : [] };
   const to = sending?.recipients.filter((r) => how.to.includes(r.key)) ?? [];
   const day = slipDay({ locale, today }, how.on);
   // Everybody who will have it in the app, by name at the client and by role among our own.
@@ -325,7 +307,7 @@ function Reached(props: GivenProps) {
           today={today}
           approved={sending.approvedOn ?? today}
           how={how}
-          people={sending.recipients.map((r) => ({ id: r.key, name: r.name, note: r.party, near: first.near.includes(r.key) }))}
+          people={sending.recipients.map((r) => ({ id: r.key, name: r.name, note: r.party, near: r.near }))}
           roles={shareTicks(locale, sending.refusals).map(({ role, reasons }) => ({ id: role, words: m.outgoing.shareRoles[role], why: reasons.join(' ') || null }))}
           onClose={() => setOpen(false)}
           onKeep={(next) => {

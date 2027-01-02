@@ -5,7 +5,7 @@
  * whole minor units code computed, never from a floating-point number.
  */
 import type { OutgoingContent } from '@almodeer/domain';
-import { formatDate, formatMoneyMinor, interpolate, intlTag, isolate, messages, pluralise, type Locale } from '@almodeer/i18n';
+import { clauseNumber, formatDate, formatMoneyMinor, interpolate, intlTag, isolate, messages, pluralise, type Locale } from '@almodeer/i18n';
 import type { ExportBlock, ExportDoc } from '../exports/render';
 
 export interface QuoteView {
@@ -84,13 +84,16 @@ export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc
   const { content } = src;
   const money = (minor: string) => formatMoneyMinor(language, minor, content.basis.digits, content.basis.currency);
   const date = (iso: string) => formatDate(language, iso, 'long');
-  const clauseOf = (id: string | null) => (id ? (src.quotes.get(id)?.clause ?? null) : null);
+  const clauseOf = (id: string | null) => {
+    const clause = id && src.quotes.get(id)?.clause;
+    return clause ? clauseNumber(clause) : null;
+  };
   // A passage without a clause number is named as the contract itself, in words written for that case.
   // The quote keeps its own direction: an English clause in an Arabic request reads in its own order.
   const quoted = (ids: readonly (string | null)[]): ExportBlock[] =>
     ids.filter((id) => id !== null).map((id) => {
       const q = src.quotes.get(id);
-      const clause = q?.clause ?? null;
+      const clause = clauseOf(id);
       const text = q?.quote
         ? clause
           ? interpolate(m.clauseQuote, { clause, quote: isolate(q.quote) })

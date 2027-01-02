@@ -225,6 +225,45 @@ describe('the index and the files', () => {
     await app.as(OTHER.pm.id, OTHER.org, async (q) => expect(await q('select * from app.archive_items($1)', [P])).toEqual([]));
   });
 
+  // Half past eleven at night in UTC is already tomorrow in Riyadh, and half past two in the morning still yesterday in New York.
+  it.each([
+    { zone: 'Asia/Riyadh', at: '2027-03-08T23:30:00Z', day: '2027-03-09' },
+    { zone: 'America/New_York', at: '2027-03-09T02:30:00Z', day: '2027-03-08' },
+  ])('dates what was added and approved by the day it was in $zone', async ({ zone, at, day }) => {
+    await owner.as(U.layla.id, ORG, async (q) => {
+      await q('update project set time_zone = $2 where id = $1', [P, zone]);
+      const [source] = await q("update source_document set added_on = null, dated_on = null, lifecycle_on = null, created_at = $2 where id = (select id from source_document where project_id = $1 and kind <> 'answer' limit 1) returning id", [P, at]);
+      const [{ id: plan }] = (await q("insert into plan_document (id, org_id, project_id, kind, created_by) values (app.uuidv7(), $1, $2, 'risks', $3) returning id", [ORG, P, U.layla.id])) as [{ id: string }];
+      const version = async (number: number, status: string) =>
+        (
+          await q(
+            `insert into plan_version (id, org_id, project_id, document_id, number, content, summary, status, created_by, approved_by, created_at, updated_at, approved_at)
+             values (app.uuidv7(), $1, $2, $3, $4, '{"language": "en", "sections": {}}', '{}', $5, $6, $7, $8, $8, $9) returning id, approved_on::text, replaced_on::text`,
+            [ORG, P, plan, number, status, U.layla.id, status === 'draft' ? null : U.layla.id, at, status === 'draft' ? null : at],
+          )
+        )[0]!;
+      const replaced = await version(1, 'superseded');
+      const approved = await version(2, 'approved');
+      const draft = await version(3, 'draft');
+      const paper = async (status: string) =>
+        (
+          await q(
+            `insert into outgoing (id, org_id, project_id, kind, title, language, content, status, created_by, created_at, approved_by, approved_at, content_hash, sequence)
+             values (app.uuidv7(), $1, $2, 'report', 'Weekly status', 'en', '{}', $3, $4, $5, $6, $7, $8, $9) returning id`,
+            [ORG, P, status, U.layla.id, at, ...(status === 'draft' ? [null, null, null, null] : [U.layla.id, at, 'a'.repeat(64), 77])],
+          )
+        )[0]!;
+      const letters = [await paper('draft'), await paper('approved')];
+      const [index, facts]: [string[], string[]] = [[], []];
+      for (const [type, { id }] of [['source', source!], ['plan', approved], ['plan', draft], ['outgoing', letters[0]!], ['outgoing', letters[1]!]] as const) {
+        const [item] = await q('select dated_on::text, added_on::text from app.archive_items($1) where id = $2', [P, id]);
+        index.push(item!.dated_on as string, item!.added_on as string);
+        facts.push((await q('select dated_on::text from app.pack_item_facts($1, null, $2, $3)', [P, type, id]))[0]!.dated_on as string);
+      }
+      expect({ kept: [approved.approved_on, replaced.replaced_on], index, facts }).toEqual({ kept: [day, day], index: Array(10).fill(day), facts: Array(5).fill(day) });
+    });
+  });
+
   it('lets only the managers add files and set their lifecycle, tags and sharing; a scan needs a description; an eleventh tag is refused', async () => {
     const file = (extra: Record<string, unknown> = {}) =>
       JSON.stringify({ fileKey: `${ORG}/${'a'.repeat(64)}`, sha256: 'a'.repeat(64), fileName: 'note.pdf', size: 10, contentType: 'application/pdf', textState: 'text', kind: 'correspondence', title: 'A note', lifecycle: 'received', tags: [], roles: [], parties: [], ...extra });

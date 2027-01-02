@@ -102,7 +102,7 @@ const one = <K extends Matter['kind']>(kind: K, key: string, state: Matter['stat
 /** Every matter with no drawing of its own, with nothing late that holds work up. */
 const asides: Matter[] = [
   one('delivery', 'delivery:1', 'late', '2027-03-08', { delivery: { id: '1', taskId: named('Client review of the design').taskId, taskName: 'Solution design document', round: 2, deliveredOn: '2027-02-22', reviewDue: '2027-03-08' } }),
-  one('will_miss', 'will_miss:1', 'open', '2027-03-21', { tasks: [{ taskId: named('Build secure messaging').taskId, name: LONG, milestone: false, due: '2027-03-21', otherDue: null, daysLate: 0, percent: 20, owners: [{ name: 'Sami Odeh', side: 'internal' }], reached: [], askedOn: null, expectedOn: '2027-03-29', needsDay: false }], said: { name: 'Sami Odeh', on: '2027-03-09' }, decisionId: null }),
+  one('will_miss', 'will_miss:1', 'open', '2027-03-21', { tasks: [{ taskId: named('Build secure messaging').taskId, name: LONG, milestone: false, due: '2027-03-21', otherDue: null, daysLate: 0, percent: 20, owners: [{ name: 'Sami Odeh', side: 'internal' }], reached: [], askedOn: null, expectedOn: '2027-03-29', needsDay: false }], said: { name: 'Sami Odeh', on: '2027-03-09' }, decisionId: null, holds: 4 }),
   one('sponsor', 'sponsor:1', 'late', '2027-03-09', { decision: { decisionId: '1', question: 'Add a second developer to the integration for eight weeks.', decideBy: '2027-03-09' } }),
   one('request', 'request:1', 'open', '2027-03-20', { request: { changeId: '1', title: 'Add family accounts to the portal', assessBy: '2027-03-20' } }),
   one('decision', 'decision:1', 'open', '2027-03-15', { decision: { decisionId: '2', question: 'Which hosting company runs the production environment?', decideBy: '2027-03-15' } }),
@@ -213,6 +213,12 @@ export default {
   /** The same while the questions wait behind something else, in a tile of their own. */
   refusedBeside: page({ 'matters.list': { ...matters, matters: only('chain', 'questions') }, 'matters.answer': new Refused('INTERNAL_SERVER_ERROR') }),
   asides: page(living({ ...matters, matters: asides })),
+  /** Two that are no more than their record, behind late work: they share the place beside it, and what has a drawing is under it. */
+  asidesBehind: page(living({ ...matters, matters: [...only('chain'), ...asides.slice(1, 3), ...only('replan', 'look_back')] })),
+  lookedBackBehind: page(living({ ...matters, matters: [...only('chain', 'look_back'), asides[5]!] })),
+/** One alone among others, which stand in the order of what fits: what is as high as the thing in hand beside it, and the rest under both. */
+  asideBehind: page(living({ ...matters, matters: [...only('chain'), asides[1]!, ...only('replan', 'look_back')] })),
+  lookedBackFirst: page(living({ ...matters, matters: [...only('look_back'), ...only('replan'), asides[3]!] })),
   /** A matter that has a row to itself: how a decision turned out, the late dates to move, one with its record alone, and several in one tile. */
   alone: page(living({ ...matters, matters: only('chain', 'replan', 'look_back') })),
   aloneMoves: page(living({ ...matters, matters: only('chain', 'questions', 'replan') })),

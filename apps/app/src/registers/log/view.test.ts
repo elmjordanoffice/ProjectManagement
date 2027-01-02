@@ -45,6 +45,11 @@ describe('what the page shows', () => {
     expect(ids('relied', { ...log, entries: [{ ...sponsor, pastItsDate: false, asksIfHeld: true }, data, approval], drafts: [] })).toEqual([['answer', 'A1'], ['month', 'D1'], ['later', 'A3']]);
   });
 
+  it('has what came of a person’s own answer first among what waits to be confirmed', () => {
+    const became = entry('I9', 'issue', { state: 'draft', number: null, label: null, origin: 'entry' });
+    expect(ids('all', { ...log, drafts: [draft, became] })[0]).toEqual(['confirm', 'I9', 'A9']);
+  });
+
   it('counts what is open and what needs attention, and drafts apart', () => {
     expect(openCounts('all', log)).toEqual({ all: 6, attention: 3, drafts: 1 });
     expect(openCounts('risks', log)).toEqual({ all: 2, attention: 1, drafts: 0 });

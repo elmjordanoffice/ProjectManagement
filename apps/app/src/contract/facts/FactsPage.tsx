@@ -10,9 +10,10 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { byHandWords, contractPageWords, contractPaperWords, factsPageWords, headlines, interpolate, pluralise, slipDay } from '@almodeer/i18n';
-import { Act, Acts, BackTo, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Second, Unfolds, useInFrame, useLanding, useLook, useTell, Words, type Headline } from '../../kit';
+import { Act, Acts, BackTo, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, Second, Unfolds, useInFrame, useLanding, useLook, useTell, Words, type Headline } from '../../kit';
 import { useSpots } from '../../kit/sheet';
 import { useTRPC } from '../../lib/trpc';
+import { ManagersPage } from '../../shell/NoPage';
 import { PAGE_HREF } from '../../shell/nav';
 import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
@@ -58,7 +59,7 @@ function Facts() {
   const items = useQuery(trpc.reading.items.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
   const written = useWritten(!!contract.data?.contractId);
   const adding = useAddByHand(deliverableNames(items.data ?? []));
-  if (!manages) return <Brief name={name} back={back} waiting top={<NotShared back={way} />} />;
+  if (!manages) return <ManagersPage name={name} back={way} />;
   const unread = items.isError && !items.data ? items : null;
   const error = contract.failed?.error ?? unread?.error;
   // One press asks again for everything that didn't come.
@@ -263,9 +264,7 @@ function Checking({ name, back, data, written, facts, adding }: { name: string; 
           </View>
           {dates || open ? (
             <View role="region" aria-label={w.dates.title} style={{ marginTop: phone ? 28 : 36 }}>
-              <Words as="title" heading={2}>
-                {w.dates.title}
-              </Words>
+              <Heading>{w.dates.title}</Heading>
               {written ? <LeftOpen written={written} today={today} says={readOnly ? null : saysDay} except={(d) => !byItself(d)} /> : null}
               {/* Once everything is checked, there is nothing to keep out of the way of. */}
               {dates ? <Group {...group(dates)} folds={waits > 0} /> : null}
@@ -276,9 +275,7 @@ function Checking({ name, back, data, written, facts, adding }: { name: string; 
     >
       {rest.length ? (
         <Band>
-          <Words as="title" heading={2}>
-            {dates ? w.rest.title : w.rest.all}
-          </Words>
+          <Heading>{dates ? w.rest.title : w.rest.all}</Heading>
           <View style={{ marginTop: 14 }}>
             {rest.map((of) => (
               <View key={of.kind} ref={spot(of.kind)} role="region" aria-label={w.kinds[of.kind]}>

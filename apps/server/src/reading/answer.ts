@@ -45,6 +45,31 @@ export async function answerQuestion(tx: Tx, orgId: string, input: { questionId:
   return { version: await expectUpdated(tx, rows, 'question', input.questionId), documentId: doc };
 }
 
+/** Keeps what was said of a question that has no answer yet, with who said it and when. It stays open, and nothing joins the sources. */
+export async function sayOfQuestion(tx: Tx, input: { questionId: string; version: number; said: string }): Promise<void> {
+  const q = (await tx.execute<{ project_id: string; run_id: string }>(sql`select project_id, run_id from question where id = ${input.questionId}`)).rows[0];
+  if (q) await requireLatestReading(tx, q.project_id, q.run_id);
+  const rows = (
+    await tx.execute<{ version: number }>(sql`update question set answer = ${input.said}, answered_by = app.user_id(), answered_at = now(), version = version + 1, updated_at = now()
+                                               where id = ${input.questionId} and version = ${input.version} and status = 'open' returning version`)
+  ).rows;
+  await expectUpdated(tx, rows, 'question', input.questionId);
+}
+
+/**
+ * Opens an answered question again. What was said stays beside it, with who said it and when, until there is another answer; the
+ * document that held the answer stays among the project's papers and is no source of the next reading (`queueReading`).
+ */
+export async function reopenQuestion(tx: Tx, input: { questionId: string; version: number }): Promise<void> {
+  const q = (await tx.execute<{ project_id: string; run_id: string }>(sql`select project_id, run_id from question where id = ${input.questionId}`)).rows[0];
+  if (q) await requireLatestReading(tx, q.project_id, q.run_id);
+  const rows = (
+    await tx.execute<{ version: number }>(sql`update question set status = 'open', answer_document_id = null, version = version + 1, updated_at = now()
+                                               where id = ${input.questionId} and version = ${input.version} and status = 'answered' returning version`)
+  ).rows;
+  await expectUpdated(tx, rows, 'question', input.questionId);
+}
+
 /** Resolves an issue or sets it aside with a note, or opens it again. */
 export async function setFinding(tx: Tx, input: { findingId: string; version: number; status: FindingStatus; note?: string | undefined }): Promise<{ version: number }> {
   const finding = (await tx.execute<{ project_id: string; run_id: string }>(sql`select project_id, run_id from finding where id = ${input.findingId}`)).rows[0];

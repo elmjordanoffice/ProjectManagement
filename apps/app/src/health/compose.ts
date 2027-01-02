@@ -102,6 +102,16 @@ export function standsFirst(at: HealthAt, areas: readonly Area[], seen: Pick<Hea
   return { lead, next, others: areas.filter((area) => area !== lead && area !== next) };
 }
 
+/**
+ * How many of the other areas stand two to a row at their end, not three: those that nothing is recorded of, which need no more
+ * height than their one line. The first of them fill the row before, and none is left with a row to itself.
+ */
+export function lowAmong(others: readonly Pick<Area, 'little'>[]): number {
+  const recorded = others.filter(({ little }) => !little).length;
+  const left = others.length - Math.ceil(recorded / 3) * 3;
+  return left > 0 && left % 2 === 0 ? left : 0;
+}
+
 /** How many areas need attention, how many have anything to judge by, and how many have something for every one of their checks. */
 export const countAreas = (areas: readonly Area[]) => ({
   of: areas.length,

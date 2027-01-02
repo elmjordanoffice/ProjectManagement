@@ -16,6 +16,7 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import {
+  changeLabel,
   entryLabel,
   entryWords,
   matchRank,
@@ -353,7 +354,7 @@ const FROM_MEMORY: { [K in MemoryRow['kind']]: (r: MemoryRow, query: string, wri
   // A slip's question is stored as its task's name and worded by the reader's language (decisionQuestion), so its kind goes with it.
   decision: (r, query) => ({ kind: 'decision', id: r.id, question: r.title, decisionKind: r.sub ?? 'general', snippet: snippetAround(r.body ?? '', query), decided: r.state === 'decided' }),
   stakeholder: (r) => ({ kind: 'stakeholder', id: r.id, name: r.title, party: r.label ?? '', role: r.body, draft: r.state === 'draft' }),
-  change_request: (r, query) => ({ kind: 'request', id: r.id, label: `CR${r.label ?? ''}`, snippet: snippetAround(r.body ?? '', query) }),
+  change_request: (r, query) => ({ kind: 'request', id: r.id, label: changeLabel(Number(r.label)), snippet: snippetAround(r.body ?? '', query) }),
   finding: (r, query) => ({ kind: 'issue', id: r.id, title: r.title, snippet: snippetAround(r.body ?? '', query) }),
   comment: (r, query) => ({ kind: 'comment', id: r.id, taskId: r.ref_id ?? '', task: r.title, snippet: snippetAround(r.body ?? '', query), on: r.sub ?? '' }),
   outgoing: (r, query, written) => ({

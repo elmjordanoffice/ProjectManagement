@@ -49,7 +49,7 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await expect(main.getByRole('button', { name: /^Ask .* for a date$/ })).toHaveCount(0);
   const write = main.getByRole('button', { name: 'Write to Dana', exact: true });
   await write.click();
-  const letter = page.getByRole('dialog', { name: 'Message' });
+  const letter = page.getByRole('dialog', { name: 'Write to Dana Yassin' });
   await expect(letter.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
   await letter.getByRole('button', { name: 'I’ve asked in person', exact: true }).click();
   await expect(letter).toHaveCount(0);
@@ -178,7 +178,7 @@ test('shows the stages: current stage, the monitoring band and what should be re
   await expect(page.getByText(/Management\s+stage:\s+Starting\s+up$/)).toBeVisible();
   await expect(path.getByRole('img', { name: /^Starting up, \d+ of \d+ ready, the management stage now$/ })).toBeVisible();
   // The first check still open stands on the page's own tile as what there is to do, with the same way to say it isn't needed as every other.
-  await expect(page.getByRole('heading', { level: 2, name: 'Finish reading the contract and review its facts' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Read the contract and review its facts' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Not needed here: The contract read and understood', exact: true })).toBeVisible();
   // Almodeer's own line on how the list is checked is not Deputy speaking, so it carries no orange mark (UX-66).
   const note = page.getByText(/^Almodeer\s+checks\s+what\s+it\s+can\s+see/);
@@ -563,6 +563,8 @@ const DEAD_ENDS = [
   'Not shared with you',
   'Its words aren’t shared with you',
   'This isn’t here, or it isn’t shared with you.',
+  'This page is for whoever manages the project.',
+  'Nothing here is yours to read yet.',
   'No task has your name on it yet',
   'You aren’t on this project’s team',
 ];
@@ -1161,7 +1163,7 @@ test.describe('on a wide screen', () => {
       return null;
     });
 
-  test('the sidebar runs to the foot of the window with the gap it has at the top, and a page of tiles is wider than on a laptop and starts where the Schedule does', async ({ page }) => {
+  test('the sidebar runs to the foot of the window with the gap it has at the top, and a page of tiles fills the window and starts where the Schedule does', async ({ page }) => {
     await signInAs(page, USERS.layla.email, '/plan/schedule');
     const row = page.getByRole('main').locator('[data-row]').first();
     await expect(row).toBeVisible();
@@ -1169,7 +1171,7 @@ test.describe('on a wide screen', () => {
     await page.goto('/plan');
     const plan = page.getByRole('heading', { level: 1 }).first();
     await expect(plan).toBeVisible();
-    await expect.poll(async () => (await column(plan))?.width).toBe(1280);
+    await expect.poll(async () => (await column(plan))?.width).toBe(1600);
     expect(Math.abs((await column(plan))!.left - working.left)).toBeLessThan(1);
     const bar = mainNav(page);
     const foot = async () => {
@@ -1186,16 +1188,16 @@ test.describe('on a wide screen', () => {
     expect(await foot()).toEqual([12, 900 - 12]);
   });
 
-  test('every page starts at the same edge, a paper stands narrower in the middle, and a working page has the compact header with its count (UX-61, UX-62)', async ({ page }) => {
+  test('every page starts at the same edge, a paper stands narrower in the middle, and a working page has the compact header, its count under it (UX-61, UX-62)', async ({ page }) => {
     await signInAs(page, USERS.layla.email, null);
     await setLanguage(page.request, 'en');
 
-    // A working page: its list stands on one tile, which takes the window from that edge to its margin at the end, and its title is compact, with the page's count beside it.
+    // A working page: its list stands on one tile, which takes the window from that edge to its margin at the end, and its title is compact.
     await page.goto('/run/tasks?view=list');
     const tasks = heading(page, 'Tasks');
     await expect(tasks).toBeVisible();
-    // Beside it, on the project's tasks, how many there are.
-    await expect(page.getByText(/^\d+\stasks$/)).toBeVisible();
+    // Under it, on the project's tasks, the first word of the row says how many there are.
+    await expect(page.getByRole('button', { name: /^All \d+$/ })).toBeVisible();
     const working = (await tileOf(page.getByRole('table', { name: 'Every task, by phase' })))!;
     // On every page of tiles the title stands 4 points inside their edge.
     expect(Math.abs((await tasks.boundingBox())!.x - 4 - working.left)).toBeLessThan(1);

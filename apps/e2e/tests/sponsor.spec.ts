@@ -308,17 +308,17 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   expect((await tasksOf(layla)).get('Write the solution design document')!.version).toBe(sdd.version);
   expect((await trpc<typeof budget>(layla.request, 'budget.page', { projectId: DEMO.project }, 'query')).lines[0]!.version).toBe(line.version);
 
-  // Omar's Report holds Stages alone and opens there, with no Reports and no Health, and none of Omar's screens lists the areas.
+  // Omar's Report opens on its home before any report is given to him, with no Reports and no Health, and none of Omar's screens lists the areas.
   await expect(areasTile(omar)).toHaveCount(0);
   await omar.goto('/report');
-  await expect(omar).toHaveURL(/\/report\/stages$/);
-  await expectPage(omar, 'Stages');
+  await expect(omar).toHaveURL(/\/report$/);
+  await expect(tile(omar, 'Stages')).toBeVisible();
   await expect(omar.getByRole('link', { name: /^(Project health|Reports|What the sponsor sees|See it as the sponsor)$/ })).toHaveCount(0);
   await expect(areasTile(omar)).toHaveCount(0);
   await omar.goto('/report/health');
-  await expect(omar).toHaveURL(/\/report\/stages$/);
+  await expect(omar).toHaveURL(/\/report$/);
   await omar.goto('/report/sponsor');
-  await expect(omar).toHaveURL(/\/report\/stages$/);
+  await expect(omar).toHaveURL(/\/report$/);
   refused(await trpcStatus(omar.request, 'status.health', { projectId: DEMO.project }, 'query'));
 
   // Layla's screens offer no control to change, hide or delay the status.
@@ -384,7 +384,7 @@ test('C10: a sponsor of several projects opens on all of them, worst first, Qama
 test('C11: Report and Project health: the status Omar sees, the stage and the way to Stages, the areas with their reasons, the forecast and the budget; the empty project says what is missing; the trend for the managers only', async ({ browser }) => {
   test.setTimeout(180_000);
   const layla = await open(browser, 'layla', '/report', { project: DEMO.project });
-  await expect(heading(layla, /^The sponsor sees\s+At risk$/)).toBeVisible();
+  await expect(heading(layla, /^The sponsor sees\s+“At risk”$/)).toBeVisible();
   await expect(layla.getByRole('main')).toContainText(/Omar Saleh has seen this since\s+8\s+March\./);
   // All seven areas are on it, a line each.
   await expect(areasTile(layla).getByRole('listitem')).toHaveCount(7);

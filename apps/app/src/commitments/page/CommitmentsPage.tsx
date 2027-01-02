@@ -1,14 +1,15 @@
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { calendarDaysBetween } from '@almodeer/domain';
-import { commitmentPageWords, interpolate, teamPageWords, waitWords } from '@almodeer/i18n';
+import { calendarDaysBetween, type Matter } from '@almodeer/domain';
+import { allDayWords, commitmentPageWords, dayWords, interpolate, teamPageWords, waitWords } from '@almodeer/i18n';
 import { Awaited, Loading, Nothing, NotLoaded, Tile, TilePage, useInFrame, useLook, useTell, Workbench } from '../../kit';
 import { openFileLink } from '../../lib/files';
 import { useLooked } from '../../lib/looked';
 import { asksForFile } from '../../lib/query';
 import { whyNotTaken } from '../../lib/readErrorText';
 import { useTRPC } from '../../lib/trpc';
+import { useMatters } from '../../matters/data';
 import { usePersonSheet } from '../../people/PersonSheet';
 import { usePlan, useSeesPlan, type PlanSnapshot } from '../../plan/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
@@ -28,10 +29,11 @@ import { SayHow } from './SayHow';
 import { SayWhen } from './SayWhen';
 import { TrendPanel, type TrendPanelProps } from './TrendPanel';
 import { TwoLists, TwoListsComing } from './TwoLists';
+import { askedOf } from './partyAsked';
 import { useAskedForDate } from './useAsks';
 import { useMoves } from './useMoves';
 import { calendarOf, lastDay } from './useSayWhen';
-import { piecesOf, SHOWN, type Pieces, type Shown } from './view';
+import { listsOf, piecesOf, SHOWN, type Pieces, type Shown } from './view';
 
 const HERE = '/run/commitments';
 const ALL = `${HERE}?view=list`;
@@ -200,10 +202,8 @@ function Lists({ data, plan, pieces, asked }: LoadedProps & { pieces: Pieces; as
   const task = useTaskSheet();
   const person = usePersonSheet();
   const { move, panels } = useMoves({ w, t, data, pieces, plan });
-  const { me, cast } = pieces;
-  // A sponsor owes nothing and waits for the whole of it, so theirs are the project manager's lists.
-  const own = me && (projectRole !== 'sponsor' || cast.includes(me)) ? me : (data.managerPersonId ?? cast[0] ?? me);
-  const who = asked ?? own ?? '';
+  const { me } = pieces;
+  const { own, who, cast } = listsOf(pieces, { sponsor: projectRole === 'sponsor', managerPersonId: data.managerPersonId, asked });
   const waits = useMemo(() => waitsOf(data, pieces, plan.links, who), [data, pieces, plan.links, who]);
   return (
     <TwoLists
@@ -282,31 +282,36 @@ function Trend({ w, onClose }: Pick<TrendPanelProps, 'w' | 'onClose'>) {
 
 function Party() {
   const { locale } = useLook();
+  const { project } = useSession();
   const party = usePartyCommitments(true);
+  const [matters] = useMatters(project ? [project.id] : []);
+  const today = matters?.read;
+  const error = (party.isError && !party.data && party.error) || (today?.isError && !today.data && today.error) || null;
   const w = commitmentPageWords(locale, party.data?.today ?? '');
   useInFrame({ name: w.title });
-  if (party.isError && !party.data)
+  if (error)
     return (
       <Workbench name={w.title}>
-        <NotLoaded error={party.error} onRetry={() => void party.refetch()} />
+        <NotLoaded error={error} onRetry={() => void Promise.all([party.refetch(), today?.refetch()])} />
       </Workbench>
     );
-  if (!party.data)
+  if (!party.data || !today?.data)
     return (
       <Workbench name={w.title} flow>
         <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 4 }]} />
       </Workbench>
     );
-  return <PartyLoaded data={party.data} />;
+  return <PartyLoaded data={party.data} matters={today.data.matters} />;
 }
 
-function PartyLoaded({ data }: { data: PartyData }) {
+function PartyLoaded({ data, matters }: { data: PartyData; matters: readonly Matter[] }) {
   const { locale, m } = useLook();
   const trpc = useTRPC();
   const tell = useTell();
   const refresh = useRefreshCommitments();
-  const { project } = useSession();
+  const { project, projectRole } = useSession();
   const w = commitmentPageWords(locale, data.today);
+  const waiting = askedOf(matters, { locale, m, say: dayWords(locale, data.today), today: data.today, all: allDayWords(locale, data.today) }, projectRole);
   const saving = useExport();
   const [asked, setAsked] = useState<OwnCommitment | null>(null);
   const [said, setSaid] = useState<ReadonlyMap<string, string>>(new Map());
@@ -338,7 +343,7 @@ function PartyLoaded({ data }: { data: PartyData }) {
   };
   const target = project && asked && mine ? { projectId: project.id, taskId: asked.taskId, personId: mine.personId, draftId: null } : null;
   return (
-    <PartyLists w={w} t={waitWords(locale, data.today)} data={data} said={said} onSay={setAsked} onExport={saving.onExport} exportFailed={saving.failed}>
+    <PartyLists w={w} t={waitWords(locale, data.today)} data={data} asked={waiting} said={said} onSay={setAsked} onExport={saving.onExport} exportFailed={saving.failed}>
       <SayHow
         about={asked && mine && !asked.overdue ? { id: asked.taskId, name: asked.name, due: asked.due, otherDue: asked.otherDue, percent: asked.percentComplete, confidence: mine.confidence, note: mine.note } : null}
         managerName={data.managerName}

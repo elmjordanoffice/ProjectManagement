@@ -28,3 +28,23 @@ export function monthStarts(from: number, to: number): number[] {
     month += 1;
   }
 }
+
+const monthsTo = (day: number) => {
+  const on = new Date(day * DAY_MS);
+  return on.getUTCFullYear() * 12 + on.getUTCMonth();
+};
+
+/** Whether each of these days, in order, is the first of them in its year. The first of all is. */
+export function opensYear(days: readonly number[]): boolean[] {
+  const years = days.map((day) => new Date(day * DAY_MS).getUTCFullYear());
+  return years.map((year, i) => year !== years[i - 1]);
+}
+
+/**
+ * Which of an axis's months say their year, given those it names, in order. On a line so long that a month's name comes
+ * again, the first of each new year does, so that no name reads twice.
+ */
+export function yearsSaid(named: readonly number[]): boolean[] {
+  const again = named.length > 1 && monthsTo(named.at(-1)!) - monthsTo(named[0]!) >= 12;
+  return opensYear(named).map((opens, i) => again && i > 0 && opens);
+}

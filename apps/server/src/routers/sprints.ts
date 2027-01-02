@@ -8,13 +8,13 @@
  * - current, board, planning, closeSheet, one: those who read the plan (the managers, team members,
  *   the sponsor), read-only for the sponsor;
  * - moveItem: the managers and the team lead, any item; a team member, their own items;
- * - setColumn, addColumn, removeColumn, setGoal, start, close, addUntil, addPreview: the managers and the team lead;
+ * - setColumn, addColumn, removeColumn, setGoal, setDays, start, close, addUntil, addPreview: the managers and the team lead;
  * - cancel: the project manager, with a reason;
  * - phase, phaseOff: the managers.
  * A limit never refuses a move (decision E51): the answer says how many the column now holds.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { closeSheet, columnsProblems, columnsToMoveTo, comingOver, inSprint, limitState, planningGuide, closedSprints, sprintCount, statesBefore, type CloseChoice, type ColumnCategory, isoDay as isoDate } from '@almodeer/domain';
+import { calendarDaysBetween, closeSheet, columnsProblems, columnsToMoveTo, comingOver, inSprint, limitState, MOST_SPRINT_DAYS, planningGuide, closedSprints, sprintCount, statesBefore, type CloseChoice, type ColumnCategory, isoDay as isoDate } from '@almodeer/domain';
 import { laySprints, sprintWorkingDays, weekStartOnOrAfter } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -69,6 +69,9 @@ function sprintCan(data: AgileData) {
   const f = data.facts;
   return { plan: f.runsSprints, start: f.runsSprints, close: f.runsSprints, cancel: f.projectManager, moveAny: f.runsSprints, columns: f.runsSprints, phases: f.manages };
 }
+
+/** Who changes the days of sprints that haven't started: those who run them, and on a Mixed project the managers, as the work planned after a phase moves with its sprints (section 5.3). */
+const mayMoveSprints = (f: { approach: AgileData['approach']; manages: boolean; runsSprints: boolean }) => (f.approach === 'hybrid' ? f.manages : f.runsSprints);
 
 /** Whether the reader may move an item: any, for the managers and the team lead; their own, for a team member. */
 function movesItem(data: AgileData, item: ItemOut): boolean {
@@ -326,6 +329,16 @@ export const sprintsRouter = router({
         addSprints: data.approach === 'agile' && data.facts.runsSprints ? { weeks: data.setup.sprintWeeks, next: nextToAdd(data) } : null,
         sprint: sprint ? sprintOut(sprint) : null,
         active: active ? sprintOut(active) : null,
+        /** What its days can be changed against, for those who may: the sprint before it, whose days it can't share, and those after it, which may move along. */
+        days:
+          sprint && mayMoveSprints({ ...data.facts, approach: data.approach })
+            ? {
+                before: data.sprints.filter((s) => s.state !== 'cancelled' && s.startsOn < sprint.startsOn).sort((a, b) => b.endsOn.localeCompare(a.endsOn)).map(sprintRef)[0] ?? null,
+                /** The phase they sit in runs as long as they do, so the work planned after it can move. */
+                inPhase: data.approach === 'hybrid',
+                later: data.sprints.filter((s) => s.state === 'planned' && s.startsOn > sprint.startsOn).map((s) => ({ id: s.id, startsOn: s.startsOn, endsOn: s.endsOn, version: s.version })),
+              }
+            : null,
         /** What the sprint that runs may still bring over when it closes, so a plan is never read as all the sprint will hold. */
         comingOver: comingOver(active ? { number: active.number, items: items.filter((i) => i.sprintId === active.id).map((i) => ({ id: i.id, estimateTenths: i.estimateTenths, category: i.status })) } : null, data.setup.estimates),
         /** Starting is offered once no other sprint is active. */
@@ -362,6 +375,43 @@ export const sprintsRouter = router({
         ).rows;
         if (!rows[0]) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
         return { version: rows[0].version };
+      }),
+    ),
+
+  /**
+   * New days for sprints that haven't started, all at once: the one whose days are changed, and those after it that move along.
+   * Undo gives each the days it had. One that has started keeps its own (`app.check_sprint`).
+   */
+  setDays: orgProcedure
+    .input(
+      projectInput.extend({
+        sprints: z
+          .array(z.object({ sprintId: z.uuid(), version: z.number().int(), startsOn: isoDate, endsOn: isoDate }).refine((s) => s.startsOn <= s.endsOn && calendarDaysBetween(s.startsOn, s.endsOn) <= MOST_SPRINT_DAYS))
+          .min(1)
+          .max(52),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const f = await agileFacts(tx, input.projectId);
+        requireSprints(f.works);
+        forbidUnless(mayMoveSprints(f));
+        const were = new Map((await tx.execute<{ id: string; starts_on: string }>(sql`select id, starts_on::text from sprint where project_id = ${input.projectId}`)).rows.map((s) => [s.id, s.starts_on]));
+        // No two may share a day at any moment: those that go later make room first, the last of them before the others.
+        const goesLater = (s: (typeof input.sprints)[number]) => s.startsOn > (were.get(s.sprintId) ?? s.startsOn);
+        const byStart = [...input.sprints].sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+        const versions = new Map<string, number>();
+        for (const s of [...byStart.filter(goesLater).reverse(), ...byStart.filter((x) => !goesLater(x))]) {
+          const row = (
+            await tx.execute<{ version: number }>(
+              sql`update sprint set starts_on = ${s.startsOn}::date, ends_on = ${s.endsOn}::date, updated_at = now()
+                  where id = ${s.sprintId} and project_id = ${input.projectId} and version = ${s.version} returning version`,
+            )
+          ).rows[0];
+          if (!row) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+          versions.set(s.sprintId, row.version);
+        }
+        return { versions: input.sprints.map((s) => ({ sprintId: s.sprintId, version: versions.get(s.sprintId)! })) };
       }),
     ),
 

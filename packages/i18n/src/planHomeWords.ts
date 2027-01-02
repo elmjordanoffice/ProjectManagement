@@ -41,6 +41,8 @@ const words = {
       late: { pace: plural({ one: 'day late at the pace so far', other: 'days late at the pace so far' }), plan: plural({ one: 'day late if the rest goes to plan', other: 'days late if the rest goes to plan' }) },
       early: { pace: plural({ one: 'day early at the pace so far', other: 'days early at the pace so far' }), plan: plural({ one: 'day early if the rest goes to plan', other: 'days early if the rest goes to plan' }) },
       on: { pace: 'On the contract’s date at the pace so far', plan: 'On the contract’s date if the rest goes to plan' },
+      /** On the last working day before a date that is a day off. */
+      inTime: { pace: 'In time for the contract’s date at the pace so far', plan: 'In time for the contract’s date if the rest goes to plan' },
       after: plural({ one: 'day after its contract date', other: 'days after its contract date' }),
       before: plural({ one: 'day before its contract date', other: 'days before its contract date' }),
       met: 'On its contract date',
@@ -68,7 +70,7 @@ const words = {
       title: 'Changes tried',
       hint: 'Choose one to see the line bend. Nothing in the plan changes.',
       ideas: 'What a change would do',
-      ideasHint: 'Nothing is tried yet. Choose one of these to see the line bend. Nothing in the plan changes.',
+      ideasHint: 'Choose one to see the line bend. Nothing in the plan changes.',
       open: 'Open in What if…',
       openAll: 'Open What if…',
       openThis: 'Open {name} in What if…',
@@ -162,6 +164,7 @@ const words = {
         plan: plural({ zero: 'يوم قبل الموعد إذا سار باقي العمل وفق الخطة', one: 'يوم قبل الموعد إذا سار باقي العمل وفق الخطة', two: 'يومان قبل الموعد إذا سار باقي العمل وفق الخطة', few: 'أيام قبل الموعد إذا سار باقي العمل وفق الخطة', many: 'يومًا قبل الموعد إذا سار باقي العمل وفق الخطة', other: 'يوم قبل الموعد إذا سار باقي العمل وفق الخطة' }),
       },
       on: { pace: 'في موعد العقد بالوتيرة الحالية', plan: 'في موعد العقد إذا سار باقي العمل وفق الخطة' },
+      inTime: { pace: 'يلحق بموعد العقد بالوتيرة الحالية', plan: 'يلحق بموعد العقد إذا سار باقي العمل وفق الخطة' },
       after: plural({ zero: 'يوم بعد موعده في العقد', one: 'يوم بعد موعده في العقد', two: 'يومان بعد موعده في العقد', few: 'أيام بعد موعده في العقد', many: 'يومًا بعد موعده في العقد', other: 'يوم بعد موعده في العقد' }),
       before: plural({ zero: 'يوم قبل موعده في العقد', one: 'يوم قبل موعده في العقد', two: 'يومان قبل موعده في العقد', few: 'أيام قبل موعده في العقد', many: 'يومًا قبل موعده في العقد', other: 'يوم قبل موعده في العقد' }),
       met: 'في موعده المحدد في العقد',
@@ -187,7 +190,7 @@ const words = {
       title: 'تغييرات سبقت تجربتها',
       hint: 'اختيار أحدها يحرّك الخط، ولا يتغيّر شيء في الخطة.',
       ideas: 'ما الذي يفعله تغيير واحد',
-      ideasHint: 'لم يُجرَّب شيء بعد. اختيار أحد هذه التغييرات يحرّك الخط، ولا يتغيّر شيء في الخطة.',
+      ideasHint: 'اختيار أحد هذه التغييرات يحرّك الخط، ولا يتغيّر شيء في الخطة.',
       open: 'فتحه في «ماذا لو…»',
       openAll: 'فتح «ماذا لو…»',
       openThis: 'فتح {name} في «ماذا لو…»',
@@ -343,8 +346,8 @@ export function planHomeWords(locale: Locale, today: string) {
       const said = 'on' in title ? title.on : null;
       return [due && title.is !== 'asked' ? interpolate(w.line.contract, { date: slipDue(at, due) }) : null, title.is === 'unlinked' && title.workEnds ? interpolate(w.line.workEnds, { date: day(title.workEnds) }) : null, title.is === 'pace' && plan ? (plan === said ? w.line.onPlan : interpolate(w.line.plan, { date: [day(plan), days && due ? landedLateness(locale, plan, due) : null].filter(Boolean).join(comma) })) : null].filter(Boolean).join(' ');
     },
-    /** How go-live stands to the contract: how many days, and the words they begin. On its very day there is no number. */
-    against: (days: number, basis: 'pace' | 'plan'): { figure?: string; words: string } => (days === 0 ? { words: w.lead.on[basis] } : { figure: count(Math.abs(days)), words: plenty(w.lead[days > 0 ? 'late' : 'early'][basis], Math.abs(days)) }),
+    /** How go-live stands to the contract: how many days, and the words they begin. On its very day, or the working day before one that is off (`off`), there is no number. */
+    against: (days: number, basis: 'pace' | 'plan', off = false): { figure?: string; words: string } => (days === 0 ? { words: w.lead[off ? 'inTime' : 'on'][basis] } : { figure: count(Math.abs(days)), words: plenty(w.lead[days > 0 ? 'late' : 'early'][basis], Math.abs(days)) }),
     wentLive: (days: number | null): { figure?: string; words: string } | null => (days === null ? null : days === 0 ? { words: w.lead.met } : { figure: count(Math.abs(days)), words: plenty(w.lead[days > 0 ? 'after' : 'before'], Math.abs(days)) }),
     /** What a change moves while go-live stays. */
     moves: (beside: { is: 'lands'; days: number; name: string } | { is: 'late'; fewer: number }): { by: string; what: string } => {

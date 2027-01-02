@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import type { ArchiveItemType } from './archive';
 import { ReportContentLogo } from './reportDelivery';
+import { calendarDaysBetween } from './workCalendar';
 
 /** An item's type in a pack: the archive index's types, a task's file counted once it is kept in the archive. */
 export const PACK_ITEM_TYPES = ['source', 'file', 'plan', 'outgoing', 'task_file'] as const;
@@ -90,6 +91,8 @@ export const PackMilestone = z.object({
   clause: z.string().max(200).nullable(),
   /** The contract's second date for it and where it stands, for as long as nobody has settled which holds. */
   dueOr: z.object({ on: day, clause: z.string().max(200).nullable() }).optional(),
+  /** The contract's own day, where that is a day off and `dueOn` the working day before it. */
+  dueOff: z.object({ on: day, by: day, holiday: z.boolean() }).optional(),
   /** Whether it is done; a pack kept before this was recorded says so by its day alone. */
   done: z.boolean().optional(),
   /** The day it was done; null while it is not, and when no day is recorded. */
@@ -106,10 +109,10 @@ export const packMilestoneDone = (m: Pick<PackMilestone, 'done' | 'doneOn'>): bo
 /**
  * Days from the day a milestone was due to the day it was delivered: more than none is late, fewer is early. Nothing where a day is
  * missing, or where the contract gives two and nobody has settled which it is late against. It is counted to the day it was
- * delivered, never to the day it was accepted.
+ * delivered, never to the day it was accepted, and from the day the contract gives, which the pack names.
  */
-export function packLateBy(m: { dueOn: string | null; dueOr?: unknown; doneOn: string | null }): number | null {
-  return m.dueOn && !m.dueOr && m.doneOn ? Math.round((Date.parse(m.doneOn) - Date.parse(m.dueOn)) / 86_400_000) : null;
+export function packLateBy(m: { dueOn: string | null; dueOr?: unknown; dueOff?: { on: string } | undefined; doneOn: string | null }): number | null {
+  return m.dueOn && !m.dueOr && m.doneOn ? calendarDaysBetween(m.dueOff?.on ?? m.dueOn, m.doneOn) : null;
 }
 
 export const PackItem = z.object({

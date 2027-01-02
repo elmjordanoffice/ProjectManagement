@@ -8,6 +8,8 @@ export const contractPageEn = {
   terms: 'Terms and dates',
   checked: plural({ one: '1 fact read and checked', other: '{count} facts read and checked' }),
   read: 'Read the contract',
+  /** Where there is no contract, here and in Documents. It holds with Deputy and without it. */
+  none: 'Start with the contract. The project’s dates, money and promises come from it, and you confirm each one.',
   add: 'Add the contract',
   check: plural({ one: 'Check 1 fact', other: 'Check {count} facts' }),
   reading: 'Deputy is reading the contract. Its facts come here for you to check.',
@@ -27,7 +29,7 @@ export const contractPageEn = {
     nextBare: 'The next is {date}.',
     allPassed: 'All of them have passed.',
     copied: 'Copied from the text as it stands.',
-    title: 'The dates it writes',
+    title: 'The dates in it',
     passed: 'Passed',
     showAll: 'Show all {count}',
     also: 'also in {clause}',
@@ -112,6 +114,8 @@ export const contractPageEn = {
     title: 'Dates, and the fee they release',
     alone: 'Dates in the contract',
     done: 'done',
+    /** On another day than the contract's: "met 28 October, 28 days late". */
+    met: 'met {date}, {late}',
     /** Delivered, and waiting for whom it is owed to. */
     delivered: 'delivered',
     notRequested: 'payment not requested yet',
@@ -199,14 +203,18 @@ export const contractPageEn = {
     each: { day: '{rate} {base} for each day after {date}', week: '{rate} {base} for each week after {date}', month: '{rate} {base} for each month after {date}', occurrence: '{rate} {base} each time it happens' },
     eachUndated: { day: '{rate} {base} for each day of delay', week: '{rate} {base} for each week of delay', month: '{rate} {base} for each month of delay', occurrence: '{rate} {base} each time it happens' },
     ofFee: 'of the fee',
-    upTo: ', up to {cap}',
+    /** The comma stands with the clause before it. */
+    join: ',',
+    upTo: ' up to {cap}',
     sums: { day: 'That is {each} a day', week: 'That is {each} a week', month: 'That is {each} a month', occurrence: 'That is {each} each time' },
     most: ', and at most {most}.',
     noSum: 'No sum is given before the fee is confirmed.',
   },
 
   undated: {
-    title: plural({ one: '1 promise has no date yet', other: '{count} promises have no date yet' }),
+    title: plural({ one: '1 promise needs a date', other: '{count} promises need a date' }),
+    /** Each of those with no date waits for something else, always holds, or was kept. */
+    waiting: 'No date is left to set',
     none: 'Every promise in the contract has its date',
     twice: plural({ one: 'One promise has two dates, every other has its date', other: '{count} promises have two dates, every other has its date' }),
     list: 'Promises with no date',
@@ -215,6 +223,7 @@ export const contractPageEn = {
     by: { check: 'To check again', words: 'A day follows from the words', waits: 'Waits for something else', bare: 'No day in the words', always: 'Holds always' },
     changed: 'Its clause changed in the latest reading.',
     unsettled: 'What it counts from has no date yet.',
+    done: 'Done {date}',
     owes: { client: 'They owe it', supplier: 'We owe it', both: 'Both owe it', other: 'Another party owes it' },
     use: 'Use this day',
     useAll: { two: 'Use both', three: 'Use all three', more: 'Use all {count}' },

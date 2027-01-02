@@ -7,7 +7,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { changeStands, interpolate, isolateName, requestName, scopePageWords, slipDay, weighTold } from '@almodeer/i18n';
-import { Act, Acts, Band, Brief, Go, Heading, useInFrame, useLook, Words } from '../../../kit';
+import { Act, Acts, BackTo, Band, Brief, Go, Heading, useInFrame, useLook, Words } from '../../../kit';
 import { useSaving } from '../../../lib/useSaving';
 import { useShut } from '../../../state/goOn';
 import { Clause, ClauseSources } from '../../clauses';
@@ -47,7 +47,8 @@ export function ChangeView({ seen, acts, opens = null, attach, talk = null }: Ch
   const { today, request, document } = page;
   const w = scopePageWords(locale);
   const name = requestName(locale, request.label);
-  useInFrame({ name, back: { words: m.registerPages.views.changes, href: CHANGES } });
+  const back = { words: m.registerPages.views.changes, href: CHANGES };
+  useInFrame({ name, back });
   const [open, setOpen] = useState<ChangeOpen>(opens);
   const { tell, said } = useSaid('change-said');
   const close = useShut(open, setOpen);
@@ -70,6 +71,7 @@ export function ChangeView({ seen, acts, opens = null, attach, talk = null }: Ch
     <ClauseSources>
       <Brief
         name={name}
+        back={<BackTo {...back} />}
         top={
           <Subject
             key={request.version}

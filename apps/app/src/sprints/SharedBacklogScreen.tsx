@@ -223,7 +223,7 @@ function Request({ of: r, w }: { of: SharedBacklog['requests'][number]; w: Sprin
           <Words key="state" as="note" weight="600">
             {b.states[r.state]}
           </Words>,
-          w.fill(b.asked, { date: w.day(r.received_on) }),
+          r.answered_on && r.state !== 'looking' ? w.fill(b.answered, { date: w.day(r.answered_on) }) : w.fill(b.asked, { date: w.day(r.received_on) }),
         ]}
       />
     </View>

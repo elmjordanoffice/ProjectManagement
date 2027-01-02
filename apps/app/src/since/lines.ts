@@ -51,9 +51,9 @@ export function shownLines<L>(lines: readonly L[], all: boolean): { shown: L[]; 
 }
 
 /** A line's words, and beneath them who made the change and when, or for an item overdue the day it became so; the reader's own that waits says that it waits. */
-export function lineWords(locale: Locale, line: SinceLineView): { text: string; detail: string } {
+export function lineWords(locale: Locale, line: SinceLineView, timeZone: string): { text: string; detail: string } {
   const since = line.waits ? messages(locale).riskReasons.held_up : line.overdueOn ? overdueSinceText(locale, line.overdueOn) : null;
-  return { text: sinceLineText(locale, line), detail: since ?? sinceDetail(locale, line.who, dayAndTime(locale, line.day, line.at)) };
+  return { text: sinceLineText(locale, line), detail: since ?? sinceDetail(locale, line.who, dayAndTime(locale, line.day, line.at, timeZone)) };
 }
 
 /**

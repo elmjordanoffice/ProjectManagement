@@ -82,6 +82,9 @@ export function heading(page: Page, name: string | RegExp) {
 /** A page that isn't this person's, which says so under its own name and shows nothing of itself. */
 export const notShared = (page: Page, locale: 'en' | 'ar' = 'en') =>
   page.getByRole('main').getByRole('heading', { level: 2, name: asWritten(locale === 'ar' ? 'هذا العنصر غير موجود، أو لم يُشارَك معك.' : 'This isn’t here, or it isn’t shared with you.') });
+/** A page that every project has and that is the managers' alone, which says so to anybody else. */
+export const managersOnly = (page: Page, locale: 'en' | 'ar' = 'en') =>
+  page.getByRole('main').getByRole('heading', { level: 2, name: asWritten(locale === 'ar' ? 'هذه الصفحة لإدارة المشروع.' : 'This page is for whoever manages the project.') });
 
 /**
  * The page of that name is open and has said what it has to say. A page's heading is its name or, where the page is headed
@@ -310,14 +313,19 @@ export async function answerTo(page: Page, procedure: string): Promise<{ hold: (
   return { hold: () => void (held = new Promise((resolve) => (go = resolve))), fail: from(true), serve: from(false) };
 }
 
-/** From here on the server answers what this page changes, and nothing that the page reads arrives until what this gives is called. */
-export async function holdReads(page: Page): Promise<() => void> {
+/**
+ * From here on the server answers what this page changes, and nothing that the page reads arrives until what this gives is called.
+ * `onceChanged`: what is read before its next change still arrives, for an Undo that looks first how the record stands.
+ */
+export async function holdReads(page: Page, { onceChanged = false } = {}): Promise<() => void> {
+  let changed = !onceChanged;
   let arrive = () => undefined as void;
   const arrives = new Promise<void>((resolve) => (arrive = resolve));
   await page.route(
     (url) => url.pathname.startsWith('/trpc/'),
     async (route) => {
-      if (route.request().method() === 'GET') await arrives;
+      if (route.request().method() === 'POST') changed = true;
+      else if (changed) await arrives;
       // What the page still reads as its test ends has nowhere to go.
       await route.continue().catch(() => undefined);
     },
@@ -899,7 +907,7 @@ export async function exportFrom(page: Page, format: 'Excel' | 'Word' | 'PDF', l
 
 /**
  * The same from a page's export panel: a file of that format, in that language, and for a manager of only what is safe
- * outside. The panel is open when `open` has been pressed; it closes once the file is on its way.
+ * outside. The panel is open when `open` has been pressed; it says which file was downloaded, and stays open for another.
  */
 export async function exportFromPanel(page: Page, open: Locator, format: 'Excel' | 'Word' | 'PDF', language: 'English' | 'Arabic', externalOnly = false) {
   await open.click();
@@ -910,6 +918,8 @@ export async function exportFromPanel(page: Page, open: Locator, format: 'Excel'
   const file = page.waitForEvent('download');
   await panel.getByRole('button', { name: 'Download', exact: true }).click();
   const done = await file;
+  await expect(panel.getByRole('status')).toHaveText({ Excel: 'Excel file downloaded', Word: 'Word file downloaded', PDF: 'PDF downloaded' }[format]);
+  await panel.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(panel).toBeHidden();
   return { name: done.suggestedFilename(), bytes: await readFile((await done.path())!) };
 }

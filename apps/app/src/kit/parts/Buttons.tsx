@@ -6,8 +6,8 @@ import { actionArrow, corners, litAction, movement } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { ArrowRightIcon, CheckIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
-import { domProps, isWeb, web } from '../../ui/web';
-import { edge } from '../edge';
+import { domProps, isWeb, OFF_PAPER, web } from '../../ui/web';
+import { edge, lined } from '../edge';
 import { moves } from '../frame/smooth';
 import type { Press, Way } from '../hand';
 import { InPanel } from '../inPanel';
@@ -22,7 +22,7 @@ import { usePlace } from './landing';
 import { Yields } from './Yields';
 
 /** Whether these actions stand beside each other. Each is then on the middle of their line; alone in a column, it is as wide as its words. In a `centred` line its words are at the middle of what is pressed, too, and at a row's `end` they end where the row does. */
-const Beside = createContext<boolean | 'centred' | 'end'>(false);
+export const Beside = createContext<boolean | 'centred' | 'end'>(false);
 
 /** The orange actions in the panel. While there is one, the page's own stands back as an outline, so there are never two. */
 let held = 0;
@@ -67,7 +67,7 @@ export function Second(props: SecondProps) {
 /** On a tile the second button is a soft patch, not an outline: a tile has no lines. With more contrast asked for it has one. */
 const patch = ({ soft, softHover, line }: Tiled, hovered: boolean): ViewStyle => ({ backgroundColor: hovered ? softHover : soft, ...(line ? edge(line) : null) });
 
-/** The lead tile's two buttons are this high, with room in the first for its arrow. */
+/** The one action is this high on every tile, and on the lead tile, where it has an arrow in its own round, so is what stands beside it. */
 const LED = { height: 52, arrow: 38 } as const;
 
 /** An answer that comes sooner needs no sign that it is on its way. */
@@ -102,7 +102,10 @@ function Button({ look: asked, children, wide = false, small = false, on, opens,
   const faded = useFaded();
   const look = faded ? 'line' : asked;
   const tile = useInTile();
+  const inPanel = useContext(InPanel);
   const led = tile?.tone === 'lead';
+  // The one action has one height on tiles, whether it stands back for a panel's or not.
+  const tall = led || (!!tile && tile.within !== 'ground' && asked !== 'line' && !small && !inPanel);
   // On a phone the lead tile's buttons are as wide as it is, under each other.
   const across = wide || (led && layout === 'phone');
   const beside = useContext(Beside);
@@ -124,25 +127,26 @@ function Button({ look: asked, children, wide = false, small = false, on, opens,
       aria-expanded={opens?.open}
       {...(on === undefined ? null : pressedIn(on))}
       aria-busy={waiting || undefined}
-      {...(look === 'go' && isWeb ? { dataSet: { go: '' } } : null)}
+      {...(look === 'go' && isWeb ? { dataSet: { go: '', paper: 'off' } } : OFF_PAPER)}
       accessibilityHint={notYet ?? undefined}
       {...domProps({ 'aria-describedby': notYet ? why : undefined, 'aria-haspopup': opens && 'menu' in opens ? 'menu' : undefined, 'aria-controls': opens?.open && 'id' in opens ? opens.id : undefined })}
       style={({ hovered }) => [
         {
-          minHeight: small ? (layout === 'desktop' ? 36 : 44) : led ? LED.height : layout === 'phone' && !tile ? 50 : 44,
+          minHeight: small ? (layout === 'desktop' ? 36 : 44) : tall ? LED.height : layout === 'phone' && !tile ? 50 : 44,
           paddingVertical: small ? 6 : arrow ? 7 : 9,
-          paddingHorizontal: small ? 14 : 20,
+          paddingHorizontal: small ? 14 : tall ? 24 : 20,
           ...(arrow ? { paddingStart: 24, paddingEnd: 7 } : null),
           borderRadius: corners.full,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: arrow ? 'space-between' : 'center',
           gap: arrow ? 14 : BETWEEN,
-          alignSelf: across ? 'stretch' : beside ? 'auto' : 'flex-start',
+          // Beside the one action it is as high as that.
+          alignSelf: across || (beside === true && tile && !small) ? 'stretch' : beside ? 'auto' : 'flex-start',
           maxWidth: '100%',
           zIndex: 2,
         },
-        look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction[appearance].held : litAction[appearance].ground, boxShadow: litAction[appearance].edges } : on ? { backgroundColor: c.ink } : look === 'line' ? (tile ? patch(tile, hovered) : edge(hovered ? c.ink : c.control)) : { backgroundColor: c.fill },
+        look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction[appearance].held : litAction[appearance].ground, boxShadow: litAction[appearance].edges, ...lined() } : on ? { backgroundColor: c.ink, ...lined(3) } : look === 'line' ? (tile ? patch(tile, hovered) : edge(hovered ? c.ink : c.control)) : { backgroundColor: c.fill, ...lined() },
         faded,
       ]}
     >
@@ -210,6 +214,7 @@ export function Act({ children, small = false, icon, opens, on, said, landing, l
     <Target
       ref={node}
       to={waiting ? { onPress: nothing } : (to as Press)}
+      {...OFF_PAPER}
       aria-label={said}
       aria-busy={waiting || undefined}
       aria-expanded={opens?.open}

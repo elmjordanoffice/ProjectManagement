@@ -29,7 +29,7 @@ export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; 
   const { day, hand, say, me, openTask, open } = page;
   const { tasks } = matter;
   const path = usePath(matter);
-  const { ask, write, error, isAsked, noteOf, said, yours } = useAsk({ ...page, matter, onWrite: (letter) => open({ letter }) });
+  const { ask, write, error, isAsked, said, yours } = useAsk({ ...page, matter, onWrite: (letter) => open({ letter }) });
   const phone = layout === 'phone';
   const line = matter.kind === 'chain' ? say.waitsOn(matter.holds, tasks.length) : say.lateTasks(tasks.length);
   // Whoever the app reaches is asked first, and then the reader's own late work is spoken for. The letter stands beside either, and leads where it is all there is.
@@ -51,7 +51,7 @@ export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; 
   const says = (
     <>
       <LeadLine {...line} />
-      <LateRows rows={tasks.slice(0, SHOWN).map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: say.late(t.daysLate, t.milestone), since: noteOf(t), asked: isAsked(t), open: openTask(t.taskId) }))} />
+      <LateRows rows={tasks.slice(0, SHOWN).map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: say.late(t.daysLate, t.milestone), since: say.known(t), asked: isAsked(t), open: openTask(t.taskId) }))} />
       {!phone && tasks.length > SHOWN ? (
         <Act small onPress={() => open('late')}>
           {hand.moreTasks(tasks.length - SHOWN)}
@@ -74,21 +74,19 @@ export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; 
   );
 }
 
-/** The letters to whoever the app can't reach about their late work, one read at a time. A letter stays as it was changed until the work is asked about. */
-export function LateLetters({ matter }: { matter: LateMatter }) {
+/** The letters to whoever the app can't reach about their late work, one read at a time by its piece. A letter stays as it was changed until the work is asked about. */
+export function LateLetters({ matter, reading, onReading }: { matter: LateMatter; reading: string | null; onReading: (taskId: string | null) => void }) {
   const { locale } = useLook();
   const page = useDayPage();
-  const { day, open, over, say, shut, today } = page;
-  const { away, onAsked } = useAsk({ ...page, matter });
+  const { day, say, today } = page;
+  const { away, onAsked } = useAsk({ ...page, matter, onWrite: onReading });
   const [work, plan] = [day.work.data, day.plan.data];
   const pieces = useMemo(() => (work && plan ? piecesOf(work, plan.tasks, { manages: true, dated: false }) : null), [work, plan]);
-  const { letter: reading, listed = false } = typeof over === 'object' && over !== null && 'letter' in over ? over : { letter: null };
-  const leave = () => (listed ? open('late') : shut());
   if (!work || !pieces) {
     const to = away.find((t) => t.taskId === reading);
     const failed = [day.work, day.plan].find((q) => q.isError && !q.data);
     return to ? (
-      <Panel open onClose={leave} title={say.writeTo([to.owners[0]!.name])}>
+      <Panel open onClose={() => onReading(null)} title={say.writeTo([to.owners[0]!.name])}>
         {failed ? <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} /> : <Loading blocks={[{ kind: 'words', count: 6 }]} />}
       </Panel>
     ) : null;
@@ -100,7 +98,7 @@ export function LateLetters({ matter }: { matter: LateMatter }) {
       away={away.flatMap((t) => pieces.byId.get(t.taskId) ?? [])}
       letterTo={(piece) => dateLetter(piece, { locale, language: work.letterLanguage, today })}
       reading={reading}
-      onReading={(letter) => (letter ? open({ letter, listed }) : leave())}
+      onReading={onReading}
     />
   );
 }
@@ -120,7 +118,7 @@ export function behindOf(path: PathOfWork, held: number, words: (named: readonly
 export function LatePanel({ matter }: { matter: LateMatter }) {
   const page = useDayPage();
   const { me, open, openTask, say, shut } = page;
-  const { askOne, error, noteOf, said, toldOf } = useAsk({ ...page, matter, onWrite: (letter) => open({ letter, listed: true }) });
+  const { askOne, error, said, toldOf } = useAsk({ ...page, matter, onWrite: (letter) => open({ letter, listed: true }) });
   // The page behind has its own words for it, under a key of its own.
   const told = `${matter.key}:list`;
   const { figure, words } = say.lateTasks(matter.tasks.length);
@@ -154,7 +152,7 @@ export function LatePanel({ matter }: { matter: LateMatter }) {
                     <Words key="late" as="note" weight="600" tone="lateInk">
                       {say.late(t.daysLate, t.milestone)}
                     </Words>,
-                    noteOf(t),
+                    say.known(t),
                     toldOf(t),
                   ]}
                 />

@@ -2,9 +2,11 @@ import { memo, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffe
 import { FlatList, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { useWidthOnPaper } from '../../theme/sheet';
 import { Icon } from '../../ui/Icon';
 import { ArrowDownIcon, ArrowUpIcon, CaretDownIcon, CaretRightIcon, CheckIcon } from '../../ui/icons';
 import { domProps, isWeb, rowMark, web } from '../../ui/web';
+import { OWN_INKS } from '../edge';
 import { usePageWidth } from '../Page';
 import { useLook } from '../look';
 import { ByArrows, Target, type TargetNode } from '../Target';
@@ -196,6 +198,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, opens, chosen = null, 
   const w = partsWords(locale).table;
   const tell = useTell();
   const area = useRef<ComponentRef<typeof View>>(null);
+  useWidthOnPaper(area, setRoom);
   const changes = (id: string, column: Column<R>) => (span?.(recordOf.get(id)!) ? null : (column.change?.(recordOf.get(id)!) ?? null));
   const keys = useTableKeys(area, {
     rows: ids,
@@ -677,7 +680,7 @@ function TickBox({ on, label, onPress }: { on: boolean; label: string; onPress: 
     <View style={{ position: 'absolute', top: 0, bottom: 0, start: MARK - 8, width: TICK + 4, justifyContent: 'center' }}>
       <Target to={{ onPress }} role="checkbox" aria-checked={on} aria-label={label} ring="inside" style={{ flex: 1, maxHeight: 60, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
         {({ hovered }) => (
-          <View style={{ width: 16, height: 16, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.ink : undefined, borderWidth: 1.5, borderColor: on || hovered ? c.ink : c.control }}>
+          <View style={[{ width: 16, height: 16, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.ink : undefined, borderWidth: 1.5, borderColor: on || hovered ? c.ink : c.control }, OWN_INKS]}>
             {on ? <Icon icon={CheckIcon} weight="bold" size={10} color={c.paper} /> : null}
           </View>
         )}

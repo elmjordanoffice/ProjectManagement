@@ -54,6 +54,7 @@ export function Reading({ page: { reading, deputy, decisions, currentDecisionId 
                 {c.deputyReading[reading.reading]}
               </Words>
             </View>
+            {reading.handWritten ? <Demo /> : null}
             {line ? fold : null}
           </View>
           {line ? null : <Said>{reading.reason}</Said>}
@@ -63,7 +64,7 @@ export function Reading({ page: { reading, deputy, decisions, currentDecisionId 
             <Clauses name={w.relies} of={reading.relied} />
             <Clauses name={w.agreed} of={reading.procedure} />
             <Words as="note" tone="mute">
-              {quotesMatched(locale, reading.kept, reading.dropped)} {reading.handWritten ? <Demo /> : null}
+              {quotesMatched(locale, reading.kept, reading.dropped)}
             </Words>
           </Unfolds>
         </>

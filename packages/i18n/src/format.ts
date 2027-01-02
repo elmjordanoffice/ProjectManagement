@@ -205,6 +205,9 @@ const DATE_STYLES: Record<'full' | 'long' | 'medium' | 'short' | 'month' | 'dayM
 
 const storedDates = onceEach((locale: Locale) => onceEach((style: keyof typeof DATE_STYLES) => new Intl.DateTimeFormat(intlTag(locale), { ...DATE_STYLES[style], timeZone: 'UTC' })));
 
+/** "21:40": a time of day, in 24 hours in both languages; the person's own clock, or the zone that is named. */
+export const formatTime = (locale: Locale, at: Date | string, timeZone?: string): string => new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(new Date(at));
+
 /**
  * Dates are calendar dates, shown as stored, so they are formatted in UTC. `local` uses the
  * person's own clock instead, for "now" moments such as Today's date line.
@@ -216,6 +219,9 @@ export function formatDate(locale: Locale, value: Date | string, style: keyof ty
   const text = format.format(date);
   return DATE_STYLES[style].month === 'short' ? shortMonths(locale, text) : text;
 }
+
+/** A month on an axis, and with `year` its year beside it, for where the year begins or a name would come again. */
+export const axisMonth = (locale: Locale, on: string, year = false): string => `${formatDate(locale, on, 'month')}${year ? `\u00A0${on.slice(0, 4)}` : ''}`;
 
 /**
  * A span of calendar dates written short: "14–25 March 2027" «14–25 مارس 2027» within a month,

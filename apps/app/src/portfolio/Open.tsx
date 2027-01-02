@@ -49,6 +49,11 @@ export function LateTile({ of, size, name, one = false, over = false, open }: La
           parts={stonesOf(of).map((part) => ({ ...part, ...(part.count ? { words: pluralise(locale, w.key[part.is], part.count) } : {}) }))}
         />
       ) : null}
+      {of.unlinked ? (
+        <Words as="small" weight="400" tone="mute" style={{ marginTop: 6 }}>
+          {pluralise(locale, w.unlinked, of.unlinked)}
+        </Words>
+      ) : null}
     </Tile>
   );
 }

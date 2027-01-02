@@ -2,8 +2,8 @@
  * "Since you last looked" on a project whose work runs in sprints (docs/delivery-and-agile.md section
  * 17.6; docs/architecture.md section 3.14): a sprint started or closed, an item accepted or returned,
  * items added to the running sprint after its start, a release delivered, accepted, or now likely
- * after its milestone's due date, the client's product owner's reorders and requests, what was newly
- * shared with a party, a stuck item on the stand-up, and a change to how the status is set. Composed
+ * after its milestone's due date, the client's product owner's reorders and requests, and to them what
+ * became of a request, what was newly shared with a party, a stuck item on the stand-up, and a change to how the status is set. Composed
  * under the reader's own access: the audit trail through `app.changes_since`, which gives each line
  * only to the readers of its subject, the records through their own row-level security, and a
  * client's representative's items through `app.shared_backlog`. Which kinds a reader gets is
@@ -27,6 +27,7 @@ export interface AgileReading {
   pinned: string | undefined;
 }
 
+type AskedFor = { id: string; request: string; state: 'looking' | 'in_scope' | 'added' | 'change'; answered_at: Date };
 type Row = { at: Date; subject_type: string; subject_id: string | null; action: string; fields: string[] | null; actor_id: string | null; actor_name: string | null; events: number };
 
 /**
@@ -104,7 +105,9 @@ export async function agileLines(r: AgileReading): Promise<SinceLine[]> {
       }
     } else if (row.action.startsWith('item_acceptance.') && kinds.has('item_answered')) {
       const outcome = row.action === 'item_acceptance.accepted' ? 'accepted' : 'returned';
+      // One that was taken back isn't told: nothing was accepted.
       const answer = records?.acceptances.filter((a) => a.itemId === id && a.outcome === outcome && Math.abs(Date.parse(a.at) - new Date(row.at).getTime()) < 1000).at(-1);
+      if (records && !answer) continue;
       lines.push({ kind: 'item_answered', item: itemName.get(id) ?? '', outcome, reason: answer?.reason ?? null, id: lineId(`item_answered:${id}:${iso(row.at)}`), ...base, opens: { task: id } });
     } else if ((row.action === 'release.deliver' || row.action === 'release.accept') && kinds.has(row.action === 'release.deliver' ? 'release_delivered' : 'release_accepted')) {
       lines.push({ kind: row.action === 'release.deliver' ? 'release_delivered' : 'release_accepted', release: releaseName(id), id: lineId(`${row.action}:${id}:${iso(row.at)}`), ...base, opens: { backlog: 'releases' } });
@@ -122,6 +125,12 @@ export async function agileLines(r: AgileReading): Promise<SinceLine[]> {
       for (const s of answer?.stuck ?? []) {
         lines.push({ kind: 'item_stuck', item: itemName.get(s.taskId) ?? '', id: lineId(`item_stuck:${id}:${s.taskId}`), at: iso(row.at), who: null, opens: { standup: true } });
       }
+    }
+  }
+
+  if (kinds.has('request_answered')) {
+    for (const q of (await tx.execute<AskedFor>(sql`select id, request, state, answered_at from app.my_requests(${projectId}) where answered_at > ${r.floor}`)).rows) {
+      if (q.state !== 'looking') lines.push({ kind: 'request_answered', text: q.request, state: q.state, id: lineId(`request_answered:${q.id}:${q.state}`), at: iso(q.answered_at), who: null, opens: { backlog: 'backlog' } });
     }
   }
 

@@ -412,6 +412,8 @@ export const contractItem = pgTable('contract_item', {
   reviewedAt: ts('reviewed_at'),
   addedBy: uuid('added_by'),
   sameAs: uuid('same_as'),
+  /** The key that what rests on it finds it by, where the contract puts it otherwise since an earlier reading (pipeline.ts, keepKeys). */
+  knownAs: text('known_as'),
   stood: jsonb('stood'),
   ...versioned,
 });
@@ -1416,6 +1418,7 @@ export const lastSeen = pgTable('last_seen', {
   userId: uuid('user_id').notNull(),
   space: text('space').notNull().$type<'today' | 'plan' | 'run' | 'report' | 'sponsor_home' | 'matters'>(),
   seenAt: ts('seen_at').notNull(),
+  /** The lines opened since; on the row of 'matters', the papers given to the person that they have opened. */
   opened: uuid('opened').array().notNull().default(sql`'{}'`),
   /** On the row of 'matters': each matter put off, by its key, with the day it comes back. */
   putOff: jsonb('put_off').notNull().default(sql`'{}'::jsonb`).$type<Record<string, string>>(),
