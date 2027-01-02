@@ -15,6 +15,7 @@
 import { TRPCError } from '@trpc/server';
 import {
   ALL_DATES,
+  answersDay,
   currencyDigits,
   customBlockRule,
   dayOnCalendar,
@@ -44,7 +45,7 @@ import { todayIn } from '../plan/snapshot';
 import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/compose';
 import { worksInSprints } from '../sprintRecords/load';
 import { composedDay, CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
-import { draftEnded, draftingNow, holdsSummary, queueDraftWords } from '../reports/jobs';
+import { draftEnded, draftingNow, holdsSummary, queueDraftWords, scheduledReport } from '../reports/jobs';
 import { MADE_NOW, clientsOf, companiesOffered, reportNow, wordsAfresh } from '../reports/now';
 import { readSince } from '../reports/since';
 import { clausesOfRisks, draftNotes, unsaidInOpening, type PassedWork } from '../reports/draftNotes';
@@ -165,7 +166,7 @@ export const reportsRouter = router({
   /**
    * Report → Reports. Drafts: every report not yet sent, newest first, late ones marked. Scheduled:
    * each report rule with its next date and the dates gone by unsent, and the rules whose confirming
-   * manager has left. Sent: the history, newest first, with the reports shared by link and not marked
+   * manager has left. One that a manager made by hand stands on the day of a rule that it answers. Sent: the history, newest first, with the reports shared by link and not marked
    * sent, and the other documents sent. Everyone else gets Sent, as it is shared with them.
    */
   list: orgProcedure.input(projectInput.extend({ view: z.enum(['drafts', 'scheduled', 'sent']) })).query(({ ctx, input }) =>
@@ -230,31 +231,13 @@ export const reportsRouter = router({
               order by coalesce(o.sent_on, o.occurs_on, o.period_to) desc, o.created_at desc`,
         )
       ).rows;
-      const view = (r: (typeof rows)[number]) => ({
-        id: r.id,
-        title: r.title,
-        kind: r.kind,
-        audience: r.audience,
-        party: r.to_party_id ? (parties.get(r.to_party_id) ?? null) : null,
-        period: { from: r.period_from, to: r.period_to },
-        status: r.status,
-        ruleId: r.rule_id,
-        occursOn: r.occurs_on,
-        sentOn: r.sent_on,
-        sentBy: r.sent_by,
-        recipients: r.recipients ?? [],
-        // A report not marked sent by its date is late from the next day (section 12.9).
-        late: r.status !== 'sent' && r.occurs_on !== null && r.occurs_on < today,
-        sharedByLink: r.status === 'approved' && r.opened,
-        approvalMatches: r.matches,
-      });
       const due = await loadDue(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
       const items = new Map(
         (
           await tx.execute<{ id: string; report_kind: ReportKind | null; what: string }>(sql`select id, report_kind::text as report_kind, what from communication_item where project_id = ${input.projectId}`)
         ).rows.map((i) => [i.id, i]),
       );
-      const ruleRows = (
+      const scheduled = (
         await tx.execute<{ id: string; communication_item_id: string | null; audience_party_id: string | null; party_kind: string | null; still_manages: boolean; version: number }>(
           sql`select r.id, r.communication_item_id, r.audience_party_id, pa.kind::text as party_kind, r.version,
                      exists (select 1 from project_member pm join membership m on m.org_id = pm.org_id and m.user_id = pm.user_id
@@ -262,27 +245,68 @@ export const reportsRouter = router({
               from due_rule r left join party pa on pa.id = r.audience_party_id
               where r.project_id = ${input.projectId} and r.kind = 'report' and r.status = 'active' order by r.created_at`,
         )
-      ).rows;
-      const reports = rows.map(view);
-      const rules = ruleRows.map((rr) => {
-        const rule = due.rules.find((x) => x.id === rr.id)!;
-        const dates = rule ? occurrences(rule, due.ctx, ALL_DATES).filter((o) => o.on !== null && o.state !== 'earlier') : [];
-        const next = dates.find((o) => o.on! >= today)?.on ?? null;
-        const own = reports.filter((r) => r.ruleId === rr.id);
-        const lateDates = dates.filter((o) => o.on! < today && o.state === 'passed' && !own.some((r) => r.occursOn === o.on && r.status === 'sent')).map((o) => o.on!);
-        const item = rr.communication_item_id ? items.get(rr.communication_item_id) : undefined;
-        const kind: ReportKind = item?.report_kind ?? (rr.party_kind === 'client' ? 'client_progress' : 'monthly');
+      ).rows.map((row) => {
+        const rule = due.rules.find((x) => x.id === row.id);
+        const item = row.communication_item_id ? items.get(row.communication_item_id) : undefined;
         return {
-          id: rr.id,
-          version: rr.version,
+          ...row,
           label: rule?.label ?? item?.what ?? '',
-          kind,
-          party: rr.audience_party_id ? (parties.get(rr.audience_party_id) ?? null) : null,
-          partyId: rr.audience_party_id,
+          asked: scheduledReport({ ...row, report_kind: item?.report_kind ?? null }),
+          dates: rule ? occurrences(rule, due.ctx, ALL_DATES).filter((o) => o.on !== null && o.state !== 'earlier').map((o) => ({ on: o.on!, state: o.state })) : [],
+        };
+      });
+      // One made by hand that waits stands on the first day it answers that has no report; the later ones it covers need none of their own.
+      const day = (ruleId: string | null, on: string | null) => `${ruleId}:${on}`;
+      const prepared = new Set(rows.map((r) => day(r.rule_id, r.occurs_on)));
+      const standsOn = new Map<string, { ruleId: string; on: string }>();
+      const coveredToo = new Set<string>();
+      for (const r of rows) {
+        if (r.rule_id !== null || r.status === 'sent') continue;
+        const made = { kind: r.kind, audience: r.audience, partyId: r.to_party_id, period: { from: r.period_from, to: r.period_to } };
+        const answers = scheduled.flatMap((s) => s.dates.filter((d) => d.state !== 'marked' && !prepared.has(day(s.id, d.on)) && answersDay(made, s.asked, d.on)).map((d) => ({ ruleId: s.id, on: d.on })));
+        for (const [i, a] of answers.entries()) {
+          prepared.add(day(a.ruleId, a.on));
+          if (i === 0) standsOn.set(r.id, a);
+          else coveredToo.add(day(a.ruleId, a.on));
+        }
+      }
+      const marked = new Set(due.ctx.marks.map((k) => day(k.ruleId, k.occursOn)));
+      const reports = rows.map((r) => {
+        const { ruleId, on } = standsOn.get(r.id) ?? { ruleId: r.rule_id, on: r.occurs_on };
+        return {
+          id: r.id,
+          title: r.title,
+          kind: r.kind,
+          audience: r.audience,
+          party: r.to_party_id ? (parties.get(r.to_party_id) ?? null) : null,
+          period: { from: r.period_from, to: r.period_to },
+          status: r.status,
+          ruleId,
+          occursOn: on,
+          sentOn: r.sent_on,
+          sentBy: r.sent_by,
+          recipients: r.recipients ?? [],
+          // A report not marked sent by its date is late from the next day (section 12.9), unless another answered that day.
+          late: r.status !== 'sent' && on !== null && on < today && !marked.has(day(ruleId, on)),
+          sharedByLink: r.status === 'approved' && r.opened,
+          approvalMatches: r.matches,
+        };
+      });
+      const rules = scheduled.map((s) => {
+        const next = s.dates.find((d) => d.on >= today)?.on ?? null;
+        const own = reports.filter((r) => r.ruleId === s.id);
+        const late = s.dates.filter((d) => d.on < today && d.state === 'passed' && !coveredToo.has(day(s.id, d.on)) && !own.some((r) => r.occursOn === d.on && r.status === 'sent')).map((d) => d.on);
+        return {
+          id: s.id,
+          version: s.version,
+          label: s.label,
+          kind: s.asked.kind,
+          party: s.audience_party_id ? (parties.get(s.audience_party_id) ?? null) : null,
+          partyId: s.audience_party_id,
           next,
           nextReportId: next ? (own.find((r) => r.occursOn === next)?.id ?? null) : null,
-          late: lateDates,
-          skipped: !rr.still_manages,
+          late,
+          skipped: !s.still_manages,
         };
       });
       const waiting = reports.filter((r) => r.status === 'draft' || r.status === 'approved').length;
@@ -480,6 +504,8 @@ export const reportsRouter = router({
       const party = report.to_party_id ? ((await tx.execute<{ name: string }>(sql`select name from party where id = ${report.to_party_id}`)).rows[0]?.name ?? null) : null;
       const currency = (await tx.execute<{ currency: string }>(sql`select currency from project where id = ${report.project_id}`)).rows[0]!.currency;
       const matches = approvalMatches(report);
+      /** Its day was answered by another report, or said to need none. */
+      const answered = (await tx.execute(sql`select 1 from due_mark where rule_id = ${report.rule_id}::uuid and occurs_on = ${report.occurs_on}::date`)).rows.length > 0;
       const onCalendar = (day: string) => dayOnCalendar(day, todayIn(report.time_zone), today);
       // On the project's calendar, as its other days are, so a pinned day dates the approval too.
       const approvedOn = report.approved_on ? onCalendar(report.approved_on) : null;
@@ -507,7 +533,7 @@ export const reportsRouter = router({
         period: c.period,
         // The day its figures are from: a draft that has waited a while says so.
         composedOn: composedDay(c),
-        late: report.status !== 'sent' && report.occurs_on !== null && report.occurs_on < today,
+        late: report.status !== 'sent' && report.occurs_on !== null && report.occurs_on < today && !answered,
         approvedBy: report.approved_by_name,
         approvedOn,
         approvalMatches: matches,

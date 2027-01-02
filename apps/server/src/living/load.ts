@@ -4,11 +4,12 @@
  * plan, the rules, the deliveries, the marks and the payment requests marked sent
  * (docs/living-plans.md 4). Dates are computed from these on every read and never stored.
  */
-import { detectLanguage } from '@almodeer/documents';
+import { detectLanguage, writtenDates } from '@almodeer/documents';
 import { factHash, itemKey } from '@almodeer/ai';
 import {
   candidateDocument,
   CONTRACT_ITEM_KINDS,
+  dateThatHolds,
   DEFAULT_REMIND_DAYS,
   itemTitle,
   parseItem,
@@ -34,6 +35,7 @@ import {
   type OnSilence,
   type OpenIssue,
   type RecordedEvent,
+  type SettledIssue,
   type Side,
   type UnplacedFact,
 } from '@almodeer/domain';
@@ -82,14 +84,20 @@ export interface LiveFact extends DueFact {
   language: 'en' | 'ar';
 }
 
-/** The link that is kept to a fact. Its key is that of the fields as they were read (`first`), so a correction keeps it and a new reading finds it again. */
-export const factLinkOf = (id: string, item: AnyItem, first = item): FactLink => ({ id, key: itemKey(first), hash: factHash(item), label: itemTitle(item).trim().slice(0, 200) || item.kind });
+/**
+ * The key a fact goes by: that of its fields as they were read, so a correction keeps it and a new reading finds it again. Where the
+ * contract now puts it otherwise, it is the key of the fact it took the place of (`known_as`, pipeline.ts). `app.confirmed_facts` says the same.
+ */
+export const keptKey = (kind: ContractItemKind, r: { fields: unknown; extracted_fields: unknown; known_as: string | null }): string => r.known_as ?? itemKey(parseItem(kind, r.extracted_fields ?? r.fields));
+
+/** The link that is kept to a fact. */
+export const factLinkOf = (id: string, item: AnyItem, key = itemKey(item)): FactLink => ({ id, key, hash: factHash(item), label: itemTitle(item).trim().slice(0, 200) || item.kind });
 
 /** The confirmed facts as the contract stands (`confirmedNow`): what everything that counts from the contract is computed from. */
 export async function currentFacts(tx: Tx, projectId: string): Promise<LiveFact[]> {
   const rows = (
-    await tx.execute<{ id: string; kind: ContractItemKind; fields: unknown; extracted_fields: unknown }>(
-      sql`select id, kind, fields, extracted_fields from contract_item
+    await tx.execute<{ id: string; kind: ContractItemKind; fields: unknown; extracted_fields: unknown; known_as: string | null }>(
+      sql`select id, kind, fields, extracted_fields, known_as from contract_item
           where project_id = ${projectId} and ${confirmedNow(projectId)}
           order by array_position(${sql.param(CONTRACT_ITEM_KINDS)}::text[], kind::text), ordinal, id`,
     )
@@ -106,7 +114,7 @@ export async function currentFacts(tx: Tx, projectId: string): Promise<LiveFact[
   ).rows;
   return rows.map((r) => {
     const item = parseItem(r.kind, r.fields);
-    const link = factLinkOf(r.id, item, r.extracted_fields ? parseItem(r.kind, r.extracted_fields) : undefined);
+    const link = factLinkOf(r.id, item, keptKey(r.kind, r));
     const own = quotes.filter((q) => q.subject_id === r.id);
     const date = item.kind === 'deliverable' ? item.fields.dueDate : item.kind === 'milestone' ? item.fields.date : null;
     return {
@@ -246,16 +254,25 @@ export function toDueRule(r: RuleRow, facts: readonly LiveFact[]): DueRule {
   };
 }
 
-/** The open issues of the latest reading, with the dates code finds in their quotes. */
-async function openIssues(tx: Tx, projectId: string): Promise<OpenIssue[]> {
+/** An issue that was settled on one of its dates, with who answered it and when. */
+export interface AnsweredIssue extends SettledIssue {
+  answeredAt: Date;
+}
+
+/**
+ * The issues of the latest reading, with the dates code finds in their quotes: those still open, and those that were settled by an
+ * answer that writes one of these dates. One that was set aside settles nothing.
+ */
+export async function issuesOf(tx: Tx, projectId: string): Promise<{ open: OpenIssue[]; settled: AnsweredIssue[] }> {
   const run = await latestRun(tx, projectId);
-  if (!run) return [];
+  if (!run) return { open: [], settled: [] };
   const findings = (
-    await tx.execute<{ id: string; title: string; kind: OpenIssue['kind'] }>(
-      sql`select id, title, kind from finding where run_id = ${run} and status = 'open' order by ordinal, id`,
+    await tx.execute<{ id: string; title: string; kind: OpenIssue['kind']; status: 'open' | 'resolved'; resolution_note: string | null; resolved_at: Date | null }>(
+      sql`select id, title, kind, status, resolution_note, resolved_at from finding
+          where run_id = ${run} and (status = 'open' or (status = 'resolved' and resolution_note is not null)) order by ordinal, id`,
     )
   ).rows;
-  if (findings.length === 0) return [];
+  if (findings.length === 0) return { open: [], settled: [] };
   const quotes = (
     await tx.execute<{ subject_id: string; passage_id: string; document_id: string; clause_ref: string | null; text: string; kind: string; title: string }>(
       sql`select c.subject_id, c.passage_id, p.document_id, p.clause_ref, c.quote as text, d.kind, d.title
@@ -265,17 +282,27 @@ async function openIssues(tx: Tx, projectId: string): Promise<OpenIssue[]> {
     )
   ).rows;
   const read = await datesRead(tx, projectId, quotes);
-  return findings.map((f) => {
+  const all = findings.map((f) => {
     const own = quotes.flatMap((q, i) => (q.subject_id === f.id ? [{ ...q, dates: new Set(read[i]!.flatMap((d) => d.on ?? [])) }] : []));
     return {
-      findingId: f.id,
-      title: f.title,
-      kind: f.kind,
-      spans: own.map((q) => ({ passageId: q.passage_id, clause: q.clause_ref })),
-      // A date quoted from an annex names it, so a disputed date reads "22 June 2027 (Annex B, B.2)".
-      quoteDates: own.flatMap((q) => [...q.dates].map((date) => ({ date, clause: q.clause_ref, document: candidateDocument(q.kind, q.title) }))),
+      finding: f,
+      issue: {
+        findingId: f.id,
+        title: f.title,
+        kind: f.kind,
+        spans: own.map((q) => ({ passageId: q.passage_id, clause: q.clause_ref })),
+        // A date quoted from an annex names it, so a disputed date reads "22 June 2027 (Annex B, B.2)".
+        quoteDates: own.flatMap((q) => [...q.dates].map((date) => ({ date, clause: q.clause_ref, document: candidateDocument(q.kind, q.title) }))),
+      },
     };
   });
+  return {
+    open: all.flatMap(({ finding, issue }) => (finding.status === 'open' ? [issue] : [])),
+    settled: all.flatMap(({ finding, issue }) => {
+      const holds = finding.status === 'resolved' ? dateThatHolds(issue.quoteDates, writtenDates(finding.resolution_note!).flatMap((d) => d.on ?? [])) : null;
+      return holds ? [{ ...issue, holds, answeredAt: finding.resolved_at! }] : [];
+    }),
+  };
 }
 
 /**
@@ -326,6 +353,8 @@ export interface DueData {
   rows: RuleRow[];
   rules: DueRule[];
   unplaced: UnplacedFact[];
+  /** What an answer settled on one of the contract's two dates. */
+  settled: readonly AnsweredIssue[];
   /** The contract's own day behind a task's due date, where that day is off. */
   off: ReadonlyMap<string, DayOff>;
   ctx: DueContext;
@@ -345,9 +374,9 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
   const today = todayIn(plan.project.time_zone, pinnedToday);
   const { snapshot, calendar } = computePlan(plan, today);
   // Asked for together, in as few trips to the database as the longest of them needs.
-  const [facts, issues, rows, deliveries, marked, payments, off] = await Promise.all([
+  const [facts, { open: issues, settled }, rows, deliveries, marked, payments, off] = await Promise.all([
     currentFacts(tx, projectId),
-    openIssues(tx, projectId),
+    issuesOf(tx, projectId),
     readRules(tx, projectId),
     tx.execute<{ id: string; review_rule_id: string; delivered_on: string; status: string; task_name: string }>(
       sql`select a.id, a.review_rule_id, a.delivered_on::text, a.status, t.name as task_name
@@ -433,9 +462,10 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
     facts,
     tasks: new Map(snapshot.tasks.map((t) => [t.id, { name: t.name, start: t.start, finish: t.finish }])),
     issues,
+    settled,
     events,
     marks,
     extra,
   };
-  return { today, calendar, snapshot, facts, rows, rules, unplaced, off, ctx };
+  return { today, calendar, snapshot, facts, rows, rules, unplaced, settled, off, ctx };
 }

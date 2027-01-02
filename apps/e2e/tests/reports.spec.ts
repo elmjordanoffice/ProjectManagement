@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEMO, USERS, drawn, expectAccessible, expectDemo, presetLook, setLook, signInAs, trpc, trpcRefusal } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, expectDemo, holdReads, presetLook, setLook, signInAs, trpc, trpcRefusal } from './helpers';
 import { ANNEX_ROW, PENALTY, PENALTY_ROW, approveOnPage, createReport, markSentOnPage, prepareOnPage, reportsSetUp, worded } from './report-delivery';
 
 /**
@@ -114,8 +114,19 @@ test('C1: Hana changes a figure by hand, and the note beside it keeps the value 
   await page.getByRole('menuitem', { name: 'Change a figure' }).click();
   await page.getByRole('dialog', { name: 'The figures of: The dates' }).getByRole('button', { name: 'Integration complete: earliest, if the rest goes to plan' }).click();
   const panel = page.getByRole('dialog', { name: 'Integration complete: earliest, if the rest goes to plan' });
-  await panel.getByRole('textbox', { name: 'Say something else' }).fill('2027-05-20');
-  await panel.getByRole('button', { name: 'Save', exact: true }).click();
+  const say = async (day: string) => {
+    await panel.getByRole('textbox', { name: 'Say something else' }).fill(day);
+    await panel.getByRole('button', { name: 'Save', exact: true }).click();
+  };
+  await say('2027-05-21');
+  await expect(panel).toBeHidden();
+  // Taken back and changed again before the page has read either, it is kept: the last change to the report was her own.
+  const arrive = await holdReads(page, { onceChanged: true });
+  await page.getByRole('button', { name: 'Undo', exact: true }).last().click();
+  const figure = page.getByRole('article').getByRole('row', { name: /Integration complete/ });
+  await figure.getByRole('button', { name: '30 May, open where it comes from' }).click();
+  await say('2027-05-20');
+  arrive();
   await expect(panel).toBeHidden();
   await expect(page.getByText('You see 20 May 2027 because Hana Aziz changed it. The records say 30 May 2027.').first()).toBeVisible();
   await expect(page.getByRole('article').getByRole('row', { name: /Integration complete/ }).getByRole('button', { name: '20 May, open where it comes from' })).toBeVisible();

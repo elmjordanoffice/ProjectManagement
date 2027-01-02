@@ -431,6 +431,11 @@ export const headlines = {
       ({ n }) => [atStart(n, 'point to settle', 'points to settle'), 'in the contract'],
       ({ n }) => [`${counted(n, ['مسألة', 'مسألتان', 'مسائل', 'مسألة'])} في العقد`, 'بانتظار الحسم'],
     ),
+    /** Nothing in it waits for an answer, and somebody has still to date these of its promises. */
+    date: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'date to set', 'dates to set'), 'in the contract'],
+      ({ n }) => [`${counted(n, ['موعد', 'موعدان', 'مواعيد', 'موعدًا', 'موعد'])} في العقد`, 'بانتظار التحديد'],
+    ),
     /** Nothing is open. */
     clear: fixed(['Nothing is open', 'in the contract'], ['لا مسائل معلّقة', 'في العقد']),
     contract: noContract,
@@ -477,6 +482,8 @@ export const headlines = {
     ),
     /** No deliverables. */
     none: fixed(['No deliverables yet'], ['لا مُخرَجات بعد']),
+    /** None is listed, though something was delivered. */
+    unlisted: fixed(['No deliverables', 'are listed'], ['لم تُدرَج', 'أي مُخرَجات']),
     /** What someone who doesn't manage the project reads: its checks alone. */
     checks: form<{ n: number; passed: number }>(
       ({ n, passed }) => {

@@ -180,6 +180,14 @@ export const scopePageEn = {
     /** Nobody to read it with: a person writes them down. */
     alone: 'Write down what we deliver, one at a time. Each is listed here with how it is accepted, its milestone and its share of the fee.',
     archived: 'This project was archived before its deliverables were listed.',
+    /** What was delivered all the same, of a milestone of the plan. */
+    handed: {
+      accepted: '{name} was delivered on {day} and accepted on {on}.',
+      silence: '{name} was delivered on {day} and accepted by silence on {on}.',
+      returned: '{name} was delivered on {day} and came back with defects.',
+      waits: '{name} was delivered on {day}, and no answer is recorded yet.',
+      more: plural({ one: '1 delivery is recorded in the plan, {accepted} accepted.', other: '{count} deliveries are recorded in the plan, {accepted} of them accepted.' }),
+    },
   },
   /** What someone who doesn't manage reads: the checks alone. */
   reader: {

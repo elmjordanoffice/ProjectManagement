@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { scopePageWords } from '@almodeer/i18n';
 import { useByHand } from '../../contract/byHand/useByHand';
@@ -74,6 +74,9 @@ export function useScopeActs(): ScopeActs {
   const linkTo = (factId: string, id: string, instead?: string | null) =>
     registers.link.mutate({ projectId, from: { type: 'deliverable', factId }, to: { type: 'plan_task', id }, relation: 'related', instead: instead ?? undefined });
   const unlinking = (made: readonly { id: string }[]): Back => () => after(Promise.all(made.map(({ id }) => registers.unlink.mutate({ linkId: id }))));
+  /** A tie that is put back is a new one: what each of these has become, until the page has read it. */
+  const [became] = useState(() => new Map<string, string>());
+  const tieOf = ({ linkId }: { linkId: string | null }) => linkId && (became.get(linkId) ?? linkId);
   const CHECK = { criteria: 'deliverable_without_criteria', openChecks: 'accepted_with_open_checks' } as const;
   const gapOf = (list: 'open' | 'dismissed', kind: 'criteria' | 'openChecks', key: string) =>
     gaps.data?.[list].find(({ check, target }) => check === CHECK[kind] && target.kind === 'deliverable' && target.key === key);
@@ -96,11 +99,12 @@ export function useScopeActs(): ScopeActs {
       return unlinking(made);
     },
     link: async ({ id, work }, workId) => {
-      const made = await linkTo(id, workId, work?.linkId).finally(refresh);
-      return work?.linkId ? () => after(linkTo(id, work.id, made.id)) : unlinking([made]);
+      const made = await linkTo(id, workId, work && tieOf(work)).finally(refresh);
+      return work?.linkId ? () => after(linkTo(id, work.id, made.id).then((again) => became.set(made.id, again.id))) : unlinking([made]);
     },
     unlink: async ({ id, work }) => {
-      if (work?.linkId) await after(registers.unlink.mutate({ linkId: work.linkId }));
+      const tie = work && tieOf(work);
+      if (tie) await after(registers.unlink.mutate({ linkId: tie }));
       return async () => {
         if (work) await after(linkTo(id, work.id));
       };

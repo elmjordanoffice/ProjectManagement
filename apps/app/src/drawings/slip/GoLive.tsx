@@ -2,7 +2,7 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import Svg, { G } from 'react-native-svg';
 import { dayNumber, goLiveLine, type Shape } from '@almodeer/charts';
-import { goLiveDays, slipText, slipWords, type SlipBit } from '@almodeer/i18n';
+import { goLiveDays, ownDay, slipText, slipWords, type SlipBit } from '@almodeer/i18n';
 import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
 import { Measured } from '../../ui/Measured';
@@ -31,7 +31,7 @@ export function GoLiveLine(props: GoLiveProps) {
   const { start, today, due, lands, metOn, untold, unread } = props;
   const [width, setWidth] = useState(0);
   const day = (on: string | null | undefined) => (on ? dayNumber(on) : null);
-  const line = goLiveLine({ start: day(start), today: dayNumber(today), due: dayNumber(due.on), or: day(due.or), pace: day(lands?.pace), live: day(metOn), untold }, width);
+  const line = goLiveLine({ start: day(start), today: dayNumber(today), due: dayNumber(ownDay(due)), or: day(due.or), pace: day(lands?.pace), live: day(metOn), untold }, width);
   const { under, over, height } = line;
   const box = useRef<ComponentRef<typeof View>>(null);
   useTravels(box, line, width, still);

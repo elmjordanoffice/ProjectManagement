@@ -158,7 +158,7 @@ Saving an edit, or marking the email as sent, refers to the draft as it was when
 
 ## 8. Exports
 
-Each version exports to Word and to PDF, with headings in English or Arabic.
+Each version exports to Word and to PDF, with headings in English or Arabic. A charter's deliverables and milestones stand by their days, as on its page; what the contract only counts from an event comes after them.
 
 - **Word.** Built with the `docx` library. Arabic paragraphs are right to left.
 - **PDF.** An HTML page printed by headless Chromium, which shapes Arabic correctly, with IBM Plex Sans Arabic embedded.

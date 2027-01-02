@@ -118,11 +118,12 @@ export async function workOutFigures(db: Db, orgId: string, managerId: string, p
       checkins: [],
       managerPersonId: snapshot.managerPersonId,
     });
+    const unlinked = new Set(snapshot.tasks.filter((t) => t.unlinked).map((t) => t.id));
     const entries = sources.rows.map((r) => entryView(r, sources.people, 'manager', null, day));
     const f = sources.budget?.forecast;
     const figures = portfolioFigures({
       today: day,
-      commitments,
+      commitments: commitments.map((c) => ({ ...c, unlinked: unlinked.has(c.taskId) })),
       entries: entries.map((e) => ({ kind: e.kind, open: e.open, pastItsDate: e.pastItsDate, needsAttention: e.needsAttention })),
       decisions: sources.decisions.map((d) => ({ open: d.status === 'open', decideBy: d.decide_by })),
       readiness: sources.readiness,

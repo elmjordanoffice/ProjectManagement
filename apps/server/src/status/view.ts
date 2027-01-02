@@ -8,7 +8,7 @@
  * it was updated. Guests read no status. The reasons' words are composed in the app from these parts
  * by packages/i18n, the same for every reader of the same kind.
  */
-import { calendarFor, countsForConfidence, currencyDigits, firstStatusAhead, projectDayOf, shownStatus, STATUS_RULE, statusRuleFor, withOff, type AgileFinishForecast, type DayOff, type ShownStatus, type FinishChances, type FinishForecast, type NoStatusReason, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason, type StatusReasonView } from '@almodeer/domain';
+import { calendarFor, countsForConfidence, currencyDigits, firstStatusAhead, projectDayOf, shownStatus, STATUS_RULE, statusRuleFor, withOff, withOwnDay, type AgileFinishForecast, type DayOff, type ShownStatus, type FinishChances, type FinishForecast, type NoStatusReason, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason, type StatusReasonView } from '@almodeer/domain';
 
 import { sql, type Db, type Tx } from '@almodeer/db';
 import { daysOff } from '../living/daysOff';
@@ -130,13 +130,13 @@ const firstReason = (said: ReasonView, reader: 'manager' | 'sponsor'): ReasonVie
  * and the day it was done. `off`: the contract's own day behind its contract date, for whoever may read the clause.
  */
 export function forecastView(run: StatusRun, reader: Exclude<StatusReaderKind, 'leader'>, off?: DayOff): ForecastView {
-  const f = run.result.forecast;
+  const f = withOwnDay(run.result.forecast, off);
   const cal = run.read.evidence.schedule.calendar;
   return {
     case: f.case,
     today: f.today,
     key: f.key,
-    contract: f.contract && { ...f.contract, ...withOff({ off }) },
+    contract: f.contract,
     earliest: f.earliest,
     likely: f.likely,
     latest: f.latest,

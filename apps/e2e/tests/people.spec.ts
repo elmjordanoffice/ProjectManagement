@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, USERS, drawn, expectPage, presetLook, signInAs, trpc } from './helpers';
+import { DEMO, USERS, drawn, expectPage, holdReads, presetLook, signInAs, trpc } from './helpers';
 import { panelOf, unfold } from './plan-pages';
 
 /**
@@ -150,8 +150,17 @@ test('a name written wrongly is corrected, and so is a company’s; whoever has 
   const facts = page.getByRole('dialog', { name: 'Zein Haddad' });
   await expect(facts).toBeVisible();
   // One word to change says one Undo, and it turns the name back.
-  await page.getByRole('button', { name: 'Undo', exact: true }).last().click();
-  await expect(page.getByRole('dialog', { name: 'Zain Haddad' })).toBeVisible();
+  const undo = page.getByRole('button', { name: 'Undo', exact: true }).last();
+  let arrive = await holdReads(page);
+  await undo.click();
+  const back = page.getByRole('dialog', { name: 'Zain Haddad' });
+  await expect(back).toBeVisible();
+  // Corrected again before the page has read either, it is kept: the last change to it was her own.
+  await back.getByRole('button', { name: 'Correct Zain Haddad' }).click();
+  await correct.getByRole('textbox', { name: 'Job title' }).fill('Network lead');
+  await correct.getByRole('button', { name: 'Save', exact: true }).click();
+  arrive();
+  await expect(back.getByText('Network lead')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
@@ -172,6 +181,15 @@ test('a name written wrongly is corrected, and so is a company’s; whoever has 
   await rename.getByRole('textbox').fill('Nakheel Data Networks');
   await rename.getByRole('button', { name: 'Save', exact: true }).click();
   await expectPage(page, 'Nakheel Data Networks');
+  arrive = await holdReads(page);
+  await undo.click();
+  await expectPage(page, 'Nakheel Networks');
+  await page.getByRole('button', { name: 'Change the name: Nakheel Networks' }).click();
+  await rename.getByRole('textbox').fill('Nakheel Data Centres');
+  await rename.getByRole('button', { name: 'Save', exact: true }).click();
+  arrive();
+  await expect(rename).toHaveCount(0);
+  await expectPage(page, 'Nakheel Data Centres');
   await page.context().close();
 });
 

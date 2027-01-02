@@ -65,7 +65,7 @@ const REPORT = 'Send the Client a written progress report';
 const STEERING = 'Report progress to the steering committee';
 const TEST_DATA = 'Provide anonymised test data for user acceptance testing';
 /** What nothing dates yet, and what is said once nothing is left there. */
-const UNDATED = /^\d+ promises? (has|have) no date yet$/;
+const UNDATED = /^(\d+ promises? needs? a date|No date is left to set)$/;
 /** The release for testing has two dates until somebody settles them, and what counts from it has them too. A journey before this one may have. */
 const ALL_DATED = /^(Every promise in the contract has its date|(One promise has|\d+ promises have) two dates, every other has its date)$/;
 const HANDBOOK = 'Operations handbook';
@@ -581,12 +581,12 @@ test('a rule sheet opens at once and stays the same sheet when code’s proposal
 
 test('a date of the contract opens its milestone, which takes the place of the date and of the list it was pressed in', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-  const date = await openDate(page, /August 2027|Later/, 'Go-live');
+  const date = await openDate(page, /August 2027|Later/, /Go-\u2060?live/, 'Go-live');
   await date.getByRole('button', { name: 'Open it in the Schedule' }).click();
   await expect(panelOf(page, 'Go-live').getByText('A milestone promised to Qamar Health Cluster')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(1);
   // Closed by hand, a date goes back to the list, as before.
-  await (await openDate(page, /August 2027|Later/, 'Go-live')).getByRole('button', { name: 'Close', exact: true }).click();
+  await (await openDate(page, /August 2027|Later/, /Go-\u2060?live/, 'Go-live')).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Dates in the contract' })).toBeVisible();
 });
 
@@ -645,10 +645,15 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   const form = panelOf(page, 'When was it delivered?');
   await form.getByRole('textbox', { name: 'The day' }).fill('2027-03-10');
   await expect(form.getByRole('radio', { name: /^Review each deliverable/, checked: true })).toBeVisible();
-  // Every payment term is listed with its clause, and nothing is picked for the manager.
+  // Every share of the fee is listed with its clause, and the one whose words name this milestone is chosen already.
   const instalments = form.getByRole('radiogroup', { name: 'The payment it releases' });
-  await expect(instalments.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(instalments.getByRole('radio', { checked: true })).toHaveAccessibleName(/^Acceptance of the solution design document\b/);
+  // One that the contract ties to another milestone says which, and the one of this milestone says nothing.
+  const another = form.getByText(/^The contract ties this payment to another milestone, Go-\u2060?live\. Check that this delivery releases it\.$/);
+  await instalments.getByRole('radio', { name: /^Go-\u2060?live\b/ }).click();
+  await expect(another).toBeVisible();
   await instalments.getByRole('radio', { name: /^Acceptance of the solution design document\b.*Clause 8\.2$/ }).click();
+  await expect(another).toHaveCount(0);
   await form.getByRole('button', { name: 'Save 10 March', exact: true }).click();
   await expect(panel.getByText('The delivery is recorded.')).toBeVisible();
   await expect(way(panel, 'Delivered')).toContainText(/Today, 10\sMarch/);

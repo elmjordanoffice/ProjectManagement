@@ -108,7 +108,7 @@ const many: Answers = {
 };
 /** What the project's own calendar holds of the contract's dates. */
 const calendar = those.manager['dates.view'] as Out['dates']['view'];
-const calendarOf = (groups: Partial<typeof calendar.groups>): Answers => ({ 'dates.view': { ...calendar, groups: { ...calendar.groups, passed: [], ...groups } } });
+const calendarOf = (groups: Partial<typeof calendar.groups>): Answers => ({ 'dates.view': { ...calendar, toSet: groups.needs_a_date?.length ?? calendar.toSet, groups: { ...calendar.groups, passed: [], ...groups } } });
 const LIVE = '2027-09-28';
 const live: Answers = { ...tasks((task) => ({ ...task, status: 'done', doneOn: task.doneOn ?? (task.id === goLive ? LIVE : (task.deadlines[0]?.date ?? '2027-08-01')) }), { today: '2027-10-04', counts: { ...plan.counts, done: 28, late: 0, behind: 0, critical: 0, datesMissed: 0, datesExpectedMissed: 0 } }), ...status({ case: 'finished', done: { on: LIVE, days: 28 }, today: '2027-10-04' } as Partial<FinishForecast>), ...whatIf([], { finished: true }), ...calendarOf({ coming_up: [] }) };
 const archived: Answers = { 'projects.list': said['projects.list'].map((one) => ({ ...one, archivedOn: '2027-11-30' })), 'plan.get': { ...plan, canEdit: false } };

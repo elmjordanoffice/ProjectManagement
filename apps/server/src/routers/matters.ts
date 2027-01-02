@@ -3,14 +3,15 @@
  * under the person's own role on each project (../matters/compose.ts), so nothing here shows what their
  * own pages would not.
  */
-import { addCalendarDays, ENTRY_STATUSES, isIsoDate, notHeardKey } from '@almodeer/domain';
-import { sql } from '@almodeer/db';
+import { addCalendarDays, ENTRY_STATUSES, isIsoDate, notHeardKey, type SettledIssue } from '@almodeer/domain';
+import { clausePlace } from '@almodeer/i18n';
+import { sql, type SQL, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { composeMatters, questionsOn } from '../matters/compose';
-import { todayOf } from '../living/load';
-import { answerQuestion, setFinding } from '../reading/answer';
+import { issuesOf, todayOf } from '../living/load';
+import { answerQuestion, reopenQuestion, sayOfQuestion, setFinding } from '../reading/answer';
 import { digestContext, fourAtATime } from '../today/procedure';
 import { orgProcedure, router } from '../trpc';
 
@@ -18,6 +19,20 @@ const projectInput = z.object({ projectId: z.uuid() });
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
 const matterKey = z.string().trim().min(1).max(200);
 const versioned = z.object({ id: z.uuid(), version: z.number().int() });
+
+/** The work that kept the date this issue was settled on has the contract's two dates again, the earlier first. Work that can't be told apart from other work of that day keeps its one. */
+async function giveBothDates(tx: Tx, projectId: string, issue: SettledIssue): Promise<void> {
+  const others = new Map(issue.quoteDates.filter((d) => d.date !== issue.holds.date).map((d) => [d.date, d]));
+  const work = (await tx.execute<{ id: string; source: string | null }>(sql`select id, deadline_source as source from plan_task where project_id = ${projectId} and deadline = ${issue.holds.date} and alt_deadline is null`)).rows;
+  if (others.size !== 1 || work.length !== 1) return;
+  const [other] = others.values();
+  const [first, second] = [
+    { on: issue.holds.date, source: work[0]!.source },
+    { on: other!.date, source: clausePlace('en', other!.clause, other!.document) },
+  ].sort((a, b) => a.on.localeCompare(b.on));
+  await tx.execute(sql`update plan_task set deadline = ${first!.on}, deadline_source = ${first!.source}, alt_deadline = ${second!.on}, alt_deadline_source = ${second!.source}, version = version + 1, updated_at = now()
+                       where id = ${work[0]!.id}`);
+}
 
 export const mattersRouter = router({
   /**
@@ -52,6 +67,8 @@ export const mattersRouter = router({
         date: z.object({ taskId: z.uuid(), version: z.number().int(), on: isoDate }).nullable().default(null),
         /** The client gave the answer, on a call or in writing: it is the last word heard from them (../foresight/notHeard.ts). */
         fromClient: z.boolean().default(false),
+        /** It was asked and there is no answer yet: what was said is kept beside the question, and the question stays open. */
+        open: z.boolean().default(false),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -66,9 +83,13 @@ export const mattersRouter = router({
         (input.question?.id ?? null) === (open.question?.id ?? null) &&
         input.findings.every((f) => open.findings.some((o) => o.id === f.id)) &&
         input.dependencies.every((d) => dependencies.has(d.id)) &&
-        (input.question !== null || input.findings.length > 0);
+        (input.question !== null || (input.findings.length > 0 && !input.open));
       if (!rests) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
       return ctx.run(async (tx) => {
+        if (input.open) {
+          await sayOfQuestion(tx, { questionId: input.question!.id, version: input.question!.version, said: input.answer });
+          return { documentId: null };
+        }
         const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
         const note = input.answer.slice(0, 2000);
         const documentId = input.question ? (await answerQuestion(tx, ctx.orgId, { questionId: input.question.id, version: input.question.version, answer: input.answer })).documentId : null;
@@ -90,6 +111,39 @@ export const mattersRouter = router({
         return { documentId };
       });
     }),
+
+  /**
+   * Opens a settled point again with everything its answer settled, which an answer does in one moment: the issues under the
+   * question, the dependencies it met, and the work that kept one of the contract's two dates, which has both of them again. What
+   * was answered stays beside the question until there is another answer. An issue that no question asked is opened by itself.
+   */
+  openAgain: orgProcedure
+    .input(z.discriminatedUnion('of', [projectInput.extend({ of: z.literal('question'), ...versioned.shape }), projectInput.extend({ of: z.literal('finding'), ...versioned.shape })]))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        await requireManager(tx, input.projectId);
+        const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+        const { settled } = await issuesOf(tx, input.projectId);
+        const under = (table: 'finding' | 'register_entry', at: 'resolved_at' | 'updated_at', which: SQL) =>
+          tx.execute<{ id: string; version: number }>(
+            sql`select o.id, o.version from question q join ${sql.identifier(table)} o on o.project_id = q.project_id and o.${sql.identifier(at)} = q.answered_at
+                where q.id = ${input.id} and q.project_id = ${input.projectId} and ${which}`,
+          );
+        const findings = input.of === 'finding' ? [input] : (await under('finding', 'resolved_at', sql`o.status = 'resolved'`)).rows;
+        if (input.of === 'question') {
+          await reopenQuestion(tx, { questionId: input.id, version: input.version });
+          for (const d of (await under('register_entry', 'updated_at', sql`o.kind = 'dependency' and o.status = 'met'`)).rows) {
+            await tx.execute(sql`select app.set_entry_status(${d.id}, ${d.version}, 'open', null, null, null, ${today})`);
+          }
+        }
+        for (const f of findings) {
+          await setFinding(tx, { findingId: f.id, version: f.version, status: 'open' });
+          const issue = settled.find((i) => i.findingId === f.id);
+          if (issue) await giveBothDates(tx, input.projectId, issue);
+        }
+        return { ok: true as const };
+      }),
+    ),
 
   /**
    * "Not yet": the client was asked and can't say yet. It is the last word heard from them, kept with its day, and the

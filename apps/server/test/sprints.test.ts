@@ -7,6 +7,7 @@
  * sprints; and a release delivered through step 3a's acceptance, which Reem Khatib accepts in the app.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { withNewDays } from '@almodeer/domain';
 import { burndownTitle } from '@almodeer/i18n';
 import { code } from './helpers';
 import { playedWadiGhaim, type Played } from './wadi-ghaim-setup';
@@ -86,6 +87,47 @@ describe('planning Sprint 5 (section 7.2)', () => {
     ).rejects.toSatisfy(refused);
     await t.api('yousef').sprints.setGoal.mutate({ projectId: t.wg.project, sprintId: plan.sprint!.id, version: plan.sprint!.version, goal: 'Pay and collect without waiting at the counter.' });
     expect((await t.api('omar').sprints.planning.query({ projectId: t.wg.project })).sprint!.goal).toBe('Pay and collect without waiting at the counter.');
+  });
+});
+
+describe('the days of a sprint that is still to start', () => {
+  type Who = Parameters<Played['api']>[0];
+  const planning = (as: Who = 'hana') => t.api(as).sprints.planning.query({ projectId: t.wg.project });
+  const days = (sprints: { sprintId: string; version: number; startsOn: string; endsOn: string }[], as: Who = 'hana') => t.api(as).sprints.setDays.mutate({ projectId: t.wg.project, sprints });
+
+  it('change with those after it that have to make room, and go back together, by the managers alone where they sit in a phase', async () => {
+    const was = await planning();
+    const five = was.sprint!;
+    expect(was.days!.before).toMatchObject({ number: 4, endsOn: '2027-03-11' });
+    expect(was.days!.later.map((s) => s.startsOn)).toEqual(['2027-03-28', '2027-04-11', '2027-04-25', '2027-05-09', '2027-05-23']);
+    // Two weeks become three: what comes after it starts a week later, each for as long as before.
+    const { weeks, later } = withNewDays({ startsOn: five.startsOn, endsOn: '2027-04-01' }, was.days!.later);
+    expect(weeks).toBe(1);
+    expect(later[0]).toMatchObject({ startsOn: '2027-04-04', endsOn: '2027-04-15' });
+    const all = [{ sprintId: five.id, version: five.version, startsOn: five.startsOn, endsOn: '2027-04-01' }, ...later.map((s) => ({ sprintId: s.id, version: s.version, startsOn: s.startsOn, endsOn: s.endsOn }))];
+    for (const who of ['lina', 'yousef'] as const) {
+      await expect(days(all, who)).rejects.toSatisfy(refused);
+      expect((await planning(who)).days).toBeNull();
+    }
+    // Without them it would share their days, and that is refused.
+    await expect(days(all.slice(0, 1))).rejects.toSatisfy(named('sprintsOverlap'));
+    const { versions } = await days(all);
+    const now = await planning();
+    expect([now.sprint!.startsOn, now.sprint!.endsOn]).toEqual(['2027-03-14', '2027-04-01']);
+    expect(now.days!.later.map((s) => s.startsOn)).toEqual(later.map((s) => s.startsOn));
+    // What was read before no longer holds.
+    await expect(days(all)).rejects.toSatisfy(named('changedElsewhere'));
+    const version = new Map(versions.map((v) => [v.sprintId, v.version]));
+    await days([five, ...was.days!.later].map((s) => ({ sprintId: s.id, version: version.get(s.id)!, startsOn: s.startsOn, endsOn: s.endsOn })));
+    const back = await planning();
+    expect([back.sprint!.startsOn, back.sprint!.endsOn]).toEqual([five.startsOn, five.endsOn]);
+    expect(back.days!.later.map((s) => [s.startsOn, s.endsOn])).toEqual(was.days!.later.map((s) => [s.startsOn, s.endsOn]));
+  });
+
+  it('never share a day with the sprint before, and never change once it has started', async () => {
+    const { sprint, active } = await planning();
+    await expect(days([{ sprintId: sprint!.id, version: sprint!.version, startsOn: '2027-03-11', endsOn: '2027-03-25' }])).rejects.toSatisfy(named('sprintsOverlap'));
+    await expect(days([{ sprintId: active!.id, version: active!.version, startsOn: active!.startsOn, endsOn: '2027-03-12' }])).rejects.toSatisfy(named('sprintDatesFixed'));
   });
 });
 

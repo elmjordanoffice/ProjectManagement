@@ -337,8 +337,15 @@ export const taskPanelEn = {
       rule: 'Its review',
       noRule: 'No days for a review',
       noRules: 'No rule in Contract dates runs from a delivery yet.',
+      /** The contract gives a review its days, and nobody has confirmed the rule. */
+      ruleWaits: '{clause} gives {days} from each delivery. Nobody has confirmed it yet, so this review would have no last day.',
+      confirmRule: 'Confirm this rule',
       pay: 'The payment it releases',
       noPay: 'None',
+      payNames: 'The contract ties this payment to another milestone, {name}. Check that this delivery releases it.',
+      /** One that was asked for by hand before. */
+      payAsked: 'It was asked for already. That request stays, and no other is drafted.',
+      payWith: '{payment}: released by another delivery, {name}.',
       noTerms: 'The contract has no confirmed payment term.',
       saveDay: 'Save {date}',
       save: 'Save the delivery',

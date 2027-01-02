@@ -412,6 +412,8 @@ export const contractItem = pgTable('contract_item', {
   reviewedAt: ts('reviewed_at'),
   addedBy: uuid('added_by'),
   sameAs: uuid('same_as'),
+  /** The key that what rests on it finds it by, where the contract puts it otherwise since an earlier reading (pipeline.ts, keepKeys). */
+  knownAs: text('known_as'),
   stood: jsonb('stood'),
   ...versioned,
 });

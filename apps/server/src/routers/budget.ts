@@ -51,8 +51,13 @@ async function readImport(tx: Tx, ctx: { files: Parameters<typeof financeBytes>[
   if (!sheet.ok) throw new TRPCError({ code: 'BAD_REQUEST', message: sheet.error });
   if (!mappingComplete(mapping, sheet.headings.length)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'mapping' });
   const budget = await loadBudget(tx, projectId, ctx.today);
-  const rows = readCostRows(sheet.rows, mapping, budget.digits, budget.lines);
+  const rows = readCostRows(sheet.rows, mapping, budget.digits, budget.lines, ctx.today);
   return { sheet, budget, rows };
+}
+
+/** What was spent was spent by today: a cost of a day that hasn't come would count as spent. */
+async function costDayHasCome(tx: Tx, projectId: string, on: string, today: string | undefined): Promise<void> {
+  if (on > (await todayOf(tx, projectId, today))) throw new TRPCError({ code: 'BAD_REQUEST', message: 'dateInFuture' });
 }
 
 async function projectOf(tx: Tx, table: 'budget_line' | 'cost_entry', id: string): Promise<string> {
@@ -260,6 +265,7 @@ export const budgetRouter = router({
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
       const c = input.cost;
+      await costDayHasCome(tx, input.projectId, c.incurredOn, ctx.config.ALMODEER_TODAY);
       return (
         await tx.execute<{ id: string; version: number }>(
           sql`insert into cost_entry (id, org_id, project_id, line_id, amount_minor, incurred_on, description, reference, source, created_by)
@@ -272,8 +278,10 @@ export const budgetRouter = router({
 
   updateCost: orgProcedure.input(z.object({ id: z.uuid(), version: z.number().int(), cost: costInput })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      await requireManager(tx, await projectOf(tx, 'cost_entry', input.id));
+      const projectId = await projectOf(tx, 'cost_entry', input.id);
+      await requireManager(tx, projectId);
       const c = input.cost;
+      await costDayHasCome(tx, projectId, c.incurredOn, ctx.config.ALMODEER_TODAY);
       const rows = (
         await tx.execute<{ version: number }>(
           sql`update cost_entry set line_id = ${c.lineId}, amount_minor = ${c.amountMinor}::bigint, incurred_on = ${c.incurredOn}, description = ${c.description}, reference = ${c.reference}

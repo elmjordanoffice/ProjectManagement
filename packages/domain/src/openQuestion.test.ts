@@ -3,7 +3,7 @@ import { questionAnsweredBy } from './openQuestion';
 
 const option = (id: string) => ({ id, label: id, origin: 'code' as const, consequence: null, cites: [] });
 const asked = (text: string | null, title = 'An issue') => ({
-  question: text === null ? null : { id: 'q', version: 1, text, why: '' },
+  question: text === null ? null : { id: 'q', version: 1, text, why: '', said: null },
   findings: [{ id: 'f', version: 1, title, explanation: '' }],
   options: null,
   dated: null,

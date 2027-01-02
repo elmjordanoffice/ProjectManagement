@@ -179,7 +179,7 @@ export function GoLiveTile({ size, of, open, tries }: { size: TileSize; of: GoLi
   return (
     <Tile size={size} name={t.goLive} open={open}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', columnGap: 16 }}>
-        <View style={{ flexShrink: 1 }}>{days ? <FigureLine {...say.daysOff(days)} tone={late ? 'late' : 'ink'} note={basis} /> : <Dated words={days === 0 ? t.onDate : slipDay(at, on)} note={basis} />}</View>
+        <View style={{ flexShrink: 1 }}>{days ? <FigureLine {...say.daysOff(days)} tone={late ? 'late' : 'ink'} note={basis} /> : <Dated words={days === 0 && !off ? t.onDate : slipDay(at, on)} note={basis} />}</View>
         {tries ? (
           <View style={{ marginBottom: -7 }}>
             <Act small {...tries}>

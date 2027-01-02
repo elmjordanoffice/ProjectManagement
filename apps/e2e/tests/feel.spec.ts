@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { en, interpolate, isolate, scheduleWords } from '@almodeer/i18n';
-import { DEMO, USERS, drawn, expectAccessible, heading, holdReads, openFromSidebar, plansPages, projectButton, setLanguage, setLook, signInAs, startRegisters, trpc, viewOf } from './helpers';
+import { DEMO, USERS, answerTo, drawn, expectAccessible, heading, holdReads, openFromSidebar, plansPages, projectButton, setLanguage, setLook, signInAs, startRegisters, trpc, viewOf } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
 
@@ -2119,6 +2119,33 @@ test.describe('what was just taken back is done again before the page has read e
     await expect.poll(async () => (await kept()).lookBackOn).toBe(first);
   });
 
+  test('of the work planned before today, which is offered again as it was and never as a move of nothing', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/today');
+    const moving = page.getByRole('main').getByRole('button', { name: /^Move \d+ tasks?$/ });
+    const offered = (await moving.textContent())!;
+    await page.evaluate(() => {
+      const nothing = () => [...document.querySelectorAll('button, [role=button]')].some((b) => b.textContent === 'Move 0 tasks') && document.body.setAttribute('data-moved-nothing', '');
+      new MutationObserver(nothing).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await moving.click();
+    await expect(undo(page)).toBeVisible();
+    await expect(moving).toHaveCount(0);
+
+    // What needs her is read again, and what the move would do is still to come.
+    const preview = await answerTo(page, 'plan.moveUnfinishedPreview');
+    preview.hold();
+    await undo(page).click();
+    await expect(page.getByText('Undone.', { exact: true }).first()).toBeVisible();
+    await expect(moving).toHaveText(offered);
+    await moving.click();
+    preview.serve();
+    await expect(moving).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+    await undo(page).click();
+    await expect(moving).toHaveText(offered);
+    await expect(page.locator('body[data-moved-nothing]')).toHaveCount(0);
+  });
+
   test('on who may learn from a lesson', async ({ page }) => {
     await signInAs(page, USERS.layla.email, null);
     // A project that holds an entry counts as started: Deputy's first drafts, which the journeys after this one read, come before it.
@@ -2156,7 +2183,7 @@ test.describe('what was just taken back is done again before the page has read e
     await trpc(page.request, 'registers.setAside', { table: 'register_entry', id, version: (await kept()).version, reason: 'Written down by a test.' }, 'mutation');
   });
 
-  test('of an item of the Library, which is then said to be right as it stands, or is retired', async ({ page }) => {
+  test('of an item of the Library, which is then changed again, said to be right as it stands, or retired', async ({ page }) => {
     await signInAs(page, USERS.hana.email, null);
     const TITLE = 'Booking the training rooms';
     const item = { kind: 'guide', title: TITLE, body: 'Ask the clinic manager two weeks ahead.', fields: {}, tags: [], reviewOn: '2027-03-01', links: [] };
@@ -2177,7 +2204,17 @@ test.describe('what was just taken back is done again before the page has read e
       return arrive;
     };
 
-    let arrive = await changedAndBack('Booking rooms for training');
+    let arrive = await changedAndBack('Training rooms, and who books them');
+    await panel.getByRole('button', { name: 'Change it', exact: true }).click();
+    await expect(panel.getByLabel('Title')).toHaveValue(TITLE);
+    await panel.getByLabel('Title').fill('Who books the rooms');
+    await panel.getByRole('button', { name: 'Save', exact: true }).click();
+    arrive();
+    await expect(page.getByRole('dialog', { name: 'Who books the rooms', exact: true })).toBeVisible();
+    await undo(page).click();
+    await expect.poll(async () => (await kept()).title).toBe(TITLE);
+
+    arrive = await changedAndBack('Booking rooms for training');
     await panel.getByRole('button', { name: 'Still right', exact: true }).click();
     arrive();
     await expect(panel.getByText('The next check is on 10 March 2028')).toBeVisible();

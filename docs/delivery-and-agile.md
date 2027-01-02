@@ -464,7 +464,7 @@ A sprint «دورة» is a fixed time box over backlog items, one to four weeks 
 `sprint` (section 21): its number in the project, its name (default "Sprint {n}" «الدورة {n}»), its goal (up to 300 characters), its first and last day (working days on the project's calendar), the phase it sits in on a Mixed project, and its state: `planned`, `active`, `closed` or `cancelled`, with who started and closed it and when.
 - **One team, one sprint at a time.** A project has at most one active sprint, and sprints never overlap (decision E50). Several teams in one project are left out (section 23).
 - **Planned sprints** are laid out ahead: on a project in Sprints, the team lead adds them, back to back, from "Add sprints until {date}" «إضافة دورات حتى {date}»; on a Mixed project, by the phase's planned sprints (section 5.3).
-- **Dates.** A sprint starts on the project's first working day of a week and ends on the last working day of its last week: on the demo's calendar, Sunday to Thursday.
+- **Dates.** A sprint starts on the project's first working day of a week and ends on the last working day of its last week: on the demo's calendar, Sunday to Thursday. Until it starts, its days can be changed from planning, "Change the dates" «تغيير المواعيد» (`sprints.setDays`), by those who run the sprints, or on a Mixed project by the managers, as the work planned after the phase moves with its sprints. It shares no day with the sprint before. Where it would run into the next one, every sprint after it starts later by the whole weeks that clear it, which the panel says first, and Undo gives each its days back.
 
 ### 7.2 Planning a sprint
 

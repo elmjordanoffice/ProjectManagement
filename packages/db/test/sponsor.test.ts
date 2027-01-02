@@ -176,8 +176,10 @@ const WRITES = new Set([
   'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'open_given', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
   // The paper that was given: a manager keeps the first file made of an approval, and whoever holds a link the one made for them; a file's key comes back (reports.test.ts).
   'keep_report_file', 'keep_linked_file', 'keep_given_file',
+  // The same for what isn't a report, by whoever may take it along (migration 0216, living.test.ts).
+  'keep_paper',
   // The code review of 24 December 2026: a manager takes back a delivery made again; it returns the row's version and refuses anyone else.
-  'take_back_delivery',
+  'take_back_delivery', 'correct_payment_day',
   // Contract facts written down by hand: a manager puts another clause behind one, or none; a count comes back, and anyone else is refused (reading.test.ts).
   'take_off_quotes',
   // What a handover was accepted with becomes a task, by a manager alone; whoever accepted an item takes that back within the hour, and nobody else's is found (closure.test.ts, agile.test.ts).
@@ -368,6 +370,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     budget_summary: one('select * from app.budget_summary($1)', [project]),
     changes_since: one('select * from app.changes_since($1, null)', [project]),
     visit_seen: one("select * from app.visit_seen($1, 'sponsor_home')", [project]),
+    // A file of something that was sent to them, by its key alone: who may take one along is in closure.test.ts.
+    kept_paper: one("select * from app.kept_paper($1, null, 'pdf', 'en', null)", [DEMO.project]),
     shared_outgoing_sent_at: one('select * from app.shared_outgoing_sent_at($1)', [project]),
     reads_comment_subject: subjects.map((s) => ['select app.reads_comment_subject($1, $2, $3) as r', [s.subject_type, s.subject_id, project]] as [string, unknown[]]),
     snapshot_of: one('select app.snapshot_of($1, $2) as r', [WRITTEN.snapshot, project]),
@@ -449,6 +453,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     archive_items: one('select * from app.archive_items($1)', [project]),
     project_archived: one('select app.project_archived($1) as r', [project]),
     stage_at: one('select app.stage_at($1, now()) as r', [project]),
+    // The day a moment was where a project they read is.
+    day_in_project: one('select app.day_in_project($1, now()) as r', [project]),
     file_versions: each('select * from app.file_versions($1)', docs),
     // Phase 4b: whether a rehearsal is held and whether work has started, a yes or no each, about no person.
     rehearsal_held: one('select app.rehearsal_held($1) as r', [project]),

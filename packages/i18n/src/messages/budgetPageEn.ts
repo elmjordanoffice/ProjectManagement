@@ -153,6 +153,8 @@ export const budgetPageEn = {
   },
   cost: {
     missing: 'Give its line, its day, what it was for and an amount',
+    amount: 'Write the amount as a number, such as 64,000.00.',
+    notZero: 'The amount can’t be 0.',
     pick: 'Choose a line',
     credit: 'Money that came back is a negative amount.',
     from: 'It came from finance’s file, so it is changed there. Undo the import to take it out.',

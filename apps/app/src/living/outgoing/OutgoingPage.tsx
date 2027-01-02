@@ -22,7 +22,8 @@ import type { ManagerPage, OutgoingPage as Served } from '../data';
 import { offersAgain, useDraftNotes, waitingParts } from './DraftNotes';
 import { Given } from './Given';
 import { RequestSheet } from './RequestSheet';
-import { useOpenedPaper, usePaperOut, useProjectManager, useSignedCopy, useSteps, type Steps } from './useOutgoingPage';
+import { DayPanel } from './DayPanels';
+import { useOpenedPaper, usePaperOut, useProjectManager, useSignedCopy, useSteps, type RecordedDay, type Steps } from './useOutgoingPage';
 
 const useBack = () => ({ words: useLook().m.nav.documents, href: PAGE_HREF.documents });
 
@@ -115,7 +116,7 @@ function Managed({ page, ...shown }: { page: ManagerPage } & Shown) {
   const steps = useSteps(page);
   const spots = useSpots();
   const land = useLanding();
-  const [open, setOpen] = useState<'name' | 'cancel' | 'download' | null>(null);
+  const [open, setOpen] = useState<'name' | 'cancel' | 'download' | RecordedDay | null>(null);
   const talk = useSaidPanel({ type: 'outgoing', id: page.id });
   // Only what was taken as it stands now counts: a reopened request starts again.
   const [taken, setTaken] = useState<number | null>(null);
@@ -149,6 +150,7 @@ function Managed({ page, ...shown }: { page: ManagerPage } & Shown) {
       </Paper>
       {open === 'name' ? <Rename page={page} steps={steps} onClose={shut} /> : null}
       {open === 'cancel' ? <Cancel page={page} steps={steps} onClose={shut} /> : null}
+      {open === 'invoice' || open === 'paid' ? <CorrectDay key={open} which={open} page={page} steps={steps} onClose={shut} /> : null}
       {talk.panel}
       <ExportPanel
         open={open === 'download'}
@@ -172,16 +174,18 @@ function Managed({ page, ...shown }: { page: ManagerPage } & Shown) {
 }
 
 /** What is rarely needed. Once the request was sent, only what was said of it is left. */
-function More({ page, steps, readOnly, language, talk, onOpen }: { page: ManagerPage; steps: Steps; readOnly: boolean; /** The sheet's language, where the bar has no room for it. */ language: Shown | null; talk: readonly MenuWay[]; onOpen: (panel: 'name' | 'cancel') => void }) {
+function More({ page, steps, readOnly, language, talk, onOpen }: { page: ManagerPage; steps: Steps; readOnly: boolean; /** The sheet's language, where the bar has no room for it. */ language: Shown | null; talk: readonly MenuWay[]; onOpen: (panel: 'name' | 'cancel' | RecordedDay) => void }) {
   const { locale } = useLook();
   const w = outgoingPageWords(locale);
   const tell = useTell();
-  const { edit, composeAgain, reopen, cancel } = page.actions;
+  const { edit, composeAgain, reopen, cancel, correct } = page.actions;
   const spoken = language ? (['en', 'ar'] as const).map((id) => ({ words: w.languages[id], on: language.language === id, onPress: () => language.onLanguage(id) })) : [];
   const ways = readOnly ? [] : [
     ...(composeAgain ? [{ words: w.menu.again, onPress: () => steps.again.mutate(undefined, { onSuccess: () => tell(w.told.again) }) }] : []),
     ...(edit ? [{ words: w.menu.name, onPress: () => onOpen('name') }] : []),
     ...(reopen ? [{ words: w.menu.reopen, onPress: () => steps.reopen.mutate(undefined, { onSuccess: () => tell(w.told.reopened) }) }] : []),
+    ...(correct.invoice ? [{ words: w.menu.invoice, onPress: () => onOpen('invoice') }] : []),
+    ...(correct.paid ? [{ words: w.menu.paid, onPress: () => onOpen('paid') }] : []),
   ];
   const last = cancel && !readOnly ? [{ words: w.menu.cancel, onPress: () => onOpen('cancel') }] : [];
   return <PaperMore groups={[spoken, ways, talk, last]} />;
@@ -210,6 +214,43 @@ function Approve({ page, steps: { approve, why }, manager, readOnly, onSettle }:
           },
         })
       }
+    />
+  );
+}
+
+/** Another day for the invoice or for the payment, where the one that was recorded is wrong. The request itself stays as it was sent. */
+function CorrectDay({ which, page, steps: { correct, why }, onClose }: { which: RecordedDay; page: ManagerPage; steps: Steps; onClose: () => void }) {
+  const { locale } = useLook();
+  const w = outgoingPageWords(locale);
+  const tell = useTell();
+  const date = (day: string) => slipDay({ locale, today: page.today }, day);
+  const from = which === 'paid' ? page.sentOn : null;
+  const was = which === 'paid' ? page.outcomeOn : page.invoiceReceivedOn;
+  const save = (on: string) =>
+    on === was
+      ? onClose()
+      : correct.mutate(
+          { which, on },
+          {
+            onSuccess: ({ dueOn }) => {
+              // When it is due says nothing of one that was paid.
+              tell(dueOn && page.outcome !== 'paid' ? interpolate(w.told.due, { date: date(dueOn) }) : w.told.corrected);
+              onClose();
+            },
+          },
+        );
+  return (
+    <DayPanel
+      title={which === 'paid' ? w.due.ask : w.invoice.ask}
+      about={page.title}
+      within={{ today: page.today, from }}
+      early={from ? interpolate(w.due.early, { date: date(from) }) : ''}
+      was={was}
+      saving={correct.of(which).isPending}
+      error={correct.of(which).error}
+      why={why(correct.of(which).error)}
+      onClose={onClose}
+      onSave={save}
     />
   );
 }

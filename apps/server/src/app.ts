@@ -177,7 +177,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.route('/', fileRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
   app.route('/', archiveRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
   app.route('/', exportRoutes({ env, db, pdf }));
-  app.route('/', outgoingRoutes({ env, db, pdf }));
+  app.route('/', outgoingRoutes({ env, db, files, pdf }));
   app.route('/', transferRoutes({ env, db, pdf, session, orgHeader: ORG_HEADER }));
   app.route('/', backlogExportRoutes({ env, db }));
   app.route('/', newProjectFileRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));

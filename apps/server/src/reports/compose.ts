@@ -439,6 +439,7 @@ function statusBlock(s: ReportSources, req: ComposeRequest, f: Figures): Content
       case: fc.case,
       keyName: fc.key?.name ?? null,
       contractSource: fc.contract?.source ?? null,
+      ...(fc.contract?.off ? { contractOff: fc.contract.off } : {}),
       pace: fc.pace,
       remaining: fc.remaining,
       needed: fc.needed,

@@ -80,7 +80,7 @@ async function rowsAsToday(api: Api, projectId: string, pm: boolean): Promise<{ 
   for (const d of drafts) add(`second-${d.kind}`, d.review?.open ?? 0);
   add('review', visible?.canManage ? drafts.filter((d) => !running(d.draftRun?.status) && !running(d.review?.status) && (!d.review || d.review.stale)).length : 0);
   add('approve', visible?.canApprove ? drafts.filter((d) => d.review && !d.review.stale && d.review.open === 0 && !running(d.review.status)).length : 0);
-  add('dates', dates.groups.needs_a_date.length);
+  add('dates', dates.toSet);
   if (pm) {
     add('documents', outgoing.filter((d) => d.status === 'draft').length);
     for (const m of deliveries.toPrepare) add(`payment-${m.taskId}`, 1);

@@ -2,7 +2,7 @@ import { memo, useMemo, useState, type ComponentProps, type ReactNode } from 're
 import { Text, View, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { dayScale, ganttMarks, ganttRange, type DayScale, type GanttReading, type Shape } from '@almodeer/charts';
-import type { SayPart, ScheduleWords } from '@almodeer/i18n';
+import { ownDay, type SayPart, type ScheduleWords } from '@almodeer/i18n';
 import type { Due } from '../kit/hand';
 import { MarksKey } from '../drawings/Key';
 import { Diamond, Face } from '../drawings/marks';
@@ -345,7 +345,7 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
   const { c, scale: k } = useLook();
   const faces = useFaces();
   const [wide, setWide] = useState(0);
-  const due = contract ? dayNumber(contract.on) : null;
+  const due = contract ? dayNumber(ownDay(contract)) : null;
   const [from, to] = useMemo(
     () => ganttRange([...every.flatMap(({ work }) => [work.from, work.to, ...(work.now ?? []), ...work.dues, ...(work.began ? [work.began] : []), ...(work.ended ? [work.ended] : []), ...(work.delivered ? [work.delivered] : [])]), ...(due === null ? [] : [due])], dayNumber(today)),
     [every, due, today],

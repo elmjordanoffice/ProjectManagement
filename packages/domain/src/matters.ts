@@ -117,7 +117,7 @@ export interface QuestionQuote {
 /** One question to another company, with every record that rests on it. */
 export interface OpenQuestion {
   key: string;
-  question: { id: string; version: number; text: string; why: string } | null;
+  question: { id: string; version: number; text: string; why: string; /** What was said of it last, where that left it open: that there is no answer yet, or an answer that was opened again. */ said: { words: string; by: string | null; on: string | null } | null } | null;
   findings: { id: string; version: number; title: string; explanation: string }[];
   entries: { id: string; kind: 'dependency' | 'risk' | 'issue'; label: string | null; title: string; version: number; dueOn: string | null; owner: string | null; hasOwner: boolean }[];
   /** The ways to fail of the latest rehearsal that rest on it. */
@@ -289,18 +289,24 @@ interface PlanPiece {
 }
 
 /**
- * The work that starts today, or should have by now, or is under way, and that nobody has: what is late first, the longest late before
- * the rest, and then the soonest planned. A milestone is no work to begin, so it is among them only once its contract's date has passed.
- * An item of a sprint is left out: the Sprint page says which of them nobody has, and gives them.
+ * Open work that nobody has and that somebody is to be given. A milestone is no work to begin, so it is that only once its contract's
+ * date has passed. An item of a sprint is left out: the Sprint page says which of them nobody has, and gives them.
+ */
+export const needsSomebody = (t: Omit<PlanPiece, 'id' | 'name' | 'start' | 'due' | 'percentComplete' | 'waiting'>): boolean =>
+  !t.summary && (!t.milestone || (t.late && t.deadlines.length > 0 && !t.unlinked)) && !t.inSprints && !t.sprintDated && t.status !== 'done' && !t.delivered && t.assignees.length === 0;
+
+/**
+ * Of that work (`needsSomebody`), what starts today, or should have by now, or is under way: what is late first, the longest late before
+ * the rest, and then the soonest planned.
  *
  * Work whose people have all left the project needs somebody as well, whatever it is: no one else would say that it waits.
  */
 export function withNobody(tasks: readonly PlanPiece[], people: readonly { id: string; name: string; onProject: boolean }[], today: string): WorkWithNobody[] {
   const gone = new Map(people.filter((p) => !p.onProject).map((p) => [p.id, p.name]));
   const hadBy = (t: PlanPiece) => t.assignees.flatMap((a) => gone.get(a.personId) ?? []);
+  const left = (t: PlanPiece) => !t.summary && t.status !== 'done' && !t.delivered && (!t.milestone || (t.late && !t.unlinked)) && t.assignees.length > 0 && t.assignees.every((a) => gone.has(a.personId));
   return tasks
-    .filter((t) => !t.summary && t.status !== 'done' && !t.delivered && t.assignees.every((a) => gone.has(a.personId)))
-    .filter((t) => (!t.milestone || (t.late && (t.deadlines.length > 0 || t.assignees.length > 0) && !t.unlinked)) && (t.assignees.length > 0 || (!t.inSprints && !t.sprintDated)))
+    .filter((t) => needsSomebody(t) || left(t))
     .map((t) => ({
       taskId: t.id,
       name: t.name,

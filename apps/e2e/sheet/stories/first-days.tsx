@@ -76,7 +76,7 @@ const begun: Answers = {
   'invitations.list': ['Dana Yassin', 'Omar Saleh'].map((name, i) => invitationFor(personOf(name), { id: `invitation-${i}` })),
   'invitations.expired': [],
   'reading.state': { ...noneRead, ai: noDeputy },
-  'dates.view': { ...said['dates.view'], groups: Object.fromEntries(Object.keys(said['dates.view'].groups).map((key) => [key, []])) },
+  'dates.view': { ...said['dates.view'], toSet: 0, groups: Object.fromEntries(Object.keys(said['dates.view'].groups).map((key) => [key, []])) },
   'contractPage.view': { ...view, shares: [], undated: [] },
   ...closed,
 };

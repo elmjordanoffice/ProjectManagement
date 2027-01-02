@@ -41,6 +41,11 @@ export const questionEn = {
   record: 'Record this answer',
   recorded: 'Recorded today',
   notYetRecorded: 'Not yet, recorded today',
+  /** Who answered it, and what they said: of a settled point, and of one that is open again or has no answer yet. */
+  by: '{name}, {date}',
+  said: '{by}: {answer}',
+  /** Beside a fact whose date gave way to the contract's other one. */
+  gaveWay: '{held} holds, answered {date}',
   write: 'Write the answer',
   addFile: 'Add the file',
   field: 'The answer',

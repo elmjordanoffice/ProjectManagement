@@ -119,7 +119,7 @@ export const moneyEn = {
     noMatch: '“{name}” matches no line',
     giveLine: 'Line for this row',
     leaveOut: 'Leave it out',
-    problems: { date: 'Left out: no date it can read', amount: 'Left out: no amount it can read', description: 'Left out: no description' },
+    problems: { date: 'Left out: no date it can read', future: 'Left out: its day hasn’t come yet', amount: 'Left out: no amount it can read', description: 'Left out: no description' },
     undecided: plural({ one: '1 row matches no line. Give it a line or leave it out.', other: '{count} rows match no line. Give each a line or leave it out.' }),
     alreadyImported: 'This file was imported on {date} by {name}. Importing it again adds its costs again.',
     applyImport: plural({ one: 'Import 1 cost', other: 'Import {count} costs' }),

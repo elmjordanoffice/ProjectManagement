@@ -15,6 +15,7 @@ import { reportDatesDue } from '@almodeer/domain';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { log } from '../logger';
 import { loadDue } from '../living/load';
+import { hasReport } from './jobs';
 
 /** How often the worker sweeps the report rules. */
 export const SWEEP_MS = 15 * 60 * 1000;
@@ -30,7 +31,7 @@ export async function queueRuleDates(tx: Tx, projectId: string, ruleId: string, 
   if (!rule || version === undefined) return 0;
   let queued = 0;
   for (const on of reportDatesDue(rule, due.ctx)) {
-    if ((await tx.execute(sql`select 1 from outgoing where rule_id = ${ruleId} and occurs_on = ${on}::date`)).rows.length > 0) continue;
+    if (await hasReport(tx, ruleId, on)) continue;
     const rows = await tx.execute(sql`
       insert into job (id, org_id, kind, subject_id, requested_by, payload, run_after)
       values (app.uuidv7(), app.org_id(), 'prepare_report', ${ruleId}, app.user_id(), ${JSON.stringify({ on, version })}::jsonb, now())

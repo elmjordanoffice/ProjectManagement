@@ -121,7 +121,7 @@ A state in `code` can be opened in the built page with `#state=…`; most have a
 - **On a phone** the box lies down and stays under the name while the backlog scrolls. Pressing it opens `inside`: everything in the sprint, and who does what.
 - **Moved or merged:** the "0 points chosen" card, the chart of past sprints and the list *In Sprint 5* into the box; the goal's own card into one line; *Add an item to the backlog*, *Change the dates* and *Import from Jira* into ⋯.
 - **States:** `chosen`, `over`, `inside`. An empty backlog asks for the first item. While a sprint is active, + still works; it chooses for the next one.
-- **Fed by** `sprints.planning`, `backlog.page`. Changes: `backlog.plan` (in and out), `backlog.estimate`, `backlog.add`, `sprints.setGoal`, `sprints.start`, `sprints.addPreview` and `addUntil`.
+- **Fed by** `sprints.planning`, `backlog.page`. Changes: `backlog.plan` (in and out), `backlog.estimate`, `backlog.add`, `sprints.setGoal`, `sprints.setDays`, `sprints.start`, `sprints.addPreview` and `addUntil`.
 
 ## 5. Commitments
 

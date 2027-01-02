@@ -5,6 +5,7 @@
  */
 import { detachWaw, setApart, wholeName } from './arabicJoin';
 import { clauseLabel } from './clauseLabel';
+import type { OffDay } from './dayOff';
 import { contractDateText, dueDayText } from './finishWords';
 import { formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
@@ -180,6 +181,8 @@ export interface PackLinesInput {
     clause: string | null;
     /** The contract's second date for it, while neither is settled. */
     dueOr?: { on: string; clause: string | null } | undefined;
+    /** The contract's own day, where that is a day off and `dueOn` the working day before it. */
+    dueOff?: OffDay | undefined;
     done?: boolean;
     doneOn: string | null;
     /** Days from the day it was due to the day it was delivered (packages/domain `packLateBy`). */
@@ -236,7 +239,7 @@ function milestoneShown(locale: Locale, m: PackLinesInput['milestones'][number])
   const due = m.dueOn && (source ? interpolate(w.dueUnder, { date: longDate(locale, m.dueOn), clause: source }) : interpolate(w.due, { date: longDate(locale, m.dueOn) }));
   const gap = m.late === undefined || m.late === null ? '' : `${locale === 'ar' ? '، ' : ', '}${packGapText(locale, m.late, !!m.clause)}`;
   const parts = [
-    m.dueOn && m.dueOr ? contractDateText(locale, { due: m.dueOn, source: m.clause, other: { date: m.dueOr.on, source: m.dueOr.clause } }, { sources: true }) : due,
+    m.dueOn && (m.dueOr || m.dueOff) ? contractDateText(locale, { due: m.dueOn, source: m.clause, other: m.dueOr ? { date: m.dueOr.on, source: m.dueOr.clause } : null, off: m.dueOff }, { sources: true }) : due,
     m.doneOn ? `${interpolate(w.shown.delivered, { date: longDate(locale, m.doneOn) })}${gap}` : m.done ? w.shown.deliveredNoDate : w.shown.notDelivered,
     m.doneOn || m.done ? acceptanceShown(locale, m.acceptance) : null,
   ].flatMap((x) => (x ? [inLine(locale, x)] : []));
@@ -250,7 +253,7 @@ export function packMilestoneLine(locale: Locale, m: PackLinesInput['milestones'
   const clause = (c: string) => own(locale, c);
   const due = m.dueOn && (m.clause ? interpolate(w.dueUnder, { date: longDate(locale, m.dueOn), clause: clause(m.clause) }) : interpolate(w.due, { date: longDate(locale, m.dueOn) }));
   const parts = [
-    m.dueOn && m.dueOr ? contractDateText(locale, { due: m.dueOn, source: m.clause, other: { date: m.dueOr.on, source: m.dueOr.clause } }, { sources: true }) : due,
+    m.dueOn && (m.dueOr || m.dueOff) ? contractDateText(locale, { due: m.dueOn, source: m.clause, other: m.dueOr ? { date: m.dueOr.on, source: m.dueOr.clause } : null, off: m.dueOff }, { sources: true }) : due,
     m.doneOn ? interpolate(w.done, { date: longDate(locale, m.doneOn) }) : m.done ? w.doneNoDate : w.notDone.replace(/[.]$/, ''),
     m.doneOn || m.done || m.acceptance.how !== 'none' ? packAcceptance(locale, m.acceptance).replace(/[.]$/, '') : null,
   ]

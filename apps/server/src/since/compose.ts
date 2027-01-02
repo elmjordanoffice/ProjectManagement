@@ -15,8 +15,10 @@ import { createHash } from 'node:crypto';
 import { sql, type Tx } from '@almodeer/db';
 import {
   addCalendarDays,
+  calendarFor,
   currencyDigits,
   finishOf,
+  fromOwnDay,
   inSpace,
   newlyOverdue,
   overdueFrom,
@@ -41,9 +43,11 @@ import {
   type SinceSpace,
 } from '@almodeer/domain';
 import type { SinceAsksWord, SinceChoiceWord, SinceLineForWords } from '@almodeer/i18n';
+import type { Calendar } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { loadCommitments } from '../commitments/load';
 import { optionsOf } from '../decisions/load';
+import { daysOff, type DatedBy } from '../living/daysOff';
 import { todayIn, type PlanTaskView } from '../plan/snapshot';
 import type { StatusRun } from '../status/pipeline';
 import { agileLines } from './agile';
@@ -417,6 +421,9 @@ async function baselines(r: Reading): Promise<SinceLine[]> {
 export interface SinceFinish {
   shown: ShownStatus | null;
   finished: { on: string | null; days: number | null } | null;
+  /** The milestone whose contract date the finish is counted to, and the calendar that tells whether that date is a day off. */
+  goLive: (DatedBy & { deadline: string }) | null;
+  calendar: Calendar;
   /** The contract date's own milestone is delivered and waits for its party: no line then gives a date the finish is expected on. */
   delivered: boolean;
   /** When the plan was marked done or the client accepted, which can come after the day it was delivered; null with no such day recorded. */
@@ -428,10 +435,12 @@ export interface SinceFinish {
 /** The finish a list reads, from the run of the rule that every reading of the list makes first; null when nobody could run it. */
 export const sinceFinish = (run: StatusRun | null): SinceFinish | null => {
   if (!run) return null;
-  const { finished, key, delivered } = finishOf(run.result.forecast);
+  const { finished, key, contract, delivered } = finishOf(run.result.forecast);
   return {
     shown: run.result.noStatus ? null : shownStatus(run.result.status, finished !== null),
     finished: finished && { on: finished.on, days: finished.days },
+    goLive: finished && key && contract ? { id: key.taskId, deadline: contract.date, deadlineSource: contract.source } : null,
+    calendar: calendarFor(run.read.evidence.schedule),
     delivered: !!delivered,
     from: (finished && key && run.read.doneFrom.get(key.taskId)) ?? null,
     none: new Set(run.none.map(({ at }) => at)),
@@ -454,6 +463,10 @@ async function statusLines(r: Reading): Promise<SinceLine[]> {
     )
   ).rows;
   const finished = r.finish?.finished ?? null;
+  // The line names the contract's date, so it counts from the contract's own day, for whoever can read its clause.
+  const goLive = r.finish?.goLive;
+  const off = goLive && (await daysOff(r.tx, r.projectId, [goLive], r.finish!.calendar)).get(goLive.id);
+  const ended = finished && goLive && finished.days !== null ? { ...finished, days: fromOwnDay(finished.days, goLive.deadline, off) } : finished;
   // A snapshot of a finished project holds the day it was done as its finish, and was recorded once it counted as done:
   // one recorded on the day it was delivered, before the client answered, may give that same day as its likely finish.
   // A leader's rows hold no date, so theirs is the newest.
@@ -476,7 +489,7 @@ async function statusLines(r: Reading): Promise<SinceLine[]> {
         status: now.none ? null : now.status,
         since: s.since_on,
         likely: now.likely,
-        finished: finishedNow && !leader ? finished : null,
+        finished: finishedNow && !leader ? ended : null,
         before,
         id: lineId(`status:${s.snapshot_id ?? `${iso(s.updated_at)}:${s.status}`}`),
         at: iso(s.updated_at),

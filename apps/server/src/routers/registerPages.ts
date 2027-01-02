@@ -166,9 +166,9 @@ export const registerPagesRouter = router({
       if (!role) return { links: [] };
       const rows = (
         await tx.execute<{
-          id: string; relation: string; from_type: string; from_id: string | null; from_fact_label: string | null; to_type: string; to_id: string | null; to_fact_label: string | null;
+          id: string; relation: string; from_type: string; from_id: string | null; from_fact_key: string | null; from_fact_label: string | null; to_type: string; to_id: string | null; to_fact_key: string | null; to_fact_label: string | null;
         }>(
-          sql`select id, relation, from_type, from_id, from_fact_label, to_type, to_id, to_fact_label from record_link
+          sql`select id, relation, from_type, from_id, from_fact_key, from_fact_label, to_type, to_id, to_fact_key, to_fact_label from record_link
               where project_id = ${input.projectId} order by created_at, id`,
         )
       ).rows;
@@ -182,8 +182,9 @@ export const registerPagesRouter = router({
       ]);
       const entries = new Map(linkedEntries.rows.map((e) => [e.id, e]));
       const tasks = new Map(linkedTasks.rows.map((t) => [t.id, t.name]));
-      const end = (type: string, id: string | null, factLabel: string | null) => {
-        if (type === 'deliverable') return { type, id: null, label: factLabel ?? '' };
+      const end = (type: string, id: string | null, factKey: string | null, factLabel: string | null) => {
+        // By its key, which it keeps whatever the contract calls it now; the label is what it was called when it was linked.
+        if (type === 'deliverable') return { type, id: null, key: factKey, label: factLabel ?? '' };
         if (type === 'plan_task') return { type, id, label: id ? (tasks.get(id) ?? null) : null };
         if (type === 'register_entry') {
           const e = id ? entries.get(id) : undefined;
@@ -194,7 +195,7 @@ export const registerPagesRouter = router({
       };
       return {
         links: rows
-          .map((r) => ({ id: r.id, relation: r.relation, from: end(r.from_type, r.from_id, r.from_fact_label), to: end(r.to_type, r.to_id, r.to_fact_label) }))
+          .map((r) => ({ id: r.id, relation: r.relation, from: end(r.from_type, r.from_id, r.from_fact_key, r.from_fact_label), to: end(r.to_type, r.to_id, r.to_fact_key, r.to_fact_label) }))
           .filter((l) => l.from.label !== null && l.to.label !== null),
       };
     }),

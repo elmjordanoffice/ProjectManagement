@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
-import { interpolate, slipBasis, slipByDay, slipChanged, slipDated, slipFixed, slipMoves, slipSentences, slipTold, slipWords, type SlipBit, type SlipReader } from '@almodeer/i18n';
+import { interpolate, slipBasis, slipByDay, slipChanged, slipDated, slipFixed, slipMoves, slipSentences, slipTold, slipTwice, slipWords, type SlipBit, type SlipReader } from '@almodeer/i18n';
 import { corners, formOf } from '@almodeer/tokens';
 import { edge } from '../../kit/edge';
 import { heardAs } from '../../kit/Heard';
@@ -63,7 +63,7 @@ export function useOptions({ today, milestones, lands, changes }: Pick<ChangesPr
         fixed,
         said: slipSentences([name, ...(stays ? [...moves, fixed] : told)]),
         cell,
-        days: slipByDay(due.or ? '' : due.on, gives)
+        days: slipByDay(slipTwice(due) ? '' : due.on, gives)
           .filter(({ of }) => of.some((basis) => basis !== 'due'))
           .map(({ on, of }) => slipDated(at, on, of, { brief: true, late: on > due.on })),
       };
