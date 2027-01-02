@@ -10,6 +10,8 @@ export const contractPageEn = {
   read: 'Read the contract',
   /** Where there is no contract, here and in Documents. It holds with Deputy and without it. */
   none: 'Start with the contract. The project’s dates, money and promises come from it, and you confirm each one.',
+  /** On its empty page, under the drawing: the sentence, and quieter what follows. */
+  begin: ['The project’s dates, money and promises come from the contract', 'You confirm each one before anything rests on it.'] as readonly [string, string],
   add: 'Add the contract',
   check: plural({ one: 'Check 1 fact', other: 'Check {count} facts' }),
   reading: 'Deputy is reading the contract. Its facts come here for you to check.',

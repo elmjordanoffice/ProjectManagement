@@ -6,9 +6,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { DueRule } from '@almodeer/domain';
-import { contractPageWords, factsPageWords, firstName, headlines, interpolate, isolateName, partsWords, penaltyWords, pluralise, questionLetter, questionWords, slipDue } from '@almodeer/i18n';
+import { contractPageWords, factsPageWords, firstName, headlines, interpolate, isolateName, outlineWords, partsWords, penaltyWords, pluralise, questionLetter, questionWords, slipDue } from '@almodeer/i18n';
 import { Terms, type OnDate } from '../drawings';
-import { Act, Acts, Band, Brief, Col, Cols, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, SourceSpot, Target, useInFrame, useLook, usePage, Words, type Headline } from '../kit';
+import { Act, Acts, Band, Brief, Col, Cols, Empty, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, SourceSpot, Target, useInFrame, useLook, usePage, Words, type Headline } from '../kit';
 import type { Press } from '../kit/hand';
 import { usePrepareOnOpen } from '../living/data';
 import { useLetter } from '../matters/letter';
@@ -129,7 +129,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
   // The points stand under the headline, so it counts them. The facts are counted where they are checked, and by the way there.
   const leads = contractAsks(stage, { points: open, proposed: waits })?.is === 'settle';
   const says: Headline | null =
-    stage === 'none' ? headlines.contract.contract(at)
+    stage === 'none' ? (readOnly ? headlines.contract.noneEver(at) : headlines.contract.contract(at))
     : stage === 'partly' ? headlines.contract.partly(at, { n: waits + (counts?.confirmed ?? 0) + (counts?.corrected ?? 0) })
     : leads ? headlines.contract.settle(at, { n: open })
     : waits ? headlines.contract.facts(at, { n: waits })
@@ -139,7 +139,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
   // Deputy is at work only once it has begun: until then the file's words are being taken out of it.
   const step = run && isReading(state) ? stepWords(locale, state) : null;
   const said: Record<typeof stage, readonly (string | null)[]> = {
-    none: [w.none],
+    none: [],
     unread: [alone ? (dated ? w.written.alone : m.reading.notConfigured) : w.notRead],
     reading: [step ?? (dated ? null : w.reading), step ? w.written.leave : null],
     failed: [unwritten(state) ? null : w.readFailed, why],
@@ -155,8 +155,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
   const check = `${PAGE_HREF.documents}/review`;
   const left = days.filter((d) => !d.said).length;
   const first =
-    stage === 'none' ? <Go href={`${PAGE_HREF.documents}?add=contract`}>{w.add}</Go>
-    : stage === 'partly' && !alone ? start(w.partly.goOn)
+    stage === 'partly' && !alone ? start(w.partly.goOn)
     : waits ? <Go wide={layout === 'phone'} href={check}>{pluralise(locale, w.check, waits)}</Go>
     : stage === 'reading' ? null
     : !alone ? start(stage === 'failed' ? w.readAgain : w.startReading)
@@ -164,7 +163,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
     : null;
   const read = data.contractId ? <Act href={`${PAGE_HREF.documents}/${data.contractId}`}>{w.read}</Act> : null;
   // Nobody has to wait for the file, or for Deputy, to write down what they know of it.
-  const byHand = stage === 'none' || stage === 'unread' || stage === 'failed' ? adding.way : null;
+  const byHand = stage === 'unread' || stage === 'failed' ? adding.way : null;
   const does = (
     <View style={{ gap: 12 }}>
       {readOnly ? (
@@ -199,7 +198,23 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
       views={<ContractViews shown="terms" />}
       top={<LargeThing says={says ?? { lines: [lines] }} line={says && dated && written ? nextWords(locale, today, written) : undefined} live />}
       first={
-        alongside || ways ? (
+        stage === 'none' ? (
+          // Nothing more comes into an archived project, so nothing is promised of it.
+          readOnly ? null : (
+            <Empty
+              of={{ as: 'dates', names: outlineWords(locale).contract }}
+              says={w.begin}
+              go={
+                <Go arrow href={`${PAGE_HREF.documents}?add=contract`}>
+                  {w.add}
+                </Go>
+              }
+              second={adding.second}
+            >
+              {adding.said}
+            </Empty>
+          )
+        ) : alongside || ways ? (
           <>
             {alongside ? (
               <View aria-live="polite" style={{ marginBottom: 14, maxWidth: 640 }}>

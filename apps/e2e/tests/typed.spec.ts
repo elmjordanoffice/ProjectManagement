@@ -42,7 +42,7 @@ async function choose(page: Page, to: string) {
 }
 
 async function newRisk(page: Page): Promise<{ form: Locator; first: Locator }> {
-  await page.getByRole('main').getByRole('button', { name: 'Add', exact: true }).or(page.getByRole('main').getByRole('button', { name: 'Add one yourself', exact: true })).first().click();
+  await page.getByRole('main').getByRole('button', { name: 'Add', exact: true }).or(page.getByRole('main').getByRole('button', { name: 'Write one yourself', exact: true })).first().click();
   const form = page.getByRole('dialog', { name: 'A new risk' });
   return { form, first: form.getByRole('textbox', { name: 'What could go wrong?' }) };
 }

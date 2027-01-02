@@ -82,11 +82,7 @@ function NoneLaid({ data, w }: { data: PlanningPage; w: SprintPageWords }) {
   const add = data.addSprints;
   return (
     <>
-      <Empty
-        title={data.active ? p.none.title : p.none.first}
-        words={add ? nextLine(locale, m, add.next, add.weeks) : p.none.words}
-        start={add ? { words: p.none.add, onPress: () => setAdding(true) } : { words: w.toBacklog, href: PAGE_HREF.backlog }}
-      />
+      <Empty says={[data.active ? p.none.title : p.none.first, add ? nextLine(locale, m, add.next, add.weeks) : p.none.words]} go={add ? <Go arrow onPress={() => setAdding(true)}>{p.none.add}</Go> : <Go arrow href={PAGE_HREF.backlog}>{w.toBacklog}</Go>} />
       {adding && add ? <AddSprintsSheet weeks={add.weeks} onClose={() => turn(false)} /> : null}
     </>
   );

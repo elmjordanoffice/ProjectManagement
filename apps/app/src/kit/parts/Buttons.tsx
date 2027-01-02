@@ -22,7 +22,7 @@ import { usePlace } from './landing';
 import { Yields } from './Yields';
 
 /** Whether these actions stand beside each other. Each is then on the middle of their line; alone in a column, it is as wide as its words. In a `centred` line its words are at the middle of what is pressed, too, and at a row's `end` they end where the row does. */
-export const Beside = createContext<boolean | 'centred' | 'end'>(false);
+export const Beside = createContext<boolean | 'centred' | 'end' | 'pair'>(false);
 
 /** The orange actions in the panel. While there is one, the page's own stands back as an outline, so there are never two. */
 let held = 0;
@@ -104,11 +104,11 @@ function Button({ look: asked, children, wide = false, small = false, on, opens,
   const tile = useInTile();
   const inPanel = useContext(InPanel);
   const led = tile?.tone === 'lead';
-  // The one action has one height on tiles, whether it stands back for a panel's or not.
-  const tall = led || (!!tile && tile.within !== 'ground' && asked !== 'line' && !small && !inPanel);
+  const beside = useContext(Beside);
+  // The one action has one height on tiles, whether it stands back for a panel's or not, and so has the quiet one that makes a pair with it.
+  const tall = led || (beside === 'pair' && !small) || (!!tile && tile.within !== 'ground' && asked !== 'line' && !small && !inPanel);
   // On a phone the lead tile's buttons are as wide as it is, under each other.
   const across = wide || (led && layout === 'phone');
-  const beside = useContext(Beside);
   const own = useId();
   const why = whyAt ?? own;
   const node = usePlace<TargetNode>(landing);
@@ -249,10 +249,10 @@ export function WayOut({ way, small }: { way: Way; small?: boolean }) {
 }
 
 /** Actions beside each other, 24 apart. They take lines of their own where a line is too narrow. */
-export function Acts({ centred = false, close = false, children }: { centred?: boolean; /** On a card beside a paper, where three small ones share a line. */ close?: boolean; children: ReactNode }) {
+export function Acts({ centred = false, close = false, pair = false, children }: { centred?: boolean; /** On a card beside a paper, where three small ones share a line. */ close?: boolean; /** A page's orange button and the quiet one beside it. */ pair?: boolean; children: ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: centred ? 'center' : 'flex-start', columnGap: close ? 16 : 24, rowGap: close ? 0 : 8, maxWidth: '100%' }}>
-      <Beside.Provider value={centred ? 'centred' : true}>{children}</Beside.Provider>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: centred ? 'center' : 'flex-start', columnGap: pair ? 12 : close ? 16 : 24, rowGap: close ? 0 : pair ? 10 : 8, maxWidth: '100%' }}>
+      <Beside.Provider value={centred ? 'centred' : pair ? 'pair' : true}>{children}</Beside.Provider>
     </View>
   );
 }
