@@ -48,6 +48,11 @@ describe('the lab project’s documents', () => {
     });
   });
 
+  it('has a report on its own page alone, for who wrote it and for who reads it', async () => {
+    const asked = { projectId: l.qlr.project, id: l.qlr.report };
+    for (const who of ['hana', 'salma'] as const) await expect(l.api(who).outgoing.get.query(asked)).rejects.toMatchObject({ message: 'notFound' });
+  });
+
   it('has its plans’ versions approved, and its link made, on their own days', async () => {
     const schedule = await l.api('hana').plans.get.query({ projectId: l.qlr.project, kind: 'schedule' });
     expect(schedule.versions.map((v) => [v.number, v.createdOn, v.approvedOn])).toEqual([

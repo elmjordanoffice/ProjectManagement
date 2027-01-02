@@ -2268,6 +2268,7 @@ test.describe('a page that is printed', () => {
       const main = page.getByRole('main');
       const title = main.getByRole('heading', { level: 1 });
       await expect(title).toBeVisible();
+      await expect(main.getByTestId('loading')).toHaveCount(0);
       await expect(page.getByTestId('tile').last()).toBeVisible();
       const scroller = () => main.evaluate((el) => [...el.querySelectorAll('*')].map((part) => part.scrollTop).find((top) => top > 0) ?? 0);
       await main.hover();
@@ -2277,13 +2278,15 @@ test.describe('a page that is printed', () => {
       await printing(page, 'beforeprint');
       const sheet = await main.evaluate((el) => {
         const light = (colour: string) => (colour.match(/[\d.]+/g) ?? []).slice(0, 3).every((part) => Number(part) > 200);
+        /** What words stand on: the nearest ground under them, and the sheet where there is none. */
+        const ground = (words: Element | null): string => (words ? [getComputedStyle(words).backgroundColor].find((colour) => !/, 0\)$/.test(colour)) ?? ground(words.parentElement) : 'rgb(255, 255, 255)');
         const within = el.getBoundingClientRect();
         return {
           bars: [...document.querySelectorAll<HTMLElement>('[role="navigation"]')].filter((bar) => bar.offsetParent !== null).length,
           ground: getComputedStyle(document.documentElement).backgroundColor,
           whole: el.scrollHeight <= el.clientHeight + 1 && document.documentElement.scrollHeight > window.innerHeight,
-          // No words are as light as the sheet, and nothing reaches past it.
-          faint: [...el.querySelectorAll<HTMLElement>('[data-testid^="tile"] [dir], [data-testid^="tile"] h2')].filter((words) => words.offsetParent !== null && light(getComputedStyle(words).color)).map((words) => words.innerText),
+          // No words are as light as what they stand on, and nothing reaches past the sheet.
+          faint: [...el.querySelectorAll<HTMLElement>('[data-testid^="tile"] [dir], [data-testid^="tile"] h2')].filter((words) => words.offsetParent !== null && light(getComputedStyle(words).color) && light(ground(words))).map((words) => words.innerText),
           past: [...el.querySelectorAll<HTMLElement>('[data-testid^="tile"]')].filter((tile) => tile.getBoundingClientRect().left < within.left - 1 || tile.getBoundingClientRect().right > within.right + 1).length,
           starts: Math.round(within.left),
         };
@@ -2326,9 +2329,12 @@ test.describe('a page that is printed', () => {
   });
 
   test('leaves the reader of the conversation at the message they were at', async ({ page }) => {
-    await signInAs(page, USERS.layla.email, '/run/conversation');
+    await signInAs(page, USERS.layla.email, null);
+    const words = (n: number) => `Message ${n} to print.${'\nAnd another line of it.'.repeat(5)}`;
+    for (let n = 1; n <= 12; n += 1) await trpc(page.request, 'conversation.post', { projectId: DEMO.project, channelId: null, id: crypto.randomUUID(), words: words(n) }, 'mutation');
+    await page.goto('/run/conversation');
     const said = page.getByRole('log');
-    await expect(said.getByRole('article').last()).toBeVisible();
+    await expect(said.getByText('Message 12 to print.')).toBeVisible();
     await said.hover();
     await page.mouse.wheel(0, -300);
     const stands = () => said.evaluate((el) => Math.round(el.scrollTop));

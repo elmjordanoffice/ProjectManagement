@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { en, ar } from '@almodeer/i18n';
-import { heldUp, linkItem, linksBetween, mostUrgent, partyDate, waitsForPieces, waitsOnItSentence, type OwedRow, type OwesRow } from './party';
+import { heldUp, linkItem, linksBetween, mostUrgent, partyDate, waitForTeam, waitsForPieces, waitsOnItSentence, type OwedRow, type OwesRow } from './party';
 
 const ME = 'salma';
 const TODAY = '2027-03-10';
@@ -33,6 +33,12 @@ const m2 = owed({ taskId: 'm2', name: 'Solution design accepted', due: '2027-03-
 const waitingReview = row({ ...review, overdue: false, waitsToStart: true, needs: 2 });
 
 describe('a guest’s work that waits for ours', () => {
+  it('is something their side waits for, while it is open and the piece before it is ours', () => {
+    const theirs = { ...waitingReview, taskId: 'theirs', needs: 0, heldUpBy: [{ taskId: 'data', name: data.name, daysLate: 0 }] };
+    expect(waitForTeam([waitingReview, theirs, data, m2]).map((c) => c.taskId)).toEqual(['review']);
+    expect(waitForTeam([{ ...waitingReview, kept: true }, { ...waitingReview, delivered: { by: null, on: TODAY } as never }])).toEqual([]);
+  });
+
   const page = [waitingReview, m2, data];
 
   it('says how much of ours it waits for, and never which, nor that anything is late', () => {

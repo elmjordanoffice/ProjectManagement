@@ -26,6 +26,8 @@ const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)')
 const rowInput = z.object({ id: z.uuid(), version: z.number().int() });
 const languageInput = z.enum(['en', 'ar']);
 const methodInput = z.enum(['percentage', 'amount']);
+/** What is read as a document of its own. A report and a closure pack have pages of theirs. */
+const PAPERS: readonly string[] = ['payment_request', 'change_request', 'word_request'];
 /** Who besides the client may read a sent document in the app, ticked by the project manager. */
 const SHARE_ROLES = ['team', 'sponsor', 'observer'] as const;
 
@@ -254,7 +256,7 @@ export const outgoingRouter = router({
       const manages = (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${input.projectId}) as ok`)).rows[0]?.ok ?? false;
       if (!manages) {
         const shared = (await readShared(tx, input.projectId, input.id))[0];
-        if (!shared) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        if (!shared || !PAPERS.includes(shared.kind)) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
         const language = input.language ?? shared.language;
         const source = await sharedSource(tx, input.projectId, shared);
         let doc;
