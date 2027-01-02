@@ -7,6 +7,8 @@ import { strToU8, zipSync } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseDocument } from '@almodeer/documents';
 import { Busy } from '../line';
+import { HEAVY_MB, inTheRoom } from '../memory';
+import { NOTHING_SAID } from '../reading/openDates';
 import { lookThrough, READING, readApart } from './index';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -94,7 +96,7 @@ describe('a file read apart', () => {
   it('is ended alone when it takes more time or memory than any true file, and the next one is read', async () => {
     const said = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     const full = () => ({ takesMb: 20, mostMb: process.memoryUsage.rss() / (1024 * 1024) + 60 });
-    for (const less of [() => ({ ms: 200 }), () => ({ growsMb: 40 }), full]) {
+    for (const less of [() => ({ ms: 400, worksMs: 50 }), () => ({ growsMb: 40 }), full]) {
       Object.assign(READING, usual, less());
       expect(await readApart('document', empty(18))).toEqual({ ok: false, refused: 'unreadable' });
       Object.assign(READING, usual);
@@ -114,11 +116,36 @@ describe('a file read apart', () => {
     expect(await readApart('document', contract)).toMatchObject({ ok: true });
   }, 60_000);
 
+  it('is not called unreadable where its thread had too little of the processor to read any file', async () => {
+    const said = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    Object.assign(READING, { ms: 200 });
+    await expect(readApart('document', empty(18))).rejects.toBeInstanceOf(Busy);
+    Object.assign(READING, usual);
+    expect(await readApart('document', contract)).toMatchObject({ ok: true });
+    expect(said.mock.calls.map(([line]) => String(line)).find((line) => line.includes('file.not_read'))).toContain('"code":"busy"');
+  }, 60_000);
+
+  it('is read in a new thread where the one kept for it is just being ended', async () => {
+    // Nobody sent a file for half a minute, and the next one comes in the moment that the thread ends.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await readApart('archived', contract);
+      vi.advanceTimersByTime(60_000);
+      expect(await readApart('archived', contract)).toMatchObject({ ok: true });
+    } finally {
+      vi.useRealTimers();
+    }
+    // A paper needs the thread's memory, and words, which wait for no room, come in the moment that it ends.
+    const paper = inTheRoom('paper', 'paper', HEAVY_MB, 1000, async () => undefined);
+    await expect(readApart('dates', { passages: [], answers: NOTHING_SAID, said: [] })).resolves.toMatchObject({ ok: true });
+    await paper;
+  }, 60_000);
+
   // A limit given to the whole process stands above a thread's own, and the watch on what the server grows by is what ends it then.
   it.skipIf(process.env.NODE_OPTIONS?.includes('max-old-space-size'))('is ended alone when it fills the memory its thread has', async () => {
     const said = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     // The thread open now ends with a file that takes too long, and the next has less room than one file needs.
-    Object.assign(READING, { ms: 0, heapMb: 48 });
+    Object.assign(READING, { ms: 0, worksMs: 0, heapMb: 48 });
     await readApart('document', empty(18));
     Object.assign(READING, { ms: usual.ms });
     expect(await readApart('document', empty(18))).toEqual({ ok: false, refused: 'unreadable' });
