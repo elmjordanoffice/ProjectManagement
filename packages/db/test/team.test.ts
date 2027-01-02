@@ -377,3 +377,58 @@ describe('the page that is open', () => {
     expect(listener).toEqual([{ tgname: 'party_notify', at: 'party' }, { tgname: 'person_notify', at: 'person' }]);
   });
 });
+
+describe('one person, one name', () => {
+  const ALONG = 'select app.take_my_name_along() as n';
+  const named = (q: Query) => q('select id, user_id, name, version from person order by id');
+  const rename = (q: Query, user: string, to: string) => q('update app_user set name = $2 where id = $1', [user, to]);
+  /** A project like the demo's, for an entry of somebody's on another one. */
+  const another = async (q: Query, org: string = DEMO.org) => {
+    const [project, party] = [await one(q, 'select app.uuidv7() as id', []), await one(q, 'select app.uuidv7() as id', [])].map((row) => row.id as string);
+    await q("insert into project (id, org_id, name, code, starts_on) values ($1, $2, 'Waha app', 'WAP', '2027-01-03')", [project, org]);
+    await q("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'Us', 'internal')", [party, org, project]);
+    return { project: project!, party: party! };
+  };
+  const entry = async (q: Query, at: { project: string; party: string }, user: string, name: string, org: string = DEMO.org) =>
+    (await one(q, 'insert into person (id, org_id, project_id, party_id, user_id, name) values (app.uuidv7(), $1, $2, $3, $4, $5) returning id', [org, at.project, at.party, user, name])).id as string;
+  const nameOf = async (q: Query, id: string) => (await one(q, 'select name from person where id = $1', [id])).name;
+
+  it('is the account’s, on every project the person is on, whatever a manager had written there, and each project keeps a note of it', () =>
+    running(async (q) => {
+      const other = await entry(q, await another(q), U.yousef.id, 'Joseph K.');
+      const before = await named(q);
+      await rename(q, U.yousef.id, 'Yousef K. Karim');
+      expect((await q(ALONG))[0]).toEqual({ n: 2 });
+      expect(await named(q)).toEqual(before.map((row) => (row.user_id === U.yousef.id ? { ...row, name: 'Yousef K. Karim', version: (row.version as number) + 1 } : row)));
+      const notes = await q("select subject_id, details from audit_event where action = 'person.correct' and actor_user_id = $1", [U.yousef.id]);
+      expect(new Map(notes.map((note) => [note.subject_id, note.details]))).toEqual(new Map([DEMO.people.yousef, other].map((id) => [id, { changed: ['name'], own: true }])));
+      expect((await q(ALONG))[0]).toEqual({ n: 0 });
+    }, U.yousef.id));
+
+  it('reaches nobody else’s entry, whoever asks: another member, a guest, or somebody of another organisation', async () => {
+    for (const [who, org] of [[U.layla, DEMO.org], [U.omar, DEMO.org], [U.salma, DEMO.org], [OTHER.pm, OTHER.org], [OTHER.pm, DEMO.org]] as const) {
+      await owner.as(null, null, async (q) => {
+        await rename(q, U.yousef.id, 'Yousef K. Karim');
+        await rename(q, who.id, `${who.name} Again`);
+        const before = await named(q);
+        await actAs(q, who.id, org);
+        await q(ALONG);
+        const changed = (await named(q)).filter((row, i) => row.name !== before[i]!.name);
+        expect(changed.every((row) => row.user_id === who.id && row.name === `${who.name} Again`), who.name).toBe(true);
+      });
+    }
+    await owner.as(null, null, async (q) => void expect(await attempt(q, ALONG)).toMatch(/not signed in/));
+  });
+
+  it('leaves an archived project, and an organisation the person has left, as they are', () =>
+    running(async (q) => {
+      const archived = await another(q);
+      const [kept, left] = [await entry(q, archived, U.yousef.id, 'Yousef Karim'), await entry(q, await another(q, OTHER.org), U.yousef.id, 'Yousef Karim', OTHER.org)];
+      await q('select app.open_archive_writes()');
+      await q("update project set archived_at = now(), archived_on = '2027-03-10', archived_by = $2 where id = $1", [archived.project, U.layla.id]);
+      await q('select app.close_archive_writes()');
+      await rename(q, U.yousef.id, 'Yousef K. Karim');
+      await q(ALONG);
+      expect([await nameOf(q, DEMO.people.yousef), await nameOf(q, kept), await nameOf(q, left)]).toEqual(['Yousef K. Karim', 'Yousef Karim', 'Yousef Karim']);
+    }, U.yousef.id));
+});
