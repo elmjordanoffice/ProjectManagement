@@ -264,7 +264,7 @@ One field for a name and for a question. It belongs to no page, so it stands in 
 
 | Yours | Its job |
 | --- | --- |
-| You | Face, name; the address, which is where they sign in and can't be changed here |
+| You | Face, name; the address, which is where they sign in and can't be changed here; on how many other devices or browsers they are signed in, where there are any, with *Sign out on other devices*, which asks once |
 | Language, Appearance | Each choice shows itself: Aa and أبجد; three small pages |
 | Keyboard | The five that matter, and *Every shortcut* |
 | About | The logo, what Almodeer is, what Deputy does and doesn't, the version |
@@ -284,7 +284,7 @@ One field for a name and for a question. It belongs to no page, so it stands in 
 - Who may not change the project's settings reads them. The organisation's settings are under its name in the switcher.
 - **Moved or merged:** two pages in two places into two views of one; the shortcuts' window and About out of the account menu.
 - **States:** (none) your own; `project`; `start`; `week`; `holiday`; `agreed`; `wrong`, said under its field, with the old value still in use.
-- **Fed by** `me.get`, `projects.get`, `approach.get`, `plan.get`, with the schedule's own rules run in the browser for what a change would move. Changes: `me.updatePreferences`, `updateProfile`; `projects.updateDetails`, `saveAsTemplate`; `plan.setCalendar`; `approach.convert`.
+- **Fed by** `me.get`, `me.otherDevices`, `projects.get`, `approach.get`, `plan.get`, with the schedule's own rules run in the browser for what a change would move. Changes: `me.updatePreferences`, `updateProfile`, `signOutOthers`; `projects.updateDetails`, `saveAsTemplate`; `plan.setCalendar`; `approach.convert`.
 
 ## 13. Sign-in
 

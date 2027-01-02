@@ -30,6 +30,7 @@ import { webApp } from './web';
 import { Worker } from './worker';
 import { liveRoute } from './live/route';
 import { LiveUpdates } from './live/updates';
+import { otherDevices } from './otherDevices';
 import { PreviewDrawer } from './archive/preview';
 import { PdfRenderer } from './exports/render';
 import { exportRoutes } from './plans/routes';
@@ -196,7 +197,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.route('/', transferRoutes({ env, db, pdf, session, orgHeader: ORG_HEADER }));
   app.route('/', backlogExportRoutes({ env, db }));
   app.route('/', newProjectFileRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
-  app.route('/', registerExportRoutes({ env, db, pdf, caller: (grant) => appRouter.createCaller({ db, config: env, userId: grant.userId, orgId: grant.orgId, ai, files }) }));
+  app.route('/', registerExportRoutes({ env, db, pdf, caller: (grant) => appRouter.createCaller({ db, config: env, userId: grant.userId, orgId: grant.orgId, ai, files, devices: null }) }));
   app.route('/', moneyRoutes({ env, db, pdf, files, session, orgHeader: ORG_HEADER }));
   app.route('/', jiraRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
   app.route('/', deliveryRoutes({ env, db, pdf, files, session, orgHeader: ORG_HEADER }));
@@ -239,7 +240,9 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
       createContext: async ({ info }, c) => {
         // That question alone: one asked in the same request as another is found out as any is.
         const { headers } = c.req.raw;
-        const userId = await (c.req.path === '/trpc/conversation.newer' ? asksAgain.who(headers) : userOf(headers));
+        const again = c.req.path === '/trpc/conversation.newer';
+        const session = again ? null : await auth.api.getSession({ headers });
+        const userId = again ? await asksAgain.who(headers) : (session?.user.id ?? null);
         // Said as every route says it, so that a page whose session has ended goes to sign-in.
         if (!userId && info.calls.length > CALLS_AT_ONCE.nobody) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'signInRequired' });
         const org = c.req.header(ORG_HEADER);
@@ -250,6 +253,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
           orgId: org && /^[0-9a-f-]{36}$/.test(org) ? org : null,
           ai,
           files,
+          devices: session && otherDevices(pools.auth, session.session, () => asksAgain.forget()),
         };
       },
     }),

@@ -7,6 +7,7 @@ import type { Env } from './env';
 import type { FileStore } from './files';
 import { Busy } from './line';
 import { fault, log } from './logger';
+import type { OtherDevices } from './otherDevices';
 import { afterChange, projectsTouched } from './status/afterChange';
 import { runAs, sharedLoad } from './today/shared';
 
@@ -19,6 +20,8 @@ export interface Context {
   /** The AI provider as configured now (docs/architecture.md section 5.1). */
   ai: () => AiSetup;
   files: FileStore;
+  /** Where else the person is signed in. Null for what the server asks by itself. */
+  devices: OtherDevices | null;
 }
 
 /**
