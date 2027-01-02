@@ -6,7 +6,7 @@ import { formatDate, tileWords } from '@almodeer/i18n';
 import { corner, recordLines, toneGround } from '@almodeer/tokens';
 import { Drawing, type Label } from '../../drawings/Drawing';
 import { Measured } from '../../ui/Measured';
-import { edge } from '../edge';
+import { edge, OWN_INKS } from '../edge';
 import { Ground } from '../Ground';
 import { useLook } from '../look';
 import { Target } from '../Target';
@@ -144,7 +144,7 @@ export function MoveBars({ today, rows, said }: MoveBarsProps) {
 function BarMeans({ colour, children }: { colour: string; children: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <View style={{ width: 18, height: 8, borderRadius: 4, backgroundColor: colour }} />
+      <View style={[OWN_INKS, { width: 18, height: 8, borderRadius: 4, backgroundColor: colour }]} />
       <Words as="small" tone="mute">
         {children}
       </Words>
