@@ -115,8 +115,9 @@ export function passes({ look, phone, rtl }: { look: Appearance; phone: boolean;
   const nothing = () => undefined;
   const main = document.getElementById('main');
   const bar = document.querySelector<HTMLElement>('[role="navigation"]');
-  const home = (phone ? document : main)?.querySelector('[data-stone="home"]');
-  const [field, stone] = [home?.parentElement, home?.querySelector('svg')];
+  // Deputy is asked where its stone is at home (`stoneMark`): in the page's own head on a computer, beside the tab bar on a phone.
+  const home = [...document.querySelectorAll('[data-stone="home"]')].find((node) => !!main?.contains(node) !== phone);
+  const [field, stone] = [home?.closest<HTMLElement>('button, [role="button"]'), home?.querySelector('svg')];
   if (!main || !bar || !field || !stone) return nothing;
   // Something else is on its way already: one page in another's place, or a box that closes.
   if (document.querySelector(`[${LEAVING}]`)) return nothing;
