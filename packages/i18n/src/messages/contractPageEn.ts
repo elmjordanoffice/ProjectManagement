@@ -201,7 +201,9 @@ export const contractPageEn = {
     each: { day: '{rate} {base} for each day after {date}', week: '{rate} {base} for each week after {date}', month: '{rate} {base} for each month after {date}', occurrence: '{rate} {base} each time it happens' },
     eachUndated: { day: '{rate} {base} for each day of delay', week: '{rate} {base} for each week of delay', month: '{rate} {base} for each month of delay', occurrence: '{rate} {base} each time it happens' },
     ofFee: 'of the fee',
-    upTo: ', up to {cap}',
+    /** The comma stands with the clause before it. */
+    join: ',',
+    upTo: ' up to {cap}',
     sums: { day: 'That is {each} a day', week: 'That is {each} a week', month: 'That is {each} a month', occurrence: 'That is {each} each time' },
     most: ', and at most {most}.',
     noSum: 'No sum is given before the fee is confirmed.',

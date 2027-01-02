@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import type { DueRule } from '@almodeer/domain';
-import { contractPageWords, factsPageWords, firstName, formatDate, headlines, interpolate, isolateName, partsWords, penaltyWords, pluralise, questionLetter, questionWords, slipDue } from '@almodeer/i18n';
+import { contractPageWords, factsPageWords, firstName, headlines, interpolate, isolateName, partsWords, penaltyWords, pluralise, questionLetter, questionWords, slipDay, slipDue } from '@almodeer/i18n';
 import { Terms, type OnDate } from '../drawings';
 import { Act, Acts, Band, Brief, Col, Cols, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, SourceSpot, Target, useInFrame, useLook, usePage, useTell, Words, type Headline } from '../kit';
 import type { Press } from '../kit/hand';
@@ -248,7 +248,7 @@ function AskClient({ asked, data }: { asked: readonly AskedQuestion[]; data: Con
 }
 
 /** What was settled on an earlier visit, where nothing is open. */
-function WasSettled({ readOnly }: { readOnly: boolean }) {
+function WasSettled({ today, readOnly }: { today: string; readOnly: boolean }) {
   const { locale } = useLook();
   const trpc = useTRPC();
   const refresh = useRefreshContract();
@@ -270,7 +270,7 @@ function WasSettled({ readOnly }: { readOnly: boolean }) {
           id: p.id,
           name: p.name,
           answer: p.answer,
-          end: p.on ? formatDate(locale, p.on, 'medium') : null,
+          end: p.on ? slipDay({ locale, today }, p.on, true) : null,
           change: p.finding && !readOnly ? () => reopen.mutate({ findingId: p.finding!.id, version: p.finding!.version, status: 'open' }) : null,
         }))}
       />
@@ -302,7 +302,7 @@ function IfLate({ data, clauses }: { data: ContractData; clauses: FactClauses })
           <View key={p.id} style={{ gap: 4 }}>
             <Words>
               {said.rate}
-              <Clause at={clauses(p.id, p.rateClause)} after={said.cap ? undefined : '.'} />
+              <Clause at={clauses(p.id, p.rateClause)} after={said.cap ? w.join : '.'} />
               {said.cap}
               {said.cap ? <Clause at={clauses(p.id, p.capClause)} after="." /> : null}
             </Words>
@@ -447,7 +447,7 @@ function ReadContract({ name, data, clauses, checked, written, adding, onThrough
       ))}
     </View>
   ) : (
-    <WasSettled readOnly={readOnly} />
+    <WasSettled today={today} readOnly={readOnly} />
   );
   const row = open?.is === 'date' ? rows.concat(check).find((r) => rowKey(r) === open.key) : undefined;
   const share = open?.is === 'share' || open?.is === 'event' ? view.shares.find((s) => s.id === open.id) : undefined;
