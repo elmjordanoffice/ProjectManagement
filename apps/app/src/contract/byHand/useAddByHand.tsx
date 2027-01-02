@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { ContractItemKind } from '@almodeer/domain';
 import { byHandWords } from '@almodeer/i18n';
-import { Act, Menu, useLook } from '../../kit';
+import { Act, Menu, Second, useLook } from '../../kit';
 import { useSaid } from '../../registers/useSaid';
 import { useShut } from '../../state/goOn';
 import { useDid } from '../../state/history';
@@ -19,6 +19,8 @@ const KINDS: readonly (readonly ContractItemKind[])[] = [
 export interface AddingByHand {
   /** The button that lists what can be added. */
   way: ReactNode;
+  /** The same as the quiet button beside a page's orange one. */
+  second: ReactNode;
   /** What was added last, with its Undo, where the page keeps it. */
   said: ReactNode;
   panel: ReactNode;
@@ -33,8 +35,10 @@ export function useAddByHand(deliverables: readonly string[]): AddingByHand {
   const find = useFindClause();
   const { tell, said } = useSaid('added-by-hand', useDid());
   const shut = useShut(kind, setKind);
+  const groups = KINDS.map((kinds) => kinds.map((id) => ({ words: w.kinds[id], onPress: () => setKind(id) })));
   return {
-    way: <Menu label={w.add} groups={KINDS.map((kinds) => kinds.map((id) => ({ words: w.kinds[id], onPress: () => setKind(id) })))} button={(way) => <Act {...way}>{w.add}</Act>} />,
+    way: <Menu label={w.add} groups={groups} button={(way) => <Act {...way}>{w.add}</Act>} />,
+    second: <Menu label={w.add} groups={groups} button={(way) => <Second {...way}>{w.add}</Second>} />,
     said,
     panel: kind ? <AddFact key={kind} kind={kind} deliverables={deliverables} find={find} add={add} onClose={shut} onDone={(words, back) => tell(words, back, !shut())} /> : null,
   };

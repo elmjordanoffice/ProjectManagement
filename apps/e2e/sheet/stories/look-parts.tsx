@@ -34,7 +34,9 @@ import {
   type Person,
   type StackCard,
 } from '@/kit';
-import { Drop } from '@/kit/parts';
+import { outlineWords, type OutlineWords } from '@almodeer/i18n';
+import { Drop, Empty, type EmptyProps } from '@/kit/parts';
+import { useLook } from '@/kit/look';
 import { page, useSay, type Stories } from '../story';
 
 /** Each part of a page of tiles by itself: with the sample project's own figures, with more than it will ever hold, and with nothing in it. */
@@ -451,6 +453,45 @@ function Drops() {
   );
 }
 
+/** Pages that have nothing yet, one over the other: each with the drawing of what will stand there. */
+function Outlines({ of }: { of: (say: Say, names: OutlineWords) => readonly (EmptyProps & { name: string })[] }) {
+  const say = useSay();
+  const { locale } = useLook();
+  return (
+    <Sheet name={say('Pages with nothing in them yet', 'صفحات بلا محتوى بعد')}>
+      {of(say, outlineWords(locale)).map(({ name, ...empty }) => (
+        <Tile key={name} size="full">
+          <Empty {...empty} />
+        </Tile>
+      ))}
+    </Sheet>
+  );
+}
+
+const begin = (say: Say) => (
+  <Go arrow {...press}>
+    {say('Have Deputy draft them', 'تكليف النائب بصياغتها')}
+  </Go>
+);
+const first = (say: Say, names: OutlineWords) => [
+  {
+    name: 'risks',
+    of: { as: 'boxes', names: names.risks } as const,
+    says: [say('Deputy can draft the first ones from the contract', 'يمكن للنائب صياغة أولها من العقد'), say('You read each one before it counts.', 'ولا يُحتسب أي منها قبل تأكيدك له.')] as const,
+    go: begin(say),
+    second: <Second {...press}>{say('Write one yourself', 'إضافة بند يدويًا')}</Second>,
+  },
+  { name: 'contract', of: { as: 'dates', names: names.contract } as const, says: say('What the project manager confirms appears here', 'يظهر هنا ما تؤكده إدارة المشروع') },
+  { name: 'decisions', of: { as: 'choice', ...names.decisions } as const, says: say('The first question to decide', 'أول سؤال يلزم البتّ فيه'), second: <Second {...press}>{say('Write one yourself', 'إضافة بند يدويًا')}</Second> },
+];
+const more = (say: Say, names: OutlineWords) => [
+  { name: 'tasks', of: { as: 'board', names: names.tasks } as const, says: say('Work planned on the Schedule stands here', 'يظهر هنا العمل المخطط في الجدول الزمني') },
+  { name: 'budget', of: { as: 'table', names: names.budget } as const, says: say('A line for each thing the money goes to', 'بند لكل ما يُصرف عليه المال') },
+  { name: 'duties', of: { as: 'table', names: names.duties, faces: true } as const, says: say('Who answers for each deliverable', 'المسؤول عن كل مُخرَج') },
+  { name: 'documents', of: { as: 'sheets', names: names.documents } as const, says: say('Every file of the project', 'ملفات المشروع كلها') },
+  { name: 'conversation', of: { as: 'talk', names: names.conversation } as const, says: say('Nobody has said anything yet', 'لم يكتب أحد شيئًا بعد') },
+];
+
 const stories: Stories = {
   heads: page(() => <Heads />),
   tones: page(() => <Tones />),
@@ -461,6 +502,8 @@ const stories: Stories = {
   others: page(() => <Others />),
   over: page(() => <Over />),
   drops: page(() => <Drops />),
+  outlines: page(() => <Outlines of={first} />),
+  outlinesMore: page(() => <Outlines of={more} />),
 };
 
 export default stories;

@@ -782,7 +782,7 @@ When one of the four 1b plans is composed from the registers (section 13), Almod
 
 ## 8. Drafted for the PM, not by the PM
 
-**Starting the registers.** While the registers are empty, Plan's home and every empty register view offer "Start the registers" «ابدأ السجلات». Once a person has written something in them by hand, the offer stays under another name, "Have Deputy draft them" «تكليف النائب بصياغتها», on Plan's home and under the list of Risks, until Deputy has been given the first draft or a manager says "No, thanks" «لا حاجة إلى ذلك», which has an Undo (`register_draft_refusal`).
+**Starting the registers.** While the registers are empty, Plan's home offers "Start the registers" «بدء السجلات». An empty register says under a drawing of its parts how its first entries come (docs/ui/house-style.md section 12): Risks offers "Have Deputy draft them" once Deputy is on and facts of the contract are confirmed, for it drafts risks from nothing else, and "Write one yourself" before that and beside it. Once a person has written something in them by hand, the offer stays under another name, "Have Deputy draft them" «تكليف النائب بصياغتها», on Plan's home and under the list of Risks, until Deputy has been given the first draft or a manager says "No, thanks" «لا حاجة إلى ذلك», which has an Undo (`register_draft_refusal`).
 1. **Code composes at once** what comes straight from sources, so the registers start even with Deputy off:
    - a stakeholder row for each person on the project except the project manager, with their party and role;
    - a responsibility matrix row, empty, for each confirmed deliverable;

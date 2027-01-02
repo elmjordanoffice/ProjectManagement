@@ -1,6 +1,7 @@
 import { RisksPage } from '@/registers/log/RisksPage';
 import TablePage from '@/registers/log/TablePage';
 import { as, draft, entries, finished, idOf, nothing, project, said, with_ } from '../answers/p3Risks';
+import { noneRead, said as ofContract } from '../answers/contract';
 import { usePathname, walksTo } from '../router';
 import { onceAsked, Refused, served, type Answers } from '../served';
 
@@ -11,6 +12,8 @@ const long = 'The production environment for the patient portal of every hospita
 /** Forty entries, some with very long names. */
 const many = { ...entries, entries: Array.from({ length: 40 }, (_, i) => ({ ...entries.entries[i % entries.entries.length]!, id: `${entries.entries[i % entries.entries.length]!.id.slice(0, -3)}${100 + i}`, number: i + 1, ...(i % 4 === 1 ? { title: long } : {}) })) };
 const visible = said['drafting.state'];
+const contract: Answers = { 'projects.documents': ofContract['projects.documents'], 'reading.state': ofContract['reading.state'] };
+const bare: Answers = { ...nothing, 'drafting.state': { ...visible, started: false } };
 /** The server where somebody else's change of one risk arrives just before the reader's own. */
 const meanwhile = (change: Parameters<typeof with_>[0]): Answers => {
   let arrived = false;
@@ -69,10 +72,13 @@ export default {
   ownerRefused: at('R3', firstFails(new Refused('changedElsewhere', 409))),
   ownerLost: at('R3', firstFails(new Refused('INTERNAL_SERVER_ERROR'))),
   ownerAway: served({ at: '/plan/risks', params: { entry: idOf('R3') }, answers: { ...said, ...firstFails(new Refused('changedElsewhere', 409)) } }, Both),
-  none: page(undefined, { ...nothing, 'drafting.state': { ...visible, started: false } }),
-  drafting: page(undefined, { ...nothing, 'drafting.state': { ...visible, started: true, deputy: { ...visible.deputy, running: true } } }),
+  /** Before anything is in it: the contract's facts are checked, so Deputy can draft the first ones; then nobody has checked them, and there is no contract. */
+  none: page(undefined, { ...bare, ...contract }),
+  noneUnread: page(undefined, { ...bare, ...contract, 'reading.state': noneRead }),
+  noneBare: page(undefined, { ...bare, 'projects.documents': [], 'reading.state': noneRead }),
+  drafting: page(undefined, { ...bare, ...contract, 'drafting.state': { ...visible, started: true, deputy: { ...visible.deputy, running: true } } }),
   /** This server has nobody to draft with. */
-  noDeputy: page(undefined, { ...nothing, 'drafting.state': { ...visible, started: false, deputy: { ...visible.deputy, available: false } } }),
+  noDeputy: page(undefined, { ...bare, ...contract, 'drafting.state': { ...visible, started: false, deputy: { ...visible.deputy, available: false } } }),
   many: page({ entry: many.entries[1]!.id }, { 'registers.entries': many }),
   finished: at('R3', finished),
   /** An archived project where nothing was ever recorded. */

@@ -109,6 +109,7 @@ export * from './documentsPageWords';
 export * from './byHandWords';
 export * from './factsPageWords';
 export * from './outgoingPageWords';
+export * from './outlineWords';
 export * from './plansPageWords';
 export * from './planHomeWords';
 export * from './planPageWords';
