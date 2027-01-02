@@ -70,6 +70,15 @@ export const meRouter = router({
     }),
   ),
 
+  /** On how many other devices or browsers the person is signed in, and never which. */
+  otherDevices: authedProcedure.query(async ({ ctx }) => ({ signedIn: (await ctx.devices?.count()) ?? 0 })),
+
+  /** Signs the person out on all of them. This one stays as it is. */
+  signOutOthers: authedProcedure.mutation(async ({ ctx }) => {
+    await ctx.devices?.signOut();
+    return { signedIn: 0 };
+  }),
+
   updatePreferences: authedProcedure
     .input(z.object({ locale: z.enum(['en', 'ar']).optional(), appearance: z.enum(['system', 'light', 'dark']).optional(), vibration: z.boolean().optional(), oneKeyShortcuts: z.boolean().optional() }))
     .mutation(({ ctx, input }) =>

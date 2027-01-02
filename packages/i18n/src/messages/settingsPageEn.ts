@@ -12,6 +12,14 @@ export const settingsPageEn = {
     nameNeeded: 'Write your name. Until then it is still {name}.',
     signIn: 'You sign in with this email',
   },
+  /** Where else the person is signed in: how many, never which. */
+  elsewhere: {
+    stands: { one: 'You’re signed in on 1 other device or browser.', other: 'You’re signed in on {count} other devices or browsers.' } as Plural,
+    signOut: 'Sign out on other devices',
+    asks: 'Sign out on other devices?',
+    what: 'Almodeer closes on all of them, and needs a sign-in to open again. You stay signed in here.',
+    done: 'You’re signed out on your other devices',
+  },
   language: 'Language',
   appearance: { title: 'Appearance', system: 'As the device', light: 'Light', dark: 'Dark' },
   /** In the apps for iPhone and Android alone. */

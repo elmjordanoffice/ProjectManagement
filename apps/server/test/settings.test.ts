@@ -235,6 +235,35 @@ describe('a change of the contract’s date both sides agreed to', () => {
   });
 });
 
+describe('where else a person is signed in', () => {
+  it('is how many other devices, never which, and they are all signed out at once, this one and everybody else’s left as they are', async () => {
+    const auth = pools.auth;
+    await auth.query('delete from auth.session where user_id = $1', [DEMO.users.omar.id]);
+    const sessions = [];
+    for (let i = 0; i < 3; i += 1) sessions.push(clientFor(built.app, await signIn(built.app, DEMO.users.omar.email)));
+    const [here, phone, other] = sessions as [ReturnType<typeof clientFor>, ReturnType<typeof clientFor>, ReturnType<typeof clientFor>];
+    expect(await here.me.otherDevices.query()).toEqual({ signedIn: 2 });
+    // One that ran out by itself isn't signed in any more.
+    await auth.query("insert into auth.session (id, user_id, token, expires_at, created_at, updated_at) values (gen_random_uuid(), $1, 'ran-out', now() - interval '1 minute', now(), now())", [DEMO.users.omar.id]);
+    expect(await here.me.otherDevices.query()).toEqual({ signedIn: 2 });
+    // A page open there asks what is newer under a name that the server remembers for a moment, and that is forgotten too.
+    const newer = (of: typeof phone) => refusal(of.conversation.newer.query({ channelId: crypto.randomUUID(), after: 0, asOf: new Date().toISOString() }));
+    expect((await newer(phone)).code).not.toBe('UNAUTHORIZED');
+    expect(await here.me.signOutOthers.mutate()).toEqual({ signedIn: 0 });
+    expect((await newer(phone)).code).toBe('UNAUTHORIZED');
+    for (const gone of [phone, other]) expect((await refusal(gone.me.get.query())).code).toBe('UNAUTHORIZED');
+    expect((await here.me.get.query())!.user.id).toBe(DEMO.users.omar.id);
+    expect(await here.me.otherDevices.query()).toEqual({ signedIn: 0 });
+    expect((await api('hana').me.get.query())!.user.id).toBe(DEMO.users.hana.id);
+    cookies.omar = await signIn(built.app, DEMO.users.omar.email);
+  });
+
+  it('is nobody’s to ask without an account', async () => {
+    const stranger = clientFor(built.app, null);
+    for (const asked of [stranger.me.otherDevices.query(), stranger.me.signOutOthers.mutate()]) expect((await refusal(asked)).code).toBe('UNAUTHORIZED');
+  });
+});
+
 describe('the person’s own name', () => {
   it('a person renames their account, and nobody else’s; the projects they are on call them by it too', async () => {
     expect(await api('yousef').me.updateProfile.mutate({ name: '  Yousef K. Karim ' })).toEqual({ name: 'Yousef K. Karim' });
