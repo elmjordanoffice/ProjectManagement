@@ -169,10 +169,10 @@ describe('it goes gently', () => {
     await after(100);
     catchUp.hear({ project: QPP, mine: true });
     expect(await after(1_000)).toEqual(['matters.list', 'conversation.marks']);
-    // What it read itself is read once more, later.
-    expect(await after(25_000)).toEqual([]);
-    expect(await after(5_000)).toEqual(['plans.page']);
-    // Made in another tab, or on their phone, it is as anybody's.
+    // What it read itself is read once more, a few seconds later: the word may be of what they did in their other tab.
+    expect(await after(1_000)).toEqual([]);
+    expect(await after(2_000)).toEqual(['plans.page']);
+    // Where nothing was changed in this tab, it is as anybody's.
     await after(5_000);
     changedHere = null;
     catchUp.hear({ project: QPP, mine: true });
