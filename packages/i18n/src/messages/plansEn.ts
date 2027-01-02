@@ -143,7 +143,7 @@ export const plansEn = {
     release_late: 'A release is planned after its milestone’s due date.',
     stakeholder_without_engagement: 'No way set out to engage them.',
     communication_without_owner: 'No one prepares it.',
-    number_not_in_sources: 'A number or date here isn’t in the sources it cites.',
+    number_not_in_sources: 'A number, date or web address here isn’t in the sources it cites.',
   },
   /** The four Phase 1b plans drawn from the registers (docs/spaces-and-registers.md section 13). */
   registerPlans: {
@@ -349,7 +349,7 @@ export const plansEn = {
       release_late: plural({ one: '1 release is planned after its milestone’s due date', other: '{count} releases are planned after their milestones’ due dates' }),
       stakeholder_without_engagement: plural({ one: '1 person has no way set out to engage them', other: '{count} people have no way set out to engage them' }),
       communication_without_owner: plural({ one: '1 message has no one preparing it', other: '{count} messages have no one preparing them' }),
-      number_not_in_sources: plural({ one: '1 entry has a number or date not in its sources', other: '{count} entries have a number or date not in their sources' }),
+      number_not_in_sources: plural({ one: '1 entry has a number, date or web address not in its sources', other: '{count} entries have a number, date or web address not in their sources' }),
     },
   },
   /** The reading's open issues and open questions, counted apart: a question often asks about an issue, and nothing yet says which. */

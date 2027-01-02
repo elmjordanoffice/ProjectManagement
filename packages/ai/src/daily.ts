@@ -9,7 +9,7 @@
  * that item. A result that fails a check is dropped, never shown with a warning.
  */
 import { z } from 'zod';
-import { datesIn, dayMonthsIn, numbersIn, numbersOutsideDates } from '@almodeer/documents';
+import { addressesMissing, datesIn, dayMonthsIn, numbersIn, numbersOutsideDates } from '@almodeer/documents';
 import type { Confidence, MeetingWith, RiskReason } from '@almodeer/domain';
 import type { AiProvider, Effort, Usage } from './provider';
 
@@ -37,7 +37,7 @@ Rules for everything you write:
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 /**
- * Numbers and dates in the written text that the pool of sources does not contain: the one check the
+ * Numbers, dates, and web and e-mail addresses in the written text that the pool of sources does not contain: the one check the
  * words of every Deputy task here, and of decisions and reports, go through. A whole date must be a
  * date of the pool. A day and month without a year ("26 December") must be the day and month of one
  * of the pool's dates. A number outside the dates must be one the pool writes outside its dates: the
@@ -47,7 +47,7 @@ export function unsupportedValues(written: string, pool: string): string[] {
   const knownDates = datesIn(pool);
   const knownDays = new Set([...[...knownDates].map((d) => d.slice(5)), ...dayMonthsIn(pool)]);
   const known = numbersOutsideDates(pool);
-  const out = new Set<string>();
+  const out = new Set<string>(addressesMissing(written, pool));
   for (const d of datesIn(written)) if (!knownDates.has(d)) out.add(d);
   for (const d of dayMonthsIn(written)) if (!knownDays.has(d)) out.add(d);
   for (const n of numbersOutsideDates(written)) if (!known.has(n)) out.add(n);

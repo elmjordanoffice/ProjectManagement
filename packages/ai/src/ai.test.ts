@@ -167,6 +167,24 @@ describe('verifyFindings and verifyQuestions', () => {
   });
 });
 
+describe('a web or e-mail address in what is read from a contract', () => {
+  const citations = [{ passage: 'P1', quote: 'is due on 15 June 2027' }];
+  const read = (address: string, held = rendered) => [
+    verifyItems([{ kind: 'scope', fields: { statement: `The release is accepted at ${address}`, boundary: 'included' }, citations }], held),
+    verifyFindings([{ kind: 'ambiguity', severity: 'low', title: 'Where it is accepted', explanation: `Ask at ${address}`, citations }], held),
+    verifyQuestions([{ question: `Did you confirm at ${address}?`, why: 'The contract is silent.', citations: [] }], held),
+  ];
+
+  it('is refused where the documents don’t hold it, whatever else the reading gives', () => {
+    for (const address of ['https://example.com/accept', 'www.example.com', 'accept@example.com']) expect(read(address).map((r) => r.rejected.map((x) => x.reason)), address).toEqual([['invalid_value'], ['invalid_value'], ['invalid_value']]);
+  });
+
+  it('is kept where they do', () => {
+    const held = renderDocuments([{ ...DOCS[0]!, passages: [...DOCS[0]!.passages, { id: 'p-99', clauseRef: '9.9', heading: 'Notices', pageStart: 4, text: 'Notices are sent to accept@example.com.' }] }]);
+    expect(read('accept@example.com', held).map((r) => r.rejected)).toEqual([[], [], []]);
+  });
+});
+
 describe('verifyCitations', () => {
   it('keeps a quote found word for word in its passage and records why the others were dropped', () => {
     const rejected: Rejection[] = [];
