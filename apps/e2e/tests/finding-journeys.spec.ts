@@ -108,8 +108,8 @@ test('search offers a client representative only their own commitments and none 
   await signInAs(page, USERS.salma.email, '/today');
   await expectPage(page, 'Today');
   await page.keyboard.press('Control+k');
-  // The spaces and the pages they may read, and then the keys of the keyboard: nothing else can be done from here.
-  await expect(page.getByRole('option')).toHaveText(['Plan', 'Run', 'Report', 'Every pageDocuments, People, Commitments and 2 other pages', 'Keyboard shortcuts']);
+  // The spaces and the pages they may read, and then the keys of the keyboard: nothing else can be done from here. Nothing has been sent to them yet, so there is no Report.
+  await expect(page.getByRole('option')).toHaveText(['Plan', 'Run', 'DocumentsPlan', 'Every pagePeople, Commitments and Settings', 'Keyboard shortcuts']);
   await expect(page.getByRole('option', { name: /^Commitments late or at risk/ })).toHaveCount(0);
   await expect(page.getByRole('option', { name: /^Add a task/ })).toHaveCount(0);
   await expect(page.getByRole('option', { name: /^Prepare for a meeting/ })).toHaveCount(0);

@@ -492,15 +492,15 @@ const within = (who: Who, space: SpaceName): readonly Within[] => (who === 'layl
 
 /**
  * The spaces that open on a home of their own, saying the space's sentence and listing its sub-pages:
- * Plan for everyone, Run for those who read the work bar, and Report for those who read the status
- * (docs/reports-and-sponsor.md section 4). Today is its own page; the
- * sponsor's Report and the owner's are Stages; a client's or vendor's Run is their Commitments page.
+ * Plan for everyone, Run for those who read the work bar, and Report for those who read the status, the
+ * sponsor among them before a report was given to them too (docs/reports-and-sponsor.md section 4). Today is its
+ * own page; the owner's Report is Stages; a client's or vendor's Run is their Commitments page.
  */
 const HOMES: Record<Who, SpaceName[]> = {
   layla: ['Plan', 'Run', 'Report'],
   hana: ['Plan', 'Run', 'Report'],
   yousef: ['Plan', 'Run', 'Report'],
-  omar: ['Plan', 'Run'],
+  omar: ['Plan', 'Run', 'Report'],
   salma: ['Plan'],
   rami: ['Plan'],
   faris: ['Plan'],
@@ -527,21 +527,31 @@ const REPORT_WAYS: Record<string, [words: string, path: string]> = {
 /** The list of a space's pages on its home: Plan's everywhere, and Run's and Report's first on a phone, a tile for each. */
 const homeList = (page: Page, space: SpaceName) => (space === 'Plan' ? plansPages(page) : page.getByRole('main').getByRole('list', { name: space, exact: true }));
 
+/** The pages of Run that have nothing of their own to show this person on its home: Conversation never has, nor Decisions once all that involve them are made. */
+const BARE: Partial<Record<Who, readonly string[]>> = { layla: ['Conversation'], hana: ['Conversation'], yousef: ['Conversation', 'Decisions'] };
+
 /** The way to a page from its space's home: in that list, or on a wider screen with the part of Run or Report that says what is live on it. */
 const homeLink = (page: Page, space: SpaceName, name: string) =>
   space === 'Plan' || onPhone(page)
     ? pageIn(homeList(page, space), name)
-    : page.getByRole('main').getByRole('link', { name: space === 'Report' ? REPORT_WAYS[name]![0] : `Open ${name}`, exact: true }).first();
+    : page
+        .getByRole('main')
+        .getByRole('link', { name: space === 'Report' ? REPORT_WAYS[name]![0] : `Open ${name}`, exact: true })
+        .or(pageIn(homeList(page, space), name))
+        .first();
 
 /**
  * A space's home offers each of the space's pages and no other: in the order of the navigation where it lists them, and on a wider
  * screen Run's in the order of what needs the person, and Report's in the order of what the sponsor is told first. Report's parts lead
- * into their pages in several ways, so what it offers is told by where all of them lead.
+ * into their pages in several ways, so what it offers is told by where all of them lead. A page that Run has no part for is a row
+ * there beside the rail, which lists no pages. The sidebar lists them, so there it isn't said twice.
  */
 async function homeOffers(page: Page, who: Who, space: SpaceName) {
   const pages = SPACES[who][space]!;
   if (space === 'Plan' || onPhone(page)) return expect(await namesOfPages(homeList(page, space)), `${who}: ${space} home`).toEqual(pages);
-  for (const name of pages) await expect(homeLink(page, space, name), `${who}: ${name} from ${space}`).toBeVisible();
+  const bare = space === 'Run' ? (BARE[who] ?? []) : [];
+  const shown = pages.filter((name) => !bare.includes(name));
+  for (const name of shown) await expect(homeLink(page, space, name), `${who}: ${name} from ${space}`).toBeVisible();
   if (space === 'Report') {
     for (const name of pages) await expect(homeLink(page, space, name), `${who}: ${name} from ${space}`).toHaveAttribute('href', REPORT_WAYS[name]![1]);
     const led = await page.getByRole('main').getByRole('link').evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname));
@@ -552,7 +562,9 @@ async function homeOffers(page: Page, who: Who, space: SpaceName) {
   const offered = [...new Set((await namesIn(page.getByRole('main'), 'link')).flatMap((name) => /^Open (.+)$/.exec(name)?.[1] ?? []))];
   // What no word has come on has a part of its own there while there is any, for the managers.
   const silent = within(who, space).map(({ name }) => name).filter((name) => name === 'Not heard yet' && offered.includes(name));
-  expect(offered.sort(), `${who}: ${space} home`).toEqual([...pages, ...silent].sort());
+  expect(offered.sort(), `${who}: ${space} home`).toEqual([...shown, ...silent].sort());
+  if (page.viewportSize()!.width < 1100 && bare.length) expect(await namesOfPages(homeList(page, space)), `${who}: the rest of ${space}`).toEqual(bare);
+  else await expect(homeList(page, space), `${who}: the rest of ${space}`).toHaveCount(0);
 }
 
 /** What a page says when it is not for the person: none of these may greet anyone from their own navigation. */
