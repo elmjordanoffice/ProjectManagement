@@ -254,7 +254,7 @@ const stories: Stories = {
   list: task(DESIGN, { press: [its((w) => w.fill(w.waits.all, { count: w.number(19) }))] }),
   who: task(DESIGN, { press: [its((w) => w.fill(w.who.change, { names: w.names([YOUSEF.name]) }))] }),
   /** Somebody who isn't on the project yet is put onto it from the task. */
-  whoNew: task(DESIGN, { press: [its((w) => w.fill(w.who.change, { names: w.names([YOUSEF.name]) })), its((w) => w.who.fresh)], over: { 'projects.people': people, 'invitations.list': [] } }),
+  whoNew: task(DESIGN, { press: [its((w) => w.fill(w.who.change, { names: w.names([YOUSEF.name]) })), its((w) => w.who.fresh)], over: { 'projects.people': people, 'invitations.list': [], 'invitations.expired': [] } }),
   name: task(DESIGN, { press: [its((w) => w.named(w.name.press, 'Write the solution design document'))] }),
   recorded: task(PROTOTYPE),
   /** Dana has no account: the letter that asks for a date is written from here, and what was said of it can be taken back. */
