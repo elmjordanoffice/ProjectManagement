@@ -80,7 +80,7 @@ Every page is named for what is on it, in words a project manager already uses.
 
 - **Tasks** in an outline:
   - a task with tasks under it is a summary, whose dates and progress roll up;
-  - a task of zero days is a milestone.
+  - a task of zero days is a milestone. Given a length again, in the table or in its panel, it is a task again; go-live, what a release delivers and what was already delivered stay milestones.
 - **Duration** in working days, on the project calendar (working weekdays and holidays; Sunday to Thursday by default for the demo, set per project). The working days are set from the plan's More menu, and in the project's Settings, where a day or a holiday says what it moves before it is saved (`docs/design-system.md` section 8.4).
 - **Project start**: the plan starts on the project's start date. The project manager changes it in the project's Settings, after seeing what it moves; that reschedules the plan, and everyone with the plan open sees it, as a change to the working days does.
 - **Scheduling mode**: automatic, where links and constraints set the dates, or manual, where the dates typed stand and a broken link is shown.
