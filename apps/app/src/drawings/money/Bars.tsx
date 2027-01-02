@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 import Svg from 'react-native-svg';
 import { lineBar, overBar, worthBars, type Shape } from '@almodeer/charts';
 import { useLook } from '../../kit/look';
 import { Shapes } from '../Shapes';
+import { Measured } from '../../ui/Measured';
 
 /** Marks alone, the width of where they stand: what they show is in the words beside them. */
 function Marks({ said, draw }: { /** Where the words beside them don't say it. */ said?: string; draw: (width: number) => { height: number; under: readonly Shape[]; over?: readonly Shape[] } }) {
@@ -11,8 +11,8 @@ function Marks({ said, draw }: { /** Where the words beside them don't say it. *
   const [width, setWidth] = useState(0);
   const { height, under, over = [] } = draw(Math.max(1, width));
   return (
-    <View
-      onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}
+    <Measured
+      onSize={(size) => setWidth(Math.floor(size.width))}
       {...(said ? ({ role: 'img', 'aria-label': said, accessible: true } as const) : { 'aria-hidden': true })}
       style={{ alignSelf: 'stretch', height, transform: rtl ? [{ scaleX: -1 }] : undefined }}
     >
@@ -21,7 +21,7 @@ function Marks({ said, draw }: { /** Where the words beside them don't say it. *
           <Shapes of={[...under, ...over]} />
         </Svg>
       ) : null}
-    </View>
+    </Measured>
   );
 }
 

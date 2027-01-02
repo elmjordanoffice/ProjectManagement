@@ -164,6 +164,7 @@ function noteOf(d: DecisionItem, log: DecisionLog, w: DecisionPageWords, locale:
     const facts = d.askedOf ? whose : <Facts of={[whose, w.optionsOf(d.options)]} />;
     return instead ? <Lines of={[facts, instead]} /> : facts;
   }
+  if (d.status === 'closed') return w.closedOf(d.closedOn);
   const then = after ? w.replaced[after] : d.outcome ? w.turned[d.outcome] : !d.toLookBack && d.lookBackOn ? w.lookOnOf(d.lookBackOn) : null;
   return <Lines of={[d.chosen ? w.choseOf(optionLabel(locale, d.chosen)) : null, instead, then]} />;
 }

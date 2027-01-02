@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import type { Shape } from '@almodeer/charts';
 import type { ScheduleWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
+import { edge, OWN_INKS } from '../kit/edge';
 import { begins } from '../kit/side';
 import { Target } from '../kit/Target';
 import type { Wash } from '../plan/todayState';
@@ -91,7 +92,7 @@ function Marks({ of, from, to, height, faint, ground, moves = false }: { of: rea
 }
 
 function Upright({ x, width, colour }: { x: number; width: number; colour: string }) {
-  return <View aria-hidden pointerEvents="none" {...mark({ lies: String(x) })} style={{ position: 'absolute', top: 0, bottom: 0, start: Math.round(x - width / 2), width, backgroundColor: colour }} />;
+  return <View aria-hidden pointerEvents="none" {...mark({ lies: String(x) })} style={[{ position: 'absolute', top: 0, bottom: 0, start: Math.round(x - width / 2), width, backgroundColor: colour }, OWN_INKS]} />;
 }
 
 /** The cell that stays at the reading side: by itself in a browser, moved along with the days in the apps. */
@@ -245,7 +246,7 @@ export const TimelineRow = memo(function TimelineRow(p: TimelineRowProps) {
 /** The ring alone, where the whole row is what is pressed. */
 export function RingMark({ on }: { on: boolean }) {
   const { c } = useLook();
-  return <View style={[{ width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }, on ? { backgroundColor: c.ink } : { boxShadow: `inset 0px 0px 0px 1.5px ${c.control}` }]}>{on ? <Icon icon={CheckIcon} weight="bold" size={10} color={c.paper} /> : null}</View>;
+  return <View style={[{ width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }, on ? [{ backgroundColor: c.ink }, OWN_INKS] : edge(c.control)]}>{on ? <Icon icon={CheckIcon} weight="bold" size={10} color={c.paper} /> : null}</View>;
 }
 
 /** The ring that chooses a row: seen under a pointer, with the keyboard on it, and while it is full. A finger has it always, and has room for it. */

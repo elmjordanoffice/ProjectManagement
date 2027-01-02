@@ -5,12 +5,12 @@
  * (`benefits.importApply`), which reads the same bytes again.
  */
 import { Hono, type Context as HonoContext } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { sql, withContext, type Db } from '@almodeer/db';
 import type { Env } from '../env';
 import { sha256, type FileStore } from '../files';
 import { log } from '../logger';
 import { readApart } from '../apart';
+import { receive } from '../received';
 import { MAX_BENEFIT_BYTES } from './import';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -37,7 +37,6 @@ export function benefitRoutes({ env, db, files, session, orgHeader }: Deps) {
       if (origin && !allowedOrigins.has(origin)) return refuse(c, 403, 'not_allowed');
       await next();
     },
-    bodyLimit({ maxSize: MAX_BENEFIT_BYTES + 1024 * 1024, onError: (c) => refuse(c, 413, 'tooLarge') }),
     async (c) => {
       const who = await session(c.req.raw.headers);
       if (!who) return refuse(c, 401, 'sign_in_required');
@@ -47,11 +46,10 @@ export function benefitRoutes({ env, db, files, session, orgHeader }: Deps) {
       // Only a manager imports values, so the file is not even read for anyone else.
       const manages = await withContext(db, { userId: who.userId, orgId }, async (tx) => (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${projectId}) as ok`)).rows[0]?.ok ?? false);
       if (!manages) return refuse(c, 403, 'not_allowed');
-      const body = await c.req.parseBody();
-      const file = body.file;
-      if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'noRows');
+      const { file } = await receive(c, who.userId, MAX_BENEFIT_BYTES, 'tooLarge');
+      if (!file || file.size === 0) return refuse(c, 400, 'noRows');
       if (file.size > MAX_BENEFIT_BYTES) return refuse(c, 413, 'tooLarge');
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = file.bytes;
       const sheet = await readApart('benefits', bytes);
       if (!sheet.ok) return refuse(c, sheet.error === 'unreadable' ? 415 : 422, sheet.error);
       // Written down first, so that a file nobody then imports is found again and goes (app.expect_import).

@@ -238,7 +238,7 @@ test('a deliverable that was added without its clause is given it from the full 
   expect(fact).toMatchObject({ reviewStatus: 'confirmed', added: { by: 'Layla Haddad' }, citations: [{ clauseRef: '4.1', quote: expect.stringContaining('the training materials') }] });
 });
 
-test('one whose change was just taken back is taken off the list before the page has read either', async ({ page }) => {
+test('one whose change was just taken back is changed again, and then taken off the list, before the page has read either', async ({ page }) => {
   const [name, other] = ['Poster for the clinics', 'Posters for the clinics'];
   await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email, null);
@@ -251,18 +251,31 @@ test('one whose change was just taken back is taken off the list before the page
     await main.getByRole('button', { name: now, exact: true }).click();
     return page.getByRole('dialog', { name: now, exact: true });
   };
-  await (await open(name)).getByRole('button', { name: 'Change it', exact: true }).click();
-  const form = page.getByRole('dialog', { name, exact: true });
-  await form.getByRole('textbox', { name: 'Deliverable', exact: true }).fill(other);
-  await form.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(form).toHaveCount(0);
+  const rename = async (to: string) => {
+    await (await open(name)).getByRole('button', { name: 'Change it', exact: true }).click();
+    const form = page.getByRole('dialog', { name, exact: true });
+    await form.getByRole('textbox', { name: 'Deliverable', exact: true }).fill(to);
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
+    return form;
+  };
   const undo = main.getByRole('button', { name: 'Undo', exact: true });
+  await expect(await rename(other)).toHaveCount(0);
   await expect(undo).toBeVisible();
 
-  const arrive = await holdReads(page);
+  let arrive = await holdReads(page);
   await undo.click();
   await expect.poll(async () => (await kept()).fields.title).toBe(name);
-  const one = await open(other);
+  // Its first name stands on the page again with the Undo, so it is found by it and written over it.
+  const again = await rename('Posters for every clinic');
+  arrive();
+  await expect(again).toHaveCount(0);
+  expect((await kept()).fields.title).toBe('Posters for every clinic');
+  await expect(undo).toBeVisible();
+
+  arrive = await holdReads(page);
+  await undo.click();
+  await expect.poll(async () => (await kept()).fields.title).toBe(name);
+  const one = await open(name);
   await one.getByRole('button', { name: 'Take it off the list', exact: true }).click();
   arrive();
   await expect(one).toHaveCount(0);

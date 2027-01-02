@@ -6,11 +6,12 @@ import { entryLabel, RAID_KINDS, type RaidKind } from '@almodeer/domain';
 import { interpolate, isolate, riskPageWords, type RiskPageWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Face, Stone } from '../../drawings';
-import { Act, Acts, BackTo, Done, Drop, Facts, Field, Filter, FootBar, FullTable, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Pill, Pills, Showing, Target, Tool, useFound, useInFrame, useLook, useTell, Views, Words, Workbench } from '../../kit';
+import { Act, Acts, BackTo, Done, Drop, Facts, Field, Filter, FootBar, FullTable, Go, Loading, Menu, NotLoaded, NotSaved, Panel, Pill, Pills, Showing, Target, Tool, useFound, useInFrame, useLook, useTell, Views, Words, Workbench } from '../../kit';
 import type { TableGroup } from '../../kit/parts/contract';
 import { kept as device } from '../../lib/kept';
 import { useKeptKey } from '../../lib/useKept';
 import { httpStatus, useTRPCClient } from '../../lib/trpc';
+import { NothingYours } from '../../shell/NoPage';
 import { useHere } from '../../shell/usePlaces';
 import { useShut } from '../../state/goOn';
 import { useSession } from '../../state/session';
@@ -46,12 +47,11 @@ export default function TablePage() {
   const today = page?.log.today ?? '';
   const w = useMemo(() => riskPageWords(locale, today), [locale, today]);
   if (page) return <Loaded page={page} w={w} />;
-  const waits = offered || views.waits || !!failed;
   // Someone the log isn't shared with has no list to go back to either.
-  const back = waits ? { words: w.title, href: LOG } : { words: m.nav.spaces.plan, href: '/plan' };
+  if (!offered && !views.waits && !failed) return <NothingYours name={w.title} back={{ words: m.nav.spaces.plan, href: '/plan' }} />;
   return (
-    <Framed w={w} back={back}>
-      {failed ? <NotLoaded error={failed.error} onRetry={failed.retry} /> : waits ? <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 8 }]} /> : <NotShared back={back} />}
+    <Framed w={w} back={{ words: w.title, href: LOG }}>
+      {failed ? <NotLoaded error={failed.error} onRetry={failed.retry} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 8 }]} />}
     </Framed>
   );
 }

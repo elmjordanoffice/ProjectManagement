@@ -1,5 +1,5 @@
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { clauseLabel, deliveryWords, formatNumber, ownDay, releaseNotDoneText, releaseNameOf, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
+import { clauseLabel, deliveryWords, formatNumber, ownDay, releaseNotDoneText, releaseNameOf, sprintLeftText, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
 import { briefTitle } from '../../commitments/briefWords';
 import type { Commitment } from '../../commitments/data';
 import type { Due, Person } from '../../kit';
@@ -58,7 +58,7 @@ export function comingRow(row: ComingUp, { locale, m, say, me, today, planned }:
     case 'status':
       return { ...base, id: 'status', words: say.status(m.reporting.status.words[row.status]), note: w.statusNote, opens: { href: PAGE_HREF.sponsorView } };
     case 'sprint':
-      return { ...base, id: `sprint:${row.moment}:${row.number}`, words: say.fill(w.sprint[row.moment], { number: formatNumber(locale, row.number) }), opens: { href: PAGE_HREF.sprint } };
+      return { ...base, id: `sprint:${row.moment}:${row.number}`, words: say.fill(w.sprint[row.moment], { number: formatNumber(locale, row.number) }), ...(row.undone ? { note: sprintLeftText(locale, row.undone) } : null), opens: { href: PAGE_HREF.sprint } };
     case 'release':
       return { ...base, id: `release:${row.number}`, ...(row.name ? { record: row.name } : { words: releaseNameOf(locale, row) }), note: [w.release, ...(row.undone ? [releaseNotDoneText(locale, row.undone)] : [])].join(say.comma), opens: { href: `${PAGE_HREF.backlog}/releases/${row.number}` } };
   }

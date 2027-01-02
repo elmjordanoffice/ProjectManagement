@@ -12,10 +12,10 @@ export const outgoingPageEn = {
   go: { approve: 'Approve the request', approving: 'Approving', waits: '{name} approves it', waitsAnyone: 'The project manager approves it' },
   /** Under the title on the sheet, in the document's own language. */
   for: 'For {client}',
-  told: { approved: 'Approved. It can’t change now.', reopened: 'It’s a draft again', again: 'Worked out again from the contract', saved: 'Saved', out: 'Taken out', cancelled: 'Cancelled', sent: 'Marked as sent {date}', due: 'Payment is due {date}', paid: 'Paid' },
+  told: { approved: 'Approved. It can’t change now.', reopened: 'It’s a draft again', again: 'Worked out again from the contract', saved: 'Saved', out: 'Taken out', cancelled: 'Cancelled', sent: 'Marked as sent {date}', due: 'Payment is due {date}', paid: 'Paid', corrected: 'The day is corrected', undone: 'Undone' },
   /** A request for word is approved and marked as sent where it was prepared. */
   inNotHeard: 'Open it in {page}',
-  menu: { again: 'Work it out again', name: 'Change its line in Documents', cancel: 'Cancel the request', reopen: 'Reopen it' },
+  menu: { again: 'Work it out again', name: 'Change its line in Documents', cancel: 'Cancel the request', reopen: 'Reopen it', invoice: 'Correct the day the invoice arrived', paid: 'Correct the day it was paid' },
   /** Beside the draft. */
   note: {
     from: 'Worked out from the facts you confirmed',

@@ -9,8 +9,9 @@
  * - `export_archive`: the archive as one ZIP in the standard folders, with an index in Excel and PDF.
  */
 import { sql, withContext, type Db } from '@almodeer/db';
-import { readApart } from '../apart';
+import { readKept } from '../apart';
 import type { FileStore } from '../files';
+import { storeTaken } from '../keptFile';
 import type { ClaimedJob, JobOutcome } from '../pipeline';
 import type { ArchiveTools } from '../worker';
 import { log } from '../logger';
@@ -27,7 +28,7 @@ export async function runArchiveText(db: Db, files: FileStore, job: ClaimedJob):
   });
   if (!doc) return { outcome: 'failed', error: 'document.not_found' };
   if (doc.purpose !== 'archive' || doc.status !== 'uploaded' || !doc.file_key) return DONE;
-  const result = await readApart('document', await files.get(doc.file_key));
+  const result = await readKept('document', files, doc.file_key);
   await withContext(db, asJob(job), async (tx) => {
     if (!result.ok) {
       // Words it cannot read leave it stored and shown, found by its title, description and tags.
@@ -95,9 +96,12 @@ export async function runArchiveExport(db: Db, files: FileStore, tools: ArchiveT
   try {
     const built = await buildArchiveExport(db, files, tools.pdf, tools.fetch, tools.secret, job, pinned, tools.maxExportBytes);
     if (!built) return DONE;
-    const stored = await files.put(job.org_id, built.zip);
-    await withContext(db, asJob(job), (tx) =>
-      tx.execute(sql`select app.finish_archive_export(${job.subject_id}, ${stored.key}, ${stored.sha256}, ${built.zip.byteLength}, ${built.items}, null)`),
+    await storeTaken(db, files, job.org_id, built.zip, ({ key, sha256 }) =>
+      withContext(db, asJob(job), async (tx) => {
+        await tx.execute(sql`select app.finish_archive_export(${job.subject_id}, ${key}, ${sha256}, ${built.zip.byteLength}, ${built.items}, null)`);
+        // None where it was no longer waited for.
+        return (await tx.execute<{ file_key: string | null }>(sql`select file_key from archive_export where id = ${job.subject_id}`)).rows[0]?.file_key ?? null;
+      }),
     );
     return DONE;
   } catch (error) {

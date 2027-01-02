@@ -16,6 +16,7 @@ import { dayNumber, isoOf } from '../plan/scale';
 import { useFaces } from '../schedule/type';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
+import { Measured } from '../ui/Measured';
 import { CaretDownIcon, CaretLeftIcon, CaretRightIcon, CaretUpIcon } from '../ui/icons';
 import { isWeb, web } from '../ui/web';
 import { sideOf } from './FilterTools';
@@ -69,7 +70,7 @@ export function LoadView({ page, load }: { page: TasksPage; load: LoadPage }) {
     if (width) load.setWeeks(phone ? 8 : weeksIn(side ? width - NAMES : width, scale));
   };
   const body = (
-    <View onLayout={(e) => measure(Math.floor(e.nativeEvent.layout.width))} style={{ minHeight: 1 }}>
+    <Measured onSize={(size) => measure(Math.floor(size.width))} style={{ minHeight: 1 }}>
       {!room || load.waits ? (
         load.error ? (
           <NotLoaded error={load.error} onRetry={load.retry} />
@@ -81,7 +82,7 @@ export function LoadView({ page, load }: { page: TasksPage; load: LoadPage }) {
       ) : (
         <Weeks page={page} load={load} room={room} strip={strip} />
       )}
-    </View>
+    </Measured>
   );
   if (phone) return body;
   return (

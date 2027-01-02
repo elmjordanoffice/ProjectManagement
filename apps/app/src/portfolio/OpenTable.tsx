@@ -40,6 +40,7 @@ export function OpenTable({ list, onExport }: { list: PortfolioList; onExport: (
       count('open', c.open, (row) => dated(row)?.open, { over: c.commitments }),
       count('late', c.late, (row) => dated(row)?.late, { over: c.commitments, tone: 'lateInk' }),
       count('waits', c.waits, (row) => dated(row)?.lateWaiting, { over: c.commitments, width: 112 }),
+      ...(list.rows.some((row) => dated(row)?.unlinked) ? [count('unlinked', c.unlinked, (row) => dated(row)?.unlinked, { over: c.commitments, width: 126 })] : []),
       count('decisions', c.open, (row) => row.counts?.decisionsOpen, { over: c.decisions }),
       count('past', c.late, (row) => row.counts?.decisionsPastDecideBy, { over: c.decisions, tone: 'lateInk' }),
       count('risks', c.risks, (row) => row.counts?.risksNeedAttention, { width: 126 }),
@@ -51,7 +52,7 @@ export function OpenTable({ list, onExport }: { list: PortfolioList; onExport: (
         sort: (row) => m.stages[row.stage],
       },
     ];
-  }, [c, locale, m]);
+  }, [c, list.rows, locale, m]);
   return (
     <Workbench
       name={title}

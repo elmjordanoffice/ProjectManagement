@@ -5,7 +5,7 @@ import { faultOf, saveErrorText } from './readErrorText';
 type Tell = (tone: 'success' | 'error', words: string, undo?: () => void) => void;
 
 /** Whether asking again may bring another answer: there was none, or it was a fault of ours. */
-const mayPass = (error: unknown) => ['unreachable', 'ours'].includes(faultOf(error));
+const mayPass = (error: unknown) => ['unreachable', 'busy', 'ours'].includes(faultOf(error));
 
 /** Reads again what shows a line, and says whether the line stands there. Where that gets no answer it isn't known, and that is thrown. */
 export async function standsAgain(qc: QueryClient, shows: QueryFilters, id: string): Promise<boolean> {

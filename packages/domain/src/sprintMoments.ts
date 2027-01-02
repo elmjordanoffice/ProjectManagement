@@ -14,8 +14,13 @@ import type { CountUnit } from './agile/model';
 export const SPRINT_MOMENT_KINDS = ['planning', 'standup', 'review', 'retrospective', 'close', 'release'] as const;
 export type SprintMomentKind = (typeof SPRINT_MOMENT_KINDS)[number];
 
-/** How many working days before its date each moment's reminder starts; the stand-up and the close remind on the day. */
-export const MOMENT_REMIND_DAYS: Readonly<Record<SprintMomentKind, number>> = { planning: 2, standup: 0, review: 1, retrospective: 1, close: 0, release: 5 };
+/**
+ * How many working days before its date each moment's reminder starts. The stand-up, the review, the retrospective and the
+ * close remind on the day: none of them can be recorded before it, and nobody is asked for what can't be done yet.
+ */
+export const MOMENT_REMIND_DAYS: Readonly<Record<SprintMomentKind, number>> = { planning: 2, standup: 0, review: 0, retrospective: 0, close: 0, release: 5 };
+/** How many working days before a sprint's last day what is left of it is said, while it can still be moved or finished. */
+const LEFT_WARNS_DAYS = 1;
 
 /**
  * - upcoming: its reminder has not started;
@@ -101,7 +106,8 @@ function stateOf(on: string, remindFrom: string, closed: boolean, today: string)
 /** The moments of the current and next sprints and of the releases not delivered, earliest first. */
 export function sprintMoments(input: MomentsInput): SprintMoment[] {
   const { today, calendar } = input;
-  const remind = (on: string, kind: SprintMomentKind) => (MOMENT_REMIND_DAYS[kind] === 0 ? on : addWorkingDays(calendar.isWorkday(on) ? on : calendar.previousWorkday(on), -MOMENT_REMIND_DAYS[kind], calendar));
+  const before = (on: string, days: number) => (days === 0 ? on : addWorkingDays(calendar.isWorkday(on) ? on : calendar.previousWorkday(on), -days, calendar));
+  const remind = (on: string, kind: SprintMomentKind) => before(on, MOMENT_REMIND_DAYS[kind]);
   const out: SprintMoment[] = [];
   const moment = (kind: SprintMomentKind, s: { id: string; number: number } | null, release: { id: string; number: number } | null, on: string, closed: boolean, extra: Partial<SprintMoment> = {}, key?: string) => {
     const remindFrom = remind(on, kind);
@@ -141,7 +147,7 @@ export function sprintMoments(input: MomentsInput): SprintMoment[] {
       moment('standup', active, null, today, s !== null && s.asked > 0 && s.answered >= s.asked, {}, `sprint:${active.id}:standup:${today}`);
     }
     const left = input.activeLeft;
-    const reviewWarning: MomentWarning | null = left && left.left > 0 && remind(active.endsOn, 'review') <= today && today <= active.endsOn ? { key: 'review_left', number: active.number, on: active.endsOn, left: left.left, unit: left.unit, options: ['move_now', 'at_close'] } : null;
+    const reviewWarning: MomentWarning | null = left && left.left > 0 && before(active.endsOn, LEFT_WARNS_DAYS) <= today && today <= active.endsOn ? { key: 'review_left', number: active.number, on: active.endsOn, left: left.left, unit: left.unit, options: ['move_now', 'at_close'] } : null;
     moment('review', active, null, active.endsOn, active.reviewRecorded, { warning: reviewWarning });
     moment('retrospective', active, null, active.endsOn, active.retrospectiveRecorded);
     moment('close', active, null, active.endsOn, false);
@@ -213,8 +219,9 @@ export function sprintCards(
 
 /** A day of the sprints or of a release, as "Coming up" has it. */
 export type SprintDay =
-  | { kind: 'sprint'; on: string; moment: 'review' | 'start'; number: number }
-  /** `milestoneId`: the milestone it delivers, where it delivers one. `undone`: what is left of it once its day is near, where anything is. */
+  /** `undone`, here and of a release: what is left of it once its day is near, where anything is. */
+  | { kind: 'sprint'; on: string; moment: 'review' | 'start'; number: number; undone?: Undone }
+  /** `milestoneId`: the milestone it delivers, where it delivers one. */
   | { kind: 'release'; on: string; number: number; name: string; milestoneId: string | null; undone?: Undone };
 
 /**

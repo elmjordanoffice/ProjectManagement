@@ -51,6 +51,8 @@ export function sprintPageWords(locale: Locale, today: string) {
     /** Someone by the name they are called: "Record Reem’s answer". */
     first: (text: string, name: string) => interpolate(text, { name: personName(locale, firstName(name)) }),
     own: (name: string) => isolateName(locale, name),
+    /** Whether a line for the day is the answer that there is nothing, in whichever language it was pressed. */
+    isNothing: (line: string) => line === sprintPageEn.standup.nothing || line === sprintPageAr.standup.nothing,
     names: (list: readonly string[]) => nameList(locale, list),
     /** Parties in a sentence. Their names are longer than people's, so one may go on to the next line. */
     parties: (list: readonly string[]) => joinList(locale, list.map((name) => isolateName(locale, name))),

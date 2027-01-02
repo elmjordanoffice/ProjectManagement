@@ -60,7 +60,7 @@ describe('which face of a decision a reader meets', () => {
 });
 
 describe('the one large thing', () => {
-  const d = { decideBy: '2027-03-15', decidedOn: null, chosen: null, outcome: null };
+  const d = { decideBy: '2027-03-15', decidedOn: null, closedOn: null, chosen: null, outcome: null };
   it('is the days left while someone else decides, and the reader’s own answer when they do', () => {
     expect(said(headlineOf(at, 'waits', d))).toBe('5 days left for an answer');
     expect(said(headlineOf(at, 'answer', d))).toBe('Your answer by 15 March');
@@ -71,6 +71,12 @@ describe('the one large thing', () => {
   it('says so where no day was set', () => {
     expect(said(headlineOf(at, 'own', { ...d, decideBy: null }))).toBe('Your answer is needed');
     expect(said(headlineOf(at, 'reads', { ...d, decideBy: null }))).toBe('Not decided yet');
+  });
+
+  it('says that nothing is left to decide where the late work it asked about is done', () => {
+    expect(stageOf({ decision: { ...open, status: 'closed' }, ask: null, canManage: true, canDecide: true })).toBe('closed');
+    expect(said(headlineOf(at, 'closed', { ...d, decideBy: null, closedOn: TODAY }))).toBe('Done on 10 March');
+    expect(said(headlineOf(at, 'closed', { ...d, decideBy: null }))).toBe('The work is done');
   });
 
   it('is what became of it once it is decided', () => {
@@ -100,13 +106,14 @@ describe('the log', () => {
     row('review', { status: 'decided', decidedOn: '2027-02-24', lookBackOn: '2027-03-10', toLookBack: true }),
     row('old', { status: 'decided', decidedOn: '2027-01-12' }),
     row('new', { status: 'decided', decidedOn: '2027-03-02', lookBackOn: '2027-04-15' }),
+    row('shut', { status: 'closed', closedOn: '2027-02-02' }),
   ];
 
   it('stands in the order of its dates: the first to decide first, one with no date last, and what is decided latest first', () => {
     expect(groupsOf(log, 'all').map((g) => [g.id, g.decisions.map((d) => d.id)])).toEqual([
       ['open', ['first', 'later', 'undated']],
       ['lookback', ['review']],
-      ['decided', ['new', 'old']],
+      ['decided', ['new', 'shut', 'old']],
     ]);
     expect(groupsOf(log, 'decided').map((g) => g.id)).toEqual(['decided']);
   });

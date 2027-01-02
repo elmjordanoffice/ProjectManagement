@@ -17,18 +17,11 @@ import { onRefused } from './refusal';
 import { isAccount, rereadAfterRefusal, rereadMatters, staysRead } from './reread';
 import { tab } from './tab';
 import { httpStatus, refused, setRequestOrg } from './trpc';
+import { tellUnanswered } from './unanswered';
 
 // What a press sends is on its way for the page as soon as the press is over, so a second one at its heels finds the button
 // waiting. Left to a timer, as the library leaves it, both presses would be sent: the same person added twice.
 notifyManager.setScheduler((tell) => queueMicrotask(tell));
-
-/** Told when a save got no answer: the toasts say so, whatever the page that made it says itself. */
-const unanswered = new Set<(error: unknown) => void>();
-
-export function onSaveUnanswered(tell: (error: unknown) => void): () => void {
-  unanswered.add(tell);
-  return () => void unanswered.delete(tell);
-}
 
 /**
  * For a request that saves nothing, such as the link to a file: when no answer comes, the page says in its
@@ -58,7 +51,7 @@ export const queryClient: QueryClient = new Answers({
       ends(press);
       // Once its panel has gone it is told by name, below.
       if (press && unseen(press)) return;
-      if (faultOf(error) === 'unreachable' && !mutation.meta?.saysWhy) unanswered.forEach((tell) => tell(error));
+      if (['unreachable', 'busy'].includes(faultOf(error)) && !mutation.meta?.saysWhy) tellUnanswered(error);
     },
     // A file that is sent has no name of the server's, and is not heard below.
     onSuccess: (_data, _sent, _context, change) => {

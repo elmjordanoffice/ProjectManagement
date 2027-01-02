@@ -33,7 +33,7 @@ import {
 import type { CalendarRowView, DatesView } from '../living/data';
 import { rowTitle, sourceWords } from '../living/words';
 import type { PlanSnapshot } from '../plan/data';
-import { useStartRegisters } from '../registers/data';
+import { useRefuseDrafts, useStartRegisters } from '../registers/data';
 import type { PageItem } from '../shell/nav';
 import { useSession } from '../state/session';
 import { useManages } from '../status/data';
@@ -63,8 +63,8 @@ export interface PlanViewProps {
   /** The changes tried couldn't come. */
   failed: { error: unknown; retry: () => void } | null;
   dates: { view: DatesView | undefined; error: unknown; retry: () => void } | null;
-  /** No register is started yet, and whether Deputy would draft them. */
-  start: { deputy: boolean } | null;
+  /** No register is started yet, or they were begun by hand and Deputy hasn't drafted them; and whether Deputy would. */
+  start: { deputy: boolean; begun: boolean } | null;
   /** What waits in the whole of what the plan rests on: the gaps, the drafts and the changes proposed. */
   waits: readonly Way[];
   /** What of that couldn't come. */
@@ -149,7 +149,7 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
   // A plan without work, or without a go-live, says what it waits for in the place of a number.
   const begins = head.is === 'unlinked' ? (finish?.unlinked?.work ? w.lead.unlinked : w.lead.firstTasks) : act && act.is in FIRST ? w.lead[act.is === 'facts' && head.is === 'written' ? 'firstWritten' : FIRST[act.is as keyof typeof FIRST]] : null;
   const says = days
-    ? w.against(days.n, days.basis)
+    ? w.against(days.n, days.basis, !!finish?.contract?.off)
     : head.is === 'done'
       ? w.wentLive(met)
       : head.is === 'delivered' && finish?.delivered
@@ -343,22 +343,24 @@ function DateRows({ label, today, rows }: { label: string; today: string; rows: 
   );
 }
 
-/** No register is started yet: what starting them does, and the press that does it. */
-function Start({ deputy }: { deputy: boolean }) {
+/** What starting the registers does, and the press that does it. Where they were begun by hand Deputy's drafts can be turned down too. */
+function Start({ deputy, begun }: { deputy: boolean; begun: boolean }) {
   const { locale, m } = useLook();
   const { project } = useSession();
   const tell = useTell();
   const d = m.drafting;
   const start = useStartRegisters((result) => tell(result.deputy ? d.startedDeputy : d.started));
+  const refuse = useRefuseDrafts();
   return (
-    <Tile size="full" name={d.startTitle}>
-      <Words style={{ maxWidth: 640 }}>{deputy ? d.startBody : d.startBodyNoDeputy}</Words>
+    <Tile size="full" name={begun ? d.offer.title : d.startTitle}>
+      <Words style={{ maxWidth: 640 }}>{begun ? d.offer.body : deputy ? d.startBody : d.startBodyNoDeputy}</Words>
       <TileActs>
         <Second waiting={start.isPending} onPress={() => project && start.mutate({ projectId: project.id, language: locale })}>
-          {d.start}
+          {begun ? d.offer.yes : d.start}
         </Second>
+        {begun ? <Act onPress={() => project && refuse.mutate(project.id)}>{d.offer.no}</Act> : null}
       </TileActs>
-      {start.error ? <NotSaved error={start.error} /> : null}
+      {start.error ? <NotSaved error={start.error} /> : refuse.error ? <NotSaved error={refuse.error} /> : null}
     </Tile>
   );
 }

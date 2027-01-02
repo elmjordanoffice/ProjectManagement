@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Matter, NotHeardLine, TodayDigest } from '@almodeer/domain';
 import { allDayWords, ar, dayWords, en, type Locale } from '@almodeer/i18n';
 import type { Visit } from '../visit';
-import { beganThisWeek, placeOf, rowActs, rowFact, rowSaid, silences, silenceSaid, together, visitOf, waitedOn, type RowAt } from './across';
+import { beganThisWeek, comesNext, placeOf, rowActs, rowFact, rowSaid, silences, silenceSaid, together, visitOf, waitedOn, type RowAt } from './across';
 
 const TODAY = '2027-03-10';
 const at = (locale: Locale): RowAt => ({ locale, m: locale === 'ar' ? ar : en, today: TODAY, say: dayWords(locale, TODAY), all: allDayWords(locale, TODAY) });
@@ -130,6 +130,17 @@ describe('what is quieter', () => {
     const own = (taskId: string, due: string | null, waiting = 1) => ({ taskId, due, waiting }) as TodayDigest['own'][number];
     const digests = [digest('qpp', { own: [own('design', '2027-02-10'), own('accept', '2027-03-20'), own('alone', '2027-03-11', 0), own('undated', null)] }), digest('wgr', { own: [own('review', '2027-03-12')] })];
     expect(waitedOn(digests, [late]).map(({ project, of }) => `${project.id} ${of.taskId}`)).toEqual(['wgr review', 'qpp accept']);
+  });
+
+  it('says what comes next from a guest’s side on each project, where the list doesn’t, and as what waits for ours', () => {
+    const owes = (taskId: string, due: string | null, over: object = {}) => ({ taskId, due, otherDue: null, overdue: false, needs: 0, ...over }) as TodayDigest['own'][number];
+    const guest = (id: string, ...of: ReturnType<typeof owes>[]) => digest(id, { guest: { partyName: 'Qamar', owes: of, deliveries: [] } });
+    const next = (digests: TodayDigest[], matters: Matter[] = []) => comesNext(digests, matters, TODAY).map(({ project, of }) => `${project.id} ${of.taskId}`);
+    const late = owes('access', '2027-02-14', { overdue: true });
+    const waits = owes('review', '2027-02-28', { needs: 2 });
+    expect(next([guest('qlr', owes('undated', null), owes('far', '2027-05-01')), guest('qpp', late, waits, owes('data', '2027-03-20')), digest('wgr', {})])).toEqual(['qpp review', 'qlr far']);
+    // A day that went by and waits for nobody isn't what comes next, and what the list says isn't said again.
+    expect(next([guest('qpp', owes('passed', '2027-03-01'), owes('data', '2027-03-20'), owes('sign', '2027-03-21'))], [matter('own', { commitment: { taskId: 'data' } })])).toEqual(['qpp sign']);
   });
 
   it('says a silence once, under the company it is about', () => {

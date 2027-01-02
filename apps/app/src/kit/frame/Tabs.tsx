@@ -4,7 +4,7 @@ import { BAR_GROWS, placeColours, placeEdge } from '@almodeer/tokens';
 import { spokenCount } from '@almodeer/i18n';
 import { Icon, type IconComponent } from '../../ui/Icon';
 import { isWeb } from '../../ui/web';
-import { edge } from '../edge';
+import { edge, lined } from '../edge';
 import type { Press } from '../hand';
 import { useLook } from '../look';
 import { Target } from '../Target';
@@ -40,7 +40,7 @@ export function Tab({ to, words, icon, on, current, count = 0, line, close, grow
   const round = isWeb || firm || bar === 'side' ? undefined : placeEdge[appearance];
   const heard = heardAs(count ? spokenCount(locale, 'today', count) : null);
   return (
-    <Target to={to} ring={ring} aria-current={current} aria-label={heard.label} style={({ hovered }) => [{ alignItems: 'center', justifyContent: 'center', }, style(hovered && !on), on ? { backgroundColor: here.ground, ...(round ? edge(round, 1) : null) } : null]}>
+    <Target to={to} ring={ring} aria-current={current} aria-label={heard.label} style={({ hovered }) => [{ alignItems: 'center', justifyContent: 'center', }, style(hovered && !on), on ? { backgroundColor: here.ground, ...(round ? edge(round, 1) : lined(3)) } : null]}>
       <Icon icon={icon} size={24} weight={on ? 'fill' : 'regular'} color={on ? here.words : c.mute} />
       {heard.words}
       <View aria-hidden={heard.hidden} onLayout={onWide ? (e) => onWide(e.nativeEvent.layout.width) : undefined}>

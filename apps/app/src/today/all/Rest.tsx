@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { Matter, ProjectRole } from '@almodeer/domain';
-import { benefitDueLine, isolateName, type Locale } from '@almodeer/i18n';
+import { benefitDueLine, isolateName, partyDayWords, type Locale } from '@almodeer/i18n';
 import { Act, DatedRow, Facts, FootLinks, Lines, NotLoaded, Panel, Row, Rows, Tile, useLook, Words, type Way } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { InProject } from '../../state/session';
@@ -9,7 +9,7 @@ import { SinceLines } from '../Panels';
 import { dueDay } from '../due';
 import { useToCheckWay } from '../toCheck';
 import { useSince } from '../useSince';
-import { silences, silenceSaid, waitedOn, type RowAt } from './across';
+import { comesNext, silences, silenceSaid, waitedOn, type RowAt } from './across';
 import { useLessons } from './Lessons';
 import type { OverList } from './List';
 import type { AllDay } from './useAllDay';
@@ -27,10 +27,12 @@ interface Listed<T> extends Pick<RestOf, 'today' | 'at'> {
   of: readonly T[];
 }
 
-/** What is quieter than the list, in one line of links: what can wait until there is time, and at its end the page's ways out. */
+/** What is quieter than the list: what comes next from a client's or a vendor's side; then, in one line of links, what can wait until there is time, and at its end the page's ways out. */
 export function Rest(rest: RestOf) {
-  const { quiet } = rest.of;
+  const { of, today, at, matters } = rest;
+  const { quiet } = of;
   if (quiet.loading) return null;
+  const next = comesNext(of.digests, matters, today);
   return (
     <>
       {quiet.error ? (
@@ -38,6 +40,7 @@ export function Rest(rest: RestOf) {
           <NotLoaded error={quiet.error} onRetry={quiet.again} />
         </Tile>
       ) : null}
+      {next.length ? <Next of={next} today={today} at={at} /> : null}
       <Foot {...rest} />
     </>
   );
@@ -96,6 +99,29 @@ const Whose = ({ children }: { children: string }) => (
     {children}
   </Words>
 );
+
+/** What comes next from the reader's side on each project, and what it needs first, as the project's own page says it. */
+function Next({ of, today, at: { all, locale } }: Listed<ReturnType<typeof comesNext>[number]>) {
+  const opens = useOpens();
+  const party = partyDayWords(locale, today);
+  return (
+    <Tile size="full" name={all.next}>
+      <Rows>
+        {of.map(({ project, of: c }) => (
+          <DatedRow
+            key={`${project.id} ${c.taskId}`}
+            when={dueDay({ ...c, due: c.due! })}
+            today={today}
+            name={c.name}
+            note={<Lines of={[c.needs > 0 ? party.waits(c.needs) : null, <Whose key="project">{project.name}</Whose>]} />}
+            open={opens(project.id).today()}
+            caret
+          />
+        ))}
+      </Rows>
+    </Tile>
+  );
+}
 
 /** The reader's own work that others wait on. How many wait is said and never who: nobody's name goes with them from one project to another. */
 function Waits({ of, today, at: { all, say } }: Listed<ReturnType<typeof waitedOn>[number]>) {

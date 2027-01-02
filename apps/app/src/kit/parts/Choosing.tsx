@@ -5,7 +5,7 @@ import { corner, corners } from '@almodeer/tokens';
 import { Icon, type IconComponent } from '../../ui/Icon';
 import { CheckIcon, MinusIcon, PlusIcon } from '../../ui/icons';
 import { isWeb } from '../../ui/web';
-import { edge } from '../edge';
+import { edge, lined, OWN_INKS } from '../edge';
 import { InPanel } from '../inPanel';
 import { useLook } from '../look';
 import { useFaded } from '../pictured';
@@ -86,7 +86,7 @@ export function Answers<Id extends string>({ label, answers, chosen, onAnswer, s
                   round(!i && j === parts.length - 1, 'TopEnd'),
                   round(i === lines.length - 1 && !j, 'BottomStart'),
                   round(i === lines.length - 1 && j === parts.length - 1, 'BottomEnd'),
-                  on ? { backgroundColor: c.ink } : hovered ? { backgroundColor: c.hover } : null,
+                  on ? [{ backgroundColor: c.ink }, OWN_INKS] : hovered ? { backgroundColor: c.hover } : null,
                   // The ring's blue is too close to ink's white in the dark, so a line of the page parts them.
                   on && focused ? edge(c.paper, focusRing + 1.5) : null,
                 ]}
@@ -142,7 +142,7 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose, a
             gives
             style={({ hovered }) => [
               { justifyContent: picture ? 'flex-start' : 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingStart: PAD, paddingEnd: PAD + TICK, minWidth: date ? room(across ? 120 : 148) : undefined, maxWidth: '100%', ...(across ? { flexGrow: 1, flexBasis: room(across === true ? 120 : across) } : whole ? { flexBasis: '100%' } : null) },
-              on ? edge(c.ink, 2) : settled ? edge(c.hair, 1) : { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift },
+              on ? edge(c.ink, 2) : settled ? edge(c.hair, 1) : { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift, ...lined(1) },
               settled && !on ? null : { backgroundColor: c.raised },
             ]}
           >
@@ -248,7 +248,7 @@ export function Filter<Id extends string>({ label, kinds, chosen, onChoose, smal
               {({ hovered }) => {
                 const said = (bold: boolean) => [words, number && (late || small) ? <Words key="n" as={as} weight={bold && !small ? '600' : '500'} tone={late ? 'lateInk' : on || hovered ? 'ink' : 'mute'}>{number}</Words> : number, calls ? <Words key="c" as={as} weight="600" tone="riskInk">{`\u00a0\u00a0${calls}`}</Words> : null];
                 return (
-                  <View style={{ paddingBottom: 6, borderBottomWidth: 2, borderColor: on ? c.ink : 'transparent', marginTop: 8 }}>
+                  <View style={[{ marginTop: 8 }, on ? { paddingBottom: 6, borderBottomWidth: 2, borderColor: c.ink } : { paddingBottom: 8 }]}>
                     <Words as={as} weight={on ? '600' : '500'} tight={!small} figures={number !== null} tone={on || hovered ? 'ink' : 'mute'}>
                       {said(on)}
                     </Words>

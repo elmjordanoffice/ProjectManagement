@@ -173,13 +173,17 @@ const WRITES = new Set([
   'renew_job', 'reopen_outgoing', 'restore_tasks', 'set_entry_status', 'set_invoice_received', 'set_outgoing_outcome', 'set_stage',
   'share_acceptance', 'update_project_details', 'update_task_progress', 'uuidv7',
   // Step 3c: recording the status, clearing "Since you last looked", live links and the logo.
-  'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
+  'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'open_given', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
   // The paper that was given: a manager keeps the first file made of an approval, and whoever holds a link the one made for them; a file's key comes back (reports.test.ts).
-  'keep_report_file', 'keep_linked_file',
+  'keep_report_file', 'keep_linked_file', 'keep_given_file',
+  // The same for what isn't a report, by whoever may take it along (migration 0216, living.test.ts).
+  'keep_paper',
   // The code review of 24 December 2026: a manager takes back a delivery made again; it returns the row's version and refuses anyone else.
-  'take_back_delivery',
+  'take_back_delivery', 'correct_payment_day',
   // Contract facts written down by hand: a manager puts another clause behind one, or none; a count comes back, and anyone else is refused (reading.test.ts).
   'take_off_quotes',
+  // What a handover was accepted with becomes a task, by a manager alone; whoever accepted an item takes that back within the hour, and nobody else's is found (closure.test.ts, agile.test.ts).
+  'make_exceptions_a_task', 'take_back_acceptance',
   // The new pages: whoever gave an answer takes it back the same day. It returns the task and its version, and refuses the sponsor another's (commitments.test.ts).
   'take_back_checkin',
   // An answer given without a connection is recorded with the moment it was given: only by whoever gave it, in the act that records it, and nothing comes back.
@@ -237,7 +241,7 @@ const WRITES = new Set([
   // Step 3g-a: what a message becomes, proposed, marked, recorded, taken back and set aside (each refuses the sponsor; conversation-records.test.ts calls them all as every role).
   'propose_record', 'save_proposals', 'say_right', 'not_a_commitment', 'dismiss_proposal', 'settle_proposal', 'undo_record', 'drop_quotes', 'log_conversation_run',
   // Who is on a running project: its managers add, correct and take back, and whoever may invite gives somebody the address they are invited at (each refuses the sponsor; team.test.ts).
-  'add_company', 'correct_company', 'correct_person', 'address_person', 'take_back_person', 'take_back_company',
+  'add_company', 'correct_company', 'correct_person', 'address_person', 'take_back_person', 'take_back_company', 'take_off_project',
   // The worker's own row of a run that ended without words, for a job that is running and its attempt alone (reading.test.ts, migration 0191).
   'log_unwritten_words',
   // Migration 0195: a manager's own file is written down before it is imported, nothing comes back, and the sponsor is refused; and
@@ -366,6 +370,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     budget_summary: one('select * from app.budget_summary($1)', [project]),
     changes_since: one('select * from app.changes_since($1, null)', [project]),
     visit_seen: one("select * from app.visit_seen($1, 'sponsor_home')", [project]),
+    // A file of something that was sent to them, by its key alone: who may take one along is in closure.test.ts.
+    kept_paper: one("select * from app.kept_paper($1, null, 'pdf', 'en', null)", [DEMO.project]),
     shared_outgoing_sent_at: one('select * from app.shared_outgoing_sent_at($1)', [project]),
     reads_comment_subject: subjects.map((s) => ['select app.reads_comment_subject($1, $2, $3) as r', [s.subject_type, s.subject_id, project]] as [string, unknown[]]),
     snapshot_of: one('select app.snapshot_of($1, $2) as r', [WRITTEN.snapshot, project]),
@@ -379,6 +385,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     report_by_link: one('select * from app.report_by_link($1)', [REPORTS.token]),
     report_corrected: one('select * from app.report_corrected($1)', [REPORTS.monthly]),
     report_file_by_link: one("select * from app.report_file_by_link($1, 'en')", [REPORTS.token]),
+    given_report_file: reports.map((id) => ["select * from app.given_report_file($1, $2, 'en')", [project, id]] as [string, unknown[]]),
     report_rules_to_sweep: one('select * from app.report_rules_to_sweep()'),
     manages_any_project: one('select app.manages_any_project() as r'),
     valid_recipients: one(`select app.valid_recipients('[{"name": "Omar Saleh", "party": "Sarab Systems"}]') as r`),
@@ -412,6 +419,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     works_agile: one('select app.works_agile($1) as r', [WG.project]),
     work_cadence: one('select app.work_cadence($1) as r', [WG.project]),
     records_open: each('select app.records_open($1, $2) as r', Object.values(WG.sprints), [WG.project]).map(([sql, [sprint]]) => [sql, [WG.project, sprint]] as [string, unknown[]]),
+    standup_said: each('select app.standup_said($1) as r', forbidden.standupIds),
     flow_standup_summary: one('select * from app.flow_standup_summary($1, $2)', [WG.project, TODAY]),
     // Step 3h-b: the organisation's lessons, those offered to a project, the Library and its checks.
     tags_ok: one("select app.tags_ok('{hosting}') as r"),
@@ -445,6 +453,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     archive_items: one('select * from app.archive_items($1)', [project]),
     project_archived: one('select app.project_archived($1) as r', [project]),
     stage_at: one('select app.stage_at($1, now()) as r', [project]),
+    // The day a moment was where a project they read is.
+    day_in_project: one('select app.day_in_project($1, now()) as r', [project]),
     file_versions: each('select * from app.file_versions($1)', docs),
     // Phase 4b: whether a rehearsal is held and whether work has started, a yes or no each, about no person.
     rehearsal_held: one('select app.rehearsal_held($1) as r', [project]),
@@ -495,6 +505,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     pack_item_by_link: one('select * from app.pack_item_by_link($1, $2)', [REPORTS.token, project]),
     pack_document_by_link: one('select * from app.pack_document_by_link($1)', [REPORTS.token]),
     pack_link_holds: one('select * from app.pack_link_holds($1)', [REPORTS.token]),
+    pack_link_answer: one('select * from app.pack_link_answer($1)', [REPORTS.token]),
     pack_approval: each('select * from app.pack_approval($1)', reports),
     // Step 3g-a: the team channel is not the sponsor's: a no each, no name of who reads it, and nothing found in it.
     reads_team_channel: one('select app.reads_team_channel($1) as r', [project]),
@@ -593,6 +604,7 @@ describe('the sponsor reads no one else’s confidence', () => {
     for (const words of forbidden.teamWords) expect(sharesSixWords(text, words) || text.includes(words), words).toBe(false);
     // The stand-up's summary and the retrospective's notes are the team's: nothing reaches the sponsor.
     expect([results.standup_summary, results.my_retro_notes, results.flow_standup_summary]).toEqual([[], [], []]);
+    expect(results.standup_said!.every((r) => (r as { r: boolean | null }).r === null)).toBe(true);
     // Nor whether Deputy is writing for the managers, whatever is under way.
     expect(results.deputy_at_work!.length).toBeGreaterThan(1);
     expect(results.deputy_at_work!.every((r) => (r as { r: boolean }).r === false)).toBe(true);

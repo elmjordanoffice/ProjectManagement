@@ -90,8 +90,8 @@ const { asReem } = other;
 const shared: Shared = { ...asReem['backlog.shared'], readAt: 0 };
 const reem = (over: Partial<Shared> = {}, how: Parameters<typeof list>[1] = {}) => list({ ...asReem, 'status.read': undefined, 'backlog.shared': { ...shared, ...over } }, how);
 const asked: Shared['requests'] = [
-  { id: 'a', number: 7, request: 'Send the pharmacist a message when a patient changes the branch', received_on: '2027-03-08', state: 'looking' },
-  { id: 'b', number: 4, request: 'Show each branch’s opening hours', received_on: '2027-02-21', state: 'added' },
+  { id: 'a', number: 7, request: 'Send the pharmacist a message when a patient changes the branch', received_on: '2027-03-08', state: 'looking', answered_on: null },
+  { id: 'b', number: 4, request: 'Show each branch’s opening hours', received_on: '2027-02-21', state: 'added', answered_on: '2027-02-24' },
 ];
 
 const delivered: Release = {

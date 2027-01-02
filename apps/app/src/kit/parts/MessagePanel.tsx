@@ -3,8 +3,10 @@ import { Text, TextInput, View } from 'react-native';
 import { interpolate, isolateName, partsWords, type Locale } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Face } from '../../drawings/marks';
+import { DeputyStone } from '../../ui/DeputyStone';
 import { domProps, isWeb, web } from '../../ui/web';
 import { edge } from '../edge';
+import { useAskDeputy } from '../frame/asking';
 import { useLook } from '../look';
 import { Words } from '../Words';
 import { Act, Acts, Go } from './Buttons';
@@ -21,26 +23,28 @@ const TWICE = 600;
  * their own email and then says so here; the ways to open it again and to copy it stay, for the window that was closed
  * by mistake.
  */
-export function MessagePanel({ open, onClose, to, subject, body, language, onChange, mailed, onMail, onSent, children }: MessagePanelProps) {
+export function MessagePanel({ open, onClose, back, to, address, subject, body, language, onChange, mailed = false, onMail, onSent, children }: MessagePanelProps) {
   const { locale } = useLook();
+  const deputy = useAskDeputy();
   const w = partsWords(locale).message;
   const tell = useTell();
   const { copy, byHand } = useCopy();
   const since = useRef(0);
   const mail = () => {
     since.current = Date.now();
-    tell(w.noteSent);
+    if (onSent) tell(w.noteSent);
     onMail();
   };
   const sent = () => {
-    if (Date.now() - since.current > TWICE) onSent();
+    if (Date.now() - since.current > TWICE) onSent?.();
   };
   return (
     <Panel
       open={open}
       onClose={onClose}
       title={interpolate(w.to, { name: isolateName(locale, to.name) })}
-      mark={<Face initials={to.initials} side={to.side} photo={to.photo} size="small" />}
+      // Deputy's mark is on what it drafted, and only for whoever has a Deputy; on words of one's own is the face they go to.
+      {...(back ? { back } : { mark: onSent && deputy ? <DeputyStone size={22} /> : <Face initials={to.initials} side={to.side} photo={to.photo} size="small" /> })}
       foot={
         <>
           {byHand}
@@ -55,6 +59,16 @@ export function MessagePanel({ open, onClose, to, subject, body, language, onCha
         </>
       }
     >
+      {address ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+          <Words as="note" tone="mute" record="whole" style={{ flex: 1, minWidth: 0 }}>
+            {address}
+          </Words>
+          <Act small onPress={() => void copy(address, w.addressCopied)}>
+            {w.address}
+          </Act>
+        </View>
+      ) : null}
       <Letter subject={subject} body={body} language={language} onChange={onChange} labels={{ subject: w.subject, body: w.body }} />
       {children ? <View style={{ marginTop: 18, gap: 20 }}>{children}</View> : null}
     </Panel>

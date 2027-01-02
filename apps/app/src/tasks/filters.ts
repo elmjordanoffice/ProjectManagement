@@ -168,6 +168,8 @@ export function filtersParse(text: string | null): Filters | null {
 export interface Filterable {
   /** Person ids of who does it or owes it. */
   people: string[];
+  /** Nobody who is on the project has it: it is nobody's, or whoever had it has left. What they finished stays theirs. */
+  nobody: boolean;
   /** Their parties, and the party it is owed to. */
   parties: string[];
   phase: string | null;
@@ -204,7 +206,7 @@ export function inWindow(window: DueWindow, due: string, done: boolean, today: s
 
 /** Whether something passes every choice in the filter. */
 export function keeps(item: Filterable, f: Filters, today: string, weekStart: number): boolean {
-  if (f.people.length > 0 && !f.people.some((p) => (p === NOBODY ? item.people.length === 0 : item.people.includes(p)))) return false;
+  if (f.people.length > 0 && !f.people.some((p) => (p === NOBODY ? item.nobody : item.people.includes(p)))) return false;
   if (f.party && !item.parties.includes(f.party)) return false;
   if (f.phase && item.phase !== f.phase) return false;
   if (f.status && item.status !== f.status) return false;
@@ -224,6 +226,8 @@ export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'> & P
   const byId = new Map(snapshot.tasks.map((x) => [x.id, x]));
   const { today, keyDate } = snapshot;
   const partyOf = new Map(snapshot.people.map((p) => [p.id, p.partyId]));
+  const gone = new Set(snapshot.people.filter((p) => !p.onProject).map((p) => p.id));
+  const nobodyHas = (people: readonly string[], done: boolean) => !people.length || (!done && people.every((id) => gone.has(id)));
   const phaseOf = (id: string): string | null => {
     let top: string | null = null;
     for (let p = byId.get(byId.get(id)?.parentId ?? ''); p; p = p.parentId ? byId.get(p.parentId) : undefined) top = p.id;
@@ -235,6 +239,7 @@ export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'> & P
       const people = x.assignees.map((a) => a.personId);
       return {
         people,
+        nobody: nobodyHas(people, x.status === 'done'),
         parties: partiesOf(people, x.owedToPartyId),
         phase: phaseOf(x.id),
         status: x.status,
@@ -253,6 +258,7 @@ export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'> & P
       const people = c.owners.map((o) => o.personId);
       return {
         people,
+        nobody: nobodyHas(people, c.kept),
         parties: partiesOf(people, c.owedToPartyId),
         phase: phaseOf(c.taskId),
         status: x?.status ?? (c.kept ? 'done' : 'not_started'),

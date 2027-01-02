@@ -38,6 +38,8 @@ export const sponsorEn = {
     cancelReply: 'Cancel the reply',
     /** Beside the button while nothing is written. */
     first: 'Write your comment first.',
+    /** In the box of whoever asks before deciding. */
+    question: { label: 'Your question', add: 'Ask', added: 'Question sent', first: 'Write your question first.' },
     replyFirst: 'Write your reply first.',
     meta: '{name}, {date}',
     readers: {

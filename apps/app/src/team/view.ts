@@ -14,6 +14,7 @@ import { uncounted, weeksOf, type Workload } from '../tasks/weeks';
 export type Party = AppRouterOutputs['projects']['people']['parties'][number];
 export type Member = Party['people'][number];
 export type Invitation = AppRouterOutputs['invitations']['list'][number];
+export type Expired = AppRouterOutputs['invitations']['expired'][number];
 
 /** The parts that run the project come first, whoever holds them. */
 const PLACE: Record<ProjectRole, number> = { manager: 0, co_manager: 1, sponsor: 2, team: 3, client_rep: 3, vendor_rep: 3, observer: 5 };
@@ -34,8 +35,11 @@ export const speaksFor = (party: Party): Member | null => stillOn(party).find((p
 const sameEmail = (a: string | null, b: string) => a?.trim().toLowerCase() === b.trim().toLowerCase();
 /** Somebody's open invitation: `null` where they have none, `undefined` where the invitations aren't there, so nobody knows whether they have one. */
 export const invitationOf = (person: Pick<Member, 'email'>, open: readonly Invitation[] | null): Invitation | null | undefined => (open ? (open.find((i) => sameEmail(person.email, i.email)) ?? null) : undefined);
+/** Somebody's invitation that ran out unused, where no other is open. */
+export const expiredOf = (person: Pick<Member, 'email' | 'hasAccount'>, expired: readonly Expired[], open: readonly Invitation[] | null): Expired | null =>
+  person.hasAccount || invitationOf(person, open) !== null ? null : (expired.find((i) => sameEmail(person.email, i.email)) ?? null);
 /** The invitations of those the project doesn't name yet. */
-export const strangers = (open: readonly Invitation[], parties: readonly Party[]): Invitation[] => open.filter((i) => !parties.some((p) => p.people.some((x) => sameEmail(x.email, i.email))));
+export const strangers = <I extends { email: string }>(open: readonly I[], parties: readonly Party[]): I[] => open.filter((i) => !parties.some((p) => p.people.some((x) => sameEmail(x.email, i.email))));
 
 /** What the weeks ahead say in words: in how many there is more than days for, and the most there is in one. */
 export interface Over {

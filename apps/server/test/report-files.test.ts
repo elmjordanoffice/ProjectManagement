@@ -35,7 +35,7 @@ import { namedUnknown } from './namedFiles';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixture = (name: string) => new Uint8Array(readFileSync(path.join(here, '../../e2e/fixtures/templates', name)));
 
-const PEOPLE = ['layla', 'hana', 'yousef', 'omar', 'maha', 'faris', 'observer'] as const;
+const PEOPLE = ['layla', 'hana', 'yousef', 'omar', 'maha', 'faris', 'observer', 'salma', 'rami'] as const;
 type Who = (typeof PEOPLE)[number];
 
 let pools: { app: pg.Pool; auth: pg.Pool };
@@ -642,6 +642,25 @@ describe('Mark as sent for reports (C3)', () => {
     expect(options.recipients.find((r) => r.name === 'Omar Saleh')).toMatchObject({ party: 'Sarab Systems', pick: { personId: DEMO.people.omar } });
   });
 
+  it('proposes whoever at the client holds the work, not the first by the alphabet, and nobody where that is unclear', async () => {
+    const proposed = async (id: string) => (await api('layla').reportDelivery.sendOptions.query({ id })).proposed;
+    expect(await proposed(REPORT_FILES.monthly)).toBe(`person:${DEMO.people.omar}`);
+    const second = 'd1000000-0000-4000-8000-0000000000e5';
+    await run("insert into person (id, org_id, project_id, party_id, name) select $1, org_id, project_id, party_id, 'Abeer Mansour' from person where id = $2", [second, DEMO.people.salma]);
+    try {
+      expect(await proposed(REPORT_FILES.client)).toBe(`person:${DEMO.people.salma}`);
+      const near = (await api('layla').reportDelivery.sendOptions.query({ id: REPORT_FILES.client })).recipients.filter((r) => r.near);
+      expect(near.map((r) => r.name)).toEqual(expect.arrayContaining(['Abeer Mansour', 'Salma Rahman']));
+      expect(near[0]!.name).toBe('Abeer Mansour');
+      // She holds as much as Salma: a person says which of them has it.
+      await run("insert into task_assignment (id, org_id, project_id, task_id, person_id) select gen_random_uuid(), a.org_id, a.project_id, a.task_id, $1 from task_assignment a where a.person_id = $2", [second, DEMO.people.salma]);
+      expect(await proposed(REPORT_FILES.client)).toBeNull();
+    } finally {
+      await run('delete from task_assignment where person_id = $1', [second]);
+      await run('delete from person where id = $1', [second]);
+    }
+  });
+
   it('refuses a direct call ticking the team or observers, and one with no recipient', async () => {
     const { version } = await api('layla').reportDelivery.sendOptions.query({ id: REPORT_FILES.monthly });
     const send = (share: ('team' | 'sponsor' | 'observer')[], who: Who = 'layla') =>
@@ -661,6 +680,30 @@ describe('Mark as sent for reports (C3)', () => {
     expect(row).toEqual({ status: 'sent', sent_on: TODAY, roles: ['sponsor'], recipients: [{ name: 'Omar Saleh', party: 'Sarab Systems', personId: DEMO.people.omar, partyId: DEMO.partyUs }] });
     // Sent, it still exports and still takes a live link.
     expect((await download((await linkFor(REPORT_FILES.monthly, 'pdf', 'ar')).url)).status).toBe(200);
+  });
+
+  it('gives whoever it was given to its PDF, the same one, and nobody else', async () => {
+    const id = REPORT_FILES.client;
+    const given = (who: Who, report: string, language: 'en' | 'ar' = 'en') => api(who).reportDelivery.givenLink.mutate({ projectId: DEMO.project, id: report, language });
+    const missing = (e: unknown) => code(e) === 'NOT_FOUND';
+    // Approved, and not given yet: nobody outside has it.
+    await expect(given('salma', id)).rejects.toSatisfy(missing);
+    const { version } = await api('layla').reportDelivery.sendOptions.query({ id });
+    await api('layla').reportDelivery.markSent.mutate({ id, version, sentOn: TODAY, share: [], recipients: [{ personId: DEMO.people.salma }] });
+    for (const language of ['en', 'ar'] as const) {
+      const hers = await download((await given('salma', id, language)).url);
+      expect([hers.status, hers.type]).toEqual([200, 'application/pdf']);
+      expect(hers.bytes).toEqual((await download((await linkFor(id, 'pdf', language)).url)).bytes);
+    }
+    await expect(given('rami', id)).rejects.toSatisfy(missing);
+    await expect(given('yousef', id)).rejects.toSatisfy(missing);
+    // The sponsor has the one that was shared with him; the client doesn't read our own side's.
+    expect((await download((await given('omar', REPORT_FILES.monthly)).url)).status).toBe(200);
+    await expect(given('salma', REPORT_FILES.monthly)).rejects.toSatisfy(missing);
+    // Her link is hers, for that report, and is read again as her when it is pressed.
+    const { url } = await given('salma', id);
+    expect((await download(url.replace(id, REPORT_FILES.monthly))).status).toBe(403);
+    expect((await download(url.replace(DEMO.users.salma.id, DEMO.users.rami.id))).status).toBe(403);
   });
 });
 

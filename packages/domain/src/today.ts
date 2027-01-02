@@ -21,7 +21,7 @@ import type { FitReason, OfferAnswer, TouchedRecord } from './lessons';
 import type { NotHeardLine } from './notHeard';
 import type { PlanKind } from './plans';
 import { decisionCounts, type SponsorAsk } from './decisions';
-import type { DecisionOption, DecisionOutcome, DecisionStatus } from './registers';
+import type { DecisionOption, DecisionOutcome, DecisionState } from './registers';
 import type { ProjectRole } from './roles';
 import type { SprintCard } from './sprintMoments';
 import type { ProjectStatus, ShownStatus, StatusReasonView } from './status';
@@ -169,8 +169,8 @@ export interface TodayCommitment {
    * side's alone, without owners.
    */
   heldUpBy: TodayCause[];
-  /** For a guest: work of ours comes before it, which their page words as "the project team", whether or not it is late. */
-  forProjectTeam: boolean;
+  /** For a guest: how many pieces of ours come first, which their page words as "the project team", whether or not they are late. */
+  needs: number;
   /** How many people wait on it, for a guest those of their own side alone. Never who. */
   waiting: number;
   /** For a guest: someone outside their own side waits on it, which their page words as "the project team" (E165). */
@@ -230,6 +230,38 @@ export interface TodayGuest {
   deliveries: TodayDelivery[];
 }
 
+/** A closure pack that waits for the answer of whoever reads this, for their own party. */
+export interface TodayPack {
+  id: string;
+  title: string;
+  sentOn: string;
+  answerBy: string;
+}
+
+/** A change request that was given to the reader's party and waits for its signature. */
+export interface TodayToSign {
+  id: string;
+  title: string;
+  sentOn: string;
+}
+
+/** The newest report given to the person by name, or the newest payment request given to their party, while they haven't opened it. */
+export interface TodayGiven {
+  id: string;
+  kind: 'report' | 'payment_request';
+  title: string;
+  sentOn: string;
+}
+
+/** What the sponsor asked back before answering, and who has answered it since, if somebody has. */
+export interface SponsorAskedBack {
+  commentId: string;
+  by: string;
+  words: string;
+  on: string;
+  answered: { by: string; on: string } | null;
+}
+
 /** A question the project manager asked the sponsor, as block 5 of their home shows it. */
 export interface SponsorQuestion {
   id: string;
@@ -242,6 +274,7 @@ export interface SponsorQuestion {
   late: boolean;
   /** The day the project manager last reminded them of it, if they did. */
   remindedOn: string | null;
+  askedBack: SponsorAskedBack | null;
   options: DecisionOption[];
 }
 
@@ -352,6 +385,12 @@ export interface TodayDigest {
   atRisk: TodayAtRisk[];
   /** A client's or vendor's side; null for anyone on our side. */
   guest: TodayGuest | null;
+  /** The closure packs their party is asked to answer, the earliest day first; for a guest alone. */
+  packs: TodayPack[];
+  /** The change requests their party is asked to sign, the earliest given first; for a guest alone. */
+  toSign: TodayToSign[];
+  /** What was given to them that they haven't opened; none for the managers, who give it. */
+  given: TodayGiven[];
   /** The questions addressed to the person as sponsor, the earliest "decide by" first. */
   asks: SponsorQuestion[];
   /** Asks for word on the person's own commitments, for owners other than the project manager. */
@@ -416,8 +455,8 @@ export interface TodayCountSources {
     | undefined;
   /** `commitments.list`. */
   commitments: { commitments: readonly { kept: boolean; confidence: Confidence | null }[] } | null | undefined;
-  /** `dates.view`, for the managers. */
-  dates: { groups: { needs_a_date: readonly unknown[] } } | null | undefined;
+  /** `dates.view`, for the managers: how many dates of the contract somebody has to set. */
+  dates: { toSet: number } | null | undefined;
   /** `outgoing.list` (the outgoing view), for the project manager. */
   outgoing: readonly { status: string }[] | null | undefined;
   /** `acceptance.forProject`, for the managers. */
@@ -426,7 +465,7 @@ export interface TodayCountSources {
   decisions:
     | {
         today: string;
-        decisions: readonly { id: string; status: DecisionStatus; kind: string; askedOfSponsor: boolean; decideBy: string | null; lookBackOn: string | null; outcome: DecisionOutcome | null }[];
+        decisions: readonly { id: string; status: DecisionState; kind: string; askedOfSponsor: boolean; decideBy: string | null; lookBackOn: string | null; outcome: DecisionOutcome | null }[];
       }
     | null
     | undefined;
@@ -466,7 +505,7 @@ export function todayCounts(s: TodayCountSources): TodayCounts | null {
     toReview: toReview.map((p) => p.kind),
     toApprove,
     contract: {
-      datesToSet: s.dates?.groups.needs_a_date.length ?? 0,
+      datesToSet: s.dates?.toSet ?? 0,
       draftDocuments: s.pm ? (s.outgoing ?? []).filter((d) => d.status === 'draft').length : 0,
       unanswered: s.pm ? (s.deliveries?.unansweredInTime ?? 0) : 0,
       unansweredTask: unanswered?.task.id ?? null,

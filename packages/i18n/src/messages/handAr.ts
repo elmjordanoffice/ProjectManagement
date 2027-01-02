@@ -17,6 +17,8 @@ export const handAr: typeof handEn = {
     will_miss: 'لن تنتهي في موعدها',
     delivery: 'تسليم ما زال بلا رد',
     sponsor: 'بانتظار رد الراعي',
+    asked_back: 'سؤال من الراعي',
+    exceptions: 'استثناء من قبول التسليم',
     accepted: 'مقبول، وما زال مفتوحًا في الجدول الزمني',
     risk: 'الخطر {label}، للمراجعة من جديد',
     issue: 'المشكلة {label}',

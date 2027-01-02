@@ -310,14 +310,19 @@ export async function answerTo(page: Page, procedure: string): Promise<{ hold: (
   return { hold: () => void (held = new Promise((resolve) => (go = resolve))), fail: from(true), serve: from(false) };
 }
 
-/** From here on the server answers what this page changes, and nothing that the page reads arrives until what this gives is called. */
-export async function holdReads(page: Page): Promise<() => void> {
+/**
+ * From here on the server answers what this page changes, and nothing that the page reads arrives until what this gives is called.
+ * `onceChanged`: what is read before its next change still arrives, for an Undo that looks first how the record stands.
+ */
+export async function holdReads(page: Page, { onceChanged = false } = {}): Promise<() => void> {
+  let changed = !onceChanged;
   let arrive = () => undefined as void;
   const arrives = new Promise<void>((resolve) => (arrive = resolve));
   await page.route(
     (url) => url.pathname.startsWith('/trpc/'),
     async (route) => {
-      if (route.request().method() === 'GET') await arrives;
+      if (route.request().method() === 'POST') changed = true;
+      else if (changed) await arrives;
       // What the page still reads as its test ends has nowhere to go.
       await route.continue().catch(() => undefined);
     },

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Appearance } from './color';
 import { contrastRatio, over, parseColor } from './contrast';
 import { rolesFor, type Role } from './roles';
-import { actionArrow, figureOf, leadLight, leadLights, LIGHT_FROM, pageLight, pageLights, placeColours, rolesOnTile, spaceOf, tileColours, tileColumns, tilePlace, tileSpace, tilesAside, TILES_MOST, tileStyleOf, tileWidth, toneGround, type FigureSize, type TileSize, type TileTone } from './tiles';
+import { actionArrow, figureOf, leadLight, leadLights, LIGHT_FROM, pageLight, pageLightAnywhere, pageLights, placeColours, rolesOnTile, spaceOf, tileColours, tileColumns, tilePlace, tileSpace, tilesAside, TILES_MOST, tileStyleOf, tileWidth, toneGround, type FigureSize, type TileSize, type TileTone } from './tiles';
 
 const WORDS = 4.5;
 const MARK = 3;
@@ -131,6 +131,18 @@ describe('the lead tile', () => {
     expect(pageLight('light', window, false)).toContain('at 1290px 10px');
     expect(pageLight('light', window, true)).toContain('at 1280px 20px');
     expect(pageLight('light', window, true)).toContain('at 150px 10px');
+  });
+
+  it('puts the same light in the same corners where the window isn’t known yet', () => {
+    const window = { width: 1440, height: 900 };
+    for (const rtl of [false, true]) {
+      // Across first, then down: the browser takes a share of each from the window itself.
+      const placed = pageLightAnywhere(rtl).replace(/ at (\S+|calc\([^)]+\)) (\S+|calc\([^)]+\)),/g, (_all, x: string, y: string) => {
+        const at = (from: string, whole: number) => (from.startsWith('calc') ? `${whole - Number(/- (\d+)px/.exec(from)![1])}px` : from);
+        return ` at ${at(x, window.width)} ${at(y, window.height)},`;
+      });
+      expect(placed).toBe(pageLight('light', window, rtl));
+    }
   });
 });
 

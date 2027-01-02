@@ -13,7 +13,7 @@
  */
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { AiError, draftReportWords, FIXTURE_MODEL, NO_USAGE, REPORT_PROMPT_VERSIONS, addUsage, type AiSetup, type ReportWords, type Usage } from '@almodeer/ai';
-import { reportAudience, reportDatesDue, type ReportAudience, type ReportKind } from '@almodeer/domain';
+import { answersDay, occurrences, reportAudience, reportDatesDue, type ReportAudience, type ReportFor, type ReportKind } from '@almodeer/domain';
 import { reportKindName } from '@almodeer/i18n';
 import { deputyAtWork, inputKey, recordAction, type Sent } from '../living/actions';
 import { apart } from '../living/apart';
@@ -22,6 +22,7 @@ import { logUnwritten, runEnds, type Came, type RunEnd, type Standing } from '..
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import { languagesOf, type ReportContent, type Word, type Words } from './content';
 import { deputyLines, layoutReport, periodText } from './layout';
+import type { ReportRow as Given } from '../delivery/load';
 import { refreshStatus } from '../status/pipeline';
 import { createReport, readReport, writeWords } from './store';
 
@@ -80,7 +81,7 @@ type RuleRow = {
 };
 
 /** The report a rule prepares: its kind from the communication plan's row, and its audience from the rule's audience party (section 12.2). */
-export function scheduledReport(rule: Pick<RuleRow, 'report_kind' | 'party_kind' | 'audience_party_id'>): { kind: ReportKind; audience: ReportAudience; partyId: string | null } {
+export function scheduledReport(rule: Pick<RuleRow, 'report_kind' | 'party_kind' | 'audience_party_id'>): ReportFor {
   const clientParty = rule.party_kind === 'client';
   const kind: ReportKind = rule.report_kind ?? (clientParty ? 'client_progress' : 'monthly');
   const audience = kind === 'client_progress' ? 'client' : reportAudience(kind, { ruleAudiencePartyIsClient: clientParty });
@@ -102,12 +103,47 @@ async function readRule(tx: Tx, ruleId: string): Promise<RuleRow | undefined> {
   ).rows[0];
 }
 
+/** Whether a day of a rule needs no report of its own: it has one, or one that a manager made by hand answers it. */
+export async function hasReport(tx: Tx, ruleId: string, on: string): Promise<boolean> {
+  const rule = await readRule(tx, ruleId);
+  if (!rule) return false;
+  const { rows } = await tx.execute<{ own: boolean; kind: ReportKind; audience: ReportAudience; party: string | null; from: string; to: string }>(
+    sql`select o.rule_id is not null as own, r.kind::text as kind, r.audience::text as audience, o.to_party_id as party, o.period_from::text as from, o.period_to::text as to
+        from outgoing o join report r on r.outgoing_id = o.id
+        where o.project_id = ${rule.project_id} and ((o.rule_id = ${ruleId} and o.occurs_on = ${on}::date)
+          or (o.rule_id is null and o.status <> 'cancelled' and ${on}::date between o.period_from and o.period_to))`,
+  );
+  const asked = scheduledReport(rule);
+  return rows.some((r) => r.own || answersDay({ kind: r.kind, audience: r.audience, partyId: r.party, period: r }, asked, on));
+}
+
+/**
+ * A report made by hand that was sent answers each day it covers that a rule had set for one of its kind, for the same readers: the day
+ * is marked done, as that of a report the rule prepared is.
+ */
+export async function answerDays(tx: Tx, report: Pick<Given, 'project_id' | 'occurs_on' | 'kind' | 'audience' | 'to_party_id' | 'period_from' | 'period_to'>, userId: string, today: string | undefined): Promise<void> {
+  if (report.occurs_on !== null || report.period_from === null || report.period_to === null) return;
+  const period = { from: report.period_from, to: report.period_to };
+  const made = { kind: report.kind, audience: report.audience, partyId: report.to_party_id, period };
+  const due = await loadDue(tx, report.project_id, userId, today);
+  for (const dueRule of due.rules.filter((r) => r.kind === 'report' && r.status === 'active')) {
+    const rule = await readRule(tx, dueRule.id);
+    if (!rule) continue;
+    const asked = scheduledReport(rule);
+    for (const { on, state } of occurrences(dueRule, due.ctx, period)) {
+      if (on === null || state === 'earlier' || state === 'marked' || !answersDay(made, asked, on)) continue;
+      await tx.execute(sql`insert into due_mark (id, org_id, project_id, rule_id, occurs_on, status, marked_by)
+                           values (app.uuidv7(), app.org_id(), ${report.project_id}, ${rule.id}, ${on}::date, 'done', app.user_id())`);
+    }
+  }
+}
+
 /**
  * Prepares a rule's date as the caller, unless its report exists: composes the report and, when
  * Deputy is set up, queues its words. Returns the report's id, or null when nothing was prepared.
  */
 async function prepareRuleDate(tx: Tx, rule: RuleRow, on: string, userId: string, today: string | undefined, ai: AiSetup): Promise<string | null> {
-  if ((await tx.execute(sql`select 1 from outgoing where rule_id = ${rule.id} and occurs_on = ${on}::date`)).rows.length > 0) return null;
+  if (await hasReport(tx, rule.id, on)) return null;
   const what = scheduledReport(rule);
   if (what.audience === 'client' && !what.partyId) return null;
   const created = await createReport(tx, userId, today, {

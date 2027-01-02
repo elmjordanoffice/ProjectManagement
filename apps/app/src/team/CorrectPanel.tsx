@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';
 import { emailInput } from '@almodeer/domain';
 import type { TeamPageWords } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
-import { Field, Go, NotSaved, Panel, useLook, Words } from '../kit';
+import { Act, Acts, Field, Go, NotSaved, Panel, useLook, Words } from '../kit';
+import { asItStood } from '../lib/asItStood';
 import { errorCode } from '../lib/trpc';
 import { useSaid } from '../plan/said';
 import { useWrittenOver, type WrittenOver } from '../registers/Stands';
@@ -63,7 +65,7 @@ function Correcting<D extends object>({ title, about, form, w, error, waiting, m
  * Puts right what is written of somebody: their name, what they do and their address. Whoever has an account has the name and
  * the address from there, and they are theirs to change.
  */
-export function CorrectPanel({ person, sent, w, onBack, onClose }: { person: Member; /** Their open invitation, which is for the address that they have. */ sent: Invitation | null; w: TeamPageWords; /** To their facts, where it was opened. */ onBack: () => void; onClose: () => void }) {
+export function CorrectPanel({ person, sent, w, onBack, onOff, onClose }: { person: Member; /** Their open invitation, which is for the address that they have. */ sent: Invitation | null; w: TeamPageWords; /** To their facts, where it was opened. */ onBack: () => void; /** To taking them off the project, for whoever may. */ onOff: (() => void) | null; onClose: () => void }) {
   const { m } = useLook();
   const a = w.adding;
   const k = w.correcting;
@@ -78,6 +80,7 @@ export function CorrectPanel({ person, sent, w, onBack, onClose }: { person: Mem
   const { correct } = useCrewActs();
   const say = useSaid();
   const did = useDid();
+  const qc = useQueryClient();
   const atPress = useGoOn();
   const written = draft.email.trim();
   const email = written ? emailInput.safeParse(written) : null;
@@ -93,6 +96,7 @@ export function CorrectPanel({ person, sent, w, onBack, onClose }: { person: Mem
     const goOn = atPress();
     const put = (of: typeof now, version: number) => correct.mutateAsync({ personId: person.id, version, name: of.name.trim(), roleTitle: of.roleTitle.trim() || null, email: of.email.trim() || null });
     const [to, was] = [draft, form.stands];
+    const stands = asItStood(qc, [person.id]);
     void put(to, form.version).then(
       ({ version, withdrew }) => {
         form.done();
@@ -102,6 +106,7 @@ export function CorrectPanel({ person, sent, w, onBack, onClose }: { person: Mem
           let at = version;
           const turn = (of: typeof now) => async () => {
             at = (await put(of, at)).version;
+            stands([{ id: person.id, version: at }]);
           };
           const words = w.savedOf(to.name.trim());
           say.success(words, { label: m.plan.undo, run: did(words, turn(was), turn(to)) });
@@ -131,6 +136,11 @@ export function CorrectPanel({ person, sent, w, onBack, onClose }: { person: Mem
           {form.under('email', true)}
         </View>
       )}
+      {onOff ? (
+        <Acts>
+          <Act onPress={onOff}>{w.off.act}</Act>
+        </Acts>
+      ) : null}
     </Correcting>
   );
 }
@@ -144,6 +154,7 @@ export function RenamePanel({ party, w, onClose }: { party: Party; w: TeamPageWo
   const { rename } = useCrewActs();
   const say = useSaid();
   const did = useDid();
+  const qc = useQueryClient();
   const atPress = useGoOn();
   const name = form.draft.name.trim();
   const taken = errorCode(rename.error) === 'companyHere';
@@ -153,12 +164,14 @@ export function RenamePanel({ party, w, onClose }: { party: Party; w: TeamPageWo
     const goOn = atPress();
     const put = (to: string, version: number) => rename.mutateAsync({ partyId: party.id, version, name: to });
     const was = form.stands.name;
+    const stands = asItStood(qc, [party.id]);
     void put(name, form.version).then(
       ({ version }) => {
         form.done();
         let at = version;
         const turn = (to: string) => async () => {
           at = (await put(to, at)).version;
+          stands([{ id: party.id, version: at }]);
         };
         const words = w.savedOf(name);
         say.success(words, { label: m.plan.undo, run: did(words, turn(was), turn(name)) });

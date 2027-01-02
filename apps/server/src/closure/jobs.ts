@@ -9,7 +9,6 @@
  *   exports' own signed links), and an index in Excel and PDF headed for the party, built as `export_archive`.
  */
 import { createHash } from 'node:crypto';
-import { zipSync } from 'fflate';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { AiError, addUsage, draftHandoverLetter, FIXTURE_MODEL, HANDOVER_PROMPT_VERSIONS, NO_USAGE, type AiSetup, type HandoverLetter, type Usage } from '@almodeer/ai';
 import { writeXlsx } from '@almodeer/documents';
@@ -20,13 +19,14 @@ import { REMOVAL_GRACE_MS, type FileStore } from '../files';
 import { deputyAtWork, recordAction, type Sent } from '../living/actions';
 import { logUnwritten, runEnds, type Came, type RunEnd, type Standing } from '../living/wording';
 import { log } from '../logger';
+import { keptPaper, paperFile, storeTaken, type Paper } from '../keptFile';
 import { takeOut } from '../takeOut';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import type { ArchiveTools } from '../worker';
 import { renderHtml, renderHtmlPair, type PdfRenderer } from '../exports/render';
 import { signLink as signExportScope, signReportLink } from '../exports/links';
 import { signExportLink } from '../plans/export';
-import { ExportTooLarge, MAX_EXPORT_BYTES, zipPath, type ExportFetch } from '../archive/export';
+import { ExportTooLarge, inPackageTurn, MAX_EXPORT_BYTES, zipOf, zipPath, type ExportFetch } from '../archive/export';
 import { packExportDoc, type PackFileWith } from './layout';
 import { withoutOurName } from './ourName';
 import { languagesOf, linesInput, linesKey, readPack, writeContent, type PackRow } from './store';
@@ -246,6 +246,32 @@ export class PackItemUnprintable extends Error {
   }
 }
 
+/** What the package is made of, or null for one that is no longer waited for. */
+function loadPackage(db: Db, job: ClaimedJob) {
+  return withContext(db, asJob(job), async (tx) => {
+    const ex = (await tx.execute<{ pack_id: string; language: Language; state: string }>(sql`select pack_id, language::text as language, state::text as state from closure_pack_export where id = ${job.subject_id}`)).rows[0];
+    if (!ex || ex.state !== 'queued') return null;
+    const problem = (await tx.execute<{ problem: string | null }>(sql`select app.pack_export_problem(${job.subject_id}) as problem`)).rows[0]?.problem ?? null;
+    if (problem === 'approvalStale') throw new PackApprovalStale();
+    if (problem === 'itemChanged') throw new PackItemMissing();
+    if (problem !== null) return null;
+    const paper: Paper = { id: ex.pack_id, format: 'pdf', language: ex.language };
+    const kept = await keptPaper(tx, paper);
+    const pack = await readPack(tx, ex.pack_id);
+    if (!pack) return null;
+    if (!kept) throw new PackApprovalStale();
+    const stored = new Map(
+      (
+        await tx.execute<{ id: string; file_key: string; file_size: string | number | null }>(
+          sql`select d.id, d.file_key, d.file_size from source_document d where d.project_id = ${pack.project_id} and d.file_key is not null
+              and d.id = any(${sql.param(pack.content.items.filter((i) => i.type !== 'plan' && i.type !== 'outgoing').map((i) => i.id))}::uuid[])`,
+        )
+      ).rows.map((r) => [r.id, r] as const),
+    );
+    return { ex, pack, stored, paper, kept };
+  });
+}
+
 /**
  * Builds the package of an approved pack, as the manager who asked (section 4.5), from the content of the approval
  * it was asked for: in the transaction that reads the content, it refuses unless the pack is approved or sent, its
@@ -261,27 +287,22 @@ export async function buildPackPackage(
   maxBytes = MAX_EXPORT_BYTES,
 ): Promise<{ zip: Uint8Array; items: number } | null> {
   const grant = asJob(job);
-  const loaded = await withContext(db, grant, async (tx) => {
-    const ex = (await tx.execute<{ pack_id: string; language: Language; state: string }>(sql`select pack_id, language::text as language, state::text as state from closure_pack_export where id = ${job.subject_id}`)).rows[0];
-    if (!ex || ex.state !== 'queued') return null;
-    const problem = (await tx.execute<{ problem: string | null }>(sql`select app.pack_export_problem(${job.subject_id}) as problem`)).rows[0]?.problem ?? null;
-    if (problem === 'approvalStale') throw new PackApprovalStale();
-    if (problem === 'itemChanged') throw new PackItemMissing();
-    if (problem !== null) return null;
-    const pack = await readPack(tx, ex.pack_id);
-    if (!pack) return null;
-    const stored = new Map(
-      (
-        await tx.execute<{ id: string; file_key: string; file_size: string | number | null }>(
-          sql`select d.id, d.file_key, d.file_size from source_document d where d.project_id = ${pack.project_id} and d.file_key is not null
-              and d.id = any(${sql.param(pack.content.items.filter((i) => i.type !== 'plan' && i.type !== 'outgoing').map((i) => i.id))}::uuid[])`,
-        )
-      ).rows.map((r) => [r.id, r] as const),
-    );
-    return { ex, pack, stored };
-  });
+  const loaded = await loadPackage(db, job);
   if (!loaded) return null;
-  const { ex, pack, stored } = loaded;
+  return inPackageTurn(job.requested_by, loaded.stored.values(), () => packageOf(loaded, db, files, pdf, fetchExport, secret, grant, maxBytes));
+}
+
+async function packageOf(
+  loaded: NonNullable<Awaited<ReturnType<typeof loadPackage>>>,
+  db: Db,
+  files: FileStore,
+  pdf: PdfRenderer,
+  fetchExport: ExportFetch,
+  secret: string,
+  grant: { userId: string; orgId: string },
+  maxBytes: number,
+): Promise<{ zip: Uint8Array; items: number }> {
+  const { ex, pack, stored, paper, kept } = loaded;
   const language = ex.language;
   const locale: Locale = language === 'ar' ? 'ar' : 'en';
   const content = pack.content;
@@ -293,7 +314,11 @@ export async function buildPackPackage(
     if (total > maxBytes) throw new ExportTooLarge();
   };
 
-  const own = await packPdf(pdf, content, language, { logo: await frozenLogo(files, content.logo, content.organisation) });
+  // The pack as it was given: the same file as its own download.
+  const { bytes: own, stands } = await paperFile(db, files, grant.orgId, (fn) => withContext(db, grant, fn), paper, kept, async () =>
+    packPdf(pdf, content, language, { logo: await frozenLogo(files, content.logo, content.organisation) }),
+  );
+  if (!stands) throw new PackApprovalStale();
   count(own);
   const ownName = packFileName(language);
   zip[ownName] = own;
@@ -359,7 +384,7 @@ export async function buildPackPackage(
   );
   count(indexPdf);
   zip['Index.pdf'] = indexPdf;
-  return { zip: zipSync(zip, { level: 6 }), items: index.length };
+  return { zip: zipOf(zip), items: index.length };
 }
 
 /** Marks a package as failed, for whoever asked for it to read. */
@@ -372,8 +397,13 @@ export async function runPackExport(db: Db, files: FileStore, tools: ArchiveTool
   try {
     const built = await buildPackPackage(db, files, tools.pdf, tools.fetch, tools.secret, job, tools.maxExportBytes);
     if (!built) return DONE;
-    const stored = await files.put(job.org_id, built.zip);
-    await withContext(db, asJob(job), (tx) => tx.execute(sql`select app.finish_pack_export(${job.subject_id}, ${stored.key}, ${stored.sha256}, ${built.zip.byteLength}, ${built.items}, null)`));
+    await storeTaken(db, files, job.org_id, built.zip, ({ key, sha256 }) =>
+      withContext(db, asJob(job), async (tx) => {
+        await tx.execute(sql`select app.finish_pack_export(${job.subject_id}, ${key}, ${sha256}, ${built.zip.byteLength}, ${built.items}, null)`);
+        // None where its approval ended, or it was no longer waited for, while it was built.
+        return (await tx.execute<{ file_key: string | null }>(sql`select file_key from closure_pack_export where id = ${job.subject_id}`)).rows[0]?.file_key ?? null;
+      }),
+    );
     return DONE;
   } catch (error) {
     if (error instanceof ExportTooLarge) {

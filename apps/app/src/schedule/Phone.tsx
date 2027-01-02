@@ -2,7 +2,7 @@ import { memo, useMemo, useState, type ComponentProps, type ReactNode } from 're
 import { Text, View, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { dayScale, ganttMarks, ganttRange, type DayScale, type GanttReading, type Shape } from '@almodeer/charts';
-import type { SayPart, ScheduleWords } from '@almodeer/i18n';
+import { ownDay, type SayPart, type ScheduleWords } from '@almodeer/i18n';
 import type { Due } from '../kit/hand';
 import { MarksKey } from '../drawings/Key';
 import { Diamond, Face } from '../drawings/marks';
@@ -17,6 +17,7 @@ import { rowState, washOf, washOver, type Wash } from '../plan/todayState';
 import { sprintLabel } from '../sprints/words';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
+import { Measured } from '../ui/Measured';
 import { CaretDownIcon, CaretRightIcon, DotsThreeIcon } from '../ui/icons';
 import { domProps, isWeb, web } from '../ui/web';
 import { mark } from './mark';
@@ -202,7 +203,7 @@ export function ByDate(p: PhoneProps) {
     return { late: w.phone.late, toStart: w.phone.toStart, waiting: w.state.waiting, progress: w.phone.progress }[section.id as 'late'] ?? '';
   };
   return (
-    <View onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
+    <Measured onSize={(size) => setWide(size.width)}>
       {wide
         ? sections.map((section, i) => {
             const past = section.id === 'done';
@@ -258,7 +259,7 @@ export function ByDate(p: PhoneProps) {
             );
           })
         : null}
-    </View>
+    </Measured>
   );
 }
 
@@ -344,7 +345,7 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
   const { c, scale: k } = useLook();
   const faces = useFaces();
   const [wide, setWide] = useState(0);
-  const due = contract ? dayNumber(contract.on) : null;
+  const due = contract ? dayNumber(ownDay(contract)) : null;
   const [from, to] = useMemo(
     () => ganttRange([...every.flatMap(({ work }) => [work.from, work.to, ...(work.now ?? []), ...work.dues, ...(work.began ? [work.began] : []), ...(work.ended ? [work.ended] : []), ...(work.delivered ? [work.delivered] : [])]), ...(due === null ? [] : [due])], dayNumber(today)),
     [every, due, today],
@@ -400,7 +401,7 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
     else groups.push({ phase: null, rows: [row] });
   }
   return (
-    <View onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
+    <Measured onSize={(size) => setWide(size.width)}>
       {/* The sprints are a list of days in words, so the days drawn begin after them. */}
       {lane?.sprints.length ? <SprintRows lane={lane} w={w} /> : null}
       <View style={{ paddingTop: 4, paddingBottom: 6 }}>
@@ -421,7 +422,7 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
             </View>
           ))
         : null}
-    </View>
+    </Measured>
   );
 }
 

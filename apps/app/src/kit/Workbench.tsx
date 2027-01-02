@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { bandPad, movement, WIDE } from '@almodeer/tokens';
 import { Measured } from '../ui/Measured';
-import { web } from '../ui/web';
+import { isWeb, OFF_PAPER, web } from '../ui/web';
 import { BESIDE_TOOLS } from './besideTools';
 import { PageArea, type Page } from './Page';
 import { Fade } from './Fade';
@@ -160,11 +160,11 @@ function Bench({ name, count, news, back, views, end, row, one, foot, flow = fal
   const top = { borderTopStartRadius: space.radius, borderTopEndRadius: space.radius };
   const bar = (
     <>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: 0, start: 0, end: 0, opacity: foot ? 1 : 0, transitionProperty: 'opacity', transitionDuration: still ? movement.reducedFade : movement.standard }}>
+      <Animated.View {...OFF_PAPER} pointerEvents="none" style={{ position: 'absolute', bottom: 0, start: 0, end: 0, opacity: foot ? 1 : 0, transitionProperty: 'opacity', transitionDuration: still ? movement.reducedFade : movement.standard }}>
         <Fade height={own ? Math.max(TAB_BAR.up, lowest) + act + 52 : (phone ? 208 : 132) + more} over={phone ? 56 : 44} />
       </Animated.View>
       {own ? (
-        <View pointerEvents="box-none" style={{ position: 'absolute', bottom: Math.max(TAB_BAR.up, lowest), start: 16, end: 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 10 }}>
+        <View {...OFF_PAPER} pointerEvents="box-none" style={{ position: 'absolute', bottom: Math.max(TAB_BAR.up, lowest), start: 16, end: 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 10 }}>
           {foot ? (
             // Its action is level with Deputy's button, whatever stands over it.
             <Measured role="region" aria-label={name} onSize={({ height }) => setAct(height)} style={{ flex: 1, minWidth: 0, minHeight: TAB_BAR.height, justifyContent: 'flex-end', paddingBottom: (TAB_BAR.height - 50) / 2 }}>
@@ -174,7 +174,7 @@ function Bench({ name, count, news, back, views, end, row, one, foot, flow = fal
           {dock}
         </View>
       ) : foot ? (
-        <Measured {...slides} role="region" aria-label={name} pointerEvents="box-none" onSize={({ height }) => setAct(height)} style={{ position: 'absolute', bottom: phone ? 94 : 20, start: phone ? 16 : pad, end: phone ? 16 : pad }}>
+        <Measured {...(isWeb ? { dataSet: { aside: '', paper: 'off' } } : null)} role="region" aria-label={name} pointerEvents="box-none" onSize={({ height }) => setAct(height)} style={{ position: 'absolute', bottom: phone ? 94 : 20, start: phone ? 16 : pad, end: phone ? 16 : pad }}>
           {foot}
         </Measured>
       ) : null}

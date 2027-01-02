@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { web } from '../../ui/web';
-import { edge } from '../edge';
+import { edge, OWN_INKS } from '../edge';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
@@ -24,7 +24,7 @@ export function Toggle({ label, note, on, onChange }: ToggleProps) {
           </Words>
         ) : null}
       </View>
-      <View style={[{ ...TRACK, borderRadius: TRACK.height / 2, padding: 4, justifyContent: 'center', backgroundColor: on ? c.ink : c.paper }, on ? null : edge(c.control), moves]}>
+      <View style={[{ ...TRACK, borderRadius: TRACK.height / 2, padding: 4, justifyContent: 'center', backgroundColor: on ? c.ink : c.paper }, on ? null : edge(c.control), OWN_INKS, moves]}>
         <Knob far={on ? far : 0} colour={on ? c.paper : c.control} moves={moves} />
       </View>
     </Target>

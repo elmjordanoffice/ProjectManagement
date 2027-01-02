@@ -47,6 +47,8 @@ export function Tooltip({ label, shortcut, show }: TooltipProps) {
         background: colours.fill,
         color: colours.ink,
         boxShadow: '0 6px 18px rgba(0,0,0,0.25)',
+        // Seen only where the system sets its own colours and leaves no shadow.
+        outline: '1px solid transparent',
         fontFamily: look.fontFamily,
         fontWeight: '600',
         fontSize: `${look.fontSize}px`,

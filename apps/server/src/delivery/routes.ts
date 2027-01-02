@@ -13,13 +13,13 @@
  * Logs hold ids, formats and sizes, never a report's words or a file's name.
  */
 import { Hono, type Context as HonoContext } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { MAX_TEMPLATE_BYTES } from '@almodeer/documents';
 import { dayOnCalendar, FrozenReportContent, templateFits, templateLanguage, type ReportKind, type ReportLanguage } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import type { Env } from '../env';
-import { FileGone, type FileStore } from '../files';
+import type { FileStore } from '../files';
+import { asNoOne, keptFile } from '../keptFile';
 import { log } from '../logger';
 import { verifyReportLink } from '../exports/links';
 import type { PdfRenderer } from '../exports/render';
@@ -29,7 +29,8 @@ import { readApart } from '../apart';
 import { checkLogo, checkTemplate, fillReportTemplate, logoProblemWords, MAX_LOGO_BYTES, templateBranding, templateProblemWords } from '../exports/reportTemplates';
 import { todayOf } from '../living/load';
 import { todayIn } from '../plan/snapshot';
-import { signLink, verifyLink } from '../transfer/links';
+import { receive } from '../received';
+import { signLink, verifyLink, type LinkGrant } from '../transfer/links';
 import { reportDocument } from './document';
 import { LOGO_PATH } from './letterhead';
 import { frozenContent, frozenLogo, readReport, readTemplates, reportApproved, reportFacts, templateServesAudience } from './load';
@@ -67,12 +68,10 @@ type LinkedReport = {
   file_key: string | null;
 };
 
-/** In a transaction acting for no one: what a live link's token opens is the only key. */
-const asNoOne = <T>(db: Db, fn: (tx: Tx) => Promise<T>): Promise<T> =>
-  db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.user_id', '', true), set_config('app.org_id', '', true)`);
-    return fn(tx);
-  });
+/** What the page and the file of a report need of it, from the function that says whether it may be read. */
+const LINKED = sql`org_id, org_name, project_name, project_code, party_name, title, report_kind, audience, language::text as language, period_from::text, period_to::text, content,
+                     time_zone, approval_id, approved_by_name, (approved_at at time zone time_zone)::date::text as approved_on, (replaces_at at time zone time_zone)::date::text as replaces_on, file_key`;
+const inLanguage = (row: LinkedReport | undefined, language: Locale): LinkedReport | null => (row && (row.language === 'both' || row.language === language) ? row : null);
 
 /** The report behind a live link that still opens, in a language it was approved in. Reading it is no opening. */
 export async function linkedReport(db: Db, token: string, language: Locale): Promise<LinkedReport | null> {
@@ -82,13 +81,21 @@ export async function linkedReport(db: Db, token: string, language: Locale): Pro
     async (tx) =>
       (
         await tx.execute<LinkedReport>(
-          sql`select org_id, org_name, project_name, project_code, party_name, title, report_kind, audience, language::text as language, period_from::text, period_to::text, content,
-                     time_zone, approval_id, approved_by_name, (approved_at at time zone time_zone)::date::text as approved_on, (replaces_at at time zone time_zone)::date::text as replaces_on, file_key
-              from app.report_file_by_link(${token}, ${language}::document_language)`,
+          sql`select ${LINKED} from app.report_file_by_link(${token}, ${language}::document_language)`,
         )
       ).rows[0],
   );
-  return row && (row.language === 'both' || row.language === language) ? row : null;
+  return inLanguage(row, language);
+}
+
+const givenPath = (projectId: string, id: string) => `/api/projects/${projectId}/reports/${id}/given`;
+/** The PDF of a report that was given to the reader, in one language, for five minutes. */
+export const signGivenReport = (env: Pick<Env, 'FILE_SIGNING_SECRET'>, { projectId, id, language }: { projectId: string; id: string; language: Locale }, grant: LinkGrant) =>
+  signLink(env.FILE_SIGNING_SECRET, givenPath(projectId, id), { l: language }, grant);
+
+/** A report that was given to the caller, in a language it was approved in: what its link would show, for whoever reads it in the app. */
+export async function givenReport(tx: Tx, projectId: string, id: string, language: Locale): Promise<LinkedReport | null> {
+  return inLanguage((await tx.execute<LinkedReport>(sql`select ${LINKED} from app.given_report_file(${projectId}, ${id}, ${language}::document_language)`)).rows[0], language);
 }
 
 interface Deps {
@@ -107,27 +114,6 @@ const isOwnerOrAdmin = async (tx: Tx) => {
   const role = (await tx.execute<{ role: string | null }>(sql`select app.org_role()::text as role`)).rows[0]?.role;
   return role === 'owner' || role === 'admin';
 };
-
-/**
- * The file that is kept of an approval: the first one made is given again from then on, whatever the organisation, the project or
- * whoever approved it is called by then (decision E184). `keep` writes down the one just made and says which is kept: another, where
- * two were asked for at once. A kept file that storage has lost is made again, and that is an error of ours.
- */
-async function keptFile(files: FileStore, orgId: string, kept: string | null, make: () => Promise<Uint8Array>, keep: (made: { key: string; sha256: string }) => Promise<string | null>): Promise<Uint8Array> {
-  if (kept) {
-    try {
-      return await files.get(kept);
-    } catch (error) {
-      if (!(error instanceof FileGone)) throw error;
-      log('error', 'report.kept_file_gone', { org: orgId });
-      return make();
-    }
-  }
-  const bytes = await make();
-  const stored = await files.put(orgId, bytes);
-  const first = await keep(stored);
-  return first && first !== stored.key ? files.get(first) : bytes;
-}
 
 /** A file's name without folders or extension, for a template's name. */
 function nameOf(file: string): string {
@@ -179,7 +165,7 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
     };
     let bytes: Uint8Array;
     try {
-      bytes = await keptFile(files, row.org_id, found.kept, make, ({ key, sha256 }) =>
+      ({ bytes } = await keptFile(db, files, row.org_id, found.kept, make, ({ key, sha256 }) =>
         withContext(db, { userId: grant.userId, orgId: grant.orgId }, async (tx) =>
           (
             await tx.execute<{ kept: string | null }>(
@@ -187,7 +173,7 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
             )
           ).rows[0]!.kept,
         ),
-      );
+      ));
     } catch (error) {
       // Opened again, or approved again, while its file was being made: what was made is not what stands.
       if (error instanceof Error && ((error.cause as Error | undefined)?.message ?? error.message) === 'approvalStale') return refuse(c, 409, 'approval_stale');
@@ -204,13 +190,8 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
     });
   });
 
-  routes.get('/api/r/:token/file', async (c) => {
-    const token = c.req.param('token');
-    const link = verifyLink(env.FILE_SIGNING_SECRET, linkFile(token), c.req.query(), ['l']);
-    const language = link?.params.l;
-    if (language !== 'en' && language !== 'ar') return refuse(c, 403, 'link_expired');
-    const row = await linkedReport(db, token, language);
-    if (!row) return refuse(c, 404, 'not_found');
+  /** The PDF of a report for whoever it was given to: the one that is kept, or one made now, which `keep` writes down. */
+  const given = async (c: HonoContext, row: LinkedReport, language: Locale, keep: (made: { key: string; sha256: string }) => Promise<string | null>) => {
     const content = FrozenReportContent.parse(row.content);
     const day = (on: string) => dayOnCalendar(on, todayIn(row.time_zone), todayIn(row.time_zone, env.ALMODEER_TODAY));
     // It names whom its page names: who approved it, and nobody else of the organisation.
@@ -228,23 +209,43 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
       corrected: row.replaces_on ? { on: day(row.approved_on), earlier: day(row.replaces_on) } : null,
       names: { organisation: row.org_name, project: row.project_name, code: row.project_code, client: row.party_name, manager: null, sponsor: null },
     };
-    const bytes = await keptFile(
-      files,
-      row.org_id,
-      row.file_key,
-      async () => (await renderReport(reportDocument(content, facts, language, await frozenLogo(files, content.logo, row.org_name)), 'pdf', pdf)).bytes,
-      ({ key, sha256 }) =>
-        asNoOne(db, async (tx) => (await tx.execute<{ kept: string | null }>(sql`select app.keep_linked_file(${token}, ${row.approval_id}::uuid, ${language}::document_language, ${key}, ${sha256}) as kept`)).rows[0]!.kept),
-    );
-    log('info', 'report.link_file', { language });
+    const make = async () => (await renderReport(reportDocument(content, facts, language, await frozenLogo(files, content.logo, row.org_name)), 'pdf', pdf)).bytes;
+    const { bytes } = await keptFile(db, files, row.org_id, row.file_key, make, keep);
     return c.body(new Uint8Array(bytes), 200, {
       'content-type': REPORT_MEDIA_TYPES.pdf,
       'content-disposition': `attachment; filename="${row.project_code}-report-${language.toUpperCase()}.pdf"; filename*=UTF-8''${encodeURIComponent(`${row.project_code} ${row.title} ${language.toUpperCase()}.pdf`)}`,
       'cache-control': 'private, no-store',
     });
+  };
+
+  routes.get('/api/r/:token/file', async (c) => {
+    const token = c.req.param('token');
+    const link = verifyLink(env.FILE_SIGNING_SECRET, linkFile(token), c.req.query(), ['l']);
+    const language = link?.params.l;
+    if (language !== 'en' && language !== 'ar') return refuse(c, 403, 'link_expired');
+    const row = await linkedReport(db, token, language);
+    if (!row) return refuse(c, 404, 'not_found');
+    log('info', 'report.link_file', { language });
+    return given(c, row, language, ({ key, sha256 }) =>
+      asNoOne(db, async (tx) => (await tx.execute<{ kept: string | null }>(sql`select app.keep_linked_file(${token}, ${row.approval_id}::uuid, ${language}::document_language, ${key}, ${sha256}) as kept`)).rows[0]!.kept),
+    );
   });
 
-  routes.post('/api/organisation/templates', sameSite, bodyLimit({ maxSize: MAX_TEMPLATE_BYTES + 1024 * 1024, onError: (c) => refuse(c, 413, 'too_large') }), async (c) => {
+  routes.get('/api/projects/:project/reports/:id/given', async (c) => {
+    const { project, id } = c.req.param();
+    if (!UUID.test(project) || !UUID.test(id)) return refuse(c, 404, 'not_found');
+    const link = verifyLink(env.FILE_SIGNING_SECRET, givenPath(project, id), c.req.query(), ['l']);
+    const language = link?.params.l;
+    if (!link || (language !== 'en' && language !== 'ar')) return refuse(c, 403, 'link_expired');
+    const row = await withContext(db, link.grant, (tx) => givenReport(tx, project, id, language));
+    if (!row) return refuse(c, 404, 'not_found');
+    log('info', 'report.given_file', { report: id, language });
+    return given(c, row, language, ({ key, sha256 }) =>
+      withContext(db, link.grant, async (tx) => (await tx.execute<{ kept: string | null }>(sql`select app.keep_given_file(${project}, ${id}, ${row.approval_id}::uuid, ${language}::document_language, ${key}, ${sha256}) as kept`)).rows[0]!.kept),
+    );
+  });
+
+  routes.post('/api/organisation/templates', sameSite, async (c) => {
     const who = await session(c.req.raw.headers);
     if (!who) return refuse(c, 401, 'sign_in_required');
     const orgId = c.req.header(orgHeader);
@@ -252,13 +253,12 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
     const ctx = { userId: who.userId, orgId };
     // Only owners and admins upload, so the file is not even read for anyone else.
     if (!(await withContext(db, ctx, isOwnerOrAdmin))) return refuse(c, 403, 'not_allowed');
-    const body = await c.req.parseBody();
-    const file = body.file;
-    if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
+    const { said: body, file } = await receive(c, who.userId, MAX_TEMPLATE_BYTES);
+    if (!file || file.size === 0) return refuse(c, 400, 'no_file');
     const replaces = typeof body.replaces === 'string' && body.replaces ? body.replaces : null;
     if (replaces !== null && !UUID.test(replaces)) return refuse(c, 400, 'invalid');
     const chosen = body.language === 'ar' ? 'ar' : 'en';
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const bytes = file.bytes;
     const check = checkTemplate(bytes, await readApart('template', bytes));
     if (!check.ok) {
       log('info', 'template.refused', { problems: check.problems.map((p) => p.kind).join(',') });
@@ -288,17 +288,16 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
     return c.json({ id, name, fields: check.fields }, 201);
   });
 
-  routes.post(LOGO_PATH, sameSite, bodyLimit({ maxSize: MAX_LOGO_BYTES + 256 * 1024, onError: (c) => refuse(c, 413, 'too_large') }), async (c) => {
+  routes.post(LOGO_PATH, sameSite, async (c) => {
     const who = await session(c.req.raw.headers);
     if (!who) return refuse(c, 401, 'sign_in_required');
     const orgId = c.req.header(orgHeader);
     if (!orgId || !UUID.test(orgId)) return refuse(c, 400, 'invalid');
     const ctx = { userId: who.userId, orgId };
     if (!(await withContext(db, ctx, isOwnerOrAdmin))) return refuse(c, 403, 'not_allowed');
-    const body = await c.req.parseBody();
-    const file = body.file;
-    if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const { file } = await receive(c, who.userId, MAX_LOGO_BYTES);
+    if (!file || file.size === 0) return refuse(c, 400, 'no_file');
+    const bytes = file.bytes;
     const check = checkLogo(bytes);
     if (!check.ok) return refuse(c, 422, 'refused', { reasons: { en: [logoProblemWords(check.problem, 'en')], ar: [logoProblemWords(check.problem, 'ar')] } });
     const stored = await files.put(orgId, bytes);

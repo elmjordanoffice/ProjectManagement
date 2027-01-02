@@ -47,6 +47,11 @@ export function Yours({ read, acts, w }: { read: DecisionRead; acts: DecisionAct
         </View>
       ) : null}
       <View style={{ marginTop: 8 }}>
+        {ask.askedBack && !ask.askedBack.answered ? (
+          <Words as="note" tone="mute">
+            {w.askedBackOf({ me: true, name: ask.askedBack.by }, ask.askedBack.on)}
+          </Words>
+        ) : null}
         <Acts>
           <Act small onPress={() => land('comments')}>
             {w.askFirst}

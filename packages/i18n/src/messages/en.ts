@@ -163,6 +163,8 @@ export const en = {
     planGuestNextAgreed: 'The next, {name}, was first agreed for {date}.',
     /** Before the next one: what has passed its date and is not done, the earliest named. `when` is one of the two below. */
     planGuestPassed: plural({ one: '{name} {when} and is not done.', other: '{count} are past their dates and not done. The earliest, {name}, {when}.' }),
+    /** What is theirs to do, past its date, and can't be done until the other side's part is there. */
+    planGuestHeld: plural({ one: '{name} {when} and waits for {team} first.', other: '{count} wait for {team} first. The earliest, {name}, {when}.' }),
     planGuestWasDue: 'was due {date}',
     planGuestWasAgreed: 'was first agreed for {date}',
     /** For those who read the Schedule: the commitments owed to the client, then the key date. */
@@ -668,6 +670,14 @@ export const en = {
     start: 'Start the registers',
     started: 'The registers are started. The drafts composed from the contract and the team list are ready to confirm.',
     startedDeputy: 'The registers are started. Deputy is drafting the rest.',
+    /** They hold what a person wrote by hand, and Deputy hasn't drafted any of it. */
+    offer: {
+      title: 'Deputy hasn’t drafted the registers yet',
+      body: 'What is in them stays as it is. Almodeer adds what comes straight from the contract and the team list, and Deputy drafts the rest. Nothing counts until a manager confirms it.',
+      yes: 'Have Deputy draft them',
+      no: 'No, thanks',
+      refused: 'Deputy won’t draft the registers',
+    },
     drafting: 'Deputy is drafting the registers',
     failed: 'Deputy stopped before it finished drafting. What Almodeer composed is kept.',
     waitingTitle: 'Drafts to confirm',

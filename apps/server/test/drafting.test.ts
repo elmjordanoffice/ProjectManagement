@@ -98,13 +98,27 @@ describe('starting the registers', () => {
     expect(await api('layla').drafting.start.mutate({ projectId: P, language: 'en' })).toEqual({ stakeholders: 0, messages: 0, checks: 0, deputy: false });
   });
 
+  it('Deputy’s first drafts stay on offer in registers that hold something already, until a manager says no, who can take that back', async () => {
+    expect((await state()).offered).toBe(false);
+    deputyOn();
+    // As with a risk written by hand: Deputy hasn't drafted any of it.
+    expect(await state()).toMatchObject({ started: true, offered: true });
+    await expect(api('yousef').drafting.refuse.mutate({ projectId: P })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await api('layla').drafting.refuse.mutate({ projectId: P });
+    await api('layla').drafting.refuse.mutate({ projectId: P });
+    for (const who of ['layla', 'hana'] as const) expect((await state(who)).offered).toBe(false);
+    await expect(api('hana').drafting.offerAgain.mutate({ projectId: P })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    await api('layla').drafting.offerAgain.mutate({ projectId: P });
+    expect((await state('hana')).offered).toBe(true);
+  });
+
   it('with Deputy on, the first draft adds the judgement; the assumption and the benefit with a number no source gives are dropped and counted', async () => {
     deputyOn();
     expect((await api('layla').drafting.start.mutate({ projectId: P, language: 'en' })).deputy).toBe(true);
     expect((await state()).deputy.running).toBe(true);
     await built.worker.drain();
     const s = await state();
-    expect(s.deputy).toMatchObject({ running: false, failed: false });
+    expect(s).toMatchObject({ offered: false, deputy: { running: false, failed: false } });
     expect(s.counts.assumption).toEqual({ kept: 4, dropped: 1 });
     expect(s.counts).toMatchObject({ risk: { kept: 5, dropped: 0 }, dependency: { kept: 1, dropped: 0 }, benefit: { kept: 2, dropped: 1 }, stakeholder: { kept: 3, dropped: 0 } });
     expect(s.drafts).toMatchObject({ risk: 5, assumption: 4, dependency: 1, benefit: 2, stakeholder: 10, message: 4 });

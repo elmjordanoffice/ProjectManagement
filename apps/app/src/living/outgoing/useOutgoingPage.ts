@@ -1,5 +1,5 @@
 /** One paper that goes out: what the server says of it for this person, and what may be done with it now. */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Locale } from '@almodeer/i18n';
 import { useRefusal } from '../../contract/RulePanel';
@@ -18,6 +18,17 @@ export function usePaperOut(id: string) {
   const [language, setLanguage] = useState<Locale | null>(null);
   const read = useQuery(trpc.outgoing.get.queryOptions({ projectId: project?.id ?? '', id, language: language ?? undefined }, { enabled: !!project && !!id, placeholderData: (was) => was }));
   return { read, language: language ?? read.data?.language ?? null, setLanguage };
+}
+
+/** Whoever a paper was given to has opened it: from then on it waits for them nowhere. */
+export function useOpenedPaper(id: string): void {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const projectId = project?.id;
+  const { mutate } = useMutation(trpc.matters.opened.mutationOptions({ meta: { saysWhy: true, savesNothing: true } }));
+  useEffect(() => {
+    if (projectId) mutate({ projectId, id });
+  }, [projectId, id, mutate]);
 }
 
 export interface SignedCopy {
@@ -44,6 +55,9 @@ type Edit = Parameters<Client['outgoing']['edit']['mutate']>[0]['patch'];
 /** What is changed of a paper by hand, each in a place of its own: its name, the note as it is written, the note as it is taken out, and which of two sums it asks for. */
 type Part = 'name' | 'note' | 'noteOut' | 'method';
 export type Shared = Parameters<Client['outgoing']['markSent']['mutate']>[0]['share'][number];
+
+/** The two days that are recorded after a request was sent. */
+export type RecordedDay = 'invoice' | 'paid';
 
 /** The contract doesn't give such a request any more. The message is the name of why. */
 export class NotGiven extends Error {}
@@ -79,6 +93,8 @@ export function useSteps(page: ManagerPage) {
     markSent: useMutation({ mutationFn: (of: { sentOn: string; share: Shared[] }) => client.outgoing.markSent.mutate({ ...at, ...of }), onSuccess: refresh, meta: { saysWhy: true } }),
     invoice: useMutation({ mutationFn: (on: string) => client.outgoing.invoiceReceived.mutate({ ...at, on }), onSuccess: refresh, meta: { saysWhy: true } }),
     paid: useMutation({ mutationFn: (on: string) => client.outgoing.outcome.mutate({ ...at, outcome: 'paid', on }), onSuccess: refresh, meta: { saysWhy: true } }),
+    /** Another day for one of the two, or none: it hadn't come after all. */
+    correct: useChangeOf({ mutationFn: (of: { which: RecordedDay; on: string | null }) => client.outgoing.correctDay.mutate({ ...at, ...of }), onSuccess: refresh, meta: { saysWhy: true } }, (of) => of.which),
     /** Its words, to copy. */
     text: useMutation({ mutationFn: async (language: Locale) => (await client.outgoing.text.mutate({ id: page.id, language })).text, meta: { saysWhy: true } }),
     link: (of: { format: 'docx' | 'pdf'; language: Locale }) => client.outgoing.exportLink.mutate({ id: page.id, ...of }),

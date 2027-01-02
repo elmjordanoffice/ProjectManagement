@@ -40,6 +40,8 @@ export interface AccessibilityPrefs {
   reduceMotion: boolean;
   reduceTransparency: boolean;
   moreContrast: boolean;
+  /** The system sets its own colours on every page, as Windows' contrast themes do: a ground or a shadow of ours isn't seen. */
+  ownColours: boolean;
 }
 
 /** The person's system settings for motion, transparency and contrast, on every platform. */
@@ -47,13 +49,15 @@ export function useAccessibilityPrefs(): AccessibilityPrefs {
   const webMotion = useMedia('(prefers-reduced-motion: reduce)');
   const webTransparency = useMedia('(prefers-reduced-transparency: reduce)');
   const webContrast = useMedia('(prefers-contrast: more)');
+  const ownColours = useMedia('(forced-colors: active)');
   const nativeMotion = useNative(AccessibilityInfo.isReduceMotionEnabled, 'reduceMotionChanged');
   const nativeTransparency = useNative(AccessibilityInfo.isReduceTransparencyEnabled, 'reduceTransparencyChanged');
   const nativeContrast = useNative(moreContrastOf.read, moreContrastOf.event);
   return {
     reduceMotion: webMotion || nativeMotion,
-    reduceTransparency: webTransparency || nativeTransparency,
-    moreContrast: webContrast || nativeContrast,
+    reduceTransparency: webTransparency || nativeTransparency || ownColours,
+    moreContrast: webContrast || nativeContrast || ownColours,
+    ownColours,
   };
 }
 

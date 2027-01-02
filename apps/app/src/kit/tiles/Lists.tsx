@@ -3,7 +3,7 @@ import { formatNumber } from '@almodeer/i18n';
 import { corner, corners, toneGround } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { CaretRightIcon, CheckIcon } from '../../ui/icons';
-import { web } from '../../ui/web';
+import { OFF_PAPER, web } from '../../ui/web';
 import { edge } from '../edge';
 import type { Press } from '../hand';
 import { AtEnd } from '../parts/Buttons';
@@ -104,7 +104,7 @@ function Ways({ name, ways }: Pick<FootLinksProps, 'name' | 'ways'>) {
         </View>
       ) : null}
       {ways.map(({ words, said, icon: _, ...to }) => (
-        <Target key={words} to={to as Press} aria-label={said} style={{ minHeight: 44, maxWidth: '100%', justifyContent: 'center', alignSelf: 'flex-start', borderRadius: corners.full }}>
+        <Target {...OFF_PAPER} key={words} to={to as Press} aria-label={said} style={{ minHeight: 44, maxWidth: '100%', justifyContent: 'center', alignSelf: 'flex-start', borderRadius: corners.full }}>
           {({ hovered }) => (
             // Under them the line that every link has: what is said below in the same colour can't be pressed.
             <Words as="note" weight="500" tone={hovered ? 'ink' : 'mute'} style={[{ textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: rtl ? '7px' : '5px' })]}>

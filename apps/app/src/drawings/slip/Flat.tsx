@@ -5,6 +5,7 @@ import {
   type SlipLabel, type SlipLayers, type SlipMarks, type SlipPiece,
 } from '@almodeer/charts';
 import { goLiveSaid, slipRoomSaid } from '@almodeer/i18n';
+import { useLook } from '../../kit/look';
 import { Measured } from '../../ui/Measured';
 import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
@@ -25,6 +26,7 @@ interface Form<T> {
 
 /** A part of the slip line by itself. It bends with the whole one, by the same clock. */
 function Bent<T extends { height: number }>({ hand, said, form }: { hand: SlipHand; said: string; form: Form<T> }): ReactNode {
+  const { paper } = useLook();
   const { key, plans } = hand;
   const lay = useCallback(
     (room: PenRoom, pen: Pen<SlipPiece>) => {
@@ -39,7 +41,8 @@ function Bent<T extends { height: number }>({ hand, said, form }: { hand: SlipHa
   const { from, to, along, clock, told } = useBend(drawn.days, drawn.shown);
   const frame = laid?.frame ?? null;
   const marksOf = form.marks;
-  const marks = useDerivedValue(() => (frame ? marksOf(frame, slipBetween(from.get(), to.get(), along.get())) : noMarks()));
+  const moving = useDerivedValue(() => (frame ? marksOf(frame, slipBetween(from.get(), to.get(), along.get())) : noMarks()));
+  const marks = paper && frame ? marksOf(frame, drawn.days[drawn.shown]!) : moving;
   const still = useMemo(() => (frame ? form.still(frame, drawn) : null), [form, frame, drawn]);
   return (
     <Measured onSize={onSize}>

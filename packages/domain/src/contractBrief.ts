@@ -33,3 +33,19 @@ export function undatedBy(rule: Partial<DueRule>, read: Pick<Occurrence, 'on' | 
   if (rule.mode === 'on_event') return rule.event === 'delivery' ? 'waits' : 'always';
   return rule.mode === 'repeats' || rule.offset ? 'waits' : 'bare';
 }
+
+/**
+ * Whether a promise with no date asks somebody for one. Its words give a day to take, or a person chooses it: which of two holds, the
+ * first day of a rhythm, or the day its words leave out. Nothing is to be set for one that waits for an event (a delivery, a request),
+ * which has no day until that happens, for one that always holds, or for one that was kept already. The Contract page's title, the
+ * count beside it on Plan, and the one on Today are all this.
+ */
+export const asksForDate = (p: { by: UndatedBy; twice: boolean; mode: DueRule['mode'] | null; doneOn: string | null }): boolean =>
+  p.doneOn === null && (p.by === 'words' || p.by === 'bare' || (p.by === 'waits' && (p.twice || p.mode === 'repeats')));
+
+/** "Milestone and closure report", "final report", «تقرير الإغلاق», «التقرير الختامي». */
+const CLOSURE_REPORT = /\b(?:closure|close-?out|closing|final)\b[^.;]*\breport\b|\breport\b[^.;]*\b(?:closure|close-?out)\b|تقرير\s+(?:ال)?[إا]غلاق|التقرير\s+(?:الختامي|النهائي)/i;
+
+/** A promise of ours to give the report that closes the project, as its own words say it. */
+export const promisesClosureReport = (o: { kind: string; owedBy: string; recurrence: string | null; description: string }): boolean =>
+  o.kind === 'report' && o.owedBy !== 'client' && !o.recurrence?.trim() && CLOSURE_REPORT.test(o.description);

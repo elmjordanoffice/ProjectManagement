@@ -238,9 +238,11 @@ async function textOf(page: PDFPageProxy): Promise<TextItem[] | null> {
  * each paragraph marked with the column it starts in.
  * With `runningLines`, lines repeated in the margins of every page, such as a running header, are
  * kept rather than dropped.
+ *
+ * pdf.js keeps the bytes for itself, so it has a copy of them unless they are `given` to it, which a large file is.
  */
-export async function readPdf(bytes: Uint8Array, options: { columns?: 1 | 2; runningLines?: boolean } = {}): Promise<{ paragraphs: Paragraph[]; pageCount: number } | Refusal> {
-  const task = getDocument({ data: bytes.slice(), disableFontFace: true, useSystemFonts: false, verbosity: 0 });
+export async function readPdf(bytes: Uint8Array, options: { columns?: 1 | 2; runningLines?: boolean; given?: boolean } = {}): Promise<{ paragraphs: Paragraph[]; pageCount: number } | Refusal> {
+  const task = getDocument({ data: options.given ? bytes : bytes.slice(), disableFontFace: true, useSystemFonts: false, verbosity: 0 });
   let doc;
   try {
     doc = await task.promise;

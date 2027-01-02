@@ -1,6 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef, type ComponentRef, type CSSProperties, type ReactNode } from 'react';
 import { View, type ViewProps } from 'react-native';
 import { glassBend, glassEdges, glassFilter, glassGround, glassRim, liquidGlass } from '@almodeer/tokens';
+import { lined } from '../edge';
 import { useLook } from '../look';
 import type { PaneProps, VeilProps } from './GlassPane';
 import { LayersContext } from './growth';
@@ -43,6 +44,7 @@ export function Pane({ kind, radius, stands, round, style, inner, children, ...r
           ...layer,
           background: plain ? c.glassPlain : glassGround(kind, appearance, glass),
           boxShadow: !edged ? undefined : plain ? `0 0 0 1px ${c.hair}, ${float}` : glassEdges(kind, appearance, stands === 'beside'),
+          ...(edged ? (lined(1) as CSSProperties) : null),
           WebkitBackdropFilter: behind,
           backdropFilter: behind,
         }}

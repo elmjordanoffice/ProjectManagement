@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { ESTIMATE_BUTTONS } from '@almodeer/domain';
 import type { SprintPageWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
-import { edge } from '../kit/edge';
+import { edge, OWN_INKS } from '../kit/edge';
 import { useLook } from '../kit/look';
 import { Act, Field, Go } from '../kit/parts';
 import { pressedIn } from '../kit/parts/Buttons';
@@ -25,7 +25,7 @@ export function EstimatePick({ w, value, onPick, busy = false }: { w: SprintPage
       aria-label={said}
       style={({ hovered, focused }) => [
         { minWidth: 46, minHeight: 44, borderRadius: corners.choice, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.ink : hovered ? c.hover : c.raised },
-        on ? (focused ? edge(c.paper, focusRing + 1.5) : null) : { boxShadow: lift },
+        on ? [OWN_INKS, focused ? edge(c.paper, focusRing + 1.5) : null] : { boxShadow: lift },
       ]}
     >
       <Words weight="600" tight figures tone={on ? 'paper' : 'ink'}>

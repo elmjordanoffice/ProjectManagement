@@ -42,6 +42,12 @@ export function paperState(at: SlipReader, of: PaperGone): string {
   return state[of.status];
 }
 
+/** The same after the paper's number in one line: "Payment request 1, paid 10 March". */
+export function paperStateWithin(at: SlipReader, of: PaperGone): string {
+  const words = paperState(at, of);
+  return at.locale === 'en' ? words.charAt(0).toLowerCase() + words.slice(1) : words;
+}
+
 /** Everyone who reads it here, in one sentence: "Everyone at the client, the managers and the sponsor read it here.", or once it is marked as sent. */
 export function whoReads(locale: Locale, roles: readonly (keyof typeof outgoingPageEn.give.readsToo)[], sent: boolean): string {
   const w = outgoingPageWords(locale).give;

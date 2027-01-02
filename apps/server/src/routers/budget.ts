@@ -24,7 +24,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
-import { readApart } from '../apart';
+import { readApart, runReading } from '../apart';
 import { financeBytes, financeFileInput, type FinanceFile } from '../budget/import';
 import { loadBudget } from '../budget/load';
 import { todayOf } from '../living/load';
@@ -51,8 +51,13 @@ async function readImport(tx: Tx, ctx: { files: Parameters<typeof financeBytes>[
   if (!sheet.ok) throw new TRPCError({ code: 'BAD_REQUEST', message: sheet.error });
   if (!mappingComplete(mapping, sheet.headings.length)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'mapping' });
   const budget = await loadBudget(tx, projectId, ctx.today);
-  const rows = readCostRows(sheet.rows, mapping, budget.digits, budget.lines);
+  const rows = readCostRows(sheet.rows, mapping, budget.digits, budget.lines, ctx.today);
   return { sheet, budget, rows };
+}
+
+/** What was spent was spent by today: a cost of a day that hasn't come would count as spent. */
+async function costDayHasCome(tx: Tx, projectId: string, on: string, today: string | undefined): Promise<void> {
+  if (on > (await todayOf(tx, projectId, today))) throw new TRPCError({ code: 'BAD_REQUEST', message: 'dateInFuture' });
 }
 
 async function projectOf(tx: Tx, table: 'budget_line' | 'cost_entry', id: string): Promise<string> {
@@ -92,7 +97,7 @@ export const budgetRouter = router({
    * Says when the same file was imported before. Nothing is written.
    */
   importPreview: orgProcedure.input(importInput).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+    runReading(ctx, async (tx) => {
       await requireManager(tx, input.projectId);
       const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const { sheet, rows } = await readImport(tx, { files: ctx.files, orgId: ctx.orgId, today }, input.projectId, input.file, input.mapping);
@@ -117,7 +122,7 @@ export const budgetRouter = router({
    * left out. Keeps the count of rows read and rows kept.
    */
   importApply: orgProcedure.input(importInput.extend({ choices: z.record(z.string().regex(/^\d{1,5}$/), choiceInput) })).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+    runReading(ctx, async (tx) => {
       await requireManager(tx, input.projectId);
       const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const { budget, rows } = await readImport(tx, { files: ctx.files, orgId: ctx.orgId, today }, input.projectId, input.file, input.mapping);
@@ -260,6 +265,7 @@ export const budgetRouter = router({
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
       const c = input.cost;
+      await costDayHasCome(tx, input.projectId, c.incurredOn, ctx.config.ALMODEER_TODAY);
       return (
         await tx.execute<{ id: string; version: number }>(
           sql`insert into cost_entry (id, org_id, project_id, line_id, amount_minor, incurred_on, description, reference, source, created_by)
@@ -272,8 +278,10 @@ export const budgetRouter = router({
 
   updateCost: orgProcedure.input(z.object({ id: z.uuid(), version: z.number().int(), cost: costInput })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      await requireManager(tx, await projectOf(tx, 'cost_entry', input.id));
+      const projectId = await projectOf(tx, 'cost_entry', input.id);
+      await requireManager(tx, projectId);
       const c = input.cost;
+      await costDayHasCome(tx, projectId, c.incurredOn, ctx.config.ALMODEER_TODAY);
       const rows = (
         await tx.execute<{ version: number }>(
           sql`update cost_entry set line_id = ${c.lineId}, amount_minor = ${c.amountMinor}::bigint, incurred_on = ${c.incurredOn}, description = ${c.description}, reference = ${c.reference}

@@ -282,6 +282,9 @@ export const closurePaperEn = {
     title: 'Please answer by {date}',
     was: 'An answer was asked by {date}',
     how: 'Read the pack, sign the certificate at its end, and send the signed copy to {name}.',
+    /** Once its party has answered, nothing is asked of whoever holds the link. */
+    answered: { signed: 'Accepted by {party} on {date}', declined: 'Returned by {party} on {date}' },
+    another: 'A new pack follows when it is ready.',
     go: 'Download the pack',
     files: plural({ one: 'Its 1 file opens from the page itself.', other: 'Its {count} files open from the page itself.' }),
     until: 'This link opens until {date}.',

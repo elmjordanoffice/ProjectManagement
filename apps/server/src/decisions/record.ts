@@ -104,6 +104,7 @@ export async function decide(tx: Tx, who: Acting, input: Deciding): Promise<{ ve
   await requireProjectManager(tx, row.project_id);
   // A question asked of the sponsor is theirs to answer (sponsor.answer).
   if (row.asked_at) throw bad('askedOfSponsor');
+  if (row.status === 'closed') throw bad('workDone');
   const today = await todayOf(tx, row.project_id, who.pinned);
   if (input.lookBackOn && input.lookBackOn < today) throw bad('lookBackPast');
   const decidedOn = input.decidedOn ?? today;

@@ -6,7 +6,7 @@
  * whose job another worker has claimed asks the model nothing more and leaves the run alone.
  */
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
-import { readApart } from './apart';
+import { readKept } from './apart';
 import {
   AiError,
   askQuestions,
@@ -22,13 +22,14 @@ import {
   type VerifiedFinding,
   type VerifiedItem,
 } from '@almodeer/ai';
-import type { AnyItem, ConfirmationReason, ContractItemKind, DocumentKind, ReviewStatus } from '@almodeer/domain';
+import { parseItem, type AnyItem, type ConfirmationReason, type ContractItemKind, type DocumentKind, type ReviewStatus } from '@almodeer/domain';
 import type { schema } from '@almodeer/db';
 import type { FileStore } from './files';
 import { recordAction, supersedeEarlier } from './living/actions';
-import { sayOnce } from './reading/byHand';
+import { LONGEST_KEY, sayOnce } from './reading/byHand';
 import { followOrder } from './reading/openDates';
 import { carrying, queueReading } from './reading/shared';
+import { inPlaceOf, type ReadFact } from './reading/twins';
 
 export type ClaimedJob = {
   id: string;
@@ -65,7 +66,7 @@ export async function runParse(db: Db, files: FileStore, job: ClaimedJob, ai?: A
   if (!doc.file_key) return { outcome: 'failed', error: 'document.no_file' };
 
   await withContext(db, asJob(job), (tx) => tx.execute(sql`update source_document set status = 'parsing', updated_at = now() where id = ${job.subject_id}`));
-  const result = await readApart('document', await files.get(doc.file_key));
+  const result = await readKept('document', files, doc.file_key);
 
   await withContext(db, asJob(job), async (tx) => {
     if (!result.ok) {
@@ -334,6 +335,38 @@ async function carryReviews(tx: Tx, projectId: string, runId: string): Promise<v
   }
 }
 
+/** What a reading found and nobody set aside, with the clauses it was read in and the key that what rests on it goes by. */
+async function readFacts(tx: Tx, runId: string): Promise<ReadFact[]> {
+  const rows = (
+    await tx.execute<{ id: string; kind: ContractItemKind; read: unknown; known_as: string | null; clauses: string[] }>(
+      sql`select ci.id, ci.kind, coalesce(ci.extracted_fields, ci.fields) as read, ci.known_as,
+                 array(select distinct d.kind || ' ' || p.clause_ref from citation c join passage p on p.id = c.passage_id join source_document d on d.id = p.document_id
+                       where c.subject_type = 'contract_item' and c.subject_id = ci.id and p.clause_ref is not null) as clauses
+          from contract_item ci where ci.run_id = ${runId} and ci.review_status <> 'rejected' order by ci.ordinal`,
+    )
+  ).rows;
+  return rows.map((r) => {
+    const item = parseItem(r.kind, r.read);
+    const read = itemKey(item);
+    return { id: r.id, item, read, key: r.known_as ?? read, clauses: r.clauses };
+  });
+}
+
+/**
+ * A fact that the contract now puts in other words, or gives another date or sum, goes by the key of the one it took the place of, so
+ * that what rests on that one finds it and asks to be looked at again (docs/living-plans.md 4.4). The reading after that hands the key on.
+ * It is confirmed as a new fact is: what it says has changed.
+ */
+async function keepKeys(tx: Tx, projectId: string, runId: string): Promise<void> {
+  const before = (
+    await tx.execute<{ id: string }>(sql`select id from extraction_run where project_id = ${projectId} and status = 'succeeded' and id <> ${runId} order by finished_at desc nulls last limit 1`)
+  ).rows[0];
+  if (!before) return;
+  for (const [id, key] of inPlaceOf(await readFacts(tx, runId), await readFacts(tx, before.id))) {
+    if (key.length <= LONGEST_KEY) await tx.execute(sql`update contract_item set known_as = ${key} where id = ${id}`);
+  }
+}
+
 /**
  * Runs the reading's remaining steps. Each step's results and the step reached are committed together.
  * `held` says whether this worker still holds the job, and extends its lease if it does.
@@ -401,7 +434,10 @@ export async function runReading(db: Db, ai: AiSetup, job: ClaimedJob, held: () 
             await insertCitations(tx, job, projectId, 'question', id, q.citations);
           }
           await insertRejections(tx, job, projectId, result.rejected);
-          await carrying(tx, () => carryReviews(tx, projectId, job.subject_id));
+          await carrying(tx, async () => {
+            await carryReviews(tx, projectId, job.subject_id);
+            await keepKeys(tx, projectId, job.subject_id);
+          });
           await recordStep(tx, job.subject_id, 'done', result.model, ai.effort, result.usage);
           await logReading(tx, job, rendered.text, 'succeeded', null);
         });

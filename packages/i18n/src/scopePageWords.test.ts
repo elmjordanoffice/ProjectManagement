@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aroundClause, changesHeadline, changeStands, checkSaid, deliverableStands, feeShare, inMarks, offerDone, offerSaid, offerTitle, quotesMatched, requestName, scopeCount, scopeHeadline, scopePageWords, scopeWithin, weighBy, type DeliverableStanding } from './scopePageWords';
+import { aroundClause, changesHeadline, changeStands, checkSaid, deliverableStands, feeShare, handedOverSaid, inMarks, offerDone, offerSaid, offerTitle, quotesMatched, requestName, scopeCount, scopeHeadline, scopePageWords, scopeWithin, weighBy, type DeliverableStanding } from './scopePageWords';
 
 const TODAY = '2027-03-10';
 const plain = (text: string) => text.replaceAll('\u00a0', ' ').replace(/[\u2066-\u2069]/g, '');
@@ -16,6 +16,18 @@ describe('the words of Scope and quality', () => {
     expect(said({ total: 5, lacking: 0, excused: 1, accepted: 0, found: 0 })).toBe('No deliverable lacks acceptance criteria');
     expect(said({ total: 0, lacking: 0, excused: 0, accepted: 0, found: 5 })).toBe('5 deliverables in the contract');
     expect(said({ total: 0, lacking: 0, excused: 0, accepted: 0, found: 0 })).toBe('No deliverables yet');
+    expect(said({ total: 0, lacking: 0, excused: 0, accepted: 0, found: 0, handed: 1 })).toBe('No deliverables are listed');
+  });
+
+  it('say what was delivered where the contract gave no deliverable to list', () => {
+    const live = { name: 'Go-live', on: '2026-10-28', status: 'accepted', acceptedOn: '2026-11-03' } as const;
+    expect(plain(handedOverSaid(EN, [live])!)).toBe('Go-live was delivered on 28 October 2026 and accepted on 3 November 2026.');
+    expect(plain(handedOverSaid(AR, [live])!)).toBe('سُلّم «Go-live» في 28 أكتوبر 2026، وقُبل في 3 نوفمبر 2026.');
+    expect(plain(handedOverSaid(EN, [{ ...live, status: 'delivered', acceptedOn: null }])!)).toBe('Go-live was delivered on 28 October 2026, and no answer is recorded yet.');
+    expect(plain(handedOverSaid(EN, [{ ...live, status: 'defects', acceptedOn: null }])!)).toBe('Go-live was delivered on 28 October 2026 and came back with defects.');
+    expect(plain(handedOverSaid(EN, [live, { ...live, acceptedOn: null }])!)).toBe('2 deliveries are recorded in the plan, 1 of them accepted.');
+    expect(plain(handedOverSaid(AR, [live, { ...live, acceptedOn: null }])!)).toBe('سُجّل في الخطة تسليمان، والمقبول منهما 1.');
+    expect(handedOverSaid(EN, [])).toBeNull();
   });
 
   it('call a request by its number, in its page’s head and wherever it is spoken of', () => {

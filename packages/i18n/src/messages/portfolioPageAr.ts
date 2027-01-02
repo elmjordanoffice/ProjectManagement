@@ -64,6 +64,7 @@ export const portfolioPageAr: typeof portfolioPageEn = {
         done: plural({ one: '1 منجز', two: '2 منجزان', other: '{count} منجزة' }),
         due: plural({ one: '1 قادم', two: '2 قادمان', other: '{count} قادمة' }),
       },
+      unlinked: plural({ one: 'واحد مما لم يحن موعده لا عمل يوصل إليه بعد', two: 'اثنان مما لم يحن موعده لا عمل يوصل إليهما بعد', other: '{count} مما لم يحن موعده لا عمل يوصل إليها بعد' }),
     },
     decisions: {
       name: 'قرارات تنتظر',
@@ -79,7 +80,7 @@ export const portfolioPageAr: typeof portfolioPageEn = {
       noRegister: 'لا خطر مؤكدًا بعد',
       in: 'في {projects}',
     },
-    columns: { project: 'المشروع', commitments: 'الالتزامات', open: 'المفتوحة', late: 'فات موعدها', waits: 'تنتظر فقط', decisions: 'القرارات', risks: 'مخاطر تحتاج إلى انتباه', stage: 'مرحلة الإدارة' },
+    columns: { project: 'المشروع', commitments: 'الالتزامات', open: 'المفتوحة', late: 'فات موعدها', waits: 'تنتظر فقط', unlinked: 'لا عمل يوصل إليها', decisions: 'القرارات', risks: 'مخاطر تحتاج إلى انتباه', stage: 'مرحلة الإدارة' },
     note: { late: plural({ one: 'التزام واحد فات موعده', two: 'فات موعد {late} من أصل التزامين', few: 'فات موعد {late} من أصل {count} التزامات', many: 'فات موعد {late} من أصل {count} التزامًا', other: 'فات موعد {late} من أصل {count} التزام' }), open: plural({ one: 'التزام واحد مفتوح', two: 'التزامان مفتوحان', few: '{count} التزامات مفتوحة', many: '{count} التزامًا مفتوحًا', other: '{count} التزام مفتوح' }), risks: plural({ one: 'خطر واحد يحتاج إلى انتباه', two: 'خطران يحتاجان إلى انتباه', few: '{count} مخاطر تحتاج إلى انتباه', many: '{count} خطرًا يحتاج إلى انتباه', other: '{count} خطر يحتاج إلى انتباه' }) },
   },
   archived: {

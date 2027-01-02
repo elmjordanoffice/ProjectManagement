@@ -65,27 +65,39 @@ export function useBend(days: readonly (number | null)[][], shown: number): Bend
 
 const Line = Animated.createAnimatedComponent(Path);
 
-function Moving({ marks, of, look }: { marks: SharedValue<SlipMarks>; of: keyof SlipMarks; look: Omit<Shape, 'd'> }) {
+/** Where the marks are at each moment; on paper, which has no moment to wait for, where they stand. */
+type Marks = SharedValue<SlipMarks> | SlipMarks;
+type Mark<M> = { marks: M; of: keyof SlipMarks; look: Omit<Shape, 'd'> };
+
+function useStroke(look: Omit<Shape, 'd'>) {
   const { c } = useLook();
   const ground = useGround();
+  return {
+    fill: look.fill ? (look.fill === 'ground' ? ground : c[look.fill]) : 'none',
+    stroke: look.line ? c[look.line] : undefined,
+    strokeWidth: look.line ? look.width : undefined,
+    strokeDasharray: look.dash,
+    strokeLinecap: look.round ? 'round' : 'butt',
+    strokeLinejoin: 'round',
+    opacity: look.opacity,
+  } as const;
+}
+
+function Moving({ marks, of, look }: Mark<SharedValue<SlipMarks>>) {
   const travels = useAnimatedProps(() => ({ d: marks.get()[of] }));
-  return (
-    <Line
-      animatedProps={travels}
-      fill={look.fill ? (look.fill === 'ground' ? ground : c[look.fill]) : 'none'}
-      stroke={look.line ? c[look.line] : undefined}
-      strokeWidth={look.line ? look.width : undefined}
-      strokeDasharray={look.dash}
-      strokeLinecap={look.round ? 'round' : 'butt'}
-      strokeLinejoin="round"
-      opacity={look.opacity}
-    />
-  );
+  return <Line animatedProps={travels} {...useStroke(look)} />;
+}
+
+function Standing({ marks, of, look }: Mark<SlipMarks>) {
+  return <Path d={marks[of]} {...useStroke(look)} />;
 }
 
 /** The marks that travel, a layer at a time. */
-export function Travelling({ marks, of, thin }: { marks: SharedValue<SlipMarks>; of: readonly (keyof SlipMarks)[]; /** The pace's width where the drawing is small. */ thin?: number }) {
-  return of.map((key) => <Moving key={key} marks={marks} of={key} look={thin && (key === 'paceLate' || key === 'paceInk') ? { ...SLIP_LOOK[key], width: thin } : SLIP_LOOK[key]} />);
+export function Travelling({ marks, of, thin }: { marks: Marks; of: readonly (keyof SlipMarks)[]; /** The pace's width where the drawing is small. */ thin?: number }) {
+  return of.map((key) => {
+    const look = thin && (key === 'paceLate' || key === 'paceInk') ? { ...SLIP_LOOK[key], width: thin } : SLIP_LOOK[key];
+    return 'paceLate' in marks ? <Standing key={key} marks={marks} of={key} look={look} /> : <Moving key={key} marks={marks} of={key} look={look} />;
+  });
 }
 
 /** Thin lines that belong to words, and go out and come in with them. */

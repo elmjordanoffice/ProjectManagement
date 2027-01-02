@@ -15,6 +15,8 @@ export const dayEn = {
     willMiss: { one: 'A task will', two: 'miss its date' },
     delivery: { one: 'A delivery', two: 'is still unanswered' },
     sponsor: { one: 'The sponsor’s answer', two: 'is past its date' },
+    askedBack: { one: 'The sponsor asks', two: 'before deciding' },
+    exceptions: { one: 'A handover accepted', two: 'with exceptions' },
     request: { one: 'A change request', two: 'to check' },
     carry: { one: 'A signed change', two: 'to carry out' },
     decision: { one: 'A decision', two: 'to make' },
@@ -34,6 +36,9 @@ export const dayEn = {
     },
     value: { one: 'A benefit’s value', two: 'to record' },
     accepted: { one: 'An accepted milestone', two: 'still open in the Schedule' },
+    pack: { one: 'A closure pack', two: 'waits for your answer' },
+    sign: { one: 'A change request', two: 'waits for your signature' },
+    given: { report: { one: 'A new report', two: 'for you to read' }, payment_request: { one: 'A new payment request', two: 'for you to read' } },
   },
   ask: {
     question: 'The question is: when will it be done?',
@@ -43,7 +48,7 @@ export const dayEn = {
     open: plural({ one: 'Open the task', other: 'Open the tasks' }),
   },
   /** Work that nobody has. */
-  nobody: { give: plural({ one: 'Give it to someone', other: 'Give the first one to someone' }) },
+  nobody: { give: plural({ one: 'Give it to someone', other: 'Give the first one to someone' }), had: 'Was with {names}, who left the project' },
   /** Milestones that the plan itself puts after the contract's date. */
   past: { planned: 'Planned for {date}, {late}', show: plural({ one: 'Show it in the Schedule', other: 'Show the first one in the Schedule' }) },
   questions: {
@@ -105,6 +110,13 @@ export const dayEn = {
     openEntry: { dependency: 'Open the dependency', risk: 'Open the risk', issue: 'Open the issue' },
     remind: 'Remind the sponsor',
     reminded: 'Reminded today',
+    askedAbout: '{name} asked on {date}, about: {question}',
+    answerIt: 'Answer',
+    /** What a party accepted a handover with is work, until somebody has it. */
+    acceptedIt: '{party} accepted the handover on {date}',
+    makeTask: 'Make it a task',
+    madeTask: 'It’s a task now',
+    openPack: 'Open the pack',
     recordValue: 'Record the value',
     answerStandup: 'Answer the stand-up',
     acceptItems: 'Look at them',
@@ -126,6 +138,11 @@ export const dayEn = {
     deemed: 'Counted as accepted on {date}',
     markMet: 'Mark it met',
     marked: 'Marked met',
+    answerPack: 'Read and answer',
+    answerBy: 'Answer by {date}',
+    readReport: 'Read it',
+    readPaper: 'Read it',
+    came: 'Given to you {date}',
   },
   facts: {
     first: 'Check the first fact',

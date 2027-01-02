@@ -108,7 +108,7 @@ begin
       ('plan_document', 'all', null), ('plan_version', 'all', 'status'), ('decision', 'all', null), ('communication_item', 'all', null), ('record_link', 'all', null), ('stakeholder', 'all', null),
       ('register_entry', 'ours', null), ('raci_assignment', 'ours', null), ('quality_check', 'ours', null), ('readiness_mark', 'ours', null), ('approach_change', 'ours', null),
       ('benefit_value', 'ours', null), ('benefit_verdict', 'ours', null),
-      ('stakeholder_assessment', 'managers', null), ('register_proposal', 'managers', null), ('gap_check_answer', 'managers', null), ('plan_run', 'managers', null), ('plan_challenge', 'managers', null),
+      ('stakeholder_assessment', 'managers', null), ('register_proposal', 'managers', null), ('register_draft_refusal', 'managers', null), ('gap_check_answer', 'managers', null), ('plan_run', 'managers', null), ('plan_challenge', 'managers', null),
       ('kickoff_draft', 'managers', 'sent_at'), ('meeting_brief', 'managers', null), ('assistant_action', 'managers', null), ('lesson_offer', 'managers', null), ('benefit_import', 'managers', null),
       ('scenario', 'managers', 'state'), ('scenario_applied', 'managers', null), ('rehearsal', 'managers', null), ('rehearsal_way', 'managers', null), ('rehearsal_sign', 'managers', null),
       ('rehearsal_answer', 'managers', null), ('rehearsal_dismissal', 'managers', null),

@@ -13,6 +13,10 @@ describe('the shares of a promise', () => {
     expect(shareOf(work)).toEqual({ used: 0.104, plan: null, pace: null });
   });
 
+  it('are of the time to the contract’s own day, a day off or not', () => {
+    expect(shareOf({ ...time, due: { on: '2027-08-26', off: { on: '2027-08-31', by: '2027-08-26', holiday: true } } })).toEqual(shareOf(time));
+  });
+
   it('have no landing before there is a forecast, and none used before the start', () => {
     expect(shareOf({ ...time, today: '2027-01-08', lands: { plan: null, pace: null } })).toEqual({ used: 0, plan: null, pace: null });
   });

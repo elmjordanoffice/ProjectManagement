@@ -57,6 +57,7 @@ export const allDayAr = {
     closeSprint: 'إغلاق الدورة',
     about: '{act}: {what}',
   },
+  next: 'المطلوب منك لاحقًا',
   waits: {
     title: 'آخرون ينتظرون عملك',
     one: plural({ one: '{name}: ينتظرك شخص واحد', two: '{name}: ينتظرك شخصان', few: '{name}: ينتظرك {count} أشخاص', many: '{name}: ينتظرك {count} شخصًا', other: '{name}: ينتظرك {count} شخص' }),

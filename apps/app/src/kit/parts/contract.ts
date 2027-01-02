@@ -734,17 +734,20 @@ export interface ListPanelProps extends Pick<PanelProps, 'open' | 'onClose' | 't
 }
 
 /** `MessagePanel`: a drafted message, addressed, every word open to change. Almodeer sends nothing itself. */
-export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose'> {
+export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose' | 'back'> {
   to: Person;
+  /** Their email address, for whoever has no mail program here to open it in. */
+  address?: string;
   subject: string;
   body: string;
   /** The contract's language. */
   language: Locale;
   onChange: (message: { subject: string; body: string }) => void;
   /** It was opened in the person's own email, so "Mark as sent" is the action now. */
-  mailed: boolean;
+  mailed?: boolean;
   onMail: () => void;
-  onSent: () => void;
+  /** They say that it went, where the app keeps that. Left out for words of their own, which nothing waits for. */
+  onSent?: () => void;
   /** Under the letter: another way to say the same, or another to write to. */
   children?: ReactNode;
 }

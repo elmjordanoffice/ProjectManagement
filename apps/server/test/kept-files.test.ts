@@ -19,6 +19,7 @@ import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness'
 import { createApp, ORG_HEADER } from '../src/app';
 import { loadEnv } from '../src/env';
 import { LocalEncryptedStore, type ServerFileStore } from '../src/files';
+import { storeTaken } from '../src/keptFile';
 import { ObjectStore } from '../src/objectStore';
 import { S3 } from '../src/s3';
 import { takeOut } from '../src/takeOut';
@@ -271,6 +272,30 @@ describe.each(kinds)('stored files %s', (_where, open) => {
     expect(await sweepAfter(2 * WEEK)).toBe(0);
     expect([await store.has(held), await store.has(zip)]).toEqual([true, true]);
     expect((await run('select 1 from plan_trash')).rows).toEqual([]);
+  });
+
+  it('a file that was made and that its row didn’t take goes, and the one that the row holds stays', async () => {
+    const db = createDb(pools.app);
+    const keys: string[] = [];
+    const storing = (take: (key: string) => string | null) =>
+      storeTaken(db, store, DEMO.org, words('of an export'), async ({ key }) => {
+        keys.push(key);
+        return take(key);
+      });
+    const held = (key: string) => run("insert into archive_export (id, org_id, project_id, language, state, file_key, sha256, requested_by, made_at, expires_at) values (app.uuidv7(), $1, $2, 'en', 'ready', $3, $4, $5, now(), now() + interval '7 days')", [DEMO.org, P, key, key.split('/')[1], DEMO.users.layla.id]);
+    expect((await storing((key) => key)).taken).toBe(keys[0]);
+    await held(keys[0]!);
+    // Overtaken by the one before it, by nothing at all, and refused.
+    expect((await storing(() => keys[0]!)).taken).toBe(keys[0]);
+    expect((await storing(() => null)).taken).toBeNull();
+    await expect(
+      storing(() => {
+        throw new Error('not allowed');
+      }),
+    ).rejects.toThrow('not allowed');
+    expect(await sweepAfter(HOUR)).toBe(3);
+    expect(await Promise.all(keys.map((key) => store.has(key)))).toEqual([true, false, false, false]);
+    await run('delete from archive_export where file_key = $1', [keys[0]]);
   });
 
   it('a removal that storage doesn’t answer is made later', async () => {

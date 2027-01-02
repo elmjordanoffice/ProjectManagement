@@ -17,7 +17,7 @@ import type { RegisterKind } from './registers';
 import { shownStatus, type ProjectStatus, type ShownStatus } from './status';
 import type { DeliveredTo } from './trouble';
 
-/** The keys of a project's figures, as `app.portfolio_figure_keys()` admits them (migration 0110, the closure keys of the join's 0111 and the late ones that wait of 0160). */
+/** The keys of a project's figures, as `app.portfolio_figure_keys()` admits them (migration 0110, the closure keys of the join's 0111, the late ones that wait of 0160 and the ones no work leads to of 0230). */
 export const PORTFOLIO_FIGURE_KEYS = [
   'commitmentsOpen',
   'commitmentsDone',
@@ -25,6 +25,7 @@ export const PORTFOLIO_FIGURE_KEYS = [
   'commitmentsOverdueWaiting',
   'commitmentsLandLate',
   'commitmentsBehind',
+  'commitmentsUnlinked',
   'risksOpen',
   'risksNeedAttention',
   'risksPastReview',
@@ -70,25 +71,29 @@ export const PORTFOLIO_REGISTER_KEYS = [
   'dependenciesPastNeeded',
 ] as const satisfies readonly PortfolioFigureKey[];
 
-/** `commitmentsOverdueWaiting` is absent from figures recorded before it was counted (migration 0160). */
-type OptionalKey = (typeof PORTFOLIO_BUDGET_KEYS)[number] | (typeof PORTFOLIO_REGISTER_KEYS)[number] | 'commitmentsOverdueWaiting';
+/** These two are absent from figures recorded before they were counted (migrations 0160 and 0230). */
+type OptionalKey = (typeof PORTFOLIO_BUDGET_KEYS)[number] | (typeof PORTFOLIO_REGISTER_KEYS)[number] | 'commitmentsOverdueWaiting' | 'commitmentsUnlinked';
 
 /** A project's figures: every count, a register's once it holds an entry, and the budget's totals where it has them. */
 export type PortfolioFigures = Record<Exclude<PortfolioFigureKey, OptionalKey>, number> & Partial<Record<OptionalKey, number>>;
 
 /**
  * Where a commitment sits when counted by its dates: done; overdue; landing late by the plan; behind
- * the plan (or held up by earlier work that is late by its dates); or on time.
+ * the plan (or held up by earlier work that is late by its dates); with no work leading to it, so that the plan
+ * can't say whether it will be on time; or on time.
  */
-export type DatedPlace = 'done' | 'overdue' | 'landsLate' | 'behind' | 'onTime';
+export type DatedPlace = 'done' | 'overdue' | 'landsLate' | 'behind' | 'unlinked' | 'onTime';
+
+/** What a commitment is placed by. `unlinked`: a milestone of the contract that no work leads to yet (`unlinkedAmong` in forecast.ts). */
+type Dated = Pick<Commitment, 'kept' | 'reasons'> & { unlinked?: boolean };
 
 /** The place of a commitment built with no check-in, by its most serious dated reason. */
-export function datedPlace(c: Pick<Commitment, 'kept' | 'reasons'>): DatedPlace {
+export function datedPlace(c: Dated): DatedPlace {
   if (c.kept) return 'done';
   if (c.reasons.includes('overdue')) return 'overdue';
   if (c.reasons.includes('lands_late')) return 'landsLate';
   if (c.reasons.includes('behind') || c.reasons.includes('held_up')) return 'behind';
-  return 'onTime';
+  return c.unlinked ? 'unlinked' : 'onTime';
 }
 
 /** Late, and only waiting: it can't start or finish until earlier late work is done, so moving that is what helps. Run tells the same ones apart. */
@@ -108,7 +113,7 @@ export interface PortfolioInput {
   /** The project's day the figures are for. */
   today: string;
   /** The commitments as built with no check-in given. */
-  commitments: readonly Pick<Commitment, 'kept' | 'reasons'>[];
+  commitments: readonly Dated[];
   /** Confirmed register entries only. */
   entries: readonly CountedEntry[];
   /** The decision log's own decisions (kind `general`), not a client request's or a slip's. */
@@ -145,6 +150,7 @@ export function portfolioFigures(input: PortfolioInput): PortfolioFigures {
     commitmentsOverdueWaiting: input.commitments.filter(lateAndWaits).length,
     commitmentsLandLate: count('landsLate'),
     commitmentsBehind: count('behind'),
+    commitmentsUnlinked: count('unlinked'),
     ...(of('risk').length > 0 && {
       risksOpen: open('risk').length,
       risksNeedAttention: open('risk').filter((e) => e.needsAttention === true).length,
@@ -176,22 +182,28 @@ export function portfolioFigures(input: PortfolioInput): PortfolioFigures {
 /**
  * Commitments by their dates, as the portfolio's bar, columns and export count them, in the words of
  * trouble.ts: late is past its due date, as on Commitments; at risk is not late yet, but by its dates
- * planned to finish after its due date, held up, or behind the plan; on time is the rest of the open ones.
+ * planned to finish after its due date, held up, or behind the plan; a date of the contract that no work leads to is
+ * counted apart, since nothing says whether it will be met; on time is the rest of the open ones.
  */
 export interface DatedCommitments {
   done: number;
   onTime: number;
   atRisk: number;
   late: number;
+  /** Not late yet, and no work leads to them; null where the figures were recorded before that was counted. */
+  unlinked: number | null;
   /** Of the late ones, how many only wait for earlier work; null where the figures were recorded before that was counted. */
   lateWaiting: number | null;
   open: number;
 }
 
-export function datedCommitments(f: Pick<PortfolioFigures, 'commitmentsOpen' | 'commitmentsDone' | 'commitmentsOverdue' | 'commitmentsOverdueWaiting' | 'commitmentsLandLate' | 'commitmentsBehind'>): DatedCommitments {
+type DatedKey = 'commitmentsOpen' | 'commitmentsDone' | 'commitmentsOverdue' | 'commitmentsOverdueWaiting' | 'commitmentsLandLate' | 'commitmentsBehind' | 'commitmentsUnlinked';
+
+export function datedCommitments(f: Pick<PortfolioFigures, DatedKey>): DatedCommitments {
   const late = f.commitmentsOverdue;
   const atRisk = f.commitmentsLandLate + f.commitmentsBehind;
-  return { done: f.commitmentsDone, onTime: Math.max(0, f.commitmentsOpen - late - atRisk), atRisk, late, lateWaiting: f.commitmentsOverdueWaiting ?? null, open: f.commitmentsOpen };
+  const unlinked = f.commitmentsUnlinked ?? null;
+  return { done: f.commitmentsDone, onTime: Math.max(0, f.commitmentsOpen - late - atRisk - (unlinked ?? 0)), atRisk, late, unlinked, lateWaiting: f.commitmentsOverdueWaiting ?? null, open: f.commitmentsOpen };
 }
 
 /** Worst first, as the sponsor's list orders projects (docs/reports-and-sponsor.md section 11.4): off track, at risk, on track, no status yet. */

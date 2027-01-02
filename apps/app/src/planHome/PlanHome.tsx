@@ -168,7 +168,7 @@ function Loaded({ w, plan, status, reads, pages, lines, tries, failed, over, mov
     tries,
     failed,
     dates: manages ? { view: dates.data, error: dates.isError ? dates.error : null, retry: () => void dates.refetch() } : null,
-    start: manages && state && !state.started && !over ? { deputy: state.deputy.available } : null,
+    start: manages && state && (!state.started || state.offered) && !over ? { deputy: state.deputy.available, begun: state.started } : null,
     waits,
     lost,
     pages,

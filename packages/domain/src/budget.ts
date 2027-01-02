@@ -179,7 +179,7 @@ export function mappingComplete(mapping: CostMapping, columns: number): boolean 
 /** A cell as the import reads it. */
 export type ImportCell = string | number | boolean | { date: string } | null;
 
-export type ImportProblem = 'date' | 'amount' | 'description';
+export type ImportProblem = 'date' | 'future' | 'amount' | 'description';
 
 export interface CostImportRow {
   /** The row's place among the sheet's data rows, from 0, so a choice for it survives reading the file again. */
@@ -276,8 +276,8 @@ export function blankRow(row: readonly ImportCell[]): boolean {
   return row.every((cell) => text(cell) === '');
 }
 
-/** The sheet's data rows read through a mapping, each matched to a line by name. Blank rows are skipped. */
-export function readCostRows(rows: readonly (readonly ImportCell[])[], mapping: CostMapping, digits: number, lines: readonly { id: string; name: string }[]): CostImportRow[] {
+/** The sheet's data rows read through a mapping, each matched to a line by name. Blank rows are skipped. A day that hasn't come (`today`) is no cost yet. */
+export function readCostRows(rows: readonly (readonly ImportCell[])[], mapping: CostMapping, digits: number, lines: readonly { id: string; name: string }[], today: string): CostImportRow[] {
   const byKey = new Map(lines.map((l) => [lineNameKey(l.name), l.id]));
   const cell = (row: readonly ImportCell[], column: CostColumn) => (mapping[column] === undefined ? undefined : row[mapping[column]!]);
   const out: CostImportRow[] = [];
@@ -288,7 +288,7 @@ export function readCostRows(rows: readonly (readonly ImportCell[])[], mapping: 
     const description = text(cell(row, 'description')).slice(0, 500);
     const lineName = text(cell(row, 'line')).slice(0, 200);
     const reference = text(cell(row, 'reference')).slice(0, 100) || null;
-    const problem: ImportProblem | null = !on ? 'date' : amountMinor === null ? 'amount' : !description ? 'description' : null;
+    const problem: ImportProblem | null = !on ? 'date' : on > today ? 'future' : amountMinor === null ? 'amount' : !description ? 'description' : null;
     out.push({ index, on, lineName, description, amountMinor, reference, lineId: lineName ? (byKey.get(lineNameKey(lineName)) ?? null) : null, problem });
   });
   return out;

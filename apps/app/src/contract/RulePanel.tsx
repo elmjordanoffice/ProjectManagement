@@ -105,6 +105,8 @@ function RuleEditor({ title, initial, pending, failed = false, base, about, rule
   const now = initial ?? UNREAD;
   const form = useWrittenOver('dueRule', initial ? (ruleId ?? about) : 'unread', initial ? version : 0, now, useRuleNamed(now, !!initial));
   const [problem, setProblem] = useState<RuleProblem | null>(null);
+  // Once it is saved its fields keep what was sent while the page is read again, and never go back to what code proposed.
+  const [sent, setSent] = useState<RuleForm | null>(null);
   const save = useMutation({
     mutationFn: async () => {
       const made = ruleFromForm(form.draft, base);
@@ -113,6 +115,7 @@ function RuleEditor({ title, initial, pending, failed = false, base, about, rule
         return null;
       }
       const saved = await client.dates.save.mutate({ projectId: project!.id, ...(ruleId ? { id: ruleId, version: form.version } : {}), rule: made.rule, citation });
+      setSent(form.draft);
       form.done();
       return saved;
     },
@@ -148,7 +151,7 @@ function RuleEditor({ title, initial, pending, failed = false, base, about, rule
           <>
             <Brought of={form} changed={form.clashes.length > 0} />
             <RuleFields
-              of={form}
+              of={sent ? { ...form, draft: sent } : form}
               set={(patch) => {
                 setProblem(null);
                 form.set(patch);

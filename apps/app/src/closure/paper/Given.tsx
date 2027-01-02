@@ -14,7 +14,6 @@ import { Links } from '../../links/LinksPanel';
 import type { Made } from '../../links/made';
 import { useTRPC } from '../../lib/trpc';
 import { allowedShare } from '../../reports/delivery/words';
-import { usePeople } from '../../screens/hooks';
 import { lostOf, untilHere } from '../../ui/untilHere';
 import { useClosureList, usePackLinks, type ManagerPack } from '../data';
 import { usePackRefusal } from '../refusals';
@@ -123,15 +122,6 @@ function Take({ go, pack, steps, made, onLink, onDownload }: GivenProps & { go: 
   );
 }
 
-/** Whoever represents the party, or the only person known there. A person says anyone else. */
-function useFirst(pack: ManagerPack, people: readonly { id: string; name: string }[] | undefined): string[] {
-  const parties = usePeople().data?.parties ?? [];
-  if (!people) return [];
-  const names = parties.flatMap((p) => p.people.filter((x) => x.projectRole === 'client_rep').map((x) => x.name));
-  const theirs = people.filter((p) => names.includes(p.name));
-  return (theirs.length ? theirs : people.length === 1 ? people : []).map((p) => p.id);
-}
-
 function ToGive(props: GivenProps) {
   const { pack, steps, manager, taken } = props;
   const { locale, m } = useLook();
@@ -144,11 +134,10 @@ function ToGive(props: GivenProps) {
   const marks = pack.actions.markSent;
   const options = useQuery(useTRPC().closurePack.sendOptions.queryOptions({ id: pack.id }, { enabled: marks }));
   const sending = options.data;
-  const first = useFirst(pack, sending?.people);
   const [kept, setKept] = useState<HowSent | null>(null);
   const [open, setOpen] = useState(false);
   const { today } = pack;
-  const how = kept ?? { on: today, share: [], to: first };
+  const how = kept ?? { on: today, share: [], to: sending?.proposed ? [sending.proposed] : [] };
   const to = sending?.people.filter((p) => how.to.includes(p.id)) ?? [];
   const day = slipDay({ locale, today }, how.on);
   const roles = shareChoices(sending?.refusals ?? []).map(({ role, refused: held }) => ({ id: role, words: m.outgoing.shareRoles[role], why: role === 'sponsor' ? null : holdsFor(locale, role, held, sending?.unread.find((u) => u.role === role)?.items.length ?? 0) }));

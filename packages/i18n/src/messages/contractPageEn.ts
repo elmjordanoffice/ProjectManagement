@@ -114,6 +114,8 @@ export const contractPageEn = {
     title: 'Dates, and the fee they release',
     alone: 'Dates in the contract',
     done: 'done',
+    /** On another day than the contract's: "met 28 October, 28 days late". */
+    met: 'met {date}, {late}',
     /** Delivered, and waiting for whom it is owed to. */
     delivered: 'delivered',
     notRequested: 'payment not requested yet',
@@ -210,7 +212,9 @@ export const contractPageEn = {
   },
 
   undated: {
-    title: plural({ one: '1 promise has no date yet', other: '{count} promises have no date yet' }),
+    title: plural({ one: '1 promise needs a date', other: '{count} promises need a date' }),
+    /** Each of those with no date waits for something else, always holds, or was kept. */
+    waiting: 'No date is left to set',
     none: 'Every promise in the contract has its date',
     twice: plural({ one: 'One promise has two dates, every other has its date', other: '{count} promises have two dates, every other has its date' }),
     list: 'Promises with no date',
@@ -219,6 +223,7 @@ export const contractPageEn = {
     by: { check: 'To check again', words: 'A day follows from the words', waits: 'Waits for something else', bare: 'No day in the words', always: 'Holds always' },
     changed: 'Its clause changed in the latest reading.',
     unsettled: 'What it counts from has no date yet.',
+    done: 'Done {date}',
     owes: { client: 'They owe it', supplier: 'We owe it', both: 'Both owe it', other: 'Another party owes it' },
     use: 'Use this day',
     useAll: { two: 'Use both', three: 'Use all three', more: 'Use all {count}' },

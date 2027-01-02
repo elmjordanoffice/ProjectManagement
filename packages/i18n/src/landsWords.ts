@@ -2,6 +2,7 @@
  * What the drawings of several dates and of several projects say (docs/ui/house-style.md section 6): where each date of
  * the contract lands, and where each project is heading. A landing never stands without what it rests on.
  */
+import { ownDay } from './dayOff';
 import { deliveryWords } from './deliveryWords';
 import type { DeliveredForWords } from './finishWords';
 import { formatDate, interpolate, pluralise, type Locale, type Plural } from './format';
@@ -96,7 +97,8 @@ export function landsWords(locale: Locale, today: string) {
       if (!due) return { day: { words: day(on) }, under: [{ words: rests }] };
       const by = days(due.on, on);
       const isLate = by > 0;
-      const stands = isLate ? late(on, due) : by === 0 ? w.onDate : pluralise(locale, w.before, -by);
+      const before = days(on, ownDay(due));
+      const stands = isLate ? late(on, due) : before === 0 ? w.onDate : pluralise(locale, w.before, before);
       return { day: { words: day(on), ...(isLate ? { late: true } : {}) }, under: [{ words: stands.replaceAll(' ', NBSP), strong: isLate, ...(isLate ? { late: true } : {}) }, { words: rests.replaceAll(' ', NBSP) }] };
     },
     /** A quarter on an axis longer than a year: "Apr", and "Apr 2027" where a year begins or the drawing does. */

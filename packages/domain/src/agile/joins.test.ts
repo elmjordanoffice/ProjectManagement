@@ -123,7 +123,8 @@ describe('"Since you last looked"', () => {
     expect(agileSinceKindsFor(who('manager'))).toEqual(['sprint_started', 'sprint_closed', 'item_answered', 'added_after_start', 'release_delivered', 'release_accepted', 'release_likely_late', 'client_reordered', 'client_asked', 'item_stuck', 'rule_changed']);
     expect(agileSinceKindsFor(who('sponsor'))).toEqual(['sprint_started', 'sprint_closed', 'release_delivered', 'release_accepted', 'release_likely_late', 'rule_changed']);
     expect(agileSinceKindsFor(who('team', { teamLead: true }))).toEqual(['sprint_started', 'sprint_closed', 'item_answered', 'added_after_start', 'item_stuck', 'rule_changed']);
-    expect(agileSinceKindsFor(who('client_rep', { productOwner: true }))).toEqual(['sprint_started', 'sprint_closed', 'item_answered', 'newly_shared']);
+    expect(agileSinceKindsFor(who('client_rep', { productOwner: true }))).toEqual(['sprint_started', 'sprint_closed', 'item_answered', 'request_answered', 'newly_shared']);
+    expect(agileSinceKindsFor(who('client_rep'))).toEqual(['item_answered', 'newly_shared']);
     expect(agileSinceKindsFor(who('leader'))).toEqual(['rule_changed']);
     expect(SINCE_KINDS_FOR.client_rep).not.toContain('status');
   });

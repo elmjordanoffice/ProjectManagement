@@ -45,6 +45,8 @@ COPY --from=server-deps /app/apps/server/node_modules ./apps/server/node_modules
 COPY --from=build /app/apps/server/package.json ./apps/server/
 COPY --from=build /app/apps/server/dist ./apps/server/dist
 COPY --from=build /app/apps/app/dist ./apps/app/dist
+# Memory that large files held goes back to the host at once. The C library would keep more and more of it for later.
+ENV MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072
 ENV WEB_DIST=/app/apps/app/dist \
     FILE_STORAGE_DIR=/var/data/files \
     ALMODEER_SERVICE_USER=almodeer

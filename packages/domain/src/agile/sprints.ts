@@ -6,7 +6,7 @@
  * which moves each unfinished item to the next sprint unless the team lead sends it back.
  */
 import { laySprints, weekStartOnOrAfter, type Calendar, type SprintDates, type SprintState } from '@almodeer/schedule';
-import { addCalendarDays } from '../workCalendar';
+import { addCalendarDays, calendarDaysBetween } from '../workCalendar';
 import { amountOf, countUnit, oneDecimal, tally, wholeOf, type ColumnCategory, type CountUnit, type EstimateMode, type SprintTotals } from './model';
 
 /** A sprint's row, as the agile modules read it. */
@@ -38,6 +38,20 @@ export function activeSprint<T extends Pick<SprintRow, 'state'>>(sprints: readon
 export function nextSprint<T extends Pick<SprintRow, 'state' | 'startsOn' | 'endsOn' | 'number'>>(sprints: readonly T[]): T | null {
   const active = activeSprint(sprints);
   return [...sprints].sort(byStart).find((s) => s.state === 'planned' && (!active || s.startsOn > active.endsOn)) ?? null;
+}
+
+/** The most days between a sprint's first day and its last: four weeks and a few. */
+export const MOST_SPRINT_DAYS = 31;
+
+/**
+ * New days for a sprint that hasn't started, with the days of the sprints laid out after it. Where it would run into the next one,
+ * they all start later by the whole weeks that clear it, so each keeps its length, its weekdays and its place. None comes closer
+ * when it ends sooner.
+ */
+export function withNewDays<T extends SprintDates>(to: SprintDates, later: readonly T[]): { weeks: number; later: T[] } {
+  const next = later.map((s) => s.startsOn).sort()[0];
+  const weeks = next !== undefined && next <= to.endsOn ? Math.floor(calendarDaysBetween(next, to.endsOn) / 7) + 1 : 0;
+  return { weeks, later: weeks === 0 ? [] : later.map((s) => ({ ...s, startsOn: addCalendarDays(s.startsOn, weeks * 7), endsOn: addCalendarDays(s.endsOn, weeks * 7) })) };
 }
 
 /** The closed sprints, the latest last. */

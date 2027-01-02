@@ -31,6 +31,8 @@ const WORDS = {
     others: plural({ one: '{count} more', other: '{count} more' }),
     due: 'Due {due}',
     risk: 'at risk',
+    /** What its owner says of it, to whoever runs the project. */
+    misses: 'will miss its date',
     /** The day its owner gave. */
     expected: 'expected {date}',
     /** The day the app worked out: the plan's from today, if the rest goes to plan. */
@@ -79,6 +81,7 @@ const WORDS = {
     others: plural({ one: 'آخر', two: 'اثنان آخران', few: '{count} آخرون', many: '{count} آخرون', other: '{count} آخرون' }),
     due: 'الاستحقاق {due}',
     risk: 'معرّض للخطر',
+    misses: 'لن يُنجز في موعده',
     expected: 'المتوقع {date}',
     earliest: 'أقرب موعد {date}',
     held: plural({ one: 'التزام واحد بانتظار هذا', two: 'التزامان بانتظار هذا', few: '{count} التزامات بانتظار هذا', many: '{count} التزامًا بانتظار هذا', other: '{count} التزام بانتظار هذا' }),

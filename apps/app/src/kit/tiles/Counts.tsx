@@ -6,6 +6,7 @@ import type { StoneState } from '@almodeer/charts/draw/marks';
 import { Picture } from '../../drawings/marks';
 import { Shapes } from '../../drawings/Shapes';
 import { web } from '../../ui/web';
+import { OWN_INKS } from '../edge';
 import { useLook } from '../look';
 import { StonesKey } from '../parts/Rows';
 import { Target } from '../Target';
@@ -68,7 +69,7 @@ function PartsOf({ parts, height, radius, gap }: { parts: readonly { id: string;
   const { width, ...measured } = useRealWidth(useTileRoom().width);
   const widths = partWidths(parts.map((part) => part.share), width, gap);
   return (
-    <View {...measured} style={{ flexDirection: 'row', gap, height, overflow: 'hidden' }}>
+    <View {...measured} style={[{ flexDirection: 'row', gap, height, overflow: 'hidden' }, OWN_INKS]}>
       {parts.map(({ id, colour, hatched }, i) => {
         const w = widths[i]!;
         if (w <= 0) return null;
@@ -193,7 +194,7 @@ function Bar({ name, amount, share, is = 'done', ends, place, hovered = false }:
 function Track({ share, colour, ground }: { share: number; colour: string; ground: string }) {
   const [width, setWidth] = useState(0);
   return (
-    <View aria-hidden onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: TRACK, borderRadius: TRACK / 2, backgroundColor: ground, overflow: 'hidden' }}>
+    <View aria-hidden onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[{ height: TRACK, borderRadius: TRACK / 2, backgroundColor: ground, overflow: 'hidden' }, OWN_INKS]}>
       <View style={{ width: trackWidth(share, width), height: TRACK, borderRadius: TRACK / 2, backgroundColor: colour }} />
     </View>
   );

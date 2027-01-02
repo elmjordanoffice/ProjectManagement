@@ -35,8 +35,9 @@ import { workedOutOn } from './workedOut';
 
 export interface ProjectViewProps {
   data: PortfolioProject;
-  /** Opens the project itself, or a page of it; none for someone who isn't on it. */
+  /** Opens the project itself; none for someone who isn't on it. */
   onOpen: (() => void) | null;
+  /** Goes into one of its registers; none for someone who doesn't read them all, and would be refused there. */
   onEnter: (() => void) | null;
   onAgain: () => void;
 }

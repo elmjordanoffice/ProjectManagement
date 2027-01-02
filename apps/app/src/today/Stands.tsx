@@ -178,7 +178,7 @@ export function GoLiveTile({ size, of, open, tries }: { size: TileSize; of: GoLi
   const pins = [...(asked && asked !== on ? [{ id: 'contract', on: asked, words: say.pinContract(asked) }] : []), { id: 'lands', on, words: asked === on ? say.pinContract(on) : slipDay(at, on, true), late, likely: asked !== on }];
   return (
     <Tile size={size} name={t.goLive} open={open}>
-      {days ? <FigureLine {...say.daysOff(days)} tone={late ? 'late' : 'ink'} note={basis} /> : <Dated words={days === 0 ? t.onDate : slipDay(at, on)} note={basis} />}
+      {days ? <FigureLine {...say.daysOff(days)} tone={late ? 'late' : 'ink'} note={basis} /> : <Dated words={days === 0 && !off ? t.onDate : slipDay(at, on)} note={basis} />}
       {tries ? (
         <View style={{ alignItems: 'flex-start', marginBottom: -12 }}>
           <Act small {...tries}>

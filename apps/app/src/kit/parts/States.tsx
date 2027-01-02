@@ -6,7 +6,7 @@ import { corners } from '@almodeer/tokens';
 import { faultOf, readErrorText, saveErrorText, whyRefused } from '../../lib/readErrorText';
 import { Icon } from '../../ui/Icon';
 import { LockSimpleIcon, WifiSlashIcon } from '../../ui/icons';
-import { edge } from '../edge';
+import { edge, lined } from '../edge';
 import type { Way } from '../hand';
 import { useLongWait } from '../longWait';
 import { useLook } from '../look';
@@ -157,7 +157,7 @@ export function NotSaved({ error, why: own, asked }: NotSavedProps) {
   const { locale, m } = useLook();
   const { notSaved, notCome, tryAgain } = partsWords(locale);
   const why = own ?? whyRefused(m, error);
-  const known = !error || ['ours', 'unknown', ...(asked ? ['unreachable'] : [])].includes(faultOf(error));
+  const known = !error || ['ours', 'unknown', ...(asked ? ['unreachable'] : []), ...(why ? ['busy'] : [])].includes(faultOf(error));
   const lead = asked ? notCome[asked] : notSaved;
   return (
     <View role="alert" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, flexShrink: 1 }}>
@@ -258,7 +258,7 @@ function Value({ from, onPress, children }: { from: string; onPress: () => void;
       style={({ hovered }) => [
         { justifyContent: 'center', minHeight: 52, paddingVertical: 10, paddingHorizontal: 18, borderRadius: corners.choice, backgroundColor: c.raised },
         layout === 'phone' ? null : { flex: 1 },
-        { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift },
+        { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift, ...lined(1) },
       ]}
     >
       <Words as="note" tone="mute">

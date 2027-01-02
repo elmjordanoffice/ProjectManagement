@@ -1,6 +1,6 @@
 /**
  * An approved closure pack for whoever holds its link (docs/ui/pages/paper.md, section 4), with no account: what is asked of them
- * and by when, the pack to download and sign, and the sheet itself, whose files open one by one. Its reader is told that openings
+ * and by when, or how it was answered, the pack to download and sign, and the sheet itself, whose files open one by one. Its reader is told that openings
  * are counted.
  */
 import { useState } from 'react';
@@ -59,6 +59,7 @@ function Handed({ token, shown }: { token: string; shown: Shown }) {
   if (take.data === false) return <Gone organisation={shown.organisation} failed={false} onAgain={() => undefined} />;
   const phone = layout === 'phone';
   const files = shown.items.length;
+  const { answer } = shown;
   const date = (day: string) => formatDate(locale, day, 'long');
   const waits = take.isPending && take.variables === WHOLE;
   const download = (
@@ -78,20 +79,22 @@ function Handed({ token, shown }: { token: string; shown: Shown }) {
       aside={
         <View>
           <Words as="name" weight="600" heading={2}>
-            {interpolate(shown.sheet.answerBy < shown.today ? w.was : w.title, { date: date(shown.sheet.answerBy) })}
+            {answer ? interpolate(w.answered[answer.outcome], { party: isolateName(locale, shown.party), date: date(answer.on) }) : interpolate(shown.sheet.answerBy < shown.today ? w.was : w.title, { date: date(shown.sheet.answerBy) })}
           </Words>
-          <Words style={{ marginTop: 6 }}>{interpolate(w.how, { name: personName(locale, sender) })}</Words>
+          {answer?.outcome === 'signed' ? null : <Words style={{ marginTop: 6 }}>{answer ? w.another : interpolate(w.how, { name: personName(locale, sender) })}</Words>}
           <View style={{ marginTop: 16, gap: 10 }}>
             {phone ? null : <Acts>{download}</Acts>}
             {problem}
             {files ? <Note>{pluralise(locale, w.files, files)}</Note> : null}
             <Note>{interpolate(w.until, { date: date(shown.expiresOn) })}</Note>
           </View>
-          <View style={{ marginTop: 14 }}>
-            <Acts>
-              <Act href={`/sign-in?next=${encodeURIComponent(packHref(shown.id))}`}>{w.sign}</Act>
-            </Acts>
-          </View>
+          {answer ? null : (
+            <View style={{ marginTop: 14 }}>
+              <Acts>
+                <Act href={`/sign-in?next=${encodeURIComponent(packHref(shown.id))}`}>{w.sign}</Act>
+              </Acts>
+            </View>
+          )}
         </View>
       }
       foot={phone ? download : undefined}
@@ -103,7 +106,7 @@ function Handed({ token, shown }: { token: string; shown: Shown }) {
         covers={shown.covers}
         language={language}
         letter={shown.documents.find((d) => d.language === language)?.letter.sentences.map((s) => s.text) ?? []}
-        answer={null}
+        answer={answer}
         approval={{ by: shown.approvedBy, on: shown.approvedOn }}
         file={(item) => {
           const held = shown.items.find((i) => i.record === item.id);

@@ -35,6 +35,8 @@ export function sponsorDayWords(locale: Locale, today: string) {
     /** A date of the contract that passed without its work. */
     missed: (name: string, due: string) => interpolate(w.missed, { name: isolateName(locale, name), date: date(due) }),
     reminder: (on: string) => interpolate(w.reminded, { date: date(on) }),
+    /** That they asked something before deciding, or that it was answered. */
+    askedBack: ({ on, answered }: { on: string; answered: { by: string; on: string } | null }) => (answered ? interpolate(w.answeredBy, { name: personName(locale, answered.by), date: date(answered.on) }) : interpolate(w.youAsked, { date: date(on) })),
     /** An answer, what it leads to, and what it is called once given. */
     option: ({ id, label, origin, consequence }: OptionForWords): { words: string; note: string | null; given: string } => {
       if (isCoded(id)) return { words: w.options[id], note: null, given: w.given[id] };
