@@ -327,6 +327,18 @@ describe('what the demo holds (gate items 5, 8 to 10, 13, 17 and 19)', () => {
     for (const who of ['yousef', 'omar', 'salma'] as const) expect([who, digests.get(who)!.map((d) => d.notHeard)]).toEqual([who, digests.get(who)!.map(() => null)]);
   });
 
+  it('what Salma was given on QLR is asked for until she has opened it, and an older one of its kind is never new again', async () => {
+    const projectId = digestOf('salma', 'QLR').project.id;
+    const requests = (await p.api('salma').outgoing.list.query({ projectId, view: 'sent' })).filter((o) => o.kind === 'payment_request');
+    expect(requests.map((o) => [o.sentOn, o.outcome]).sort()).toEqual([['2026-03-15', null], ['2026-11-10', null]]);
+    const given = async () => (await p.api('salma').matters.list.query({ projectId })).matters.flatMap((m) => (m.kind === 'given' ? [m.paper] : []));
+    for (const left of [2, 1, 0]) {
+      const papers = await given();
+      expect(papers).toHaveLength(left);
+      if (left) await p.api('salma').matters.opened.mutate({ projectId, id: papers[0]!.id });
+    }
+  });
+
   it('an offer from earlier projects for Layla, as QPP’s Today offers it, and none for Yousef (item 19)', async () => {
     const offers = digestOf('layla', 'QPP').offers!;
     const own = await p.api('layla').lessons.offers.query({ projectId: digestOf('layla', 'QPP').project.id });
