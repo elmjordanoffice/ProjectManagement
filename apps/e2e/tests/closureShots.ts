@@ -295,6 +295,14 @@ const link = async (p: Page, ar: boolean) => {
   await expect(p.getByRole('heading', { level: 1, name: wordsOf(ar).m.closure.document.heading })).toBeVisible();
   await expect(p.getByText(like(words(ar).open.title)).or(p.getByText(like(words(ar).open.was))).first()).toBeVisible();
 };
+/** The same once the project is archived: it says how the pack was answered, or whom to ask, and asks for nothing. */
+const closedLink = (says: (w: ReturnType<typeof words>['open']) => readonly string[]) => async (p: Page, ar: boolean) => {
+  const w = words(ar).open;
+  await expect(p.getByRole('heading', { level: 1, name: wordsOf(ar).m.closure.document.heading })).toBeVisible();
+  for (const one of says(w)) await expect(p.getByText(like(one)).first()).toBeVisible();
+  for (const asked of [w.title, w.was, w.how, w.sign, words(ar).sheet.answerBy]) await expect(p.getByText(like(asked))).toHaveCount(0);
+  await expect(p.getByRole('button', { name: w.go, exact: true })).toBeVisible();
+};
 /** The archive check, whole, with one of its lists at the top. */
 const checkList = (name: 'before' | 'links', says: 'pack' | 'until') => async (p: Page, ar: boolean) => {
   const w = archivePageWords(localeOf(ar));
@@ -643,7 +651,14 @@ export function closureShots(): ClosureShot[] {
         await expect(p.getByRole('article')).toHaveText(like(words(ar).notHere + wordsOf(ar).m.nav.overview));
       },
     },
-    { name: 'pack-link-archived', signedIn: false, path: async (request) => (await archivedQlr(request)).link, ready: link },
+    { name: 'pack-link-archived', signedIn: false, path: async (request) => (await archivedQlr(request)).link, ready: closedLink((w) => [w.answered.signed]) },
+    {
+      name: 'pack-link-archived-unanswered',
+      signedIn: false,
+      path: async (request) => (await archivedQlr(request)).link,
+      before: (p) => rewriteAnswer(p, 'closurePack.openLink', (d) => ({ ...(d as object), answer: null })),
+      ready: closedLink((w) => [w.archived.title, w.archived.unanswered]),
+    },
   ];
 }
 

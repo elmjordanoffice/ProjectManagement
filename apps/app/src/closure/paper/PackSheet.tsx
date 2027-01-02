@@ -38,6 +38,8 @@ export interface PackSheetProps {
   language: Locale;
   letter: readonly string[];
   answer: ManagerPack['answer'];
+  /** Whether it says by when it is to be answered, until it is: not to whoever holds its link once the project is archived. */
+  asks?: boolean;
   approval: { by: string; on: string } | null;
   /** Whoever answers it here: their name and role stand on the certificate in outline, and what they type under Exceptions with it. */
   signing?: { name: string; role: string | null; exceptions: string } | null;
@@ -56,7 +58,7 @@ const day = (language: Locale, on: string, brief = false) => formatDate(language
 /** A clause inside a sentence. */
 const under = (language: Locale, clause: string) => (language === 'en' ? clauseLabel(language, clause).replace(/^[A-Z]/, (c) => c.toLowerCase()) : clauseLabel(language, clause));
 
-export function PackSheet({ sheet, logo, covers, language, letter, answer, approval, signing = null, file, notes = {}, noteOfFile, noteOfLine, noteOfGone, menuOf, spot }: PackSheetProps) {
+export function PackSheet({ sheet, logo, covers, language, letter, answer, asks = true, approval, signing = null, file, notes = {}, noteOfFile, noteOfLine, noteOfGone, menuOf, spot }: PackSheetProps) {
   const { layout } = useLook();
   const w = closurePaperWords(language).sheet;
   const headings = messages(language).closure.document;
@@ -67,7 +69,7 @@ export function PackSheet({ sheet, logo, covers, language, letter, answer, appro
     { key: 'handed', inside: <Handed of={sheet.items} covers={covers} language={language} file={file} noteOf={noteOfFile} spot={spot} /> },
     ...(payments.there ? [{ key: 'payments' as const, inside: <Payments of={payments.shown} language={language} /> }] : []),
     ...(open.there ? [{ key: 'open' as const, inside: <Open of={open.shown} language={language} noteOf={noteOfLine} spot={spot} /> }] : []),
-    { key: 'certificate', inside: <Certificate sheet={sheet} language={language} answer={answer} approval={approval} signing={signing} /> },
+    { key: 'certificate', inside: <Certificate sheet={sheet} language={language} answer={answer} asks={asks && !answer} approval={approval} signing={signing} /> },
   ];
   const gone = (['payments', 'open'] as const).filter((key) => !(key === 'payments' ? payments : open).there).flatMap((key) => noteOfGone?.(key) ?? []);
   return (
@@ -347,7 +349,7 @@ function Open({ of, language, noteOf, spot }: { of: readonly OpenLine[]; languag
   );
 }
 
-function Certificate({ sheet, language, answer, approval, signing }: Pick<PackSheetProps, 'sheet' | 'language' | 'answer' | 'approval'> & { signing: NonNullable<PackSheetProps['signing']> | null }) {
+function Certificate({ sheet, language, answer, asks, approval, signing }: Pick<PackSheetProps, 'sheet' | 'language' | 'answer' | 'approval'> & { asks: boolean; signing: NonNullable<PackSheetProps['signing']> | null }) {
   const { scale } = useLook();
   const { words } = useSheet();
   const all = messages(language);
@@ -395,11 +397,11 @@ function Certificate({ sheet, language, answer, approval, signing }: Pick<PackSh
         {side(sheet.to, theirs)}
         {side(sheet.from, ours)}
       </View>
-      {accepted ? null : (
+      {asks ? (
         <Words weight="600" style={{ marginTop: 28 }}>
           {interpolate(w.answerBy, { date: day(language, sheet.answerBy) })}
         </Words>
-      )}
+      ) : null}
     </View>
   );
 }

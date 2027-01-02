@@ -865,7 +865,7 @@ function computePlanNow(data: PlanData, today: string): ComputedPlan {
   // Where the unfinished work whose dates have passed goes; what follows it keeps its own planned dates here.
   const caughtUp = new Map(
     move.moved
-      .filter((m) => m.how === 'starts' || (m.how === 'resumes' && m.finishBefore < move.from))
+      .filter((m) => m.how !== 'follows' && move.behind.has(m.taskId))
       .map((m) => [m.taskId, { start: m.startAfter > move.from ? m.startAfter : move.from, finish: m.finishAfter }]),
   );
   const paceOf = releaseDates(data, calendar, today);

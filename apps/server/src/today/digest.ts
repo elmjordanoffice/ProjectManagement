@@ -24,6 +24,7 @@ import type { appRouter } from '../router';
 import type { Context } from '../trpc';
 import { readSharedPacks } from '../closure/store';
 import { myPerson } from '../commitments/load';
+import { offerOf } from '../plan/catchUp';
 import { todayIn } from '../plan/snapshot';
 import { asksOf } from '../routers/sponsor';
 import { composeSince, sinceFinish } from '../since/compose';
@@ -200,7 +201,7 @@ async function offersOf(call: Caller, projectId: string): Promise<TodayOffers> {
     lesson: open[0] ?? null,
     moreLessons: Math.max(0, open.length - 1),
     rehearse: rehearsal.offered,
-    moveUnfinished: move.updates.length > 0 ? { plannedBeforeToday: move.plannedBeforeToday, keyDate: move.keyDate, closeFirst: move.closeFirst } : null,
+    moveUnfinished: offerOf(move),
   };
 }
 

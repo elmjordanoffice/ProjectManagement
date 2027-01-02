@@ -216,8 +216,13 @@ export const PERSIST_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 export function refreshKept(): void {
   void queryClient.invalidateQueries();
 }
-/** Raised when the shape of cached answers changes, so an old cache is discarded rather than misread. */
-export const CACHE_VERSION = 'new-look-6';
+/**
+ * Answers that one build kept are discarded by the next rather than misread: their shape may have changed with it, and then a page
+ * would break on a part that the old answer doesn't have. A build is known by the name of its own script, which holds a hash of it.
+ * Where there is no such script (the development server, a phone), the word before it is raised by hand.
+ */
+export const versionOf = (script: string | undefined): string => ['new-look-6', script?.match(/\/entry-([0-9a-f]{8,})\.js/)?.[1]].filter(Boolean).join('.');
+export const CACHE_VERSION = versionOf(typeof document === 'undefined' ? undefined : [...(document.scripts ?? [])].map(({ src }) => src).find((src) => src.includes('/entry-')));
 
 const leaving = new Set<() => void>();
 

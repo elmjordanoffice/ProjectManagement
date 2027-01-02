@@ -26,7 +26,7 @@ const DRAWN = 8;
 function NoMoves({ matter }: { matter: ReplanMatter }) {
   const { day } = useDayPage();
   const reading = together(day.moves, day.work, day.read);
-  const looked = useLooked(matter.key, day.moves.data && day.work.data ? day.moves.data.updates.length > 0 : null, reading);
+  const looked = useLooked(matter.key, day.moves.data && day.work.data ? day.moves.data.offered : null, reading);
   // While the tile stands there it is asked for, whatever that answer held: there is a way to ask again, and no waiting for nothing.
   return <Awaited looked={looked === 'gone' ? 'unread' : looked} reading={reading} blocks={[{ kind: 'drawing', height: 120 }, { kind: 'button' }]} />;
 }

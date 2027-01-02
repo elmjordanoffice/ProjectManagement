@@ -100,7 +100,7 @@ A state in `code` has a picture; the others are described here and follow the sa
 
 **Compact line.** The other language; signed in, the reader's face and name.
 
-- **The column beside the sheet** says one thing: "Please answer by 24 March 2027", how, *Download the pack* in orange, that it holds the pack and its files, and until when the link works. *Sign in to answer here* is for someone who has an account. On a phone and a tablet the same words come before the sheet.
+- **The column beside the sheet** says one thing: "Please answer by 24 March 2027", how, *Download the pack* in orange, that it holds the pack and its files, and until when the link works. *Sign in to answer here* is for someone who has an account. On a phone and a tablet the same words come before the sheet. Once the project is archived it asks for nothing: with no answer yet it says "The project is archived" and whom to ask, and the certificate names no day.
 - **The files** open one by one from their pages.
 - **State `signed`,** the client signed in: *Accept* and *Return it* in one frame, equal. Accept offers a line for exceptions; Return asks what has to change.
 - **State `accepted`, the one moment of movement in the set.** As they choose Accept, their name and role write themselves on the certificate in outline; as they send it, both turn to ink and the day is filled in, over 200 ms. Under reduced motion it is simply there. The opening words then no longer ask.
