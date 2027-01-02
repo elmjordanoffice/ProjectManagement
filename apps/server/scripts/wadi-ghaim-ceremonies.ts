@@ -68,7 +68,7 @@ export const CEREMONY_WORDS = {
   standup: {
     day: '2027-03-09',
     lina: 'Checking the expired prescriptions fix on older phones.',
-    told: { 'Tariq Habib': 'Finishing the branch choice on the map.', 'Sami Odeh': 'Writing the pharmacist’s query screen.', 'Dana Yassin': null },
+    told: { 'Tariq Habib': 'Finishing the branch choice on the map.', 'Sami Odeh': 'Writing the pharmacist’s query screen.', 'Dana Yassin': 'Nothing today' },
   },
 } as const;
 

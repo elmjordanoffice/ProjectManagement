@@ -5,7 +5,7 @@
  */
 import type { AppRouterInputs, AppRouterOutputs } from '@almodeer/server/router';
 import { questionAnsweredBy, type QuestionAnsweredBy } from '@almodeer/domain';
-import { clausePlace, questionAnswers, questionSaid, type Locale, type QuestionAnswer, type QuestionForWords, type QuestionSaid } from '@almodeer/i18n';
+import { answeredBy, clausePlace, interpolate, isolate, questionAnswers, questionSaid, questionWords, type Locale, type QuestionAnswer, type QuestionForWords, type QuestionSaid } from '@almodeer/i18n';
 
 export type OpenQuestions = AppRouterOutputs['matters']['questions'];
 export type OpenQuestion = OpenQuestions['questions'][number];
@@ -18,6 +18,8 @@ export interface AskedQuestion {
   /** What its words are written from: for a letter that asks it. */
   words: QuestionForWords;
   says: QuestionSaid;
+  /** What was said of it last, with who said it and when, where it is open all the same. */
+  last: string | null;
   /** None where only a file or their own words answer it. */
   answers: QuestionAnswer[];
 }
@@ -50,12 +52,15 @@ export function askQuestion(
     options,
     task: q.dated ? from.nameOf(q.dated.taskId) : null,
   };
-  return { key: q.key, of: q, by, words, says: questionSaid(locale, words), answers: questionAnswers(locale, today, words) };
+  const said = q.question?.said;
+  const who = said ? answeredBy(locale, today, said) : null;
+  const last = said ? (who ? interpolate(questionWords(locale).said, { by: who, answer: isolate(said.words) }) : said.words) : null;
+  return { key: q.key, of: q, by, words, last, says: questionSaid(locale, words), answers: questionAnswers(locale, today, words) };
 }
 
 /**
- * What answering sends. "Not yet" answers the question that was asked and leaves the finding under it open, so the point
- * stays on every page that shows it.
+ * What answering sends. "Not yet" is kept beside the question that was asked, and the point stays open with everything that
+ * rests on it, on every page that shows it.
  */
 export function answering(projectId: string, asked: AskedQuestion, given: { answer: string; on?: string | undefined; open?: boolean | undefined; fromClient: boolean }): Answering {
   const { of } = asked;
@@ -65,9 +70,10 @@ export function answering(projectId: string, asked: AskedQuestion, given: { answ
     key: of.key,
     answer: given.answer,
     question: of.question ? { id: of.question.id, version: of.question.version } : null,
-    findings: given.open ? [] : versions(of.findings),
-    dependencies: given.open ? [] : versions(of.entries.filter((e) => e.kind === 'dependency')),
+    findings: versions(of.findings),
+    dependencies: versions(of.entries.filter((e) => e.kind === 'dependency')),
     date: of.dated && given.on ? { taskId: of.dated.taskId, version: of.dated.version, on: given.on } : null,
     fromClient: given.fromClient,
+    open: given.open ?? false,
   };
 }

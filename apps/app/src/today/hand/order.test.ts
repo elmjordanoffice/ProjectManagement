@@ -12,6 +12,11 @@ describe('the order in which things come into hand', () => {
     expect(keys(inOrder(list, TODAY))).toBe('chain late risk near facts look far ask');
   });
 
+  it('has what its owner says will miss its date right after what has, whatever its day is', () => {
+    const list = [one('facts', 'facts'), one('decision', 'near', '2027-03-12'), one('questions', 'ask'), one('will_miss', 'miss', '2027-05-15'), one('chain', 'chain', null, 'late')];
+    expect(keys(inOrder(list, TODAY))).toBe('chain miss near facts ask');
+  });
+
   it('has each of them once', () => {
     const list = [one('decision', 'past', '2027-03-08', 'late'), one('request', 'soon', '2027-03-11')];
     expect(keys(inOrder(list, TODAY))).toBe('past soon');

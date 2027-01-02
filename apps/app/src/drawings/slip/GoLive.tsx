@@ -2,9 +2,10 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import Svg, { G } from 'react-native-svg';
 import { dayNumber, goLiveLine, type Shape } from '@almodeer/charts';
-import { goLiveDays, slipText, slipWords, type SlipBit } from '@almodeer/i18n';
+import { goLiveDays, ownDay, slipText, slipWords, type SlipBit } from '@almodeer/i18n';
 import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
+import { Measured } from '../../ui/Measured';
 import { domProps } from '../../ui/web';
 import { Shapes } from '../Shapes';
 import type { GoLiveProps } from './contract';
@@ -30,13 +31,13 @@ export function GoLiveLine(props: GoLiveProps) {
   const { start, today, due, lands, metOn, untold, unread } = props;
   const [width, setWidth] = useState(0);
   const day = (on: string | null | undefined) => (on ? dayNumber(on) : null);
-  const line = goLiveLine({ start: day(start), today: dayNumber(today), due: dayNumber(due.on), or: day(due.or), pace: day(lands?.pace), live: day(metOn), untold }, width);
+  const line = goLiveLine({ start: day(start), today: dayNumber(today), due: dayNumber(ownDay(due)), or: day(due.or), pace: day(lands?.pace), live: day(metOn), untold }, width);
   const { under, over, height } = line;
   const box = useRef<ComponentRef<typeof View>>(null);
   useTravels(box, line, width, still);
   const parts: Record<Part, Shape[]> = { far: under.filter((shape) => shape.line === 'late'), near: [...under.filter((shape) => shape.line !== 'late'), ...over.filter((shape) => !shape.line)], stones: over.filter((shape) => shape.line) };
   return (
-    <View onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))} style={{ alignSelf: 'stretch' }}>
+    <Measured onSize={(size) => setWidth(Math.floor(size.width))} style={{ alignSelf: 'stretch' }}>
       <View ref={box} aria-hidden style={{ height, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
         {width > 0 ? (
           <Svg width={width} height={height}>
@@ -53,7 +54,7 @@ export function GoLiveLine(props: GoLiveProps) {
           <GoLiveDay key={i} of={bits} />
         ))}
       </View>
-    </View>
+    </Measured>
   );
 }
 

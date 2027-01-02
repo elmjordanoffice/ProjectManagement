@@ -205,19 +205,24 @@ const SOFT = 180;
 /** Seven steps from whole to nothing, along the curve a blurred edge follows. */
 const FALL = [1, 0.98, 0.84, 0.5, 0.16, 0.02, 0] as const;
 
-/** That light as a `backgroundImage` the size of the window. */
-export function pageLight(appearance: Appearance, window: { width: number; height: number }, rtl: boolean): string | undefined {
-  if (appearance === 'dark') return undefined;
-  return pageLights
+/** `far` is a place so many points from the window's right or lower edge. */
+const lightOf = (rtl: boolean, far: (side: 'width' | 'height', by: number) => string) =>
+  pageLights
     .map(({ from, at, x, y, rx, ry, colour, strength }) => {
       const [r, g, b] = colour;
       const reach = [rx + SOFT, ry + SOFT] as const;
-      const middle = [(from === 'start') === rtl ? window.width - x : x, at === 'head' ? y : window.height - y] as const;
+      const middle = [(from === 'start') === rtl ? far('width', x) : `${x}px`, at === 'head' ? `${y}px` : far('height', y)] as const;
       const stops = FALL.map((part, i) => `rgba(${r},${g},${b},${Math.round(part * strength * 1000) / 1000}) ${percent((rx - SOFT + (i * SOFT) / 3) / reach[0])}`);
-      return `radial-gradient(${reach[0]}px ${reach[1]}px at ${middle[0]}px ${middle[1]}px, ${stops.join(', ')})`;
+      return `radial-gradient(${reach[0]}px ${reach[1]}px at ${middle[0]} ${middle[1]}, ${stops.join(', ')})`;
     })
     .join(', ');
-}
+
+/** That light as a `backgroundImage` the size of the window. */
+export const pageLight = (appearance: Appearance, window: { width: number; height: number }, rtl: boolean): string | undefined =>
+  appearance === 'dark' ? undefined : lightOf(rtl, (side, by) => `${window[side] - by}px`);
+
+/** The same for a page that is written before its window is known: the browser finds its far edges itself. */
+export const pageLightAnywhere = (rtl: boolean): string => lightOf(rtl, (_side, by) => `calc(100% - ${by}px)`);
 
 /* ---------------------------------------------------------------- sizes */
 
@@ -250,6 +255,7 @@ export const tilePlace: Record<Frame, { start: number; end: number }> = {
   railed: { start: 124, end: 28 },
   tablet: { start: 116, end: 20 },
   phone: { start: 12, end: 12 },
+  paper: { start: 0, end: 0 },
 };
 
 /** A tile hardly stands off its ground; a stack's front card stands off the ones behind it. In dark a lighter grey does both. */

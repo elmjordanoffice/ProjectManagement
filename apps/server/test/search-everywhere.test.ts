@@ -127,6 +127,13 @@ describe('search across all my projects', () => {
     expect(await at('layla', uuidv7())).toBeNull();
   });
 
+  it('says it of a document that was sent to somebody, who reads it and not the table it is in', async () => {
+    const at = async (who: Who, id: string) => (await s.api(who).projects.whereIs.query({ id })).projectId;
+    const { reports } = await s.api('salma').reports.list.query({ projectId: s.qlr.project, view: 'sent' });
+    expect(reports.length).toBeGreaterThan(0);
+    for (const { id } of reports) expect([await at('hana', id), await at('salma', id), await at('rami', id)]).toEqual([s.qlr.project, s.qlr.project, null]);
+  });
+
   describe('once Hana archives Qamar lab results app', () => {
     beforeAll(async () => {
       await s.api('hana').archive.archive.mutate({ projectId: s.qlr.project, note: 'Closed; CR-2’s signed copy is on its way.' });

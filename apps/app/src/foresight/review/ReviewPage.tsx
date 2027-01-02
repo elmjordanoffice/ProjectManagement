@@ -32,10 +32,11 @@ const POLL_MS = 1000;
 export function ReviewPage() {
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const trpc = useTRPC();
+  const { locale } = useLook();
   const read = useQuery(trpc.privateReview.get.queryOptions({ id }, { enabled: !!id, refetchInterval: (q) => (q.state.data?.suggestion?.state === 'waiting' ? POLL_MS : false) }));
   if (read.data) return <TheReview key={read.data.id} review={read.data} />;
   // Another person's, or one that was deleted: the same as if it never was.
-  if (read.isError && httpStatus(read.error) === 404) return <Redirect href={'/today' as Href} />;
+  if (read.isError && httpStatus(read.error) === 404) return <NotYours name={reviewPageWords(locale, '').name} />;
   return <OnItsWay top={read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : null} />;
 }
 

@@ -7,6 +7,7 @@ import { headlines, interpolate, landsWords, portfolioPageWords, projectStatusWo
 import type { ProjectEnd } from '../drawings/chain/contract';
 import type { Press } from '../kit/hand';
 import type { PartState } from '../kit/tiles/contract';
+import type { GoLive } from '../today/standing';
 import { stateStone } from '../shell/frameFacts';
 import type { PortfolioRow } from './data';
 
@@ -35,6 +36,16 @@ export function daysLate({ contract, likely, doneOn, deliveredOn }: Pick<Row, 'c
   if (doneOn || deliveredOn || !contract || !likely) return null;
   const days = calendarDaysBetween(contract, likely);
   return days > 0 ? days : null;
+}
+
+/**
+ * When it goes live, for the project's own pages as the organisation's leaders read them: the same day the portfolio gave, so
+ * nobody is told one finish there and another here. Null where the portfolio says none.
+ */
+export function goLiveHere(row: Plans & Pick<Row, 'contract' | 'likely' | 'doneOn' | 'deliveredOn'>): GoLive | null {
+  const { contract, likely, doneOn, deliveredOn } = row;
+  if (doneOn || deliveredOn || !likely || !saysFinish(row)) return null;
+  return { is: 'lands', on: likely, days: contract ? calendarDaysBetween(contract, likely) : null, basis: 'pace', contract, plan: null, pace: likely };
 }
 
 /** "8 December instead of 31 August": the day it is likely to finish and the one in its contract. Null while it isn't late. */
@@ -90,6 +101,8 @@ export interface Late {
   waiting: number | null;
   risk: number;
   onTime: number;
+  /** Not due yet, and no work leads to them, so nothing says that they will be on time. */
+  unlinked: number;
   done: number;
   open: number;
 }
@@ -103,17 +116,18 @@ export function lateWork(rows: readonly Pick<Row, 'counts'>[]): Late {
     waiting: all.some((one) => one.late > 0 && one.lateWaiting === null) ? null : sum((one) => one.lateWaiting ?? 0),
     risk: sum((one) => one.atRisk),
     onTime: sum((one) => one.onTime),
+    unlinked: sum((one) => one.unlinked ?? 0),
     done: sum((one) => one.done),
     open: sum((one) => one.open),
   };
 }
 
 /** A stone for each commitment, the worst first. */
-export const stonesOf = ({ late, risk, done, onTime }: Late): { is: 'late' | 'risk' | 'done' | 'due'; count: number }[] => [
+export const stonesOf = ({ late, risk, done, onTime, unlinked }: Late): { is: 'late' | 'risk' | 'done' | 'due'; count: number }[] => [
   { is: 'late', count: late },
   { is: 'risk', count: risk },
   { is: 'done', count: done },
-  { is: 'due', count: onTime },
+  { is: 'due', count: onTime + unlinked },
 ];
 
 /** The decisions and risks that are open over the projects shown, and in which of them. */

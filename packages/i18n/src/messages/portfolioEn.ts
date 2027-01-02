@@ -92,6 +92,7 @@ export const portfolioEn = {
       late: 'Late by their dates',
       lateWaiting: 'Late, waiting for earlier work',
       atRisk: 'At risk by their dates',
+      unlinked: 'With no work leading to them',
       commitmentsDone: 'Commitments done',
       risksOpen: 'Risks open',
       risksAttention: 'Risks needing attention',

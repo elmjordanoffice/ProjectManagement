@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
-import { interpolate, slipBasis, slipByDay, slipChanged, slipDated, slipFixed, slipMoves, slipSentences, slipTold, slipWords, type SlipBit, type SlipReader } from '@almodeer/i18n';
+import { interpolate, slipBasis, slipByDay, slipChanged, slipDated, slipFixed, slipMoves, slipSentences, slipTold, slipTwice, slipWords, type SlipBit, type SlipReader } from '@almodeer/i18n';
 import { corners, formOf } from '@almodeer/tokens';
 import { edge } from '../../kit/edge';
 import { heardAs } from '../../kit/Heard';
@@ -9,6 +9,7 @@ import { choiceRing, ChoiceRing } from '../../kit/parts/Choosing';
 import { moveTo } from '../../kit/parts/keys';
 import { Target, type TargetNode } from '../../kit/Target';
 import { Words } from '../../kit/Words';
+import { Measured } from '../../ui/Measured';
 import { isWeb } from '../../ui/web';
 import type { Change, ChangesProps } from './contract';
 import { goLiveIn, landingOf, leavesGoLive } from './facts';
@@ -62,7 +63,7 @@ export function useOptions({ today, milestones, lands, changes }: Pick<ChangesPr
         fixed,
         said: slipSentences([name, ...(stays ? [...moves, fixed] : told)]),
         cell,
-        days: slipByDay(due.or ? '' : due.on, gives)
+        days: slipByDay(slipTwice(due) ? '' : due.on, gives)
           .filter(({ of }) => of.some((basis) => basis !== 'due'))
           .map(({ on, of }) => slipDated(at, on, of, { brief: true, late: on > due.on })),
       };
@@ -111,13 +112,13 @@ export function Changes(props: ChangesProps) {
   });
   const Form = form >= 2 ? Columns : Rows;
   return (
-    <View onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
+    <Measured onSize={(size) => setWidth(Math.floor(size.width))}>
       {width > 0 ? (
         <View role="radiogroup" aria-label={props.label ?? w.label} {...(isWeb ? ({ onKeyDown: keys } as object) : null)}>
           <Form options={options} bases={bases} at={at} radio={radio} ends={form === 1} under={under} />
         </View>
       ) : null}
-    </View>
+    </Measured>
   );
 }
 

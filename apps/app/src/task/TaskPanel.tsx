@@ -102,7 +102,7 @@ function Opened({ page }: { page: TaskPage }) {
         <Question owner={owner} />
       </Panel>
     );
-  if (form) return <Panel {...inside} title={form.title} foot={form.foot}>{form.body}</Panel>;
+  if (form) return form.over ?? <Panel {...inside} title={form.title} foot={form.foot}>{form.body}</Panel>;
   if (link) return <Panel {...inside} title={link.title} foot={link.foot}>{link.body}</Panel>;
   if (step.at === 'name') return <Panel {...inside} title={w.name.title} foot={name.foot}>{name.body}</Panel>;
   if (step.at === 'addLink' && canEdit)
@@ -164,7 +164,7 @@ function Sub() {
   if (mine && lead !== 'path') {
     const others = owners.filter((o) => !o.me).map((o) => o.name);
     const late = task.late && c ? pastDates(today, c.otherDue ? [c.due, c.otherDue] : [c.due], w.schedule, task.milestone) : null;
-    const trouble = task.delivered ? null : troubled(owners);
+    const trouble = troubled(task, owners);
     const names = { names: w.names(others) };
     if (!late && !trouble) return others.length ? w.fill(s.yoursWith, names) : s.yours;
     return (

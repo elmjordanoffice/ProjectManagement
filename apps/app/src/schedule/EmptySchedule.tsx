@@ -8,6 +8,7 @@ import { useLook } from '../kit/look';
 import { Act } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { dayNumber } from '../plan/scale';
+import { Measured } from '../ui/Measured';
 import { heightIn, useFaces } from './type';
 
 /** Over and under the outline of the work, and the least that is high. */
@@ -35,7 +36,7 @@ function Between({ today, contract, w }: { today: string; contract: string | nul
   const high = under + OVER + work + UNDER;
   if (days <= 0) return null;
   return (
-    <View aria-hidden onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={{ height: head + high, maxWidth: MOST }}>
+    <Measured aria-hidden onSize={(size) => setRoom(size.width)} style={{ height: head + high, maxWidth: MOST }}>
       {width ? (
         <>
           <View style={{ position: 'absolute', top: head, start: 0, width, height: high, transform: flip }}>
@@ -63,7 +64,7 @@ function Between({ today, contract, w }: { today: string; contract: string | nul
           </View>
         </>
       ) : null}
-    </View>
+    </Measured>
   );
 }
 

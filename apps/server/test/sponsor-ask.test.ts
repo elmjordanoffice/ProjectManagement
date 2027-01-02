@@ -83,7 +83,7 @@ describe('preparing a question for the sponsor', () => {
   it('either manager prepares it, a team member cannot, and the sponsor reads nothing of it', async () => {
     const { id } = await record('Approve a third tester for the user acceptance tests.', { ask: 'approve' });
     const hanas = await read('hana', id);
-    expect(hanas.ask).toEqual({ person: expect.objectContaining({ id: OMAR, name: 'Omar Saleh' }), asks: 'approve', askedAt: null, askedOn: null, askedBy: null, askedByMe: false, remindedOn: null, mine: false });
+    expect(hanas.ask).toEqual({ person: expect.objectContaining({ id: OMAR, name: 'Omar Saleh' }), asks: 'approve', askedAt: null, askedOn: null, askedBy: null, askedByMe: false, remindedOn: null, mine: false, askedBack: null });
     expect(hanas.options.map((o) => o.id)).toEqual(['approve', 'decline']);
     expect(hanas.canDecide).toBe(false);
 
@@ -219,6 +219,27 @@ describe('asking it', () => {
     });
     const prepared = await record('Approve a second training day.', { ask: 'approve' });
     await expect(api('layla').decisions.remind.mutate({ id: prepared.id, on: true })).rejects.toThrow();
+  });
+
+  it('what the sponsor asks back is the managers’ to answer, and is answered by whoever comments after it', async () => {
+    const waits = async () => (await api('layla').matters.list.query({ projectId: P })).matters.filter((m) => m.kind === 'asked_back' || (m.kind === 'sponsor' && m.decision.decisionId === id));
+    const back = async () => (await api('omar').sponsor.home.query({ projectId: P })).asks.find((a) => a.id === id)!.askedBack;
+    const say = (who: Who, body: string, replyTo: string | null = null) => api(who).comments.add.mutate({ projectId: P, subjectType: 'decision', subjectId: id, replyTo, body });
+    expect([await back(), await waits()]).toEqual([null, []]);
+    const asked = await say('omar', 'Who at Qamar holds the specification?');
+    const question = { commentId: asked.id, by: 'Omar Saleh', words: 'Who at Qamar holds the specification?', on: '2027-03-10', answered: null };
+    expect(await back()).toEqual(question);
+    expect(await waits()).toMatchObject([{ kind: 'asked_back', decision: { decisionId: id }, asked: question }]);
+    expect((await read('layla', id)).ask?.askedBack).toEqual(question);
+    const answer = await say('hana', 'Salma Rahman does.', asked.id);
+    expect([(await back())?.answered, await waits()]).toEqual([{ by: 'Hana Aziz', on: '2027-03-10' }, []]);
+    // Thanks is no question, and a reply that asks is one.
+    await say('omar', 'Thank you.', answer.id);
+    expect(await waits()).toEqual([]);
+    await say('omar', 'And since when?', answer.id);
+    expect((await waits()).map((m) => m.kind)).toEqual(['asked_back']);
+    await say('layla', 'Since January.');
+    expect(await waits()).toEqual([]);
   });
 
   it('the sponsor answers it with a reason of one line', async () => {

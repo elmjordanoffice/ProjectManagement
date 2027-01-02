@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { holdsDay, lineSent, NOTHING_SAID, nothingTyped, rowSent, saidMeanwhile, typing, whyOf, withTyped, type DayTyped, type SaidToday } from './answer';
+import { holdsDay, lineSent, NOTHING_SAID, nothingTyped, rowSent, saidMeanwhile, saysNothing, typing, whyOf, withTyped, type DayTyped, type SaidToday } from './answer';
 
 const now: SaidToday = {
   version: 3,
@@ -22,6 +22,14 @@ describe('an answer to the stand-up, saved whole', () => {
     expect(withTyped(now, { line: '  ', stuck: { hours: null, map: ' ' } })).toEqual({ version: 3, todayLine: null, stuck: [] });
     expect(withTyped(NOTHING_SAID, untouched)).toEqual(NOTHING_SAID);
     expect([whyOf(now, 'map'), whyOf(now, 'scan')]).toEqual(['The map has no key yet.', null]);
+  });
+
+  it('is nothing to save until a line, something stuck or how sure they are is said', () => {
+    expect(saysNothing(NOTHING_SAID, false)).toBe(true);
+    expect(saysNothing(withTyped(NOTHING_SAID, { line: '  ', stuck: { a: ' ' } }), false)).toBe(true);
+    expect(saysNothing(NOTHING_SAID, true)).toBe(false);
+    expect(saysNothing(withTyped(NOTHING_SAID, { line: 'Nothing today', stuck: {} }), false)).toBe(false);
+    expect(saysNothing(withTyped(NOTHING_SAID, { line: null, stuck: { a: 'The hours are missing' } }), false)).toBe(false);
   });
 
   it('shows what somebody else wrote meanwhile only beside other words being typed over it', () => {

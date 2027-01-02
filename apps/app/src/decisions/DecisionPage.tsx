@@ -5,11 +5,11 @@
  * was chosen and why, what has passed since, and how it turned out. Whose it is decides which of these a reader meets. A
  * client request's decision lives on its request's page.
  */
-import { useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { formatDate, interpolate, pluralise, type DecisionPageWords } from '@almodeer/i18n';
-import { BackTo, Band, Brief, Col, Cols, Heading, Loading, Menu, NotLoaded, NotShared, Row, Rows, Tool, useInFrame, useLook, usePage, usePlace, useTell, Words } from '../kit';
+import { BackTo, Band, Brief, Col, Cols, Heading, Loading, Menu, NotLoaded, NotShared, Row, Rows, Tool, useInFrame, useLanding, useLook, usePage, usePlace, useTell, Words } from '../kit';
 import { httpStatus } from '../lib/trpc';
 import { SaidOf, useSaidOf } from '../conversation/SaidOf';
 import { useRefreshMoney, type DecisionPage as Page } from '../money/data';
@@ -33,7 +33,12 @@ type Way = { words: string; href: string };
 type PanelId = 'look' | 'sponsor' | 'change' | 'risk' | 'settle' | 'drop' | 'remove';
 
 export default function DecisionPage() {
-  const { id = '' } = useLocalSearchParams<{ id: string }>();
+  const { id = '', at } = useLocalSearchParams<{ id: string; at?: string }>();
+  const land = useLanding();
+  // Whoever comes to answer what was asked about it stands where it was asked.
+  useEffect(() => {
+    if (at === 'comments') land('comments');
+  }, [at, id, land]);
   const { read, error, retry } = useDecision(id);
   const w = useDecisionWords(read?.of.today ?? '');
   const back = { words: w.title, href: '/run/decisions' };
@@ -110,6 +115,7 @@ function Open({ read, back, w }: { read: DecisionRead; back: Way; w: DecisionPag
     stage === 'back' ? null : (
       <>
         <HowItStands says={headlineOf({ locale, today }, stage, decision)} late={decision.status === 'open' && !!decision.decideBy && decision.decideBy < today} />
+        {stage === 'closed' ? `. ${w.closed.nothing}` : null}
         {stage === 'answer' && ask ? `. ${w.asksYouOf(ask.askedBy, ask.askedOn ?? decision.raisedOn)}` : null}
       </>
     );
@@ -128,7 +134,7 @@ function Open({ read, back, w }: { read: DecisionRead; back: Way; w: DecisionPag
         first={<Body {...at} stage={stage} onPanel={setPanel} onSelf={setSelf} offered={found === 'ready'} />}
       >
         <Band>
-          <Comments of={of} w={w} />
+          <Comments of={of} w={w} asks={stage === 'answer'} />
         </Band>
       </Brief>
       {panel ? panels[panel] : null}
@@ -156,6 +162,7 @@ function Body({ read, acts, w, stage, onPanel, onSelf, offered }: BodyProps) {
   const at = { read, acts, w };
   const phone = layout === 'phone';
   const after = stage === 'back' || stage === 'decided' || stage === 'turned';
+  const closed = stage === 'closed';
   const left = decision.decideBy && decision.decideBy > today && (stage === 'waits' || stage === 'reads') ? <Countdown today={today} until={decision.decideBy} calendar={read.calendar} notes={[{ on: decision.decideBy, words: w.isDue }]} /> : null;
   const written = decision.context || decision.involved.length ? <Background of={of} w={w} /> : null;
   const said = useSaidOf({ type: 'decision', id: decision.id });
@@ -184,7 +191,7 @@ function Body({ read, acts, w, stage, onPanel, onSelf, offered }: BodyProps) {
       <ReadyToAsk {...at} onChange={() => onPanel('sponsor')} onSelf={read.leads ? () => onSelf(true) : null} />
     ) : stage === 'own' ? (
       <Own {...at} onBack={offered ? () => onSelf(false) : undefined} />
-    ) : canManage || decision.lookBackOn || decision.outcome ? (
+    ) : closed ? null : canManage || decision.lookBackOn || decision.outcome ? (
       <HowItTurned {...at} asks={stage === 'back'} onDay={() => onPanel('look')} onSettle={() => onPanel('settle')} />
     ) : null;
   const ifs = stage === 'waits' && options.length ? <OptionRows read={read} options={options} w={w} /> : null;
@@ -236,11 +243,13 @@ function Slip({ of, w }: { of: Page; w: DecisionPageWords }) {
   const { locale, m } = useLook();
   const say = m.money.decisions;
   const f = of.slip!;
+  // What waited on it waits no more once it is done.
+  const closed = of.decision.status === 'closed';
   const day = (on: string) => formatDate(locale, on, 'long');
   const lines = [
     f.saidBy && f.saidOn ? w.slipSaid(f.saidBy, f.saidOn) : null,
-    f.waiting > 0 ? pluralise(locale, say.slipWaiting, f.waiting) : say.slipNoneWaiting,
-    f.critical === null ? null : f.critical ? say.slipCritical : say.slipNotCritical,
+    closed ? null : f.waiting > 0 ? pluralise(locale, say.slipWaiting, f.waiting) : say.slipNoneWaiting,
+    closed || f.critical === null ? null : f.critical ? say.slipCritical : say.slipNotCritical,
     f.deadline ? interpolate(f.deadline.source ? say.slipDeadline : say.slipDeadlineNoSource, { date: day(f.deadline.on), source: f.deadline.source ?? '' }) : f.due ? interpolate(say.slipDue, { date: day(f.due) }) : null,
   ].filter((line): line is string => !!line);
   return (
@@ -271,7 +280,7 @@ function Issue({ of, w }: { of: NonNullable<Page['issue']>; w: DecisionPageWords
   );
 }
 
-function Comments({ of, w }: { of: Page; w: DecisionPageWords }) {
+function Comments({ of, w, asks }: { of: Page; w: DecisionPageWords; /** The reader has to decide it. */ asks: boolean }) {
   const { project } = useSession();
   const place = usePlace<ComponentRef<typeof View>>('comments');
   if (!project) return null;
@@ -280,7 +289,7 @@ function Comments({ of, w }: { of: Page; w: DecisionPageWords }) {
       <View ref={place} tabIndex={-1} style={{ marginBottom: 16 }}>
         <Heading size="name">{w.comments}</Heading>
       </View>
-      <Talk target={{ projectId: project.id, subjectType: 'decision', subjectId: of.decision.id, readers: { kind: 'decision' } }} />
+      <Talk target={{ projectId: project.id, subjectType: 'decision', subjectId: of.decision.id, readers: { kind: 'decision' }, asks }} />
     </View>
   );
 }

@@ -7,7 +7,7 @@ import { clauseLabel } from './clauseLabel';
 import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { questionAr } from './messages/questionAr';
 import { questionEn } from './messages/questionEn';
-import { firstName, personName } from './names';
+import { firstName, isolateName, personName } from './names';
 import { slipDay } from './slipWords';
 
 export const questionWords = (locale: Locale): typeof questionEn => (locale === 'ar' ? questionAr : questionEn);
@@ -42,6 +42,16 @@ export function questionSaid(locale: Locale, q: QuestionForWords): QuestionSaid 
   if (q.by === 'file' && q.file) return { title: interpolate(w.name.file, { file: clauseLabel(locale, q.file) }), record: false, about: null, why: w.why.file, short: clauseLabel(locale, q.file) };
   return { title: q.question?.text ?? issue?.title ?? '', record: true, about: null, why: q.question?.why || issue?.explanation || null, short: issue?.title ?? q.question?.text ?? '' };
 }
+
+/** Who answered a question and when: "Layla Haddad, 10 March". The day alone where the reader may not know who. */
+export function answeredBy(locale: Locale, today: string, { by, on }: { by: string | null; on: string | null }): string | null {
+  const day = on && slipDay({ locale, today }, on);
+  return by && day ? interpolate(questionWords(locale).by, { name: isolateName(locale, personName(locale, by)), date: day }) : day;
+}
+
+/** That a fact's date gave way: "22 June holds, answered 10 March". */
+export const gaveWaySaid = (locale: Locale, today: string, to: { on: string; answeredOn: string }): string =>
+  interpolate(questionWords(locale).gaveWay, { held: slipDay({ locale, today }, to.on), date: slipDay({ locale, today }, to.answeredOn) });
 
 export interface QuestionAnswer {
   id: string;

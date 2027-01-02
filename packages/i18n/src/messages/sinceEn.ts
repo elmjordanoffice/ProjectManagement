@@ -37,7 +37,12 @@ export const sinceEn = {
       decision: 'A reply to your comment on the decision {name}.',
       other: 'A reply to your comment on {name}.',
     },
-    checkin: 'New check-in on {task}.',
+    checkin: {
+      sure: 'Its owner is sure of its date: {task}.',
+      likely: 'Its owner says it is likely on time: {task}.',
+      at_risk: 'Its owner says it is at risk: {task}.',
+      will_miss: 'Its owner says it will miss its date: {task}.',
+    },
     taskChanged: 'Changed in {task}: {fields}.',
     taskMoved: {
       starts: '{task} now starts on {date}',

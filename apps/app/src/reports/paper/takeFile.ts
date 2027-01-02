@@ -1,6 +1,7 @@
 /** Takes an approved report as a file, in the layout that it was prepared with where that fits. */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReportFormat, ReportLanguage } from '@almodeer/domain';
+import type { Locale } from '@almodeer/i18n';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
@@ -25,4 +26,13 @@ export function useTakeFile(id: string, onTaken: () => void) {
     error: go.error,
     take: (format: ReportFormat, language: ReportLanguage) => go.mutate({ format, language }),
   };
+}
+
+/** Takes a report that was given to the reader, as the PDF that they would have from its link. */
+export function useTakeGiven(projectId: string, id: string) {
+  const client = useTRPCClient();
+  return useMutation({
+    meta: asksForFile,
+    mutationFn: async (language: Locale) => openFileLink((await client.reportDelivery.givenLink.mutate({ projectId, id, language })).url),
+  });
 }

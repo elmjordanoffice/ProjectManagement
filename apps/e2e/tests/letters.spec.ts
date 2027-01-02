@@ -50,6 +50,38 @@ for (const [locale, colorScheme] of [['en', 'light'], ['ar', 'dark']] as const) 
   });
 }
 
+/** And what any other page is sent with (apps/server/src/first.ts), in the language and look chosen on this device, whatever the browser asks for. */
+for (const [locale, look] of [['en', 'light'], ['ar', 'dark']] as const) {
+  test.describe(`the app on a slow line, in ${locale}`, () => {
+    test.use({ locale: locale === 'ar' ? 'en-GB' : 'ar-SA', colorScheme: look === 'dark' ? 'light' : 'dark' });
+
+    test('shows its ground and its logo at once, and draws the same in the same place', async ({ page }) => {
+      await page.addInitScript(([locale, look]) => (localStorage.setItem('almodeer.locale', locale!), localStorage.setItem('almodeer.appearance', look!)), [locale, look] as const);
+      const held = { app: () => {}, letters: () => {} };
+      const [app, letters] = [new Promise<void>((go) => (held.app = go)), new Promise<void>((go) => (held.letters = go))];
+      await page.route(/\/_expo\/.*\.js$/, async (route) => (await app, route.continue()));
+      await page.route(/\.woff2$/, async (route) => (await letters, route.continue()));
+      const ground = (of: ReturnType<Page['locator']>) => of.evaluate((el) => {
+        let at: Element | null = el;
+        while (at && getComputedStyle(at).backgroundColor === 'rgba(0, 0, 0, 0)') at = at.parentElement;
+        return at && [getComputedStyle(at).backgroundColor, getComputedStyle(el).direction];
+      });
+
+      await page.goto('/sign-in', { waitUntil: 'commit' });
+      const sent = page.locator('#first img');
+      await expect.poll(() => sent.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1600);
+      const before = [await sent.boundingBox(), await ground(sent)];
+      held.app();
+      const own = page.getByRole('progressbar', { name: locale === 'ar' ? 'جارٍ التحميل' : 'Loading' }).getByRole('img');
+      await expect(own).toBeVisible();
+      await expect(sent).toHaveCount(0);
+      expect([await own.boundingBox(), await ground(own)]).toEqual(before);
+      held.letters();
+      await expect(page.getByRole('heading').first()).toBeVisible();
+    });
+  });
+}
+
 test('an English page waits for Inter alone, and Arabic letters come for the words that hold some', async ({ page }) => {
   await speaks(page, 'en');
   const { asked, letGo } = await facesAsked(page, /^IBMPlex/);

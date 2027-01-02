@@ -1,6 +1,7 @@
 /**
  * Whether what Deputy read is what somebody already added by hand, so that it never stands twice. It is the same where its kind and its
- * name are the same, whatever the spelling of a letter. No database here, so it is tested alone.
+ * name are the same, whatever the spelling of a letter. And which fact of the reading before a new one stands in the place of, where the
+ * contract now puts it otherwise. No database here, so it is tested alone.
  */
 import { foldPlain } from '@almodeer/documents';
 import { itemTitle, type AnyItem, type ContractItemKind } from '@almodeer/domain';
@@ -53,4 +54,41 @@ export function twinOf<T extends { item: AnyItem }>(read: AnyItem, typed: readon
   const found = typed.map((twin) => ({ twin, how: compare(read, twin.item) }));
   const it = found.find(({ how }) => how === 'same') ?? found.find(({ how }) => how === 'more');
   return it ? { twin: it.twin, adds: it.how === 'more' } : null;
+}
+
+/** A fact as one reading found it. */
+export interface ReadFact {
+  id: string;
+  item: AnyItem;
+  /** The key of what was read (`itemKey`). */
+  read: string;
+  /** The key that what rests on it finds it by: that of what was read first, where the contract has put it otherwise since. */
+  key: string;
+  clauses: readonly string[];
+}
+
+/**
+ * The facts of a new reading that go by another key than that of what was read: the one of the fact they stand in the place of. What
+ * reads the same is the same fact. Of the rest, a fact of the same kind takes the place of the one with its name, and then of the one read
+ * in the same clause; only where there is one on each side, since between two nobody could say which became which. A contract is one
+ * agreement, whatever it is named for.
+ */
+export function inPlaceOf(now: readonly ReadFact[], before: readonly ReadFact[]): Map<string, string> {
+  const found = new Map<string, string>();
+  let [news, olds] = [[...now], [...before]];
+  const pair = (alike: (a: ReadFact, b: ReadFact) => boolean) => {
+    const taken = news.flatMap((a) => {
+      const like = olds.filter((b) => alike(a, b));
+      return like.length === 1 && news.filter((one) => alike(one, like[0]!)).length === 1 ? [{ a, b: like[0]! }] : [];
+    });
+    for (const { a, b } of taken) if (b.key !== a.read) found.set(a.id, b.key);
+    news = news.filter((a) => !taken.some((one) => one.a === a));
+    olds = olds.filter((b) => !taken.some((one) => one.b === b));
+  };
+  const named = ({ item }: ReadFact) => (item.kind === 'agreement' ? '' : plain(itemTitle(item)));
+  pair((a, b) => a.read === b.read);
+  pair((a, b) => a.read === b.key);
+  pair((a, b) => a.item.kind === b.item.kind && named(a) === named(b));
+  pair((a, b) => a.item.kind === b.item.kind && a.clauses.some((clause) => b.clauses.includes(clause)));
+  return found;
 }

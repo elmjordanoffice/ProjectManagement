@@ -6,7 +6,7 @@
   "scripts": {
     "start": "EXPO_NO_TELEMETRY=1 expo start",
     "web": "EXPO_NO_TELEMETRY=1 expo start --web",
-    "build:web": "EXPO_NO_TELEMETRY=1 expo export --platform web --output-dir dist && node scripts/smaller.mts dist",
+    "build:web": "EXPO_NO_TELEMETRY=1 expo export --platform web --output-dir dist && node scripts/first.mts dist && node scripts/smaller.mts dist",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

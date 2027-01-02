@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { corners } from '@almodeer/tokens';
-import { edge } from '../edge';
+import { edge, OWN_INKS } from '../edge';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
@@ -29,7 +29,7 @@ export function Pill({ words, on, onPress, landing }: PillProps) {
       to={{ onPress }}
       role="checkbox"
       aria-checked={on}
-      style={({ hovered }) => [{ minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderRadius: corners.full, justifyContent: 'center', maxWidth: '100%' }, on ? { backgroundColor: c.ink } : edge(hovered ? c.ink : c.control)]}
+      style={({ hovered }) => [{ minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderRadius: corners.full, justifyContent: 'center', maxWidth: '100%' }, on ? [{ backgroundColor: c.ink }, OWN_INKS] : edge(hovered ? c.ink : c.control)]}
     >
       <Words as="note" weight="500" tone={on ? 'paper' : 'ink'}>
         {words}

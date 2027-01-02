@@ -62,7 +62,7 @@ function Faces({ label, people: named, chosen, onPress, others, many = false }: 
         return (
           <View key={p.id} style={place}>
             <Target to={{ onPress: () => onPress(p.id) }} {...pressedIn(on)} style={cell}>
-              <View style={{ borderRadius: 40, padding: 3, borderWidth: 2, borderColor: on ? c.ink : 'transparent' }}>
+              <View style={[{ borderRadius: 40 }, on ? { padding: 3, borderWidth: 2, borderColor: c.ink } : { padding: 5 }]}>
                 <Face size="medium" initials={p.initials} side={p.side} photo={p.photo} />
                 {on ? (
                   <View style={{ position: 'absolute', end: -4, bottom: -2, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: c.ink, borderWidth: 2, borderColor: c.paper }}>
@@ -84,7 +84,7 @@ function Faces({ label, people: named, chosen, onPress, others, many = false }: 
             groups={[people.filter((p) => !shown.includes(p)).map((p) => ({ words: p.name, onPress: () => (setCalled(many ? [...called, p.id] : [p.id]), onPress(p.id)) }))]}
             button={(way) => (
               <Target to={{ onPress: way.onPress }} aria-expanded={way.opens.open} style={cell}>
-                <View style={{ padding: 3, borderWidth: 2, borderColor: 'transparent' }}>
+                <View style={{ padding: 5 }}>
                   <View style={{ width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, borderColor: c.control, alignItems: 'center', justifyContent: 'center' }}>
                     <Icon icon={PlusIcon} size={20} color={c.ink} />
                   </View>

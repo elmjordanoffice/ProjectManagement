@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { holdHyphens } from '@almodeer/i18n';
 import { corner, radius, shadow, space } from '@almodeer/tokens';
+import { lined } from '../kit/edge';
 import { Grown } from '../kit/frame/Grown';
 import { useStack } from '../kit/frame/useStack';
 import type { TargetNode } from '../kit/Target';
@@ -151,6 +152,7 @@ function ToastView({ item, onDone }: { item: ToastItem; onDone: () => void }) {
         ...corner,
         backgroundColor: t.c.button,
         boxShadow: shadow(2, t.appearance),
+        ...lined(1),
       }}
     >
       {item.tone === 'asked' ? null : <Icon icon={item.tone === 'success' ? CheckIcon : WarningIcon} size={18} color={t.c.onButton} />}

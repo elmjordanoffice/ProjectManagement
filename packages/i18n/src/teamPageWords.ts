@@ -155,6 +155,22 @@ const words = {
       save: 'Save',
       saved: 'Saved: {name}',
     },
+    /** Somebody leaves this project, and no other. */
+    off: {
+      act: 'Take them off the project',
+      title: 'Take {name} off the project?',
+      access: 'They can’t open this project any more, from that moment.',
+      stays: 'What they said and did stays, under their name. Work they haven’t finished needs somebody else.',
+      again: 'If you invite them again, they are who they were here, with their work.',
+      unsigned: 'They leave the list of people, as long as nothing on the project carries their name.',
+      invitation: 'Their invitation stops working.',
+      done: 'Off the project: {name}',
+      refused: {
+        givenSomething: '{name} stays: work or a record here carries their name. Give what is still open to somebody else. Someone who can’t sign in is never asked for anything.',
+        lastManager: 'The project needs a project manager. Invite another one first.',
+        notYourself: 'You can’t take yourself off the project. Another manager can.',
+      },
+    },
     /** A guest of the organisation comes from their own company, and never stands on our side. */
     guests: {
       ended: 'A guest of the organisation can’t be on our side, so their access has ended.',
@@ -213,6 +229,9 @@ const words = {
       open: 'Invitation',
       openOf: 'Invitation for {name}',
       gone: 'This invitation is no longer open.',
+      expired: 'The link expired on {date}',
+      anew: 'Make a new one',
+      anewOf: 'Make a new link for {name}',
     },
   },
   ar: {
@@ -356,6 +375,21 @@ const words = {
       save: 'حفظ',
       saved: 'تم الحفظ: {name}',
     },
+    off: {
+      act: 'إزالة من المشروع',
+      title: 'إزالة {name} من المشروع؟',
+      access: 'لا يمكن لهذا الشخص فتح المشروع بعد ذلك مباشرةً.',
+      stays: 'ما قاله وما أنجزه يبقى باسمه، وما لم يُنجز من عمله يحتاج إلى شخص آخر.',
+      again: 'عند دعوته مرة أخرى يعود كما كان هنا، ومعه عمله.',
+      unsigned: 'يخرج هذا الشخص من قائمة الأشخاص، ما دام لا شيء في المشروع باسمه.',
+      invitation: 'يتوقف رابط دعوته.',
+      done: 'لم يعد في المشروع: {name}',
+      refused: {
+        givenSomething: 'يبقى {name} في القائمة، ففي المشروع عمل أو سجل بهذا الاسم. أسنِد ما لم يُنجز إلى شخص آخر. ولا يُطلب شيء ممن لا حساب له.',
+        lastManager: 'لا بد أن يتولى شخص إدارة المشروع. أسنِد إدارته إلى شخص آخر أولًا.',
+        notYourself: 'لا يمكنك إزالة نفسك من المشروع، ويمكن ذلك لمن يشاركك إدارته.',
+      },
+    },
     guests: {
       ended: 'لا يكون ضيف المؤسسة في فريقنا، ولذلك انتهى دخوله إلى المشروع.',
       still: 'ضيف في المؤسسة، ضمن فريقنا.',
@@ -413,6 +447,9 @@ const words = {
       open: 'الدعوة',
       openOf: 'رابط دعوة {name}',
       gone: 'لم تعد هذه الدعوة قائمة.',
+      expired: 'انتهت مدة الرابط في {date}',
+      anew: 'إنشاء رابط جديد',
+      anewOf: 'إنشاء رابط جديد: {name}',
     },
   },
 } as const satisfies Record<Locale, unknown>;
@@ -483,6 +520,9 @@ export function teamPageWords(locale: Locale, today: string) {
     addedOf: (person: string, company: string | null) => interpolate(w.adding.added, { names: joinList(locale, [personName(locale, person), ...(company ? [isolateName(locale, company)] : [])]) }),
     staysOf: (why: TeamStays, person: string, company: string | null) => interpolate(w.adding.stays[why], { name: personName(locale, person), company: isolateName(locale, company ?? '') }),
     correctOf: (name: string) => named(w.correcting.person, name),
+    takeOffOf: (name: string) => named(w.off.title, name),
+    offOf: (name: string) => named(w.off.done, name),
+    refusedOffOf: (why: keyof typeof w.off.refused, name: string) => named(w.off.refused[why], name),
     movesOf: (email: string) => interpolate(w.correcting.moves, { email: isolate(email) }),
     renameOfOf: (name: string) => interpolate(w.correcting.renameOf, { name: isolateName(locale, name) }),
     savedOf: (name: string) => interpolate(w.correcting.saved, { name: isolateName(locale, name) }),
@@ -491,6 +531,9 @@ export function teamPageWords(locale: Locale, today: string) {
       role === 'client_rep' || role === 'vendor_rep' ? (party ? interpolate(w.asking.sees[role], { party: isolateName(locale, party) }) : w.asking.sees[`${role}Any`]) : w.asking.sees[role],
     untilOf: (on: string) => interpolate(w.link.until, { date: day(on) }),
     invitedOf: (on: string, now: string) => (on === now ? w.link.today : interpolate(w.link.on, { date: day(on) })),
+    /** Of an invitation that nobody used in time. */
+    expiredOn: (on: string) => interpolate(w.link.expired, { date: day(on) }),
+    anewOfOf: (name: string) => interpolate(w.link.anewOf, { name: isolateName(locale, name) }),
     openOfOf: (name: string) => interpolate(w.link.openOf, { name: isolateName(locale, name) }),
     mailOf: (of: { from: string; project: string; link: string; until: string }) => ({
       subject: interpolate(w.link.subject, { project: of.project }),

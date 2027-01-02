@@ -5,6 +5,7 @@ import { Face } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
 import { ArrowUpRightIcon } from '../../ui/icons';
 import { Tooltip } from '../../ui/Tooltip';
+import { OFF_PAPER } from '../../ui/web';
 import { PageArea, usePage, type Page } from '../Page';
 import { edge } from '../edge';
 import { Ground } from '../Ground';
@@ -182,7 +183,7 @@ export function CornerArrow({ way, beside = false }: { way: Way; beside?: boolea
   const { soft, softHover, line } = useTiled();
   const { words, said, ...to } = way;
   return (
-    <Target to={to as Press} aria-label={said ?? words} ring="none" style={{ width: HIT, height: HIT, margin: (ROUND - HIT) / 2 - 4, alignSelf: beside ? 'center' : 'flex-start', alignItems: 'center', justifyContent: 'center' }}>
+    <Target {...OFF_PAPER} to={to as Press} aria-label={said ?? words} ring="none" style={{ width: HIT, height: HIT, margin: (ROUND - HIT) / 2 - 4, alignSelf: beside ? 'center' : 'flex-start', alignItems: 'center', justifyContent: 'center' }}>
       {({ hovered, focused, named }) => (
         <>
           <View style={[{ width: ROUND, height: ROUND, borderRadius: ROUND / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? softHover : soft }, line ? edge(line) : null, focused ? edge(c.focus, 3) : null]}>

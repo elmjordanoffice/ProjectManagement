@@ -6,6 +6,7 @@
  * Kept free of icons and components so it can be checked on its own.
  */
 import type { AgileNav, OrgRole, ProjectRole } from '@almodeer/domain';
+import { GUEST_PROJECT_ROLES } from '@almodeer/domain/roles';
 import { inKnowledge } from '../knowledge/place';
 import { ORGANISATION_HOME, ORG_PAGE_HREF } from '../organisation/pages';
 import { pageOffered, REGISTER_PAGES, type Reach, type RegisterPage } from '../registers/views';
@@ -210,25 +211,21 @@ function offered(section: Section, role: ProjectRole | null, facts: NavFacts): b
   return facts.readsDocuments;
 }
 
-/** The roles whose Report opens on its home (docs/reports-and-sponsor.md sections 3 and 4.2). */
-const REPORT_HOME_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'observer'];
-
 /**
  * Whether a space opens on a home of its own, which says its sentence, shows its visual and lists
  * its sub-pages (docs/spaces-and-registers.md sections 3.1 and 3.2). Plan always does: every role has
  * a Plan sentence it may read. Run does for those who read the Schedule and the commitments, whose
  * work bar and sentence are its answer; a client's or vendor's Run holds their Commitments alone and
  * opens there, as their party's list carries no start dates to count what has started. Today is a
- * page itself. Report does for the managers, team members and observers, who read the status
- * (docs/reports-and-sponsor.md section 4); a client's or vendor's holds Reports alone, so it opens
- * there; the sponsor's holds Stages alone until a report is sent to them, and opens on its home once it
- * holds Reports too; the organisation's leaders without a project role read no report, so theirs opens
- * on Stages.
+ * page itself. Report does for our own side, whether or not a report was given to them yet: the
+ * managers, the sponsor, team members and observers read the status there (docs/reports-and-sponsor.md
+ * section 4). A client's or vendor's holds Reports alone, so it opens there; the organisation's leaders
+ * without a project role read no report, so theirs opens on Stages.
  */
-function opensOnHome(space: Space, role: ProjectRole | null, pages: readonly Section[]): boolean {
+function opensOnHome(space: Space, role: ProjectRole | null): boolean {
   if (space === 'plan') return true;
   if (space === 'run') return !!role && PLAN_ROLES.includes(role);
-  if (space === 'report') return (!!role && REPORT_HOME_ROLES.includes(role)) || pages.length > 1;
+  if (space === 'report') return role !== null && !GUEST_PROJECT_ROLES.includes(role);
   return false;
 }
 
@@ -252,7 +249,7 @@ export function spacesFor(role: ProjectRole | null, facts: NavFacts): SpaceNav[]
   return SPACES.flatMap((key) => {
     const pages = IN_SPACE[key].filter((s) => offered(s, role, facts));
     if (pages.length === 0) return [];
-    const home = opensOnHome(key, role, pages);
+    const home = opensOnHome(key, role);
     const under = key === 'today' ? [] : pages;
     return [{ key, href: home ? SPACE_HOME[key]! : PAGE_HREF[pages[0]!], home, pages: under, lines: under.filter((page) => !heldIn(page, under)) }];
   });
@@ -324,6 +321,15 @@ export function landingFor(role: ProjectRole | null, orgRole?: OrgRole | null, t
 export function inOrganisation(pathname: string): boolean {
   return pathname === ORGANISATION_HOME || pathname.startsWith(`${ORGANISATION_HOME}/`);
 }
+
+/**
+ * Whether the frame stands round the organisation: in its own area, and for whoever holds no role on the project open also on the
+ * pages that are of no project, since the one open there was never chosen by them.
+ */
+export const namesOrganisation = (pathname: string, follows: boolean): boolean => inOrganisation(pathname) || (follows && (inKnowledge(pathname) || pathname === '/settings'));
+
+/** Whether a path is where somebody opens the app: a Today, or the organisation's projects for its leaders. What waits for them alone, such as an invitation, is said there. */
+export const isFirstPage = (pathname: string): boolean => isLanding(pathname) || pathname === PORTFOLIO;
 
 /** Whether a path is a Today: the one everyone lands on, All my projects, or the sponsor's home in its place. */
 export function isLanding(pathname: string): boolean {

@@ -1,6 +1,7 @@
 /**
  * Who is on a project that is running (docs/delivery-and-agile.md section 4.5; migration 0193): a manager adds a person, from
- * a company that is there or another one, with an invitation or without, corrects both, and takes back what was just added.
+ * a company that is there or another one, with an invitation or without, corrects both, takes back what was just added, and
+ * takes somebody off the project (migration 0224).
  * The database decides who may, and refuses an archived project.
  */
 import { sql } from '@almodeer/db';
@@ -44,6 +45,17 @@ export const teamRouter = router({
     ctx.run(async (tx) => {
       await tx.execute(sql`select app.take_back_person(${input.personId})`);
       if (input.companyId) await tx.execute(sql`select app.take_back_company(${input.companyId})`);
+      return { ok: true };
+    }),
+  ),
+
+  /**
+   * Takes somebody off the project, and off no other: whoever has an account loses it at once and can be invited again, and
+   * what they said and did stays under their name. Whoever has none leaves altogether, or is refused while they have something.
+   */
+  takeOff: orgProcedure.input(z.object({ personId: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await tx.execute(sql`select app.take_off_project(${input.personId})`);
       return { ok: true };
     }),
   ),

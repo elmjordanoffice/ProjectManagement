@@ -28,7 +28,7 @@ function said(taskId: string, personId: string, over: Partial<CheckinInput>): Ch
 }
 
 const question = (id: string, over: Partial<OpenQuestion> = {}): OpenQuestion => ({
-  key: `question:${id}`, question: { id, version: 1, text: id, why: '' }, findings: [], entries: [], ways: [], taskIds: [], neededBy: null, quotes: [], options: null, dated: null, decisionId: null, ...over,
+  key: `question:${id}`, question: { id, version: 1, text: id, why: '', said: null }, findings: [], entries: [], ways: [], taskIds: [], neededBy: null, quotes: [], options: null, dated: null, decisionId: null, ...over,
 });
 
 const salma = { partyId: 'qamar', partyName: 'Qamar Health Cluster', side: 'client' as const, person: { name: 'Salma Rahman', hasAccount: true } };
@@ -40,12 +40,14 @@ type Piece = Parameters<typeof withNobody>[0][number];
 const piece = (id: string, over: Partial<Piece> = {}): Piece => ({
   id, name: id, summary: false, milestone: false, inSprints: false, sprintDated: false, status: 'not_started', percentComplete: 0, delivered: null, start: TODAY, due: '2027-03-18', late: false, waiting: false, assignees: [], deadlines: [], unlinked: false, ...over,
 });
-const unassigned = (pieces: Piece[], today = TODAY) => ({ today, unassigned: withNobody(pieces, today) });
+/** Yousef is on the project, and Sara was. */
+const crew = [{ id: 'yousef', name: 'Yousef', onProject: true }, { id: 'sara', name: 'Sara', onProject: false }];
+const unassigned = (pieces: Piece[], today = TODAY) => ({ today, unassigned: withNobody(pieces, crew, today) });
 
 function sources(over: Partial<ManagerSources> = {}): ManagerSources {
   return {
-    pm: true, today: TODAY, factsToCheck: 0, reading: 'first', commitments: [], people: new Map([['yousef', { name: 'Yousef', side: 'internal', account: true }], ['dana', { name: 'Dana', side: 'internal', account: false }], ['faris', { name: 'Faris', side: 'vendor', account: true }]]), asked: new Map(), slips: [],
-    questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], requests: [], toCarry: [], decisions: [], entries: [], unassigned: [], pastContract: [], unlinked: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [], ...over,
+    pm: true, today: TODAY, factsToCheck: 0, reading: 'first', commitments: [], people: new Map([['yousef', { name: 'Yousef', side: 'internal', account: true, here: true }], ['dana', { name: 'Dana', side: 'internal', account: false, here: true }], ['faris', { name: 'Faris', side: 'vendor', account: true, here: true }]]), asked: new Map(), slips: [],
+    questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], exceptions: [], requests: [], toCarry: [], decisions: [], entries: [], unassigned: [], pastContract: [], unlinked: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [], ...over,
   };
 }
 
@@ -136,9 +138,21 @@ describe('managerMatters', () => {
 
   it('counts there no phase, no milestone, nothing that is done, delivered or somebody’s, and no item of a sprint', () => {
     const not: Partial<Piece>[] = [{ summary: true }, { milestone: true }, { status: 'done' }, { delivered: { on: TODAY } }, { assignees: [{ personId: 'yousef' }] }, { sprintDated: true }, { inSprints: true }];
-    expect(withNobody(not.map((over, i) => piece(`${i}`, over)), TODAY)).toEqual([]);
+    expect(withNobody(not.map((over, i) => piece(`${i}`, over)), crew, TODAY)).toEqual([]);
     // Begun before its day, it is under way all the same.
-    expect(withNobody([piece('early', { start: '2027-03-20', status: 'in_progress' }), piece('share', { start: '2027-03-20', percentComplete: 20 })], TODAY).map((w) => [w.taskId, w.begun])).toEqual([['early', true], ['share', true]]);
+    expect(withNobody([piece('early', { start: '2027-03-20', status: 'in_progress' }), piece('share', { start: '2027-03-20', percentComplete: 20 })], crew, TODAY).map((w) => [w.taskId, w.begun])).toEqual([['early', true], ['share', true]]);
+  });
+
+  it('counts there what somebody had who has left the project, whatever it is, by its name and theirs, and asks them for none of it', () => {
+    const theirs = { assignees: [{ personId: 'sara' }] };
+    const both = { assignees: [{ personId: 'sara' }, { personId: 'yousef' }] };
+    const past = { start: '2027-02-20', due: '2027-03-01', late: true };
+    const pieces = [piece('guide', theirs), piece('in a sprint', { ...theirs, inSprints: true }), piece('milestone', { ...theirs, ...past, milestone: true }), piece('later', { ...theirs, start: '2027-04-01' }), piece('finished', { ...theirs, status: 'done' }), piece('with Yousef', both)];
+    const people = new Map([['sara', { name: 'Sara', side: 'internal' as const, account: false, here: false }], ['yousef', { name: 'Yousef', side: 'internal' as const, account: true, here: true }]]);
+    const held = commitments([task('milestone', '2027-03-01', { milestone: true, assignees: ['sara'] }), task('with Yousef', '2027-03-02', { assignees: ['sara', 'yousef'], row: 2 })]);
+    const list = managerMatters(sources({ ...unassigned(pieces), people, commitments: held }));
+    expect(list.map((m) => [m.kind, m.parts])).toEqual([['late', ['late:with Yousef']], ['unassigned', ['unassigned:milestone:late', 'unassigned:guide', 'unassigned:in a sprint']]]);
+    expect(list[1]).toMatchObject({ work: [{ had: ['Sara'], daysLate: 9 }, { had: ['Sara'] }, { had: ['Sara'] }] });
   });
 
   it('names late work that nobody has there, the longest late first, since no owner can be asked about it', () => {
@@ -148,7 +162,7 @@ describe('managerMatters', () => {
 
   it('names there what is past its contract’s date, a milestone too, though the plan has it later, but for a milestone that no work leads to', () => {
     const past: Partial<Piece> = { milestone: true, start: '2027-04-04', due: '2027-01-31', late: true, waiting: true, deadlines: [{}] };
-    const pieces = [piece('plan handed over', past), piece('first group starts', { ...past, due: '2027-03-31', late: false }), piece('alone', { ...past, unlinked: true }), piece('our own date', { ...past, deadlines: [] }), piece('theirs', { ...past, assignees: [{}] }), piece('handbook', { start: '2027-04-04', due: '2027-03-09', late: true })];
+    const pieces = [piece('plan handed over', past), piece('first group starts', { ...past, due: '2027-03-31', late: false }), piece('alone', { ...past, unlinked: true }), piece('our own date', { ...past, deadlines: [] }), piece('theirs', { ...past, assignees: [{ personId: 'yousef' }] }), piece('handbook', { start: '2027-04-04', due: '2027-03-09', late: true })];
     expect(managerMatters(sources(unassigned(pieces)))).toMatchObject([{ kind: 'unassigned', state: 'late', on: '2027-01-31', parts: ['unassigned:plan handed over:late', 'unassigned:handbook:late'], work: [{ name: 'plan handed over', waits: true, daysLate: 38 }, { name: 'handbook', daysLate: 1 }] }]);
   });
 
@@ -215,7 +229,7 @@ describe('managerMatters', () => {
   it('joins a slip already being decided with the work its owner says will miss', () => {
     const willMiss = [said('build', 'yousef', { confidence: 'will_miss' })];
     const list = managerMatters(sources({ commitments: commitments([task('build', '2027-05-01')], [], willMiss), slips: [{ id: 'slip', taskId: 'build', raisedOn: TODAY, open: true }] }));
-    expect(list).toMatchObject([{ kind: 'will_miss', key: 'will_miss:build', state: 'open', on: '2027-05-01', said: { name: 'Yousef', on: TODAY }, decisionId: 'slip' }]);
+    expect(list).toMatchObject([{ kind: 'will_miss', key: 'will_miss:build', state: 'open', on: '2027-05-01', said: { name: 'Yousef', on: TODAY }, decisionId: 'slip', holds: 0 }]);
   });
 
   it('asks no more about work that will miss once a decision has answered it, until its owner says so again', () => {
@@ -245,7 +259,7 @@ describe('managerMatters', () => {
       deliveries: [{ id: 'del', taskId: 't', taskName: 'Design', round: 1, deliveredOn: '2027-02-01', reviewDue: '2027-02-15' }],
       decisions: [{ decisionId: 'dec', question: 'q', decideBy: null }],
       requests: [{ changeId: 'cr', title: 'A new report', assessBy: null }],
-      sponsorAsks: [{ decisionId: 's', question: 'q', decideBy: '2027-03-01' }],
+      sponsorAsks: [{ decisionId: 's', question: 'q', decideBy: '2027-03-01', askedBack: null }],
     });
     expect(managerMatters(all).map((m) => m.kind)).toEqual(['delivery', 'sponsor', 'request', 'decision']);
     expect(managerMatters({ ...all, pm: false }).map((m) => m.kind)).toEqual(['sponsor', 'request']);
@@ -262,7 +276,16 @@ describe('managerMatters', () => {
   });
 
   it('counts what waits with the sponsor only once its day has passed', () => {
-    expect(managerMatters(sources({ sponsorAsks: [{ decisionId: 's', question: 'q', decideBy: TODAY }, { decisionId: 'n', question: 'q', decideBy: null }] }))).toEqual([]);
+    expect(managerMatters(sources({ sponsorAsks: [{ decisionId: 's', question: 'q', decideBy: TODAY, askedBack: null }, { decisionId: 'n', question: 'q', decideBy: null, askedBack: null }] }))).toEqual([]);
+  });
+
+  it('has what the sponsor asked back to answer, and nothing to remind them of meanwhile', () => {
+    const askedBack = { commentId: 'c', by: 'Omar Saleh', words: 'Who holds the specification?', on: TODAY, answered: null };
+    const list = managerMatters(sources({ sponsorAsks: [{ decisionId: 's', question: 'q', decideBy: '2027-03-01', askedBack }, { decisionId: 'n', question: 'q', decideBy: '2027-03-20', askedBack }] }));
+    expect(list).toMatchObject([
+      { kind: 'asked_back', key: 'asked_back:c', state: 'late', on: '2027-03-01', decision: { decisionId: 's' }, asked: askedBack },
+      { kind: 'asked_back', state: 'open', on: '2027-03-20' },
+    ]);
   });
 
   it('names a path of any number of late tasks shortly, and by the same task from day to day', () => {
@@ -295,14 +318,29 @@ describe('managerMatters', () => {
 function digest(over: Partial<TodayDigest>): TodayDigest {
   return {
     project: { id: 'p', name: 'P', code: 'P', identity: 0, finishesOn: null }, role: 'team', today: TODAY, status: null, personId: 'me', counts: null, warning: null, chooseApproach: false,
-    moments: null, own: [], atRisk: [], guest: null, asks: [], wordAsks: [], notHeard: null, reviews: [], due: [], comingUp: [], briefs: [], offers: null, since: false, ...over,
+    moments: null, own: [], atRisk: [], guest: null, packs: [], toSign: [], given: [], asks: [], wordAsks: [], notHeard: null, reviews: [], due: [], comingUp: [], briefs: [], offers: null, since: false, ...over,
   };
 }
 const mine = (taskId: string, over: object = {}) => ({
-  taskId, name: taskId, milestone: false, due: '2027-02-14', otherDue: null, overdue: true, lateBy: 24, reasons: ['overdue' as const], heldUp: false, heldUpBy: [], forProjectTeam: false, waiting: 0, teamWaits: false, downstream: 0, row: 1, checkedToday: false, ...over,
+  taskId, name: taskId, milestone: false, due: '2027-02-14', otherDue: null, overdue: true, lateBy: 24, reasons: ['overdue' as const], heldUp: false, heldUpBy: [], needs: 0, waiting: 0, teamWaits: false, downstream: 0, row: 1, checkedToday: false, ...over,
 });
 
 describe('mattersOf', () => {
+  it('gives a client the pack that waits for their answer and the change that waits for their signature, before their late work, and a report they haven’t opened after it', () => {
+    const pack = { id: 'p1', title: 'Closure pack 1', sentOn: TODAY, answerBy: '2027-03-24' };
+    const paper = { id: 'c1', title: 'Change request CR-1', sentOn: TODAY };
+    const given = { id: 'r1', kind: 'report' as const, title: 'Progress report', sentOn: TODAY };
+    const theirs = { guest: { partyName: 'Qamar', owes: [mine('access')], deliveries: [] }, packs: [pack], toSign: [paper], given: [given] };
+    expect(mattersOf(digest({ role: 'client_rep', ...theirs }))).toMatchObject([
+      { kind: 'pack', key: 'pack:p1', state: 'open', on: '2027-03-24', pack },
+      { kind: 'sign', key: 'sign:c1', state: 'open', on: null, paper },
+      { kind: 'own' },
+      { kind: 'given', key: 'given:r1', state: 'open', on: null, paper: given },
+    ]);
+    expect(mattersOf(digest({ role: 'client_rep', ...theirs, today: '2027-03-25' }))[0]).toMatchObject({ kind: 'pack', state: 'late' });
+    for (const role of ['team', 'sponsor'] as const) expect(mattersOf(digest({ role, given: [given] }))).toMatchObject([{ kind: 'given' }]);
+  });
+
   it('gives a team member their own late work that can move, joined with the ask for word on it', () => {
     const list = mattersOf(digest({ own: [mine('document'), mine('integration', { overdue: false, heldUp: true, reasons: ['held_up'] })], wordAsks: [{ id: 'w', taskId: 'document', taskName: 'document', askedBy: 'Layla', askedOn: TODAY }] }));
     expect(list).toMatchObject([{ kind: 'own', key: 'own:document', state: 'late', on: '2027-02-14', askedBy: 'Layla' }]);
@@ -323,7 +361,7 @@ describe('mattersOf', () => {
   });
 
   it('gives the sponsor the questions put to them, late once their day has passed, and a value of theirs that is due', () => {
-    const ask = (id: string, late: boolean) => ({ id, version: 1, asks: 'approve' as const, question: id, why: null, decideBy: '2027-03-15', late, remindedOn: null, options: [] });
+    const ask = (id: string, late: boolean) => ({ id, version: 1, asks: 'approve' as const, question: id, why: null, decideBy: '2027-03-15', late, remindedOn: null, askedBack: null, options: [] });
     const list = mattersOf(digest({ role: 'sponsor', asks: [ask('a', true), ask('b', false)], due: [{ benefitId: 'b1', since: '2027-03-01' } as never] }));
     expect(list.map((m) => [m.key, m.state])).toEqual([['decide:a', 'late'], ['decide:b', 'open'], ['value:b1', 'open']]);
   });
@@ -338,6 +376,13 @@ describe('mattersOf', () => {
 });
 
 describe('acrossMatters', () => {
+  it('puts what its owner says will miss its date right after the late, whatever its day is', () => {
+    const qpp = managerMatters(sources({ lookBacks: [{ decisionId: 'x', question: 'q', lookBackOn: TODAY, decidedOn: null }] }));
+    const wgr = managerMatters(sources({ commitments: commitments([task('build', '2027-05-01')], [], [said('build', 'yousef', { confidence: 'will_miss' })]) }));
+    const late = managerMatters(sources({ commitments: design() }));
+    expect(acrossMatters([{ projectId: 'qpp', matters: qpp }, { projectId: 'wgr', matters: wgr }, { projectId: 'qlr', matters: late }]).map((m) => m.matter.kind)).toEqual(['chain', 'will_miss', 'look_back']);
+  });
+
   it('puts the late first, then by the day each is needed, then what can be done any day, and keeps each project’s own order', () => {
     const qpp = managerMatters(
       sources({ commitments: design(), questions: [question('a', { neededBy: '2027-03-15' })], replan: { plannedBeforeToday: 8, week: '2027-03-07', keyDate: null, closeFirst: [] }, lookBacks: [{ decisionId: 'x', question: 'q', lookBackOn: TODAY, decidedOn: null }] }),
@@ -466,7 +511,7 @@ describe('matterLeft', () => {
 
   it('holds for everyone else too, and an ask or a reminder that comes after it is asked anew', () => {
     const own = commitments([task('document', '2027-02-14')]).map((c) => ({ ...c, checkedToday: false }));
-    const base = { projectId: 'p', today: TODAY, own: [], wordAsks: [], moments: null, due: [], asks: [], guest: null };
+    const base = { projectId: 'p', today: TODAY, own: [], wordAsks: [], moments: null, due: [], asks: [], guest: null, packs: [], toSign: [], given: [] };
     const team = (over: object) => mattersOf({ ...base, role: 'team', own, ...over } as unknown as TodayDigest);
     const putOff = new Set(team({}).flatMap((m) => m.parts));
     expect(team({}).filter((m) => !matterLeft(m, putOff))).toEqual([]);

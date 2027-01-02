@@ -137,7 +137,7 @@ describe('the commitments on the project', () => {
     expect(review.owners.map((o) => o.stale)).toEqual([false]);
     // It is not one of the things that need Salma.
     const digest = await api('salma').today.project.query({ projectId: P });
-    expect(digest.guest!.owes.find((c) => c.taskId === review.taskId)).toMatchObject({ overdue: false, heldUp: true, reasons: [], heldUpBy: [], forProjectTeam: true });
+    expect(digest.guest!.owes.find((c) => c.taskId === review.taskId)).toMatchObject({ overdue: false, heldUp: true, reasons: [], heldUpBy: [], needs: 2 });
     expect(mattersOf(digest).filter((m) => m.kind === 'own')).toEqual([]);
     // Nor on the search their palette runs.
     const hits = await api('salma').search.find.query({ projectId: P, query: 'Client review', browse: [] });

@@ -24,7 +24,7 @@ function withNone(names: readonly string[]) {
   const plan = day['plan.get'];
   const how = [{ waiting: false }, { waiting: false, status: 'in_progress' as const, percentComplete: 20 }, { waiting: true }, { waiting: false, start: today }];
   const tasks = plan.tasks.map((task) => (names.includes(task.name) ? { ...task, assignees: [], ...how[names.indexOf(task.name)] } : task));
-  const work = withNobody(tasks.filter((task) => names.includes(task.name)), today);
+  const work = withNobody(tasks.filter((task) => names.includes(task.name)), plan.people, today);
   const late = work[0]!.daysLate > 0;
   const matter: Matter = { kind: 'unassigned', key: 'unassigned', state: late ? 'late' : 'open', on: late ? '2027-02-18' : today, parts: work.map(({ taskId }) => `unassigned:${taskId}`), work };
   return { plan: { ...plan, tasks }, matter };

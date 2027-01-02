@@ -25,6 +25,7 @@ import { useShut } from '../state/goOn';
 import { useSession, type ProjectSummary } from '../state/session';
 import { Icon } from '../ui/Icon';
 import { ArrowUpRightIcon, CaretDownIcon, CaretRightIcon, ChatCircleTextIcon, DotsThreeIcon, EyeIcon, EyeSlashIcon, ListChecksIcon, MagnifyingGlassIcon, MegaphoneIcon, PushPinIcon, QuotesIcon } from '../ui/icons';
+import { OFF_PAPER } from '../ui/web';
 import { useChannel, useKept, type RecordedView } from './data';
 import { announcements, everyMessage, type Held, type Said } from './hold';
 import { outbox, useOutboxPlace } from './outbox';
@@ -314,7 +315,7 @@ function Talking({ project, held, channel, around, at }: ChannelProps) {
                     </Folding>
                   )}
                   {archived || shows === 'recorded' ? null : (
-                    <View style={{ paddingTop: 8 }}>
+                    <View {...OFF_PAPER} style={{ paddingTop: 8 }}>
                       <View pointerEvents="none" style={{ position: 'absolute', bottom: '100%', start: 0, end: 0 }}>
                         <Fade height={FADE} over={FADE} />
                       </View>

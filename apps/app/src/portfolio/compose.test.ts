@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { benefitStones, daysLate, daysPast, endOf, insteadOf, keptShare, lateWork, needsAttention, noFinish, openThings, portfolioHeadline, projectHeadline, stonesOf, type Row } from './compose';
+import { benefitStones, daysLate, daysPast, endOf, goLiveHere, insteadOf, keptShare, lateWork, needsAttention, noFinish, openThings, portfolioHeadline, projectHeadline, stonesOf, type Row } from './compose';
 
 const TODAY = '2027-03-10';
 const at = { locale: 'en', today: TODAY } as const;
@@ -49,6 +49,17 @@ const onTrack = row({ id: 'wadi', status: 'on_track', likely: '2027-07-15', cont
 const unplanned = row({ id: 'empty', status: null, since: null, planned: false, contract: '2026-12-16', likely: null, counts: counts({ commitmentsOpen: 0, commitmentsDone: 0, commitmentsOverdue: 0, commitmentsOverdueWaiting: 0, commitmentsLandLate: 0, commitmentsBehind: 0, decisionsOpen: 0 }) });
 const live = row({ id: 'lab', status: 'on_track', since: '2026-11-04', contract: '2026-09-30', likely: '2026-10-28', doneOn: '2026-10-28' });
 const ends = { open: { href: '/organisation/projects/qamar' }, onAgain: () => {} };
+
+describe('when it goes live, on the project’s own pages', () => {
+  it('is the day the portfolio gave, and as many days late', () => {
+    expect(goLiveHere(row())).toEqual({ is: 'lands', on: '2027-12-08', days: daysLate(row()), basis: 'pace', contract: '2027-08-31', plan: null, pace: '2027-12-08' });
+    expect(goLiveHere(onTrack)).toMatchObject({ on: '2027-07-15', days: -14 });
+  });
+
+  it('is left to the contract’s date where the portfolio gave none, and once it is over', () => {
+    expect([unplanned, row({ unlinked: true }), row({ likely: null }), live].map(goLiveHere)).toEqual([null, null, null, null]);
+  });
+});
 
 describe('what needs attention', () => {
   it('is a project that is off track, at risk or managed by nobody', () => {
@@ -119,6 +130,12 @@ describe('the commitments by their dates', () => {
     const late = lateWork([row(), onTrack, row({ counts: null })]);
     expect(late).toMatchObject({ late: 5, waiting: 3, risk: 3, open: 29, done: 8 });
     expect(stonesOf(late).reduce((sum, { count }) => sum + count, 0)).toBe(late.open + late.done);
+  });
+
+  it('draws a date that no work leads to with those not due yet, and counts it apart from those on time', () => {
+    const late = lateWork([row(), row({ counts: counts({ commitmentsUnlinked: 2 }) })]);
+    expect(late).toMatchObject({ onTime: 30, unlinked: 2, open: 48 });
+    expect(stonesOf(late).find(({ is }) => is === 'due')!.count).toBe(32);
   });
 
   it('doesn’t say how many only wait while one project hasn’t counted them', () => {

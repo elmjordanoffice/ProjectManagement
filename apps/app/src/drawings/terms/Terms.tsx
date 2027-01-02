@@ -1,7 +1,7 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { dayNumber, feeBar, isoOfDay, terms, TERMS_WIDE, type TermFacts, type TermsDrawn } from '@almodeer/charts';
-import { briefName, contractPageWords, formatDate, interpolate, isolate, ofHundred, slipDay, slipDue, slipLateness, slipSoBy, slipWords, type Locale } from '@almodeer/i18n';
+import { briefName, contractPageWords, formatDate, interpolate, isolate, ofHundred, ownDay, slipDay, slipDone, slipDue, slipLateness, slipSoBy, slipWords, type Locale } from '@almodeer/i18n';
 import type { Day, Due } from '../../kit/hand';
 import { useLook } from '../../kit/look';
 import { useSourceLine } from '../../kit/parts/Source';
@@ -17,6 +17,8 @@ export interface TermsDate {
   name: string;
   due: Due;
   met: boolean;
+  /** The day it was met. */
+  metOn?: Day | null;
   /** It was delivered on that day and waits for its party: neither done nor late, whatever today is. */
   delivered?: boolean;
   /** Said after a met date in the place of "done": what became of the share it releases. */
@@ -56,12 +58,28 @@ const wordsIn = (said: string): string[] => said.split(/[^\S\u00a0]+/u).filter(B
 /** How late a date is that was missed: from its later day, while the contract gives two. */
 const daysLate = (due: Due, today: Day) => Math.max(0, dayNumber(today) - dayNumber(due.or && due.or > due.on ? due.or : due.on));
 
+/** How many days after the contract's own day it was met, or before it: none within its two days, or on a day off and the working day before it. */
+function metApart({ due, met, metOn }: TermsDate): number {
+  if (!met || !metOn) return 0;
+  const days = [due.on, ownDay(due), due.or ?? due.on].map(dayNumber);
+  const on = dayNumber(metOn);
+  return Math.max(0, on - Math.max(...days)) || Math.min(0, on - Math.min(...days));
+}
+
+/** What is said of a date that was met: the day it was, where that isn't the contract's, then what became of the share it releases. */
+function metWords(at: { locale: Locale; today: Day }, d: TermsDate): string {
+  const w = contractPageWords(at.locale).dates;
+  const apart = metApart(d);
+  const on = apart && d.metOn ? interpolate(w.met, { date: slipDay(at, d.metOn, true), late: slipDone(at.locale, apart) }) : null;
+  return [on, d.after].filter(Boolean).join(at.locale === 'ar' ? '، ' : ', ') || w.done;
+}
+
 /** The same for a date on the line: nothing once it was met, or while what it is for waits for its party. */
 const lateOf = (d: TermsDate, today: Day) => (d.met || d.delivered ? 0 : daysLate(d.due, today));
 
 const factsOf = ({ today, dates, shares }: TermsProps): TermFacts => ({
   today: dayNumber(today),
-  dates: dates.map((d) => ({ on: dayNumber(d.due.on), or: d.due.or ? dayNumber(d.due.or) : null, met: d.met, delivered: d.delivered ?? false })),
+  dates: dates.map((d) => ({ on: dayNumber(ownDay(d.due)), or: d.due.or ? dayNumber(d.due.or) : null, met: d.met, ...(metApart(d) && d.metOn ? { metOn: dayNumber(d.metOn) } : {}), delivered: d.delivered ?? false })),
   shares: shares.map((s) => {
     const at = dates.findIndex((d) => d.id === s.date);
     return { part: s.percent, date: at < 0 ? null : at, ...(s.met === undefined ? {} : { met: s.met }) };
@@ -76,7 +94,7 @@ function termsSaid(locale: Locale, { today, dates, shares }: TermsProps): string
     const date = slipDue(at, d.due);
     const late = lateOf(d, today);
     if (late > 0) return interpolate(w.saidLate, { date, name: d.name, late: slipLateness(locale, late) });
-    return interpolate(w.said, { date, name: d.name }) + (d.met ? ` (${d.after ?? w.done})` : d.delivered ? ` (${w.delivered})` : '');
+    return interpolate(w.said, { date, name: d.name }) + (d.met ? ` (${metWords(at, d)})` : d.delivered ? ` (${w.delivered})` : '');
   });
   const fee = shares.map((s) => interpolate(w.share, { percent: ofHundred(locale, s.percent), trigger: s.trigger }));
   return [...said, ...fee].join(locale === 'ar' ? '، ' : ', ');
@@ -135,7 +153,7 @@ function underOf(locale: Locale, { dates, today }: TermsProps, i: number): { wor
   const w = contractPageWords(locale).dates;
   const date = dates[i]!;
   const late = lateOf(date, today);
-  const stands = late > 0 ? slipLateness(locale, late) : date.met ? (date.after ?? w.done) : date.delivered ? w.delivered : date.due.off ? slipSoBy({ locale, today }, date.due.off, true) : null;
+  const stands = late > 0 ? slipLateness(locale, late) : date.met ? metWords({ locale, today }, date) : date.delivered ? w.delivered : date.due.off ? slipSoBy({ locale, today }, date.due.off, true) : null;
   return [
     { words: wordsIn(briefName(date.name) || date.name), tone: 'ink' as const },
     ...(stands ? [{ words: wordsIn(stands), tone: late > 0 ? ('lateInk' as const) : ('mute' as const), ...(late > 0 && { strong: true }) }] : []),
@@ -259,7 +277,7 @@ function Standing({ of, said, onDate }: { of: TermsProps; said: string; onDate: 
         {of.dates.map((date) => {
           const late = lateOf(date, of.today);
           const { off } = date.due;
-          const stands = late > 0 ? lateness(late) : date.met ? (date.after ?? w.done) : date.delivered ? w.delivered : off ? slipSoBy({ locale, today: of.today }, off, true) : null;
+          const stands = late > 0 ? lateness(late) : date.met ? metWords({ locale, today: of.today }, date) : date.delivered ? w.delivered : off ? slipSoBy({ locale, today: of.today }, off, true) : null;
           return (
             <OneRow key={date.id} first={off && !date.met && !date.delivered && !late ? <Words style={date.proven ? line : null}>{slipDay({ locale, today: of.today }, off.on, true)}</Words> : dayOf(date)} over={onDate?.(date, { position: 'absolute', top: -12, bottom: -12, start: -6, end: -6 })} words={date.name}>
               {stands ? (
@@ -285,7 +303,7 @@ function Standing({ of, said, onDate }: { of: TermsProps; said: string; onDate: 
             <OneRow key={share.id} first={ofHundred(locale, facts.shares[i]!.part)} words={share.trigger}>
               {met ? (
                 <Words as="note" tone="mute">
-                  {share.after ?? date?.after ?? w.done}
+                  {date?.met ? metWords({ locale, today: of.today }, { ...date, after: share.after ?? date.after }) : (share.after ?? w.done)}
                 </Words>
               ) : date ? (
                 <View style={{ flexShrink: 1 }}>

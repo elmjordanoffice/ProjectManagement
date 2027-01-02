@@ -60,6 +60,8 @@ export function useHeading(): string {
 
 /** This long after a page has opened, the ones likely next are fetched, one at a time. */
 export const STILL = 1000;
+/** On a slow line the page itself is still coming by then. It is looked at again this often, and what is likely next gives way to it. */
+const AGAIN = 250;
 
 /**
  * Fetches pages as presses on their links come near, for the project that is open. When there is nothing else to do it
@@ -98,6 +100,8 @@ export function usePagesAhead(likely: readonly string[], over: readonly { ahead:
   useEffect(() => {
     if (!isWeb || sparing()) return;
     let on = true;
+    const open = pageAt(pathname);
+    const comes = () => (open !== null && fetched.coming(open)) || client.isFetching() > 0;
     const wait = setTimeout(async () => {
       const [first, ...rest] = over.map((part) => part.ahead);
       const pages = next.split(',').map((href) => async () => {
@@ -105,11 +109,14 @@ export function usePagesAhead(likely: readonly string[], over: readonly { ahead:
         // One that couldn't be had is asked for again by a press, not over what is being said of it.
         if (page && !fetched.there(page) && !fetched.lost(page)) await fetched.fetch(page);
       });
-      for (const fetch of [...(first ? [first] : []), ...pages, ...rest]) if (on) await fetch();
+      for (const fetch of [...(first ? [first] : []), ...pages, ...rest]) {
+        while (on && comes()) await new Promise((then) => setTimeout(then, AGAIN));
+        if (on) await fetch();
+      }
     }, STILL);
     return () => {
       on = false;
       clearTimeout(wait);
     };
-  }, [next, pathname, over]);
+  }, [next, pathname, over, client]);
 }

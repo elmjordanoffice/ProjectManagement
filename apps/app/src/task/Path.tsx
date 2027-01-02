@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import type { StoneState } from '@almodeer/charts';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { clauseLabel, isolate } from '@almodeer/i18n';
+import { clauseLabel, isolate, paperStateWithin } from '@almodeer/i18n';
 import { Stone } from '../drawings/marks';
 import { Act, Acts, Go, Loading, NotLoaded, NotSaved, useLanding, useTell } from '../kit/parts';
 import { useLook } from '../kit/look';
@@ -203,14 +203,14 @@ function Way({ data }: { data: ForTask }) {
   const invoicedNote = () => {
     if (!d) return data.paymentTerms.length ? p.notYet : p.noPayment;
     if (!d.instalment) return p.noPayment;
-    const request = d.request ?? (typeof d.unrequested?.cancelled === 'number' ? { sequence: d.unrequested.cancelled, status: 'cancelled' } : null);
+    const request = d.request ?? (typeof d.unrequested?.cancelled === 'number' ? { sequence: d.unrequested.cancelled, status: 'cancelled' as const, sentOn: null } : null);
     return (
       <>
         {isolate(d.instalment.fact.label)} <Clause clause={term?.clause ?? null} quotes={term?.quotes} />
         {request ? (
           <>
             {'\n'}
-            <Words tone="ink">{w.fill(p.request, { number: w.number(request.sequence), status: (m.outgoing.statuses[request.status as keyof typeof m.outgoing.statuses] ?? request.status).toLocaleLowerCase('en') })}</Words>
+            <Words tone="ink">{w.fill(p.request, { number: w.number(request.sequence), status: paperStateWithin({ locale, today }, request) })}</Words>
           </>
         ) : null}
       </>

@@ -15,6 +15,8 @@ export interface TermDate {
   on: number;
   or: number | null;
   met: boolean;
+  /** The day it was met, where that isn't its own: its mark stands there, and the contract's on the contract's day. */
+  metOn?: number | null;
   /** What it is for was delivered on `on` and waits for its party, so it is neither met nor missed (docs/architecture.md 3.19). */
   delivered?: boolean;
   /** A place a date stood at, once the contract no longer holds it. */
@@ -133,8 +135,8 @@ function feetOf(boxes: readonly { x: number; w: number }[], width: number, word:
 export function terms(facts: TermFacts, room: TermRoom): TermsDrawn {
   const { width: w, scale: k } = room;
   const { dates, today } = facts;
-  const first = Math.min(today, ...dates.map((d) => d.on));
-  const last = Math.max(today, ...dates.map((d) => Math.max(d.on, d.or ?? 0)));
+  const first = Math.min(today, ...dates.map((d) => Math.min(d.on, d.metOn ?? d.on)));
+  const last = Math.max(today, ...dates.map((d) => Math.max(d.on, d.or ?? 0, d.metOn ?? 0)));
   const from = first - 2;
   const to = last + Math.max(14, Math.round((last - first) * 0.14));
   const X = dayScale(from, to, 0, w);
@@ -161,7 +163,9 @@ export function terms(facts: TermFacts, room: TermRoom): TermsDrawn {
     const second = date.or === null ? null : X.at(date.or);
     if (date.left != null) over.push(...diamond('left', X.at(date.left), Y, { r: 5 }));
     if (second !== null && !touching(at[i]!, second)) over.push(contractDay(second, Y));
-    over.push(...(date.met ? diamond('met', at[i]!, Y) : [contractDay(at[i]!, Y)]));
+    const met = X.at(date.metOn ?? date.on);
+    if (date.met) over.push(...(touching(at[i]!, met) ? [] : [contractDay(at[i]!, Y)]), ...diamond('met', met, Y));
+    else over.push(contractDay(at[i]!, Y));
   });
   over.push({ d: down(T, Y - 12, Y + 14), line: 'today', width: 2.5, round: true });
 

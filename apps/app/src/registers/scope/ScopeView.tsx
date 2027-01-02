@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { byHandWords, contractPageWords, scopeCount, scopeHeadline, scopePageWords } from '@almodeer/i18n';
+import { byHandWords, contractPageWords, handedOverSaid, scopeCount, scopeHeadline, scopePageWords } from '@almodeer/i18n';
 import { BeginTile, Done, FootLinks, Go, Second, Tile, useLanding, useLook, Words } from '../../kit';
 import type { FindClause } from '../../contract/byHand/useClause';
 import type { ContractStage } from '../../contract/reading';
@@ -37,7 +37,7 @@ export interface ScopeViewProps {
 
 export function ScopeView({ seen, acts, views, tableHref, contract = null, alone = false, find = null, opens }: ScopeViewProps) {
   const { locale } = useLook();
-  const { today, deliverables, lacking, excused, accepted, found, notBegun } = seen;
+  const { today, deliverables, lacking, excused, accepted, found, handed, notBegun } = seen;
   const { open, said, panels } = usePanels(seen, acts, find, opens);
   const w = scopePageWords(locale);
   const [used, setUsed] = useState<readonly Used[]>([]);
@@ -46,7 +46,7 @@ export function ScopeView({ seen, acts, views, tableHref, contract = null, alone
   const told = said ? <Told>{said}</Told> : null;
   return (
     <>
-      <ScopeFrame views={views} says={scopeHeadline({ locale, today }, { total: deliverables.length, lacking, excused, accepted, found })}>
+      <ScopeFrame views={views} says={scopeHeadline({ locale, today }, { total: deliverables.length, lacking, excused, accepted, found, handed: handed.length })}>
         {deliverables.length ? (
           <>
             <Offers tests={tests} used={used} drafts={drafts} acts={acts} onUsed={setUsed} onDrafts={() => open({ is: 'drafts' })} />
@@ -81,7 +81,7 @@ export function ScopeView({ seen, acts, views, tableHref, contract = null, alone
           </>
         ) : (
           <>
-            <Begin found={found} contract={contract} alone={alone} readOnly={seen.readOnly} onAdd={() => open({ is: 'new' })} />
+            <Begin found={found} handed={handedOverSaid({ locale, today }, handed)} contract={contract} alone={alone} readOnly={seen.readOnly} onAdd={() => open({ is: 'new' })} />
             {told}
           </>
         )}
@@ -137,8 +137,8 @@ function Suggested({ seen, acts, quiet }: { seen: ScopeSeen; acts: Pick<ScopeAct
 /** Where what was read from the contract is confirmed. */
 const REVIEW = `${PAGE_HREF.documents}/review`;
 
-/** No deliverable yet: whether the contract isn't here, isn't read or gave none, and the way to what comes next. One can always be written down, and with nobody to read the contract that is what comes next. */
-function Begin({ found, contract, alone, readOnly, onAdd }: { found: number; contract: ContractStage | null; alone: boolean; readOnly: boolean; onAdd: () => void }) {
+/** No deliverable yet: what was delivered all the same, whether the contract isn't here, isn't read or gave none, and the way to what comes next. One can always be written down, and with nobody to read the contract that is what comes next. */
+function Begin({ found, handed, contract, alone, readOnly, onAdd }: { found: number; handed: string | null; contract: ContractStage | null; alone: boolean; readOnly: boolean; onAdd: () => void }) {
   const { locale } = useLook();
   const { empty: w } = scopePageWords(locale);
   const missing = contract === 'none';
@@ -154,7 +154,7 @@ function Begin({ found, contract, alone, readOnly, onAdd }: { found: number; con
   const add = byHandWords(locale).titles.deliverable;
   const [words, href] = found ? [w.foundGo, REVIEW] : missing ? [contractPageWords(locale).add, `${PAGE_HREF.documents}?add=contract`] : [w.noneGo, PAGE_HREF.contract];
   return (
-    <BeginTile words={says}>
+    <BeginTile words={handed ? `${handed} ${says}` : says}>
       {!found && readOnly ? null : alone && !found ? (
         <Go arrow onPress={onAdd}>
           {add}

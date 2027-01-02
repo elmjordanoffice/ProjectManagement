@@ -69,6 +69,8 @@ const NAMED_REFUSALS = new Set<string>([
   'productOwner',
   'teamLead',
   'lastOwner',
+  'lastManager',
+  'notYourself',
   'guestRole',
   'notListable',
   // Work in sprints (migrations 0042 and 0044).

@@ -1017,6 +1017,29 @@ describe('the client in agile work (section 13, decision D11)', () => {
     });
   });
 
+  it('whoever accepted an item takes that back within the hour, while it is the last answer; nobody else does, and it stays in the record of changes', async () => {
+    await app.as(U.reem.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const accept = async (task: string) => (await q("select app.accept_item($1, 'accepted', null, $2) as id", [task, TODAY]))[0]!.id as string;
+      const takeBack = (id: string) => q('select app.take_back_acceptance($1)', [id]);
+      const id = await accept(I.ready);
+      for (const other of [U.layla.id, U.yousef.id, U.omar.id]) {
+        await actAs(q, other);
+        await expect(takeBack(id)).rejects.toThrow(/answer not found/);
+      }
+      await actAs(q, U.reem.id);
+      await expect(q('delete from item_acceptance where id = $1', [id])).rejects.toThrow();
+      await takeBack(id);
+      await expect(takeBack(id)).rejects.toThrow(/answer not found/);
+      // It waits for an answer as before, and can be given one again.
+      await accept(I.ready);
+      const returned = (await q("select app.accept_item($1, 'returned', 'The card payment step is missing.', $2) as id", [I.pay, TODAY]))[0]!.id as string;
+      await expect(takeBack(returned)).rejects.toThrow(/noLongerValid/);
+      await actAs(q, U.maha.id);
+      expect((await q("select subject_id, details->>'task' as task from audit_event where action = 'item_acceptance.taken_back'")).map((e) => [e.subject_id, e.task])).toEqual([[id, I.ready]]);
+    });
+  });
+
   it('a manager records the client’s product owner’s answer given aloud, with its evidence and the recorder’s name, never as the client’s tap', async () => {
     await app.as(U.hana.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
@@ -1080,6 +1103,11 @@ describe('the client in agile work (section 13, decision D11)', () => {
         [DEMO.org, WG.project, request, TODAY],
       );
       await q("select app.decide_decision($1, 1, 'in_scope', 'Clause 3.1 covers it.', '{}', null, null, '{}', $2)", [decision!.id, TODAY]);
+      // That it is part of the contract is told at once, with its day, and never why: the reason is in our own log.
+      await actAs(q, U.reem.id);
+      expect(await q('select number, request, received_on::text, state, answered_on::text, answered_at from app.my_requests($1)', [WG.project])).toEqual([
+        { number: 1, request: ask, received_on: TODAY, state: 'in_scope', answered_on: TODAY, answered_at: expect.any(Date) },
+      ]);
       await actAs(q, U.hana.id);
       await expect(q('select app.request_to_backlog($1, $2)', [request, TODAY])).rejects.toThrow(/only the project manager adds/);
       await actAs(q, U.layla.id);
@@ -1112,8 +1140,17 @@ describe('the stand-up (section 10.1, decision D6)', () => {
       expect(JSON.stringify(rows)).not.toContain('Dana');
     }
     await app.as(U.yousef.id, DEMO.org, async (q) => {
-      await answer(q, P.dana, null);
-      expect((await q('select answered, expected, still_to_come from app.standup_summary($1, $2)', [S.s4, TODAY]))[0]).toEqual({ answered: 4, expected: 4, still_to_come: 0 });
+      const counted = async () => (await q('select answered, expected, still_to_come from app.standup_summary($1, $2)', [S.s4, TODAY]))[0];
+      // One that says nothing is no answer. That there is nothing today is one.
+      const [first] = await answer(q, P.dana, null);
+      expect(await counted()).toEqual({ answered: 3, expected: 4, still_to_come: 1 });
+      await q('savepoint empty');
+      await answer(q, P.dana, 'Nothing today', [], TODAY, first!.version as number);
+      expect(await counted()).toEqual({ answered: 4, expected: 4, still_to_come: 0 });
+      await q('rollback to savepoint empty');
+      // So is how sure they are of something they hold.
+      await q("select app.check_in($1, $2, 'likely', null, null, null, $3)", [I.ready, P.dana, TODAY]);
+      expect(await counted()).toEqual({ answered: 4, expected: 4, still_to_come: 0 });
       expect(((await q('select answers from app.standup_summary($1, $2)', [S.s4, TODAY]))[0]!.answers as { version: number }[]).map((a) => a.version)).toEqual([1, 1, 1, 1]);
     });
   });

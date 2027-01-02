@@ -7,7 +7,7 @@ const { draft, approved, sent, due, paid, golive, signed, salma, change } = page
 const page = (answers: Answers) => served({ at: '/plan/documents/outgoing/r1', params: { id: 'r1' }, answers: { ...around, ...answers } }, () => <OutgoingPage id="r1" />);
 const as = (over: Partial<(typeof portal)['projects.list'][number]>) => ({ 'projects.list': portal['projects.list'].map((p) => ({ ...p, ...over })) });
 const actions = (of: Managed, over: Partial<Managed['actions']>) => ({ ...of.actions, ...over });
-const nothing = Object.fromEntries(Object.keys(draft.en.actions).map((k) => [k, false])) as Managed['actions'];
+const nothing: Managed['actions'] = { edit: false, composeAgain: false, approve: false, reopen: false, cancel: false, markSent: false, invoiceReceived: false, outcome: false, correct: { invoice: false, paid: false }, export: false };
 const cancelled = { status: 'cancelled', actions: nothing } satisfies Partial<Managed>;
 const source = (state: 'changed' | 'gone', under: 'basis' | 'due') => ({ sources: draft.en.sources.map((s) => (s.under === under ? { ...s, state } : s)) });
 

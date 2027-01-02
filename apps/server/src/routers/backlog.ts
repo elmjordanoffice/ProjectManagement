@@ -353,6 +353,14 @@ export const backlogRouter = router({
       }),
     ),
 
+  /** Takes back one's own "accepted", within the hour and while it is the last answer on the item: the undo of a slip. */
+  takeBackAcceptance: orgProcedure.input(projectInput.extend({ id: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await tx.execute(sql`select app.take_back_acceptance(${input.id})`);
+      return { ok: true as const };
+    }),
+  ),
+
   /** A manager records the client's product owner's answer said in the review, by email or by letter; it never counts as their own tap. */
   recordAcceptance: orgProcedure
     .input(
@@ -445,8 +453,8 @@ export const backlogRouter = router({
       const setup = (await tx.execute<{ definition_of_done: string[]; estimates: 'points' | 'items' }>(sql`select definition_of_done, estimates from app.shared_setup(${input.projectId})`)).rows[0] ?? null;
       const requests = f.productOwner
         ? (
-            await tx.execute<{ id: string; number: number; request: string; received_on: string; state: 'looking' | 'added' | 'change' }>(
-              sql`select id, number, request, received_on::text, state from app.my_requests(${input.projectId})`,
+            await tx.execute<{ id: string; number: number; request: string; received_on: string; state: 'looking' | 'in_scope' | 'added' | 'change'; answered_on: string | null }>(
+              sql`select id, number, request, received_on::text, state, answered_on::text from app.my_requests(${input.projectId})`,
             )
           ).rows
         : [];

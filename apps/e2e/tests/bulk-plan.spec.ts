@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, holdReads, setLanguage, signInAs, trpc } from './helpers';
 import { chosenBar, closePanel, exactly, line, openMore, openTask, told, undoBeside, unfold } from './plan-pages';
 
 /**
@@ -29,12 +29,13 @@ interface Task {
   id: string;
   name: string;
   version: number;
+  status: string;
   start: string;
   assignees: { personId: string }[];
 }
 interface Plan {
   tasks: Task[];
-  links: { id: string }[];
+  links: { id: string; predecessorId: string; successorId: string; lag: number }[];
   people: { id: string; name: string }[];
 }
 
@@ -175,6 +176,83 @@ test('rows pasted from a spreadsheet are previewed, then added after the row the
 
   await undoBeside(page, '2 tasks added.').click();
   await expect.poll(async () => (await planOf(page)).tasks.map((t) => t.id)).toEqual(before);
+});
+
+test('what was taken back of several tasks is done to them again before the page has read either: their status, their dates and who is on them', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  const names = [MATERIALS, HANDBOOK];
+  const layla = (await planOf(page)).people.find((p) => p.name === USERS.layla.name)!.id;
+  const stand = async () => {
+    const { tasks } = await planOf(page);
+    return names.map((name) => tasks.find((t) => t.name === name)!).map((t) => [t.status, t.start, t.assignees.some((a) => a.personId === layla)]);
+  };
+  const before = await stand();
+  await ring(page, MATERIALS).click();
+  await line(page, HANDBOOK).click({ modifiers: ['ControlOrMeta'] });
+  const bar = chosenBar(page);
+  const inPanel = async (open: string, title: string, fill: (panel: Locator) => Promise<void>, go: string) => {
+    await bar.getByRole('button', { name: open, exact: true }).click();
+    const panel = page.getByRole('dialog', { name: title });
+    await fill(panel);
+    await panel.getByRole('button', { name: go, exact: true }).click();
+    return panel;
+  };
+  const started = async () => {
+    await bar.getByRole('button', { name: 'Set status', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'In progress', exact: true }).click();
+  };
+  const later = (days: string) => () => inPanel('Shift dates', 'Shift 2 tasks', (panel) => panel.getByRole('textbox', { name: 'Working days' }).fill(days), `Move ${days} working days later`);
+  const given = () => inPanel('Assign', 'Assign 2 tasks', (panel) => panel.getByRole('radio', { name: new RegExp(`^${USERS.layla.name}`) }).click(), `Assign to ${USERS.layla.name}`);
+
+  for (const does of [started, later('3'), given]) {
+    await does();
+    await expect.poll(stand).not.toEqual(before);
+    const done = await stand();
+    await expect(turn(page, 'Undo')).toBeEnabled();
+    const arrive = await holdReads(page);
+    await turn(page, 'Undo').click();
+    await expect.poll(stand).toEqual(before);
+    await does();
+    await expect.poll(stand).toEqual(done);
+    arrive();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await turn(page, 'Undo').click();
+    await expect.poll(stand).toEqual(before);
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+});
+
+test('a link that was just put back as it was is changed again before the page has read either', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  const lag = async () => {
+    const { tasks, links } = await planOf(page);
+    const id = (name: string) => tasks.find((t) => t.name === name)!.id;
+    return links.find((l) => l.predecessorId === id(MATERIALS) && l.successorId === id(TRAINING))!.lag;
+  };
+  const before = await lag();
+  const panel = await openTask(page, TRAINING);
+  await unfold(panel, 'Order');
+  const apart = async (days: string) => {
+    await panel.getByRole('button', { name: `The link with ${MATERIALS}`, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Change the link', exact: true }).click();
+    const form = page.getByRole('dialog', { name: `The link with ${MATERIALS}`, exact: true });
+    const field = form.getByRole('textbox', { name: 'How far apart' });
+    await expect(field).toHaveValue(String(before));
+    await field.fill(days);
+    await form.getByRole('button', { name: 'Save the link', exact: true }).click();
+  };
+  await apart('4');
+  await expect.poll(lag).toBe(4);
+  const undo = panel.getByRole('button', { name: 'Undo', exact: true });
+  await expect(undo).toBeVisible();
+  const arrive = await holdReads(page);
+  await undo.click();
+  await expect.poll(lag).toBe(before);
+  await apart('6');
+  await expect.poll(lag).toBe(6);
+  arrive();
+  await undo.click();
+  await expect.poll(lag).toBe(before);
 });
 
 test('a team member cannot choose several rows: the plan is theirs to read', async ({ page }) => {

@@ -8,11 +8,12 @@
 import { FIXTURE_MODEL, type DraftCounts } from '@almodeer/ai';
 import { sql } from '@almodeer/db';
 import { pastItsDate, type RegisterKind } from '@almodeer/domain';
+import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { todayOf } from '../living/load';
-import { draftRuns, prepareRegisters, registersStarted, startRegisters } from '../registers/drafting';
+import { draftRuns, draftsOffered, prepareRegisters, registersStarted, startRegisters } from '../registers/drafting';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const languageInput = z.enum(['en', 'ar']);
@@ -85,9 +86,12 @@ export const draftingRouter = router({
       const pastDate: PastDate = { risk: 0, issue: 0, dependency: 0 };
       for (const e of dated) if (pastItsDate({ kind: e.kind, status: e.status, reviewOn: e.review_on, fields: e.fields }, today)) pastDate[e.kind as keyof PastDate] += 1;
       const latestAction = latest ? actions.find((a) => a.job_id === latest.id) : undefined;
+      const started = await registersStarted(tx, input.projectId);
       return {
         visible: true as const,
-        started: await registersStarted(tx, input.projectId),
+        started,
+        /** The registers hold something already, and Deputy hasn't drafted them: it still may. */
+        offered: started && ai.available && (await draftsOffered(tx, input.projectId, runs)),
         deputy: {
           available: ai.available,
           running: latest !== null && (latest.status === 'queued' || latest.status === 'running'),
@@ -110,6 +114,27 @@ export const draftingRouter = router({
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
       return startRegisters(tx, { orgId: ctx.orgId, userId: ctx.userId, ai: ctx.ai }, input.projectId, input.language);
+    }),
+  ),
+
+  /** "No, thanks" to Deputy's first drafts: not offered again on this project. */
+  refuse: orgProcedure.input(projectInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      await tx.execute(
+        sql`insert into register_draft_refusal (project_id, org_id, refused_by) values (${input.projectId}, app.org_id(), app.user_id()) on conflict (project_id) do nothing`,
+      );
+      return { ok: true as const };
+    }),
+  ),
+
+  /** Undo of "No, thanks", for whoever pressed it. */
+  offerAgain: orgProcedure.input(projectInput).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      const { rowCount } = await tx.execute(sql`delete from register_draft_refusal where project_id = ${input.projectId} and refused_by = app.user_id()`);
+      if (!rowCount) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      return { ok: true as const };
     }),
   ),
 

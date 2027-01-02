@@ -19,9 +19,7 @@ export function lostWords({ m, locale }: Pick<ReturnType<typeof useLook>, 'm' | 
   const w = partsWords(locale);
   if (saved === 'unknown') return m.common.saveUnanswered;
   if (httpStatus(error) === 409) return w.lost.changed;
-  const fault = faultOf(error);
-  if (fault === 'unreachable') return m.common.saveOffline;
-  if (fault === 'notFound' || fault === 'notAllowed' || fault === 'busy') return saveErrorText({ m }, error);
+  if (['unreachable', 'notFound', 'notAllowed', 'busy'].includes(faultOf(error))) return saveErrorText({ m }, error);
   const why = whyRefused(m, error);
   return why ? `${w.notSaved} ${why}` : w.notSaved;
 }

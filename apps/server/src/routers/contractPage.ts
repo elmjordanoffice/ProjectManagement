@@ -4,15 +4,16 @@
  * has dated, and the files the contract names that nobody holds. Worked out by code from the confirmed facts,
  * each time it is read; nothing here is stored. The managers' only, as the calendar is.
  */
-import { missingFiles, paidOnSignature, percentOf, releasingMilestone, undatedBy, type ItemFields, type UndatedBy } from '@almodeer/domain';
+import { missingFiles, paidOnSignature, percentOf, projectDayOf, releasingMilestone, type ItemFields } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { z } from 'zod';
 import { requireManager } from '../access';
 import { clauseOf, loadDue, type LiveFact } from '../living/load';
 import { unrequested } from '../living/payments';
+import { projectClock } from '../plan/clock';
 import { agreementDaysOf } from '../reading/agreement';
 import { orgProcedure, router } from '../trpc';
-import { isPaymentPeriod, preview, proposalFor } from './dates';
+import { isPaymentPeriod, undatedPromises } from './dates';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
@@ -108,54 +109,48 @@ export const contractPageRouter = router({
           };
         });
 
-      const undated = due.unplaced.flatMap((u) => {
-        const f = due.facts.find((x) => x.id === u.fact.id);
-        if (!f) return [];
-        const { rule } = proposalFor(due, f);
-        const read = preview(rule, due.ctx)[0] ?? null;
-        const by: UndatedBy = undatedBy(rule, read);
-        return [
-          {
-            id: f.id,
-            label: f.link.label,
-            owedBy: rule.owedBy ?? ('other' as const),
-            clause: clauseOf(f),
-            passageIds: f.spans.map((s) => s.passageId),
-            language: f.language,
-            by,
-            on: by === 'words' ? read!.on : null,
-            /** It waits for one of the two dates the contract gives. */
-            twice: (read?.candidates?.length ?? 0) > 1,
-            mode: rule.mode ?? null,
-            event: rule.event ?? null,
-            every: rule.every ?? null,
-            offset: rule.offset ?? null,
-            /** What it counts from, as the contract names it. */
-            from: rule.anchor?.kind === 'fact' && rule.anchor.link.key !== f.key ? rule.anchor.link.label : null,
-            said: saidWhen(f),
-            /** The rule that takes the day its words give, for `dates.save`. */
-            rule:
-              by === 'words' && rule.anchor?.kind === 'fact' && rule.offset
-                ? {
-                    mode: 'once' as const,
-                    label: f.link.label.slice(0, 200),
-                    owedBy: rule.owedBy ?? ('other' as const),
-                    source: 'fact' as const,
-                    factId: f.id,
-                    anchor: { kind: 'fact' as const, factId: rule.anchor.link.id },
-                    offset: rule.offset,
-                    every: null,
-                    firstOn: null,
-                    untilOn: null,
-                    event: null,
-                    onSilence: 'nothing' as const,
-                    silenceFactId: null,
-                    remindDays: rule.remindDays ?? 5,
-                  }
-                : null,
-          },
-        ];
-      });
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+      const undated = (await undatedPromises(tx, input.projectId, due)).map(({ fact: f, rule, read, by, twice, doneOn, asks, gaveWayTo }) => ({
+        id: f.id,
+        label: f.link.label,
+        owedBy: rule.owedBy ?? ('other' as const),
+        clause: clauseOf(f),
+        passageIds: f.spans.map((s) => s.passageId),
+        language: f.language,
+        by,
+        on: by === 'words' ? read!.on : null,
+        twice,
+        doneOn,
+        asks,
+        gaveWayTo: gaveWayTo && { on: gaveWayTo.holds.date, answeredOn: projectDayOf(clock, gaveWayTo.answeredAt) },
+        mode: rule.mode ?? null,
+        event: rule.event ?? null,
+        every: rule.every ?? null,
+        offset: rule.offset ?? null,
+        /** What it counts from, as the contract names it. */
+        from: rule.anchor?.kind === 'fact' && rule.anchor.link.key !== f.key ? rule.anchor.link.label : null,
+        said: saidWhen(f),
+        /** The rule that takes the day its words give, for `dates.save`. */
+        rule:
+          by === 'words' && rule.anchor?.kind === 'fact' && rule.offset
+            ? {
+                mode: 'once' as const,
+                label: f.link.label.slice(0, 200),
+                owedBy: rule.owedBy ?? ('other' as const),
+                source: 'fact' as const,
+                factId: f.id,
+                anchor: { kind: 'fact' as const, factId: rule.anchor.link.id },
+                offset: rule.offset,
+                every: null,
+                firstOn: null,
+                untilOn: null,
+                event: null,
+                onSilence: 'nothing' as const,
+                silenceFactId: null,
+                remindDays: rule.remindDays ?? 5,
+              }
+            : null,
+      }));
 
       return { shares, penalties, undated, missing: await missing(tx, input.projectId) };
     }),

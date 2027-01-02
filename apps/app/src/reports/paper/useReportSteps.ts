@@ -1,6 +1,7 @@
 /** What a manager does with one report. Each step is read back from the server before the page shows it, and says itself why it failed. */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ShareRole } from '@almodeer/domain';
+import { asItStood } from '../../lib/asItStood';
 import { useChangeOf } from '../../lib/changeOf';
 import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useRefreshReports, type LaidBlock, type ManagedReport } from '../data';
@@ -38,6 +39,13 @@ export function useReportSteps(page: ManagedReport) {
   const now = async () => {
     const read = await reread();
     return { id: page.id, version: read.view === 'manager' ? read.version : page.version };
+  };
+  /** Turns a figure back, and makes the change again. It stands on the page so at once (`stands`), where nothing else of the report was changed since that left it `at`. */
+  const turning = (key: string, at: number, stands: ReturnType<typeof asItStood>) => async (value: FigureValue) => {
+    const on = await now();
+    const { version } = await client.reports.editFigure.mutate({ ...on, key, value });
+    if (on.version === at) stands([{ id: page.id, version: (at = version) }]);
+    await refresh();
   };
   /**
    * Deputy's words arrive while the page is open and move the report's version, so a change that takes nobody's words away is asked
@@ -80,8 +88,17 @@ export function useReportSteps(page: ManagedReport) {
     write: useMutation({ mutationFn: () => client.reports.draftWords.mutate({ id: page.id }), ...said }),
     /** `version`: the one it was written over. */
     words: useMutation({ mutationFn: (words: Words & { version: number }) => client.reports.editWords.mutate({ id: page.id, ...words }), ...said }),
-    /** Nothing takes the records' own value back. */
-    figure: useChangeOf({ mutationFn: (of: { key: string; value: FigureValue; version: number }) => client.reports.editFigure.mutate({ id: page.id, ...of }), ...said }, ({ key }) => key),
+    /** Nothing takes the records' own value back. It gives what turns it back later, and makes it again. */
+    figure: useChangeOf(
+      {
+        mutationFn: async (of: { key: string; value: FigureValue; version: number }) => {
+          const stands = asItStood(qc, [page.id]);
+          return turning(of.key, (await client.reports.editFigure.mutate({ id: page.id, ...of })).version, stands);
+        },
+        ...said,
+      },
+      ({ key }) => key,
+    ),
     set: useChangeOf({ mutationFn: ({ change, adds }: { change: Change; adds: boolean }) => onNow((on) => set(on, change, adds)), ...said }, ({ change, adds }) => putOf(change, adds)),
     markSent: useMutation({ mutationFn: (how: { sentOn: string; share: ShareRole[]; recipients: Recipient[] }) => client.reportDelivery.markSent.mutate({ ...at, ...how }), ...said }),
     link: useMutation({ mutationFn: (days: number) => client.reportDelivery.makeLink.mutate({ id: page.id, days }), ...said }),
@@ -89,7 +106,6 @@ export function useReportSteps(page: ManagedReport) {
     stopAll: useMutation({ mutationFn: async (ids: readonly string[]) => { for (const linkId of ids) await client.reportDelivery.revokeLink.mutate({ linkId }); }, ...said }),
     /** The same, made again later from the words that say what was done. */
     later: {
-      figure: async (key: string, value: FigureValue) => (await client.reports.editFigure.mutate({ ...(await now()), key, value }), await refresh()),
       set: async (change: Change, adds: boolean) => (await set(await now(), change, adds), await refresh()),
     },
   };

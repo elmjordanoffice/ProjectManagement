@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { taskPanelWords } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData } from '../commitments/data';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
-import { after, alsoHolding, canUpdateProgress, leadOf, ownersOf, stoneOf, toRecord, troubled, waiterOf, type LeadOf, type Owner } from './view';
+import { after, alsoHolding, canUpdateProgress, doneWords, leadOf, ownersOf, stoneOf, toRecord, troubled, waiterOf, type LeadOf, type Owner } from './view';
 
 const today = '2027-03-10';
 const w = taskPanelWords('en', today);
@@ -66,8 +66,13 @@ describe('who has it', () => {
     expect(stoneOf('open', [owner({ confidence: 'at_risk' }), owner({ confidence: 'will_miss' })])).toBe('late');
     expect(stoneOf('open', [owner({ confidence: 'at_risk', stale: true })])).toBe('open');
     expect(stoneOf('done', [owner({ confidence: 'at_risk' })])).toBe('done');
-    expect(troubled([owner({ confidence: 'likely' }), owner({ confidence: 'at_risk' })])).toBe('at_risk');
-    expect(troubled([owner({ confidence: 'sure' })])).toBeNull();
+    const going = { status: 'in_progress' } as const;
+    expect(troubled(going, [owner({ confidence: 'likely' }), owner({ confidence: 'at_risk' })])).toBe('at_risk');
+    expect(troubled(going, [owner({ confidence: 'sure' })])).toBeNull();
+  });
+  it('says no trouble of work that is done or delivered, whatever was last said of it', () => {
+    expect(troubled({ status: 'done' }, [owner({ confidence: 'will_miss' })])).toBeNull();
+    expect(troubled({ status: 'in_progress', delivered: { on: today, daysAfter: 3, to: 'client' } }, [owner({ confidence: 'will_miss' })])).toBeNull();
   });
   it('may tick it only when they have it or manage the plan, and nobody ticks a phase', () => {
     const task = { summary: false, assignees: [{ personId: 'y', allocation: 100 }] } as Pick<PlanTask, 'summary' | 'assignees'>;
@@ -75,6 +80,22 @@ describe('who has it', () => {
     expect(canUpdateProgress({ canEdit: false, myPersonId: 'd' }, task)).toBe(false);
     expect(canUpdateProgress({ canEdit: false, myPersonId: null }, task)).toBe(false);
     expect(canUpdateProgress({ canEdit: true, myPersonId: 'y' }, { ...task, summary: true })).toBe(false);
+  });
+});
+
+describe('a finished task', () => {
+  const said = (task: Partial<PlanTask>, more: Partial<Commitment>) => doneWords({ milestone: false, doneOn: '2027-03-10', ...task } as PlanTask, c(more), w).replaceAll('\u00A0', ' ');
+  it('says the day it was done and how late that was', () => {
+    expect(said({}, { due: '2027-02-14' })).toBe('Done on 10 March, 24 days late');
+    expect(said({ milestone: true }, { due: '2027-03-07' })).toBe('Met on 10 March, 3 days late');
+  });
+  it('says only the day where it was in time, or nothing was due', () => {
+    expect(said({}, { due: '2027-03-10' })).toBe('Done on 10 March');
+    expect(doneWords({ milestone: false, doneOn: '2027-03-10' }, null, w).replaceAll('\u00A0', ' ')).toBe('Done on 10 March');
+  });
+  it('says only that it is done where nobody kept the day', () => {
+    expect(said({ doneOn: null }, { due: '2027-02-14' })).toBe('Done');
+    expect(said({ doneOn: null, milestone: true }, {})).toBe('Met');
   });
 });
 

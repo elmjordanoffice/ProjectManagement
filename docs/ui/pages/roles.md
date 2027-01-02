@@ -255,9 +255,9 @@ The rows are ordered by how much each holds up, never by days, so the drawing is
 
 **Moved or merged.** The grid of 11 people by 5 deliverables with letters is the full table; the page asks the question the letters answer. Invitations are a button in a person's own row. Work over five days is never red, and there is no total and no order by load. Moving work is in Run, Tasks, Workload.
 
-**States.** `roles`. `invited`: "Invited" with *Undo* in the row. A person's name opens their sheet, as today. Someone who isn't a manager sees the names and roles, without the weeks and the invitations.
+**States.** `roles`. `invited`: "Invited" with *Undo* in the row. A person's name opens their sheet, as today. An invitation that ran out unused says so for thirty days, "The link expired on 31 December", with *Make a new one*, which begins with its address, its part and its side. Someone who isn't a manager sees the names and roles, without the weeks and the invitations.
 
-**Fed by** `projects.people`, `tasks.workload` (assignedDays, capacityDays), `invitations.list`, `invitations.create`, `invitations.revoke`, `matrix.state`, `matrix.setLetter`, `registerPages.deliverables`, `registerPages.exportLink`.
+**Fed by** `projects.people`, `tasks.workload` (assignedDays, capacityDays), `invitations.list`, `invitations.expired`, `invitations.create`, `invitations.revoke`, `matrix.state`, `matrix.setLetter`, `registerPages.deliverables`, `registerPages.exportLink`.
 
 ## 10. A party
 
@@ -390,7 +390,7 @@ Schedule draws the six contract dates and where they land. Finance draws what th
 
 ## 17. Contract
 
-**Large thing.** "4 points to settle / in the contract". When they are settled: "No question / is open".
+**Large thing.** "4 points to settle / in the contract". When they are settled and promises still ask for a day: "9 dates to set / in the contract", the same number as over the promises, on Plan and on Today. When nothing is left: "No question / is open".
 
 | Part | Its job |
 | --- | --- |
@@ -402,9 +402,13 @@ Schedule draws the six contract dates and where they land. Finance draws what th
 
 **Moved or merged.** Three notices "This relies on…", the banner and six rows that said "Confirm About the contract" are the four points and the four facts, each once. Coming up, Later and Earlier are the line. Keeping a date off the calendar and stopping its reminder are in a date's own sheet. These are the same four questions as on Today; answering one here answers it there.
 
+**What was settled.** While other points are open it is one line under them, "2 settled", that opens onto each: its name, the answer, who gave it and on which day, and *Change*. Changing opens the point again with what was said beside it. An answer just recorded has *Change* beside it too. A point answered "Not yet" stays under its own question with who said so and when.
+
+**The contract's line.** The contract's mark stands on the contract's own day, open once the date was met on another one, and the day it was met has the filled mark: "met 28 Oct, 28 days late".
+
 **States.** `settled`: each question is one line, the question and its answer, with *Change*, and the dates rise to the first screen. Every page then says 22 June, that promise leaves the list and the count is 12, Today's badge falls to 3, and the confirmed fee gives the delay in riyals: SAR 24,000 a week, SAR 480,000 at most. `drafted`: *Read and send*. No contract read yet: *Add the contract* in orange.
 
-**Fed by** `dates.view`, `dates.propose`, `dates.fromClause`, `dates.save`, `dates.keepOff`, `contract.setup`, `contract.confirm`, `reading.items`, `reading.findings`, `reading.setFinding`, `reading.questions`, `reading.answer`. The hosting question needs a finding behind it for its answer to be kept.
+**Fed by** `dates.view`, `dates.propose`, `dates.fromClause`, `dates.save`, `dates.keepOff`, `contract.setup`, `contract.confirm`, `reading.items`, `reading.findings`, `reading.questions`, `matters.questions`, `matters.answer`, `matters.openAgain`. The hosting question needs a finding behind it for its answer to be kept.
 
 ## 18. Scope and quality
 

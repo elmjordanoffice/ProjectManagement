@@ -3,7 +3,7 @@ import type { Commitment } from '@almodeer/domain';
 import type { Piece } from '../commitments/page/view';
 import type { PlanTask } from '../plan/data';
 import { shouldHaveStarted as isDue } from '../tasks/board';
-import { askedOf, askingOf, byMonth, contractDays, decisionDays, leadOf, nextDates, pastTheirDates, startedCounts, type RunDecision } from './view';
+import { askedOf, askingOf, byMonth, contractDays, decisionDays, leadOf, nextDates, pastTheirDates, startedCounts, willMiss, type RunDecision } from './view';
 
 const TODAY = '2027-03-10';
 const piece = (id: string, over: Partial<Piece> = {}): Piece =>
@@ -32,6 +32,14 @@ describe('what Run opens with', () => {
   it('gives the next three dates that are still to come', () => {
     const all = [late('1', 0), piece('2', { due: '2027-05-01' }), piece('3', { due: '2027-03-21' }), piece('4', { due: '2027-03-12', owesNoDay: true }), piece('5'), piece('6'), piece('7')];
     expect(nextDates(at(all)).map((c) => c.id)).toEqual(['3', '5', '6']);
+  });
+});
+
+describe('what will miss its date', () => {
+  it('is what its owner says so of, the soonest first, and never what is late, done or delivered already', () => {
+    const word = { confidence: 'will_miss' } as Piece['word'];
+    const all = [piece('1', { word, due: '2027-05-15' }), piece('2', { word, due: '2027-04-02' }), piece('3'), piece('4', { word: { confidence: 'at_risk' } as Piece['word'] }), { ...late('5', 0), word }, { ...done('6', '2027-03-08'), word }];
+    expect(willMiss(at(all)).map((c) => c.id)).toEqual(['2', '1']);
   });
 });
 

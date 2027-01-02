@@ -797,6 +797,12 @@ describe('the copy a client’s representative reads in the app (sections 12.4 a
     expect(shared.laid.flatMap((laid) => laid.blocks.flatMap((b) => b.lines)).every((x) => x.source === null)).toBe(true);
     expect(shared.words.en?.summary).toEqual(expect.objectContaining({ text: 'The design review is with Qamar Health Cluster.', origin: null, by: null }));
     expect(JSON.stringify([shared.laid, shared.words])).not.toContain('Hana Aziz');
+    // It waits for her on her Today until she has opened it, and nobody else can say that it was opened.
+    const waits = async (who: 'salma' | 'layla' | 'omar') => (await l.api(who).matters.list.query({ projectId: P })).matters.flatMap((m) => (m.kind === 'given' ? [m.paper.id] : []));
+    expect([await waits('salma'), await waits('layla'), await waits('omar')]).toEqual([[id], [], []]);
+    await expect(l.api('omar').matters.opened.mutate({ projectId: P, id })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    for (let times = 0; times < 2; times += 1) await l.api('salma').matters.opened.mutate({ projectId: P, id });
+    expect(await waits('salma')).toEqual([]);
     // The managers' history copy keeps both values and who edited it.
     expect((await get(id)).laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === done.key)).toMatchObject({ edited: { by: 'Hana Aziz' } });
   });

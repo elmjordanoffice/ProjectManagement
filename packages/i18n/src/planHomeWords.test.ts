@@ -20,6 +20,7 @@ describe('where go-live stands', () => {
   it('says the day the contract gives where that is a day off, with the working day before it', () => {
     const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
     expect(both((w) => w.title({ is: 'asked', on: off.by, off }))).toEqual(['The contract asks for go-live on 15 May (a Saturday, so by 13 May)', 'موعد التشغيل في العقد 15 مايو (يوم السبت، أي بحلول 13 مايو)']);
+    expect(both((w) => w.against(0, 'plan', true).words)).toEqual(['In time for the contract’s date if the rest goes to plan', 'يلحق بموعد العقد إذا سار باقي العمل وفق الخطة']);
     expect(plain(en.under({ due: { on: off.by, off }, plan: '2027-06-01', title: { is: 'plan', on: '2027-06-01' } }))).toBe('The contract asks for 15 May (a Saturday, so by 13 May).');
   });
 

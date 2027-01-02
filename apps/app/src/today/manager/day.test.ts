@@ -185,7 +185,7 @@ const quote = (clause: string | null, documentTitle: string, passageId = `${docu
 const AGREEMENT = 'Services agreement: Qamar patient portal';
 const ANNEX = 'Annex B: delivery schedule';
 const question = (over: Partial<OpenQuestion>): OpenQuestion => ({ key: 'k', question: null, findings: [], entries: [], ways: [], taskIds: [], neededBy: null, quotes: [], options: null, dated: null, decisionId: null, ...over });
-const asked = (text: string) => ({ id: 'q', version: 1, text, why: '' });
+const asked = (text: string) => ({ id: 'q', version: 1, text, why: '', said: null });
 const DATES = question({
   question: asked('Which date for the testing release has the Client agreed to: 15 June or 22 June 2027?'),
   quotes: [quote('4.3', AGREEMENT, 'p1'), quote('B.2', ANNEX, 'p2')],
@@ -375,8 +375,14 @@ describe('a matter with no drawing of its own', () => {
     { ...base, kind: 'request', request: { changeId: '1', title: 'Family accounts', assessBy: '2027-03-20' } },
     { ...base, kind: 'decision', decision: { decisionId: '1', question: 'Which review?', decideBy: null } },
     { ...base, kind: 'entry', entry: { entryId: '1', kind: 'risk', label: 'R4', title: 'The service is late', dueOn: '2027-03-04' } },
-    { ...base, kind: 'will_miss', tasks: [{ ...late('t', 'Sami Odeh', 0, 20), due: '2027-03-21', expectedOn: '2027-03-29' }], said: { name: 'Sami Odeh', on: '2027-03-08' }, decisionId: null },
+    { ...base, kind: 'will_miss', tasks: [{ ...late('t', 'Sami Odeh', 0, 20), due: '2027-03-21', expectedOn: '2027-03-29' }], said: { name: 'Sami Odeh', on: '2027-03-08' }, decisionId: null, holds: 3 },
     { ...base, state: 'open', on: null, kind: 'accepted', milestone },
+    { ...base, state: 'open', on: '2027-03-24', kind: 'pack', pack: { id: '1', title: 'Closure pack 1', sentOn: TODAY, answerBy: '2027-03-24' } },
+    { ...base, state: 'open', on: null, kind: 'sign', paper: { id: '1', title: 'Change request CR-1', sentOn: TODAY } },
+    { ...base, state: 'open', on: null, kind: 'given', paper: { id: '1', kind: 'report', title: 'Client progress report', sentOn: TODAY } },
+    { ...base, state: 'open', on: null, kind: 'given', paper: { id: '2', kind: 'payment_request', title: 'Payment request 2', sentOn: TODAY } },
+    { ...base, state: 'open', on: '2027-03-24', kind: 'asked_back', decision: { decisionId: '1', question: 'Add a second developer?', decideBy: '2027-03-24' }, asked: { commentId: 'c', by: 'Omar Saleh', words: 'Who holds the specification?', on: TODAY, answered: null } },
+    { ...base, state: 'open', on: null, kind: 'exceptions', pack: { packId: '1', party: 'Qamar Health Cluster', words: 'The Arabic user guide follows in April.', acceptedOn: TODAY } },
   ];
 
   it('has its own words, its record and one way on, in both languages', () => {
@@ -390,11 +396,15 @@ describe('a matter with no drawing of its own', () => {
       }
   });
 
-  it('says who said the work will miss its date, and when', () => {
-    const miss = all.find((one) => one.kind === 'will_miss')!;
-    const notes = (locale: Locale) => asideOf(miss, at(locale)).note.map(({ words }) => words.replaceAll('\u00a0', ' ').replace(/[\u2066-\u2069\u200e\u200f]/g, ''));
-    expect(notes('en')[0]).toBe('Sami Odeh said so on 8 March');
-    expect(notes('ar')[0]).toBe('بحسب Sami Odeh في 8 مارس');
+  it('says who said that a task will miss its date, and when, the day they gave, and what waits for it', () => {
+    const miss = all.find((one): one is Extract<AsideMatter, { kind: 'will_miss' }> => one.kind === 'will_miss')!;
+    const notes = (of: AsideMatter, locale: Locale = 'en') => asideOf(of, at(locale)).note.map(({ words }) => words.replace(/[\u2060-\u206F\u200E\u200F]/g, '').replace(/\u00A0/g, ' '));
+    expect(notes(miss)).toEqual(['Sami Odeh said so on 8 March', 'Sami Odeh says 29 March', 'Due 21 March', '3 commitments wait for this']);
+    expect(notes(miss, 'ar')[0]).toBe('بحسب Sami Odeh في 8 مارس');
+    expect(notes({ ...miss, tasks: [{ ...miss.tasks[0]!, expectedOn: null }], holds: 0 })).toEqual(['Sami Odeh said so on 8 March', 'Due 21 March']);
+    // The day is theirs who said so, also where somebody else stands before them on the task.
+    const two = [{ name: 'Lina Haddad', side: 'internal' as const }, ...miss.tasks[0]!.owners];
+    expect(notes({ ...miss, tasks: [{ ...miss.tasks[0]!, owners: two }] })[1]).toBe('Sami Odeh says 29 March');
   });
 
   it('is marked met where it stands when it is an accepted milestone, and says whether the client or the contract accepted it', () => {

@@ -312,6 +312,7 @@ export const agileAr: typeof agileEn = {
       other: 'أُعيد ترتيب {count} بند مشارَك.',
     }),
     clientAsked: 'طلبُ شيءٍ جديد: {text}',
+    requestAnswered: { in_scope: 'ما طلبته ضمن العقد: {text}', added: 'ما طلبته أصبح في قائمة العمل: {text}', change: 'ما طلبته عُومل بوصفه تغييرًا: {text}' },
     newlyShared: { item: 'مُشارَك معك الآن: «{name}».', epic: 'مُشارَك معك الآن: «{name}» وقصصه.', release: 'مُشارَك معك الآن: «{name}» وبنوده.' },
     itemStuck: 'متعثّر في الوقفة اليومية: «{item}».',
     ruleChanged: 'تغيّرت القاعدة التي تحدد الحالة.',

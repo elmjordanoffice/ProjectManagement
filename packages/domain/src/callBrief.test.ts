@@ -117,7 +117,7 @@ describe('what each side owes, on the brief for a call', () => {
 describe('a question on the brief for a call', () => {
   const open: OpenQuestion = {
     key: 'question:q1',
-    question: { id: 'q1', version: 2, text: 'Is the hosting company approved in writing?', why: 'The production environment waits for it.' },
+    question: { id: 'q1', version: 2, text: 'Is the hosting company approved in writing?', why: 'The production environment waits for it.', said: null },
     findings: [{ id: 'f1', version: 1, title: 'No date for approving', explanation: 'Nothing says when.' }],
     entries: [
       { id: 'r1', kind: 'risk', label: 'R1', title: 'The environment is late', version: 1, dueOn: null, owner: 'Yousef Karim', hasOwner: true },

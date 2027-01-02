@@ -110,6 +110,7 @@ export const DRAFTS = {
   cost: inProject,
   sprintItem: inProject,
   sprintGoal: inProject,
+  sprintDays: inProject,
   boardColumns: inProject,
   release: inProject,
   /** What of a plan or a kick-off paper isn't with the server, by its kind. */

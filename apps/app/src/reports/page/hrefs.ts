@@ -6,8 +6,10 @@ export const reportPage = (id: string): string => `${REPORTS_PAGE}/${id}`;
 export const AGAIN = 'again';
 export const todaysPage = (id: string): string => `${reportPage(id)}?asked=${AGAIN}`;
 
+export const packPage = (id: string): string => `/report/stages/closure/${id}`;
+
 /** Another paper that went out, on its own page. */
 export function paperPage(of: { id: string; kind: string; changeRequestId: string | null }): string {
-  if (of.kind === 'closure_pack') return `/report/stages/closure/${of.id}`;
+  if (of.kind === 'closure_pack') return packPage(of.id);
   return of.changeRequestId ? `/plan/scope/changes/${of.changeRequestId}` : `/plan/documents/outgoing/${of.id}`;
 }

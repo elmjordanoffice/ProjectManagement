@@ -37,6 +37,7 @@ const ctxOn = (today: string, marks: DueContext['marks'] = []): DueContext => ({
   facts: [],
   tasks: new Map(),
   issues: [],
+  settled: [],
   events: [],
   marks,
   extra: [],

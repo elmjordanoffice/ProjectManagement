@@ -81,6 +81,9 @@ export function leadOf({ all, today }: Pick<Pieces, 'all' | 'today'>, unheard: n
   return { kind: 'clear' };
 }
 
+/** What its owner says will miss its date, while the date is still to come: the soonest first. */
+export const willMiss = ({ all }: Pick<Pieces, 'all'>): Piece[] => all.filter((c) => c.word?.confidence === 'will_miss' && c.state !== 'late' && c.state !== 'done' && !c.delivered).sort(byDue);
+
 /** The next dates still to be met, the soonest first. A tile holds three days. */
 export function nextDates({ all, today }: Pick<Pieces, 'all' | 'today'>, most = 3): Piece[] {
   return all.filter((c) => c.state !== 'done' && !c.delivered && !c.owesNoDay && c.due > today).sort(byDue).slice(0, most);

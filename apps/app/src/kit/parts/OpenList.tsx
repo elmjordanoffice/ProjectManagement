@@ -5,6 +5,7 @@ import { bandPad, corners, WIDE } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
 import { CaretLeftIcon } from '../../ui/icons';
 import { domProps, isWeb, rowMark } from '../../ui/web';
+import { lined } from '../edge';
 import { PageArea, type Page } from '../Page';
 import { slides } from '../frame/useAside';
 import { FrameTop, useScroller } from '../frame/FrameTop';
@@ -208,7 +209,7 @@ function EntryRow({ entry, on, beside, longer, onOpen }: { entry: Entry; on: boo
       {...rowMark(entry.id)}
       style={({ hovered }) => [
         { flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 52, paddingVertical: 10, paddingHorizontal: 12, borderRadius: corners.choice },
-        on ? { backgroundColor: c.paper, boxShadow: lift } : hovered ? { backgroundColor: c.hover } : null,
+        on ? { backgroundColor: c.paper, boxShadow: lift, ...lined() } : hovered ? { backgroundColor: c.hover } : null,
       ]}
     >
       <View style={{ width: 16 * scale, alignItems: 'center', paddingTop: 4 * scale }}>

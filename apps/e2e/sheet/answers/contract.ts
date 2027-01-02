@@ -73,6 +73,6 @@ export const inFigures = (all: Said['reading.items']): Said['reading.items'] =>
 export const confirmed = { ...(set as unknown as Pick<Said, 'contract.setup' | 'contractPage.view'>), 'dates.view': { ...dates, setupConfirmed: true } };
 export const closed = {
   'matters.questions': { ...said['matters.questions'], questions: [] },
-  'reading.questions': said['reading.questions'].map((q, i) => ({ ...q, status: 'answered' as const, answer: ['15 June 2027 (Clause 4.3)', 'It came by email today.', 'Yes.'][i] ?? 'Yes.', answeredOn: '2027-03-10' })),
-  'reading.findings': said['reading.findings'].map((f, i) => ({ ...f, status: 'resolved' as const, note: ['15 June 2027 (Clause 4.3)', 'It came by email today.', 'Yes.', 'Both: a report every two weeks, and one a month.'][i] ?? null })),
+  'reading.questions': said['reading.questions'].map((q, i) => ({ ...q, status: 'answered' as const, answer: ['15 June 2027 (Clause 4.3)', 'It came by email today.', 'Yes.'][i] ?? 'Yes.', answeredBy: 'Layla Haddad', answeredOn: '2027-03-10' })),
+  'reading.findings': said['reading.findings'].map((f, i) => ({ ...f, status: 'resolved' as const, note: ['15 June 2027 (Clause 4.3)', 'It came by email today.', 'Yes.', 'Both: a report every two weeks, and one a month.'][i] ?? null, settledBy: 'Layla Haddad', settledOn: '2027-03-10', answeredIn: said['reading.questions'][i]?.id ?? null })),
 };

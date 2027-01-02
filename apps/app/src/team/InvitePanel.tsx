@@ -10,7 +10,7 @@ import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { Asks } from '../stakeholders/panelParts';
 import { faceOf, useInviteActs } from './useTeam';
-import { sidesFor, type Member, type Party } from './view';
+import { sidesFor, type Expired, type Member, type Party } from './view';
 
 /** What is asked most comes first. */
 const ORDER: readonly ProjectRole[] = ['team', 'co_manager', 'sponsor', 'client_rep', 'vendor_rep', 'observer', 'manager'];
@@ -24,6 +24,8 @@ interface InvitePanelProps {
   parties: readonly Party[];
   /** Somebody the project already names. */
   start: Member | null;
+  /** Their last invitation, which ran out unused: the new one begins with its address, its part and its side. */
+  again?: Expired | undefined;
   /** Whoever reads this adds people themselves (AddPanel), so it invites this person alone. */
   adds: boolean;
   w: TeamPageWords;
@@ -36,7 +38,7 @@ interface InvitePanelProps {
  * reaches anyone unless a person hands it on. Somebody the project names already comes from the side they stand on, and the
  * address they are invited at is theirs from then on.
  */
-export function InvitePanel({ parties, start, adds, w, onClose, onMade }: InvitePanelProps) {
+export function InvitePanel({ parties, start, again, adds, w, onClose, onMade }: InvitePanelProps) {
   const { m, scale } = useLook();
   const { orgRole, projectRole, project, me } = useSession();
   const a = w.asking;
@@ -44,11 +46,11 @@ export function InvitePanel({ parties, start, adds, w, onClose, onMade }: Invite
   const home = who ? (parties.find((p) => p.people.some((x) => x.id === who.id)) ?? null) : null;
   // Somebody can't speak for a client or a vendor that the project doesn't have.
   const roles = (home ? ROLES_FROM[home.kind] : ORDER).filter((r) => canInviteToProject({ orgRole, projectRole }, r) && (!isGuestProjectRole(r) || sidesFor(r, parties).length > 0));
-  const [email, setEmail] = useState(start?.email ?? '');
+  const [email, setEmail] = useState(start?.email ?? again?.email ?? '');
   const [chosen, setRole] = useState<ProjectRole | null>(null);
-  const role = chosen ?? roles[0]!;
+  const role = chosen ?? roles.find((r) => r === again?.projectRole) ?? roles[0]!;
   const sides = home ? [] : sidesFor(role, parties);
-  const [side, setSide] = useState<string | null>(null);
+  const [side, setSide] = useState<string | null>(again?.partyId ?? null);
   // Where the part leaves one side to come from, nobody is asked which.
   const from = home ?? sides.find((p) => p.id === side) ?? onlyOne(sides);
   const [tried, setTried] = useState(false);

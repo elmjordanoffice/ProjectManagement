@@ -53,10 +53,10 @@ export function useDay({ today, from }: Within, { label, first, early, chosen: b
 }
 
 /** One question, and the day that answers it. */
-export function DayPanel({ title, about, within, early, saving, error, why, onSave, onClose }: { title: string; /** The paper's name. */ about: string; within: Within; early: string; saving: boolean; error: unknown; why: string | undefined; onSave: (day: string) => void; onClose: () => void }) {
+export function DayPanel({ title, about, within, early, was = null, saving, error, why, onSave, onClose }: { title: string; /** The paper's name. */ about: string; within: Within; early: string; /** The day that was recorded, where it is corrected. */ was?: string | null; saving: boolean; error: unknown; why: string | undefined; onSave: (day: string) => void; onClose: () => void }) {
   const { locale } = useLook();
   const w = outgoingPageWords(locale).day;
-  const { day, field } = useDay(within, { label: title, early, chosen: null });
+  const { day, field } = useDay(within, { label: title, early, chosen: was });
   return (
     <Panel
       open

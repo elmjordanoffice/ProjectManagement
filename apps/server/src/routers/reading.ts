@@ -8,6 +8,7 @@ import { canonicalJson } from '@almodeer/ai';
 import {
   CONTRACT_ITEM_KINDS,
   fieldsAreValid,
+  gaveWay,
   ITEM_FIELDS,
   projectDayOf,
   REVIEW_REJECTION_REASONS,
@@ -27,7 +28,7 @@ import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { expectUpdated, requireManager } from '../access';
 import { lookThrough } from '../apart';
-import { todayOf } from '../living/load';
+import { issuesOf, todayOf } from '../living/load';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { answerQuestion, requireLatestReading, setFinding } from '../reading/answer';
 import { addFact, changeClauses, giveBack, LONGEST_FIELD, takeBack, takeIn, typedItem, type Stood } from '../reading/byHand';
@@ -215,6 +216,14 @@ export const readingRouter = router({
           .filter((r) => r.review_status === 'proposed')
           .map((r) => ({ id: r.id, item: { kind: r.kind, fields: r.fields } as AnyItem, reason: r.needs_confirmation, quotes: (citations.get(r.id) ?? []).map((c) => ({ document_id: c.documentId, text: c.quote })) })),
       );
+      const { settled } = await issuesOf(tx, input.projectId);
+      /** The date that holds where the contract gave two, and not the one this fact gives, with the day that was answered. */
+      const gaveWayTo = (r: (typeof rows)[number]) => {
+        const given = r.fields as { date?: string | null; dueDate?: string | null };
+        const date = r.review_status !== 'confirmed' && r.review_status !== 'corrected' ? null : r.kind === 'milestone' ? given.date : r.kind === 'deliverable' ? given.dueDate : null;
+        const to = date ? gaveWay({ date, spans: (citations.get(r.id) ?? []).map((c) => ({ passageId: c.passageId, clause: c.clauseRef })) }, settled) : null;
+        return to && { on: to.holds.date, answeredOn: projectDayOf(clock, to.answeredAt) };
+      };
       return rows.map((r) => ({
         id: r.id, kind: r.kind, fields: inFigures.get(r.id)?.fields ?? r.fields, extractedFields: r.extracted_fields, origin: r.origin, reviewStatus: r.review_status,
         needsConfirmation: inFigures.has(r.id) ? inFigures.get(r.id)!.look : r.needs_confirmation, rejectionReason: r.rejection_reason, note: r.review_note,
@@ -223,6 +232,7 @@ export const readingRouter = router({
         added: r.origin === 'manual' ? { by: r.adder, on: projectDayOf(clock, r.created_at) } : null,
         /** The fact added by hand that it says again: confirmed, its words take that one's place. */
         sameAs: r.same_as,
+        gaveWayTo: gaveWayTo(r),
       }));
     }),
   ),
@@ -296,15 +306,21 @@ export const readingRouter = router({
       const run = await latestRun(tx, input.projectId);
       if (!run) return [];
       const rows = (
-        await tx.execute<{ id: string; kind: FindingKind; severity: Severity; title: string; explanation: string; status: FindingStatus; resolution_note: string | null; version: number }>(
-          sql`select id, kind, severity, title, explanation, status, resolution_note, version from finding where run_id = ${run}
-              order by array_position(array['high','medium','low']::severity[], severity), ordinal`,
+        await tx.execute<{ id: string; kind: FindingKind; severity: Severity; title: string; explanation: string; status: FindingStatus; resolution_note: string | null; by: string | null; resolved_at: Date | null; asked_by: string | null; version: number }>(
+          sql`select f.id, f.kind, f.severity, f.title, f.explanation, f.status, f.resolution_note, u.name as by, f.resolved_at, f.version,
+                     (select q.id from question q where q.run_id = f.run_id and q.status = 'answered' and q.answered_at = f.resolved_at limit 1) as asked_by
+              from finding f left join app_user u on u.id = f.resolved_by where f.run_id = ${run}
+              order by array_position(array['high','medium','low']::severity[], f.severity), f.ordinal`,
         )
       ).rows;
       const citations = await citationsFor(tx, 'finding', rows.map((r) => r.id));
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return rows.map((r) => ({
         id: r.id, kind: r.kind, severity: r.severity, title: r.title, explanation: r.explanation, status: r.status,
-        note: r.resolution_note, version: r.version, citations: citations.get(r.id) ?? [],
+        /** What settled it, who did and when. */
+        note: r.resolution_note, settledBy: r.by, settledOn: dayOrNone(clock, r.resolved_at),
+        /** The question whose answer settled it: one answer does both in the same moment. */
+        answeredIn: r.asked_by, version: r.version, citations: citations.get(r.id) ?? [],
       }));
     }),
   ),
@@ -319,14 +335,17 @@ export const readingRouter = router({
       const run = await latestRun(tx, input.projectId);
       if (!run) return [];
       const rows = (
-        await tx.execute<{ id: string; text: string; why: string; status: QuestionStatus; answer: string | null; answered_at: Date | null; version: number }>(
-          sql`select id, text, why, status, answer, answered_at, version from question where run_id = ${run} order by ordinal`,
+        await tx.execute<{ id: string; text: string; why: string; status: QuestionStatus; answer: string | null; by: string | null; answered_at: Date | null; version: number }>(
+          sql`select q.id, q.text, q.why, q.status, q.answer, u.name as by, q.answered_at, q.version
+              from question q left join app_user u on u.id = q.answered_by where q.run_id = ${run} order by q.ordinal`,
         )
       ).rows;
       const citations = await citationsFor(tx, 'question', rows.map((r) => r.id));
       const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return rows.map((r) => ({
-        id: r.id, text: r.text, why: r.why, status: r.status, answer: r.answer, answeredOn: dayOrNone(clock, r.answered_at),
+        id: r.id, text: r.text, why: r.why, status: r.status,
+        /** Its answer. Of one that is open, what was said of it last: that there is none yet, or the answer that was opened again. */
+        answer: r.answer, answeredBy: r.by, answeredOn: dayOrNone(clock, r.answered_at),
         version: r.version, citations: citations.get(r.id) ?? [],
       }));
     }),
@@ -337,7 +356,7 @@ export const readingRouter = router({
     .input(z.object({ questionId: z.uuid(), version: z.number().int(), answer: z.string().trim().min(1).max(5000) }))
     .mutation(({ ctx, input }) => ctx.run((tx) => answerQuestion(tx, ctx.orgId, input))),
 
-  /** Sets a question aside, or brings a set-aside question back. An answered question stays answered: its answer is a source. */
+  /** Sets a question aside, or brings a set-aside question back. An answered one is opened again with what its answer settled (`matters.openAgain`). */
   setQuestion: orgProcedure
     .input(z.object({ questionId: z.uuid(), version: z.number().int(), status: z.enum(['open', 'dismissed']) }))
     .mutation(({ ctx, input }) =>

@@ -3,7 +3,7 @@
  * counted. A name inside one keeps its own direction.
  */
 import { secondCount } from './counts';
-import { interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
+import { formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
 import { headlines, type HeadlineAt, type HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -46,9 +46,9 @@ export function quotesMatched(locale: Locale, kept: number, dropped: number): st
   return dropped > 0 ? pluralise(locale, quotesOut, dropped, { quotes: matched }) : matched;
 }
 
-/** The page's large thing over its deliverables. */
-export function scopeHeadline(at: HeadlineAt, of: { total: number; lacking: number; excused: number; accepted: number; found: number }): HeadlineSaid {
-  if (of.total === 0) return of.found ? headlines.scope.found(at, { n: of.found }) : headlines.scope.none(at);
+/** The page's large thing over its deliverables. `handed`: how many deliveries the plan has, where no deliverable is listed. */
+export function scopeHeadline(at: HeadlineAt, of: { total: number; lacking: number; excused: number; accepted: number; found: number; handed?: number }): HeadlineSaid {
+  if (of.total === 0) return of.found ? headlines.scope.found(at, { n: of.found }) : of.handed ? headlines.scope.unlisted(at) : headlines.scope.none(at);
   if (of.lacking) return headlines.scope.lack(at, { n: of.lacking });
   if (of.accepted) return headlines.scope.accepted(at, { n: of.accepted });
   return of.excused ? headlines.scope.enough(at) : headlines.scope.clear(at);
@@ -122,6 +122,25 @@ export interface DeliverableStanding {
   returned: boolean;
   /** Checks not passed though it was accepted, while nobody has said that this is fine. */
   openWhenAccepted: number;
+}
+
+/** A delivery of a milestone, with the day it was accepted once it was. */
+export interface HandedOver {
+  name: string;
+  on: string;
+  status: 'delivered' | 'accepted' | 'deemed' | 'defects';
+  acceptedOn: string | null;
+}
+
+/** What was delivered though the contract gave no deliverable to list, so that the page doesn't read as if nothing was. */
+export function handedOverSaid(at: SlipReader, all: readonly HandedOver[]): string | null {
+  const { locale } = at;
+  const w = scopePageWords(locale).empty.handed;
+  const [first] = all;
+  if (!first) return null;
+  if (all.length > 1) return pluralise(locale, w.more, all.length, { accepted: formatNumber(locale, all.filter(({ acceptedOn }) => acceptedOn).length) });
+  const words = first.status === 'defects' ? w.returned : !first.acceptedOn ? w.waits : first.status === 'deemed' ? w.silence : w.accepted;
+  return interpolate(words, { name: isolateName(locale, first.name), day: slipDay(at, first.on), on: first.acceptedOn ? slipDay(at, first.acceptedOn) : '' });
 }
 
 export function deliverableStands(at: SlipReader, of: DeliverableStanding): string {

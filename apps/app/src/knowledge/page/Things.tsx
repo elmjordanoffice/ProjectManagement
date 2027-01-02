@@ -1,10 +1,11 @@
 /** What Knowledge keeps, each kind in its own shape: a guide is its page, a contact a face with the way to write to them, a term its meaning, a question its answer. */
 import type { ReactNode } from 'react';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 import { firstName, formatDate, formatNumber, interpolate, isolate, isolateName, knowledgePageWords, slipDay, slipSum, termName, textDirection, type Locale } from '@almodeer/i18n';
 import { Face } from '../../drawings';
-import { Act, Acts, Col, Cols, Facts, Row, Rows, useCopy, useLook, Words } from '../../kit';
+import { Act, Acts, Col, Cols, Facts, Row, Rows, useCopy, useLook, Words, type Person } from '../../kit';
 import { Cover, FiledRow, type CoverOf } from '../../kit/sheet';
+import { WriteTo } from '../../matters/WriteTo';
 import { useSession } from '../../state/session';
 import { initialsOf } from '../../ui';
 import type { LibraryItem, OrgLesson } from '../data';
@@ -55,15 +56,15 @@ function Due({ on, today }: { on: string; today: string }) {
   );
 }
 
-/** Writes to somebody from the reader's own email, or gives their address. */
-export function WriteTo({ name, email }: { name: string; email: string }) {
+/** Writes to somebody, or gives their address. */
+export function Reach({ name, email, onWrite }: { name: string; email: string; onWrite: () => void }) {
   const { locale } = useLook();
   const w = knowledgePageWords(locale).library;
   const { copy, byHand } = useCopy();
   return (
     <View style={{ gap: 8 }}>
       <Acts>
-        <Act small onPress={() => void Linking.openURL(`mailto:${email}`).catch(() => undefined)}>
+        <Act small onPress={onWrite}>
           {interpolate(w.writeTo, { name: isolateName(locale, firstName(name)) })}
         </Act>
         <Act small said={`${w.address}: ${email}`} onPress={() => void copy(email, w.copied)}>
@@ -75,10 +76,12 @@ export function WriteTo({ name, email }: { name: string; email: string }) {
   );
 }
 
-/** A contact's face: the client's side, or ours where they are one of us. */
+/** A contact as the drawings take them: on the client's side, or ours where they are one of us. */
+export const contactFace = (item: LibraryItem, us: string): Person => ({ name: item.title, initials: initialsOf(item.title), side: field(item, 'organisation') === us ? 'us' : 'client' });
+
 export function ContactFace({ item }: { item: LibraryItem }) {
   const { org } = useSession();
-  return <Face initials={initialsOf(item.title)} side={field(item, 'organisation') === org.name ? 'us' : 'client'} size="small" />;
+  return <Face {...contactFace(item, org.name)} size="small" />;
 }
 
 /** "IT lead, Qamar Health Cluster". */
@@ -99,6 +102,7 @@ const amountOf = (locale: Locale, { costOrSaving: c, digits }: OrgLesson): strin
 
 export function ThingShape({ of, today, onOpen }: ThingProps) {
   const { locale } = useLook();
+  const { org } = useSession();
   if ('lesson' in of) {
     const { lesson: l } = of;
     const amount = amountOf(locale, l);
@@ -160,7 +164,9 @@ export function ThingShape({ of, today, onOpen }: ThingProps) {
               <Words as="note" record="whole">
                 {email}
               </Words>
-              <WriteTo name={item.title} email={email} />
+              <WriteTo to={contactFace(item, org.name)} email={email} about="">
+                {(write) => <Reach name={item.title} email={email} onWrite={write} />}
+              </WriteTo>
             </View>
           ) : null}
           {due}

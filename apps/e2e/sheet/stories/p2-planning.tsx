@@ -15,13 +15,13 @@ type Item = Planning['backlog'][number];
 const base = captured as unknown as Answers & {
   'projects.list': Out['projects']['list'];
   'projects.get': Out['projects']['get'];
-  'sprints.planning': Omit<Planning, 'lastClosed'>;
+  'sprints.planning': Omit<Planning, 'lastClosed' | 'days'>;
   'backlog.page': Out['backlog']['page'];
   'backlog.item': Record<string, Out['backlog']['item']>;
 };
 const [wadi] = base['projects.list'].filter((p) => p.code === 'WGR');
-/** The three sprints that closed, as their closes recorded them. */
-const planning: Planning = { ...base['sprints.planning'], lastClosed: [13, 18, 17].map((points, i) => ({ number: i + 1, name: null, pointsTenths: points * 10, items: [4, 5, 5][i]! })) };
+/** The three sprints that closed, as their closes recorded them, and the one that is laid out after this. */
+const planning: Planning = { ...base['sprints.planning'], days: { before: base['sprints.planning'].active, inPhase: true, later: [{ id: 'six', startsOn: '2027-03-28', endsOn: '2027-04-08', version: 1 }] }, lastClosed: [13, 18, 17].map((points, i) => ({ number: i + 1, name: null, pointsTenths: points * 10, items: [4, 5, 5][i]! })) };
 const { today } = planning;
 /** An item opened: as it was recorded, or one of the list's own with what every item's page says beside it. */
 const opened = (id: string): Out['backlog']['item'] => {

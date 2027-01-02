@@ -16,6 +16,7 @@ import { sql, withContext, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
+import { askedBackOn } from '../decisions/askedBack';
 import { mustReadDecision, optionsOf } from '../decisions/load';
 import { evidenceFor } from '../decisions/record';
 import { daysOff } from '../living/daysOff';
@@ -108,10 +109,11 @@ export async function asksOf(tx: Tx, projectId: string, today: string): Promise<
           order by d.decide_by nulls last, d.asked_at, d.id`,
     )
   ).rows;
+  const back = rows.length ? await askedBackOn(tx, projectId, today) : null;
   const out: AskView[] = [];
   for (const r of rows) {
     const row = await mustReadDecision(tx, r.id);
-    out.push({ id: r.id, version: r.version, asks: r.asks, question: r.question, why: r.context, decideBy: r.decide_by, late: r.decide_by !== null && r.decide_by < today, remindedOn: dayOrNone(clock, row.reminded_at), options: optionsOf(row) });
+    out.push({ id: r.id, version: r.version, asks: r.asks, question: r.question, why: r.context, decideBy: r.decide_by, late: r.decide_by !== null && r.decide_by < today, remindedOn: dayOrNone(clock, row.reminded_at), askedBack: back?.get(r.id) ?? null, options: optionsOf(row) });
   }
   return out;
 }

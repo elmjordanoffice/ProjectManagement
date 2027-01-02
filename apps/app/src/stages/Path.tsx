@@ -5,6 +5,7 @@ import { most } from '@almodeer/tokens';
 import { Stones } from '../drawings';
 import { Target, useLook, usePage, Words } from '../kit';
 import { Icon } from '../ui/Icon';
+import { Measured } from '../ui/Measured';
 import { CaretRightIcon } from '../ui/icons';
 import { pathOf, stonesIn, type Counted, type PathStage } from './compose';
 import type { Checks, Shown } from './contract';
@@ -47,7 +48,7 @@ function Lying({ now, today, checks, pageOf, here = true }: PathProps) {
   const at = { locale, today };
   const words = (stage: PathStage) => <Stage stage={stage} today={today} href={hrefOf(stage, checks, pageOf, here)} />;
   return (
-    <View role="group" aria-label={path.label} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <Measured role="group" aria-label={path.label} onSize={(size) => setWidth(size.width)}>
       <View style={{ flexDirection: 'row', gap: GAP }}>
         {stages.map((stage, i) => (
           <View key={stage.id} style={{ flex: 1, minWidth: 0 }}>
@@ -87,7 +88,7 @@ function Lying({ now, today, checks, pageOf, here = true }: PathProps) {
           <View style={{ flex: 1 }} />
         </View>
       ) : null}
-    </View>
+    </Measured>
   );
 }
 
