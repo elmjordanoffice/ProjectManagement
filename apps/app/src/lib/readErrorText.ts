@@ -107,10 +107,13 @@ export function whyRefused(m: Messages, error: unknown): string | undefined {
 export const whyNotTaken = <Why extends string>(m: Messages, words: Record<Why | 'failed', string>, error: Why | 'failed', answer: unknown): string =>
   error === 'failed' && (httpStatus(answer) ?? 500) < 500 ? saveErrorText({ m }, answer) : words[error];
 
-/**
- * Why a save failed, where a page has no words of its own for it. A save made offline never left the device, also once it is online again;
- * one whose answer was lost on the way may have been kept, so the person is asked to look.
- */
+/** Whether a change got no answer: one made offline never left the device, also once it is online again, and one whose answer was lost on the way may have been kept. */
+export function unheard(error: unknown): 'offline' | 'unanswered' | null {
+  if (faultOf(error) !== 'unreachable') return null;
+  return stayedHere(error) || (!hadLeft(error) && !onlineManager.isOnline()) ? 'offline' : 'unanswered';
+}
+
+/** Why a save failed, where a page has no words of its own for it. One that may have been kept asks the person to look. */
 export function saveErrorText(t: Words, error: unknown): string {
   if (errorCode(error) === TOO_LARGE) return t.m.common.saveTooLarge;
   switch (faultOf(error)) {
@@ -119,8 +122,8 @@ export function saveErrorText(t: Words, error: unknown): string {
     case 'notAllowed':
       return t.m.common.notAllowed;
     case 'unreachable':
-      if (!hadLeft(error) && !onlineManager.isOnline()) return t.m.common.saveOffline;
-      return stayedHere(error) ? t.m.common.saveStayed : t.m.common.saveUnanswered;
+      if (unheard(error) === 'unanswered') return t.m.common.saveUnanswered;
+      return onlineManager.isOnline() ? t.m.common.saveStayed : t.m.common.saveOffline;
     default:
       return whyRefused(t.m, error) ?? t.m.plan.errors.generic;
   }

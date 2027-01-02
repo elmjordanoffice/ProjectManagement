@@ -56,7 +56,15 @@ export interface UndoStep {
   rows?: () => Rows;
 }
 
-export type KeptStep = UndoStep & { id: number };
+export type KeptStep = UndoStep & {
+  id: number;
+  /** Its place: of those that wait to be undone, or to be made again, the newest is the last. */
+  at: number;
+  /** It was pressed before and no answer came, so the server may have done it then. */
+  unsure?: boolean;
+};
+
+export type Side = 'undo' | 'redo';
 
 const LIMIT = 30;
 
@@ -67,6 +75,10 @@ export class UndoHistory {
   private redos: KeptStep[] = [];
   private scope: string | null = null;
   private next = 1;
+  private places = 0;
+  /** The place of the newest change: whatever was undone before it can't be made again. */
+  private newest = 0;
+  private readonly dropped = new Set<number>();
   private readonly heard = new Set<() => void>();
 
   /** Hears of every change to what can be undone or redone, for the buttons that do. */
@@ -98,7 +110,8 @@ export class UndoHistory {
   push(scope: string, step: UndoStep): number | null {
     if (scope !== this.scope) return null;
     const id = this.next++;
-    this.steps = [...this.steps.slice(-(LIMIT - 1)), { ...step, id }];
+    this.newest = ++this.places;
+    this.steps = [...this.steps.slice(-(LIMIT - 1)), { ...step, id, at: this.newest }];
     this.redos = [];
     this.changed();
     return id;
@@ -134,9 +147,32 @@ export class UndoHistory {
 
   /** A step whose change was refused, or whose undo was: there is nothing to undo or make again. */
   drop(id: number): void {
+    this.dropped.add(id);
+    this.takeOut(id);
+    this.changed();
+  }
+
+  /**
+   * A step that was pressed and came to nothing, so that it can be pressed again: it waits where it was before the press, among
+   * those to undo or those to make again. False where it can't: its change was refused, a new one ended what could be made again, or
+   * another project is open.
+   */
+  waits(scope: string, step: KeptStep, side: Side, unsure: boolean): boolean {
+    if (scope !== this.scope || this.dropped.has(step.id) || (side === 'redo' && step.at < this.newest)) return false;
+    // One that is drawn has changed sides in its press, and may have learned its versions there.
+    const now = [...this.steps, ...this.redos].find((s) => s.id === step.id) ?? step;
+    const again = { ...now, at: step.at, unsure: unsure || !!step.unsure };
+    this.takeOut(step.id);
+    const put = (into: KeptStep[]) => [...into.filter((s) => s.at < again.at), again, ...into.filter((s) => s.at > again.at)];
+    if (side === 'undo') this.steps = put(this.steps);
+    else this.redos = put(this.redos);
+    this.changed();
+    return true;
+  }
+
+  private takeOut(id: number): void {
     this.steps = this.steps.filter((s) => s.id !== id);
     this.redos = this.redos.filter((s) => s.id !== id);
-    this.changed();
   }
 
   /** Takes out the newest step, or the step with this id (the one a toast names), if it is still here. */
@@ -164,7 +200,7 @@ export class UndoHistory {
   reverted(scope: string, step: KeptStep, now: Ref | null): void {
     if (scope !== this.scope) return;
     this.settle(step.before, now);
-    if (step.reapply) this.redos = [...this.redos.slice(-(LIMIT - 1)), { ...step, before: now ?? step.before }];
+    if (step.reapply) this.redos = [...this.redos.slice(-(LIMIT - 1)), { ...step, before: now ?? step.before, at: ++this.places, unsure: false }];
     this.changed();
   }
 
@@ -175,7 +211,7 @@ export class UndoHistory {
   reapplied(scope: string, step: KeptStep, again: Ref | null): void {
     if (scope !== this.scope) return;
     this.settle(step.after, again);
-    this.steps = [...this.steps.slice(-(LIMIT - 1)), { ...step, after: again }];
+    this.steps = [...this.steps.slice(-(LIMIT - 1)), { ...step, after: again, at: ++this.places, unsure: false }];
     this.changed();
   }
 
