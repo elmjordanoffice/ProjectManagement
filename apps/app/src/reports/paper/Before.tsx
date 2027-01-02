@@ -6,12 +6,12 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { ReportLanguage } from '@almodeer/domain';
 import { interpolate, isolateName, joinList, pluralise, reportPaperWords, slipDay } from '@almodeer/i18n';
-import { Act, Acts, DayField, Filter, NotSaved, Panel, PickField, Second, Unfolds, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, DayField, Filter, NotSaved, Panel, PickField, Second, useLook, useTell, Words } from '../../kit';
 import { BesideCard, type Spots } from '../../kit/sheet';
 import { enteredDay } from '../../lib/dates';
 import { useReportRefusal } from '../page/refusals';
 import { reportSpan } from '../page/words';
-import { goesWith, leftOut, OursAlone, Opening, Quiet, SHARED, stays, typedLines, type DraftNotesProps } from './DraftNotes';
+import { Folds, goesWith, leftOut, OursAlone, Opening, Quiet, SHARED, stays, typedLines, type DraftNotesProps } from './DraftNotes';
 import { toWhom } from './Given';
 import { keysOf, partName } from './parts';
 import { OPENING } from './ReportSheet';
@@ -203,24 +203,11 @@ function Known({ lead, children }: { lead?: string; children: string }) {
 function Later({ lines }: { lines: readonly string[] }) {
   const { locale } = useLook();
   const w = reportPaperWords(locale).before.later;
-  const [all, setAll] = useState(false);
   const [first, ...rest] = lines;
   return (
-    <View style={{ rowGap: 6 }}>
+    <Folds rest={rest}>
       <Known lead={w.client}>{[first, w.body].join(' ')}</Known>
-      <Unfolds open={all} style={{ rowGap: 6 }}>
-        {rest.map((line) => (
-          <Quiet key={line}>{line}</Quiet>
-        ))}
-      </Unfolds>
-      {rest.length && !all ? (
-        <Acts>
-          <Act small onPress={() => setAll(true)}>
-            {pluralise(locale, w.more, rest.length)}
-          </Act>
-        </Acts>
-      ) : null}
-    </View>
+    </Folds>
   );
 }
 

@@ -106,6 +106,8 @@ const schema = z.object({
   ALMODEER_DEV_CLOCK: z.enum(['0', '1']).optional(),
   /** How long a message waits before Deputy reads it, so that an exchange in progress is not cut in two. Tests and the demo set it to 0. */
   ALMODEER_DEPUTY_WAIT_MINUTES: z.coerce.number().int().min(0).max(60).default(5),
+  /** The most Deputy may use for one organisation in a day, in millions of tokens as they are paid for (deputyDay.ts). */
+  ALMODEER_DEPUTY_DAY_LIMIT: z.coerce.number().positive().max(100_000).default(30),
 });
 
 /** Every setting this file reads, for the test that compares them with docs/settings.md. */

@@ -94,7 +94,8 @@ export function writtenLine({ today, days }: WrittenFacts, room: WrittenRoom): W
   const all = starts.filter(({ on }) => !long || january(on)).map((one) => ({ ...one, w: !long && january(one.on) ? Math.max(room.month, room.year) : long ? room.year : room.month }));
   // One whose name would stand under Today is left out with its mark.
   const near = (x: number, own: number) => x > T - own - 10 && x < T + 52 * k;
-  const months = evenly(all).filter(({ x, w: own }) => x < w - own - 8 && !near(x, own));
+  // January is among those that are named, since it is where the year is said.
+  const months = evenly(all, Math.max(0, all.findIndex(({ on }) => january(on)))).filter(({ x, w: own }) => x < w - own - 8 && !near(x, own));
   under.push(...months.map(({ x }): Shape => ({ d: down(x, by + 3, by + 3 + 11 * k), line: 'planned', width: 1 })));
   return {
     height: by + 20 * k,

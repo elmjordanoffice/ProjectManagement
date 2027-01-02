@@ -1,6 +1,7 @@
 import { contractDay, diamond, spanBar } from '../marks';
 import { across, box, dashes, dayScale, down, type DayScale, type Shape } from '../shapes';
 import type { WorkPlace, WorkRoom } from '../work';
+import { monthKey } from '../work/room';
 import { ganttAxis } from './gantt';
 
 /**
@@ -51,7 +52,7 @@ export interface TryData {
   tie: { hold: string; row: string } | null;
   /** A day that stands through every row, named at its top: go-live. */
   line: number | null;
-  nameWidth: (day: number) => number;
+  nameWidth: (day: number, year: boolean) => number;
 }
 
 export interface TryLayout {
@@ -143,7 +144,7 @@ export function layTry(room: WorkRoom, data: TryData): TryLayout {
   if (dated) {
     const axis = ganttAxis(scale, data.from, data.to, false, data.nameWidth);
     under.push(...axis.lines.map(({ x }): Shape => ({ d: down(x, top, height), line: 'hair', width: 1 })));
-    places.push(...axis.names.filter(({ day }) => day !== data.from).map(({ x, day, room: w }): WorkPlace => ({ key: `month:${day}`, s: x, y: small, w, silent: true })));
+    places.push(...axis.names.filter(({ day }) => day !== data.from).map(({ x, day, year, room: w }): WorkPlace => ({ key: monthKey(day, year), s: x, y: small, w, silent: true })));
     const now = scale.at(data.today!);
     over.push({ d: through(now, small), line: 'today', width: 2 });
     places.push({ key: 'today', s: mid('today', now, 40), a: 'mid', y: 0, w: width, silent: true });
@@ -213,10 +214,10 @@ export interface LandingData {
 }
 
 /** The scale every contract date shares, and where its months stand. */
-export function landingAxis(width: number, { from, to }: Pick<LandingData, 'from' | 'to'>, nameWidth: (day: number) => number) {
+export function landingAxis(width: number, { from, to }: Pick<LandingData, 'from' | 'to'>, nameWidth: (day: number, year: boolean) => number) {
   const scale = dayScale(from, to, 8, width - 8);
   const { lines, names } = ganttAxis(scale, from, to, false, nameWidth);
-  return { scale, lines, names: names.filter(({ day }) => day !== from || nameWidth(day) < 30 * scale.per) };
+  return { scale, lines, names: names.filter(({ day, year }) => day !== from || nameWidth(day, year) < 30 * scale.per) };
 }
 
 /** One contract date: its own tick, taller than any mark on it, and the move from where the plan lands to where the change does. */
@@ -308,7 +309,7 @@ export function laneLines(width: number, data: Pick<LaneData, 'from' | 'to' | 'c
 }
 
 /** The head over the lanes: the contract's own day in words, and the months that keep clear of them. */
-export function laneHead({ width, small, sizeOf }: Pick<WorkRoom, 'width' | 'small' | 'sizeOf'>, data: Pick<LaneData, 'from' | 'to' | 'contract'>, nameWidth: (day: number) => number): { height: number; places: WorkPlace[] } {
+export function laneHead({ width, small, sizeOf }: Pick<WorkRoom, 'width' | 'small' | 'sizeOf'>, data: Pick<LaneData, 'from' | 'to' | 'contract'>, nameWidth: (day: number, year: boolean) => number): { height: number; places: WorkPlace[] } {
   const scale = laneScale(width, data);
   const { names } = ganttAxis(scale, data.from, data.to, false, nameWidth);
   const contract = data.contract === null ? null : scale.at(data.contract) + scale.per / 2;
@@ -317,7 +318,7 @@ export function laneHead({ width, small, sizeOf }: Pick<WorkRoom, 'width' | 'sma
     height: (contract === null ? 1 : 2) * small + 4,
     places: [
       ...(contract === null ? [] : [{ key: 'contract', s: Math.max(0, Math.min(contract - 4, width - own)), y: 0, w: width }]),
-      ...names.filter(({ day }) => day !== data.from).map(({ x, day, room }): WorkPlace => ({ key: `month:${day}`, s: x, y: contract === null ? 0 : small, w: room, silent: true })),
+      ...names.filter(({ day }) => day !== data.from).map(({ x, day, year, room }): WorkPlace => ({ key: monthKey(day, year), s: x, y: contract === null ? 0 : small, w: room, silent: true })),
     ],
   };
 }

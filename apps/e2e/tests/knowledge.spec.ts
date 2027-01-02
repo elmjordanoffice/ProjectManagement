@@ -113,6 +113,14 @@ test('H13: Lina reads the organisation’s lessons, where they come from and L1 
   // The way back brings the list as it was left.
   await page.goBack();
   await expect(lessons.getByRole('link')).toHaveCount(3);
+  // And what was looked for, however soon after the last letter something was opened.
+  const find = page.getByRole('searchbox', { name: 'Find in Knowledge' });
+  await find.fill('test environment');
+  await page.getByRole('main').getByRole('link', { name: new RegExp(`^${L1}`) }).click();
+  await expect(page.getByRole('heading', { level: 1, name: L1.slice(0, -1) })).toBeVisible();
+  await page.goBack();
+  await expect(find).toHaveValue('test environment');
+  await expect(page).toHaveURL(/words=test/);
   await page.context().close();
 
   const salma = await open(browser, 'salma', '/knowledge');

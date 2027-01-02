@@ -1,5 +1,5 @@
 /** Each benefit's drawing with its words on it, from what the server holds of it. */
-import { VALUES_NEEDED } from '@almodeer/domain';
+import { measureBegun, VALUES_NEEDED } from '@almodeer/domain';
 import {
   benefitBefore,
   benefitFigure,
@@ -29,7 +29,7 @@ export const BENEFITS_HREF = '/plan/scope?view=benefits';
 
 /** How it stands, in a few words. */
 export const standsOf = (at: SlipReader, b: BenefitItem): string =>
-  benefitStands(at.locale, { state: b.state, values: b.measured.length, needed: VALUES_NEEDED, ready: b.measureReady, aimed: aimed(b), awaits: awaitsOf(at, b) });
+  benefitStands(at.locale, { state: b.state, values: b.measured.length, needed: VALUES_NEEDED, ready: b.measureReady, begun: measureBegun(b.measure), aimed: aimed(b), awaits: awaitsOf(at, b) });
 
 /** The month or the quarter whose value says whether its target was reached; null where nothing waits for one, or for no period. */
 const awaitsOf = (at: SlipReader, { reading, measure: { every } }: BenefitItem): string | null =>

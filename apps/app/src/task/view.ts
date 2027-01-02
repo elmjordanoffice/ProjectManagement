@@ -9,6 +9,7 @@ import type { Commitment, CommitmentsData } from '../commitments/data';
 import type { Due } from '../kit/hand';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 import { pastDates } from '../schedule/work';
+import type { ActivityItem } from './useTask';
 
 export type FaceSide = 'you' | 'us' | 'client' | 'vendor';
 
@@ -28,6 +29,12 @@ export interface Owner {
   note: string | null;
   /** Whoever wrote the answer down for them. */
   recordedBy: string | null;
+}
+
+/** Who said something of a task last, and when. What was changed of it, or that it was added, is among the items but was said by nobody. */
+export function lastSaid(items: readonly ActivityItem[]): { by: string | null; on: string } | null {
+  const last = items.findLast((i) => i.kind !== 'change');
+  return last ? { by: last.kind === 'comment' ? last.authorName : last.personName, on: last.on } : null;
 }
 
 type People = Pick<PlanSnapshot, 'people' | 'myPersonId'>;

@@ -61,6 +61,14 @@ describe('the line of the days that a contract writes', () => {
     expect(over.today.s).toBeGreaterThan(over.ticks[2]!.x);
   });
 
+  it('says the year at January wherever it passes one, however few months have room', () => {
+    for (const today of ['2027-02-11', '2027-03-11', '2027-05-11'].map(dayNumber))
+      for (const width of [340, 700, 1056]) {
+        const { months } = writtenLine({ today, days: [today + 500] }, roomOf(width));
+        expect(months.filter((m) => m.year)).toHaveLength(1);
+      }
+  });
+
   it('names the months of a year and the years of a long contract, and none of them under Today', () => {
     const year = writtenLine({ today: TODAY, days: days(10) }, roomOf(1056));
     expect(year.months.some((m) => !m.year)).toBe(true);

@@ -63,7 +63,7 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
   const imports = manages && benefits.some((b) => b.measureReady && !closed(b));
   const many = benefits.length > TILES;
   // How they stand is said once over them all, so each says what it is for.
-  const told = lead?.is === 'unset' && lead.count === benefits.length;
+  const told = (lead?.is === 'unset' || lead?.is === 'often') && lead.count === benefits.length;
   const turn = useTurn(open, setOpen);
   const close = () => turn(null);
   const done = (words: string, back?: () => Promise<unknown>) => tell(words, back, !close());

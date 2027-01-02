@@ -170,8 +170,8 @@ async function request(db: Db, ai: Ready, job: ClaimedJob, sent: Sent): Promise<
       summary: v.summary,
       reliedCitationIds: relied.slice(0, 8),
       procedureCitationIds: procedure.slice(0, 8),
-      kept: v.kept,
-      dropped: v.dropped,
+      kept: v.relied.length + v.procedure.length,
+      dropped: v.quotesDropped,
       actionId: logged.id,
     });
     await tx.execute(sql`update decision set deputy_reading = ${JSON.stringify(reading)}::jsonb where id = ${job.subject_id}`);

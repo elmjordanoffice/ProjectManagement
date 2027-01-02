@@ -57,13 +57,17 @@ export type AiErrorCode =
   /** Rate limits, overload or the network: try again later. */
   | 'unavailable'
   /** Recorded or written answers, and none of them is for this request. */
-  | 'recording_missing';
+  | 'recording_missing'
+  /** The organisation has used what Deputy may do for it in a day. */
+  | 'day_done';
 
 export class AiError extends Error {
   constructor(
     readonly code: AiErrorCode,
     /** Safe to log: a category or an identifier, never request or response text. */
     readonly detail?: string,
+    /** What an answer that couldn't be used took. */
+    readonly usage?: Usage,
   ) {
     super(`ai.${code}${detail ? `: ${detail}` : ''}`);
     this.name = 'AiError';

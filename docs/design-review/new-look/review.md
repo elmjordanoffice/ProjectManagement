@@ -64,14 +64,13 @@ The app was used from an empty company, as somebody who had never seen it, with 
 
 Nothing here hides a wrong figure or a private record. It is in the order we would mend it.
 
-- **Today.** It says "Nothing needs you today" while tasks that start today have nobody on them. On All my projects a risk, an issue or a change request opens its page instead of being answered there, and "Write to …" is only on the project's own Today.
+- **Today.** On All my projects a risk, an issue or a change request opens its page instead of being answered there.
 - **"What now?" beside a late task,** which would let a new day be picked and show what it moves, is begun and not finished.
-- **Commitments.** "Who is waiting for me?" doesn't name a milestone the client waits for when nobody owns it.
-- **Dates on a day off.** Clients, vendors and organisation leaders read go-live's working day alone; the project's managers read both days. The marks on the Schedule's drawing stand on the working day.
+- **Dates on a day off.** A client or a vendor who can't read the clause that gives go-live reads its working day alone; everybody else who is told it reads both days. The marks on the Schedule's drawing stand on the working day.
 - **Written outside the app.** That somebody was written to is remembered only on the device it was done on.
-- **Exports.** What if can't be exported, and the registers' panel closes after one file.
+- **Exports.** What if can't be exported.
 - **An archived project** still offers "How could it fail?" on its Risks page.
-- **Small things in the drawing:** Arabic month names nearly touch on the contract's line over 20 months; the second April on a line of several projects should say its year; a contract reader's long name takes two lines on a tablet; a long project name and its forecast take three on a phone.
+- **Small things in the drawing:** a contract reader's long name takes two lines on a tablet; a long project name and its forecast take three on a phone.
 - **A window pulled from wide to narrow** keeps one more month on All projects' line in Arabic than one opened at that width. The month is right.
 - **Speed.** On a plan of 408 tasks a dragged bar shows about 15 new days a second, not 60.
 - **Words Deputy reads** are left as they were recorded, a few Arabic ones among them, until it runs on a live model.

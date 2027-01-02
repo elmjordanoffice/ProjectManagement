@@ -13,6 +13,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager, requireProjectManager } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { deputyHasTime } from '../deputyDay';
 import { EXPORT_FORMATS, signLink } from '../exports/links';
 import { outgoingText } from '../living/export';
 import { currentFacts, todayOf } from '../living/load';
@@ -165,7 +166,7 @@ export const changesRouter = router({
               summary: reading.summary,
               relied: reading.reliedCitationIds.map((id) => quoteById.get(id)).filter((q) => !!q),
               procedure: reading.procedureCitationIds.map((id) => quoteById.get(id)).filter((q) => !!q),
-              kept: reading.kept,
+              kept: reading.reliedCitationIds.length + reading.procedureCitationIds.length,
               dropped: reading.dropped,
               handWritten: lastCheck?.model === 'hand-written-e2e-fixture',
             }
@@ -263,6 +264,7 @@ export const changesRouter = router({
       const { latest } = chainOf(await readDecisions(tx, row.project_id), row.id);
       if (latest?.status !== 'open') throw bad('alreadyDecided');
       if (!ctx.ai().available) throw bad('deputyOff');
+      await deputyHasTime(tx, ctx.config);
       if (!(await latestRun(tx, row.project_id))) throw bad('noReading');
       await queueDecisionJob(tx, ctx.orgId, 'check_request', latest.id, input.language);
       return { ok: true as const };

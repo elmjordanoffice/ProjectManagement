@@ -2,7 +2,7 @@ import { formOf, marks, most } from '@almodeer/tokens';
 import { round } from '../geometry';
 import { monthStarts } from '../time';
 import { contractDay, cornersPath, diamond, diamondPath, spanBar, touching } from './marks';
-import { across, bend, bendAt, bendDown, clearOf, dashes, down, evenly, type Shape } from './shapes';
+import { across, bend, bendAt, bendDown, clearOf, dashes, down, namedMonths, type NamedMonth, type Shape } from './shapes';
 
 /**
  * The slip line (docs/ui/house-style.md section 6.3): the calendar runs along it and each day behind the contract is one
@@ -49,7 +49,7 @@ export type SlipOf = 'due' | 'plan' | 'pace' | 'live';
 
 /** Something a drawing says, for the app to write in the reader's words. */
 export type SlipPiece =
-  | { is: 'month'; on: number }
+  | { is: 'month'; on: number; year: boolean }
   | { is: 'today' }
   /** A contract date on its flag: the date and the name, on one line. */
   | { is: 'flag'; i: number }
@@ -641,9 +641,8 @@ const flagRows = (frame: Lying) =>
     .map((i, row) => ({ i, y: (10 + row * STEP) * frame.scale }));
 
 /** The months of the calendar's strip: every one of them, or every second or third, always evenly. */
-function months(frame: Pick<Lying, 'x0' | 'from' | 'per' | 'to' | 'width'>, pen: SlipPen): { on: number; x: number; w: number }[] {
-  const all = monthStarts(frame.from - 1, frame.to - 1).map((on) => ({ on, x: alongAt(frame, on), w: pen.width({ is: 'month', on }) }));
-  return evenly(all).filter(({ x, w }) => x + 5 + w <= frame.width);
+function months(frame: Pick<Lying, 'x0' | 'from' | 'per' | 'to' | 'width'>, pen: SlipPen): NamedMonth[] {
+  return namedMonths(monthStarts(frame.from - 1, frame.to - 1), (on) => alongAt(frame, on), (on, year) => pen.width({ is: 'month', on, year })).filter(({ x, w }) => x + 5 + w <= frame.width);
 }
 
 /** The words of one set, at the places its marks come to rest. */
@@ -653,7 +652,7 @@ export function lyingWords(frame: Lying, facts: SlipFacts, told: number, pen: Sl
   const set = facts.sets[told]!;
   const at = (day: number) => alongAt(frame, day);
   const last = frame.dues.length - 1;
-  const labels: SlipLabel[] = months(frame, pen).map(({ on, x, w }) => ({ key: `month:${on}`, piece: { is: 'month', on }, s: x + 5, y: frame.base, w: w + 6, silent: true }));
+  const labels: SlipLabel[] = months(frame, pen).map(({ on, x, w, year }) => ({ key: `month:${on}`, piece: { is: 'month', on, year }, s: x + 5, y: frame.base, w: w + 6, silent: true }));
   flagRows(frame).forEach(({ i, y }) => {
     const x = at(frame.dues[i]!);
     labels.push({ key: `flag:${i}`, piece: { is: 'flag', i }, s: x + 8, y: y - note / 2, w: width - x - 8 });

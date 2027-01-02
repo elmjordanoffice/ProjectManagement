@@ -72,7 +72,7 @@ export const decided = (chosen: 'in_scope' | 'change' | 'ask_client', reason = W
 const open = (): ChangePage['decisions'][number] => ({ id: 'd-1', status: 'open', raisedOn: TODAY, decideBy: '2027-03-24', chosen: null, reason: null, decidedOn: null, decidedBy: null, lookBackOn: null, replacesId: null, options: OPTIONS, version: 1 });
 
 export const reading = (more: Partial<Reading> = {}): Reading =>
-  ({ reading: 'change', reason: 'Clause 2.1 lists appointment booking by the patient. Booking for a child is not in it, and clause 2.4 leaves out what is not described.', summary: CHANGE, relied: [...quotesOf('in-1'), ...quotesOf('out-1')], procedure: [], kept: 3, dropped: 1, handWritten: false, ...more }) as Reading;
+  ({ reading: 'change', reason: 'Clause 2.1 lists appointment booking by the patient. Booking for a child is not in it, and clause 2.4 leaves out what is not described.', summary: CHANGE, relied: [...quotesOf('in-1'), ...quotesOf('out-1')], procedure: [], kept: 2, dropped: 1, handWritten: false, ...more }) as Reading;
 
 export function change({ status = 'assessing', ...more }: Partial<Omit<ChangePage, 'request'>> & { status?: Status; request?: Partial<ChangeItem>; words?: string } = {}): ChangePage {
   const { words = 'Can patients also book for their children?', request: own, ...page } = more;

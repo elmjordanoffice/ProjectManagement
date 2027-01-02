@@ -1,3 +1,4 @@
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { ar, en, releaseLeftText, releaseMethod, releaseSoFar, releaseUnderLine, sprintPageWords, workPhrase } from './index';
 import { backlogPageAr } from './messages/backlogPageAr';
@@ -21,6 +22,9 @@ const isEstimate = (key: string) => (key.startsWith('agile.') && /points/i.test(
 
 /** The project conversation's strings, and the words for what a message becomes. */
 const isConversation = (key: string) => /^conversation(Records)?\./.test(key);
+
+/** The name that a string stands under among the words, "expected" of `expected: 'المتوقع {date}'`. */
+const propertyOf = ({ parent }: ts.Node): string | null => (ts.isPropertyAssignment(parent) ? parent.name.getText() : null);
 
 interface Rule {
   /** The idea, in English, and the Arabic word kept for it. */
@@ -398,4 +402,14 @@ describe('a role in Arabic', () => {
     expect(['مدير المشروع', 'مدير مشارك', 'لدى مديرَي المشروع', 'قائد المحفظة', 'مسؤول النظام', 'لمديري المشروع', 'لا يقرؤه إلا المديرون'].filter((said) => !namesAMan(said))).toEqual([]);
     expect(['إدارة المشروع', 'إدارة مشاركة', 'قيادة المحفظة', 'إدارة النظام', 'المسؤول عنه', 'لا يصل شيء إلى «المدير»', 'المدير'].filter(namesAMan)).toEqual([]);
   });
+});
+
+it('calls a day expected only where a person gave it: a day worked out from the plan is the earliest, and one from the pace says so', () => {
+  // `{likely}` comes with what it rests on, "8 December 2027 at the pace so far" (finishWords).
+  const given = (node: Parameters<typeof propertyOf>[0]) => /^(?:expected|expects|told)$/.test(propertyOf(node) ?? '');
+  const wrong = allFiles()
+    .flatMap(({ file, text }) => (/متوق/.test(text) ? strings(file, text) : []))
+    .filter(({ said, node }) => /متوق[\u064B-\u0652]*ع(?: إنجازه| الآن)? \{(?!likely\})/.test(said) && !/الوتيرة الحالية/.test(said) && !given(node))
+    .map(({ at, said }) => `${at} ${said}`);
+  expect(wrong).toEqual([]);
 });

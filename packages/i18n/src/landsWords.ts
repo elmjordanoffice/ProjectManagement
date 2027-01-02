@@ -5,7 +5,7 @@
 import { ownDay } from './dayOff';
 import { deliveryWords } from './deliveryWords';
 import type { DeliveredForWords } from './finishWords';
-import { formatDate, interpolate, pluralise, type Locale, type Plural } from './format';
+import { axisMonth, interpolate, pluralise, type Locale, type Plural } from './format';
 import { isolateName } from './names';
 import { slipBasis, slipDay, slipDue, slipLateness, slipNoDay, slipWords, type SlipBasis, type SlipBit, type SlipDue, type SlipLands } from './slipWords';
 
@@ -102,7 +102,7 @@ export function landsWords(locale: Locale, today: string) {
       return { day: { words: day(on), ...(isLate ? { late: true } : {}) }, under: [{ words: stands.replaceAll(' ', NBSP), strong: isLate, ...(isLate ? { late: true } : {}) }, { words: rests.replaceAll(' ', NBSP) }] };
     },
     /** A quarter on an axis longer than a year: "Apr", and "Apr 2027" where a year begins or the drawing does. */
-    quarter: (on: string, year: boolean) => (year ? `${formatDate(locale, on, 'month')}${NBSP}${on.slice(0, 4)}` : formatDate(locale, on, 'month')),
+    quarter: (on: string, year: boolean) => axisMonth(locale, on, year),
     named: (name: string, said: readonly string[]) => `${isolateName(locale, name)}: ${said.filter(Boolean).join(slipWords(locale).comma)}`,
   };
 }

@@ -2,12 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { taskPanelWords } from '@almodeer/i18n';
 import type { Commitment, CommitmentsData } from '../commitments/data';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
-import { after, alsoHolding, canUpdateProgress, doneWords, leadOf, ownersOf, stoneOf, toRecord, troubled, waiterOf, type LeadOf, type Owner } from './view';
+import type { ActivityItem } from './useTask';
+import { after, alsoHolding, canUpdateProgress, doneWords, lastSaid, leadOf, ownersOf, stoneOf, toRecord, troubled, waiterOf, type LeadOf, type Owner } from './view';
 
 const today = '2027-03-10';
 const w = taskPanelWords('en', today);
 const c = (more: Partial<Commitment>) => ({ taskId: 'a', name: 'Write the design', kept: false, overdue: false, heldUp: false, heldUpBy: [], expectedOn: null, waitedOnBy: [], owners: [], due: '2027-04-18', otherDue: null, lateBy: 0, milestone: false, start: '2027-03-15', ...more }) as unknown as CommitmentsData['commitments'][number];
 const lead = (more: Partial<LeadOf>) => leadOf({ task: { summary: false, status: 'in_progress', assignees: [{ personId: 'y', allocation: 100 }] } as LeadOf['task'], c: c({}), today, mine: false, manages: true, path: false, ...more });
+
+describe('what was said of it last', () => {
+  const added = { kind: 'change', on: '2027-03-10', actorName: 'Layla Haddad' } as ActivityItem;
+  it('is nothing for a task that was only added or changed', () => {
+    expect([lastSaid([]), lastSaid([added, added])]).toEqual([null, null]);
+  });
+  it('is the last comment or answer, whatever was changed after it', () => {
+    const comment = { kind: 'comment', on: '2027-03-08', authorName: 'Yousef Karim' } as ActivityItem;
+    const answer = { kind: 'checkin', on: '2027-03-09', personName: 'Dana Yassin' } as ActivityItem;
+    expect(lastSaid([added, comment, added])).toEqual({ by: 'Yousef Karim', on: '2027-03-08' });
+    expect(lastSaid([comment, answer, added])).toEqual({ by: 'Dana Yassin', on: '2027-03-09' });
+  });
+});
 
 describe('the one thing a task is opened for', () => {
   it('is its owner’s answer while it is ahead, and their date once it is late', () => {

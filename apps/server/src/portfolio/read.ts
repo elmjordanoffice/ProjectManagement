@@ -25,6 +25,7 @@ import {
   worstFirst,
   type ApproachChoice,
   type BenefitStateKey,
+  type DayOff,
   type DeliveredTo,
   type DeliveryApproach,
   type PortfolioFigures,
@@ -34,6 +35,7 @@ import {
 } from '@almodeer/domain';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { inBatches } from '../batches';
+import { goLiveDayOff } from '../commitments/party';
 import { log } from '../logger';
 import { todayIn } from '../plan/snapshot';
 import { actingManager, refreshStatus, type StatusRun } from '../status/pipeline';
@@ -109,6 +111,8 @@ export interface PortfolioRow {
   /** The project's own first day, where someone has set it. */
   startsOn: string | null;
   contract: string | null;
+  /** The contract's own day, where that is a day off. */
+  off?: DayOff;
   likely: string | null;
   /** The day the milestone carrying the contract date was done; null while it is not. */
   doneOn: string | null;
@@ -212,7 +216,9 @@ async function rowOf(reader: Reader, p: ProjectRow, benefits: ReadonlyMap<string
       log('warn', 'portfolio.figures_failed', { project: p.id, error: error instanceof Error ? error.name : 'unknown' });
     }
   }
-  return withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, async (tx) => {
+  const asLeader = <T>(fn: (tx: Tx) => Promise<T>) => withContext(reader.db, { userId: reader.userId, orgId: reader.orgId }, fn);
+  const off = p.finishes_on && (await goLiveDayOff({ ...reader, run: asLeader }, p.id, p.finishes_on, true));
+  return asLeader(async (tx) => {
     const status = p.managed ? await composeStatus(tx, p.id, run, reader.pinned) : null;
     const stands = status?.shown ? status : null;
     const likely = p.managed ? ((await tx.execute<{ likely_on: string | null }>(sql`select likely_on::text from app.project_status(${p.id})`)).rows[0]?.likely_on ?? null) : null;
@@ -237,6 +243,7 @@ async function rowOf(reader: Reader, p: ProjectRow, benefits: ReadonlyMap<string
         updated: status?.updated ?? null,
         startsOn: p.starts_on,
         contract: p.finishes_on,
+        ...(off ? { off } : {}),
         likely: unlinked ? null : likely,
         doneOn: figures?.key_done_on ?? null,
         ...(delivered ?? {}),

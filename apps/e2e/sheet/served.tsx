@@ -9,6 +9,7 @@ import { local } from '@/lib/local';
 import { queryClient } from '@/lib/query';
 import { TRPCProvider } from '@/lib/trpc';
 import { Shell } from '@/shell/Shell';
+import { LiveProvider } from '@/state/Live';
 import { SessionProvider } from '@/state/session';
 import { ToastProvider } from '@/ui';
 import { standAt } from './router';
@@ -111,7 +112,9 @@ function Served({ at, params, outside = false, answers, children }: Place & { ch
           ) : (
             <SessionProvider me={{ ...me, user: { ...me.user, locale: local.get('locale') === 'ar' ? 'ar' : 'en', appearance: local.get('appearance') === 'dark' ? 'dark' : 'light' } }}>
               <InstantProvider>
-                <Shell>{children}</Shell>
+                <LiveProvider>
+                  <Shell>{children}</Shell>
+                </LiveProvider>
               </InstantProvider>
             </SessionProvider>
           )}

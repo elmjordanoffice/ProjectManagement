@@ -447,3 +447,12 @@ describe('people’s own words on a paper', () => {
     expect(datesWhole('ar', 'كان موعد تصميم الحل 7 مارس، وموعد التكامل 30 أبريل.')).toBe('كان موعد تصميم الحل 7\u00a0مارس، وموعد التكامل 30\u00a0أبريل.');
   });
 });
+
+it('names the clause of a duty past its date as every other clause is named, in the app’s digits', () => {
+  const missed = (clause: string | null) => ({ key: 'duty_missed', items: [{ label: 'Written progress report', due: '2027-03-11', clause }] }) as const;
+  const said = (locale: 'en' | 'ar', clause: string | null) => plain(reasonLines(locale, missed(clause), 'manager', { money: SAR })[0]!);
+  expect([said('en', '6.2'), said('en', 'Clause 6.2')].every((line) => line.includes('11 March 2027 (Clause 6.2)'))).toBe(true);
+  expect(said('en', 'Annex B, B.3')).toContain('11 March 2027 (Annex B, B.3)');
+  expect(said('ar', '٦-٢')).toContain('(البند 6-2)');
+  expect(said('en', null)).not.toContain('(');
+});

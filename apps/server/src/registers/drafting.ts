@@ -25,6 +25,7 @@ import {
   type RegistersEvidence,
 } from '@almodeer/ai';
 import {
+  changeLabel,
   emptyFields,
   obligationMessages,
   parseFields,
@@ -448,8 +449,8 @@ async function loadEvidence(tx: Tx, projectId: string, since: string | null): Pr
     comments: comments.map((c) => ({ id: c.id, taskId: c.task_id, body: c.body, on: c.on })),
     decisions: decisions.filter((d) => d.kind !== 'request').map((d) => ({ id: d.id, question: d.question, choice: d.choice, reason: d.reason, on: d.on })),
     requests: [
-      ...decisions.filter((d) => d.kind === 'request').map((d) => ({ id: d.id, label: `CR${d.number ?? ''}`, text: d.request ?? d.question, outcome: d.choice ?? '', on: d.on })),
-      ...signed.map((s) => ({ id: s.id, label: `CR${s.number}`, text: s.request, outcome: 'signed', on: s.on })),
+      ...decisions.filter((d) => d.kind === 'request').map((d) => ({ id: d.id, label: d.number === null ? 'CR' : changeLabel(d.number), text: d.request ?? d.question, outcome: d.choice ?? '', on: d.on })),
+      ...signed.map((s) => ({ id: s.id, label: changeLabel(s.number), text: s.request, outcome: 'signed', on: s.on })),
     ],
     acceptances: acceptances.map((a) => ({ id: a.id, taskId: a.task_id, on: a.on })),
     joined: joined.map((j) => j.person_id),

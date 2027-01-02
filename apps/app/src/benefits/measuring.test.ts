@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BenefitMeasure } from '@almodeer/domain';
-import { measureChange, measureForm, measureLacks, ON_A_DAY } from './measuring';
+import { measureChange, measureForm, measureLacks, measureWhole, ON_A_DAY } from './measuring';
 
 const opened: BenefitMeasure = { unit: 'calls a month', every: 'month', measureFrom: { milestone: 'm6' }, better: 'down', targetValue: 800, decimals: 0 };
 const formOf = (measure: BenefitMeasure) => measureForm('en', { measure, start: null }, 'm6');
@@ -32,6 +32,13 @@ describe('a measure that nobody has set yet', () => {
     const shown = formOf({});
     expect(shown).toMatchObject({ starts: 'm6', decimals: '0', every: null, target: '' });
     expect(measureChange({}, { ...shown, unit: 'days' })).toEqual({ unit: 'days', decimals: 0, measureFrom: { milestone: 'm6' } });
+  });
+
+  it('is saved whole only with how often, whoever said that', () => {
+    expect(measureWhole({}, { unit: 'days', targetValue: 2 })).toBe(false);
+    expect(measureWhole({}, { unit: 'days', every: 'month' })).toBe(true);
+    expect(measureWhole({ every: 'month' }, { unit: 'days' })).toBe(true);
+    expect(measureWhole({ every: 'month' }, { every: null })).toBe(false);
   });
 
   it('starts on a day where the project has no go-live, and the day is sent as the calendar has it', () => {

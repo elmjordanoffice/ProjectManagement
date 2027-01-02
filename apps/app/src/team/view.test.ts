@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DismissedGap, Letter, OpenGap } from '../registers/data';
 import { ahead, task } from '../tasks/fixture';
-import { changesOf, daysIn, dutiesHeadline, dutiesOf, expiredOf, inOrder, invitationOf, leftOut, overOf, sidesFor, speaksFor, strangers, teamHeadline, tooMuch, withLetter, withPart, type Duty, type Expired, type Invitation, type Member, type Party } from './view';
+import { changesOf, daysIn, dutiesHeadline, dutiesOf, expiredOf, inOrder, invitationOf, leftOut, namesakeOf, overOf, sidesFor, speaksFor, strangers, teamHeadline, tooMuch, withLetter, withPart, type Duty, type Expired, type Invitation, type Member, type Party } from './view';
 
 const person = (id: string, projectRole: Member['projectRole'] = null, email: string | null = `${id}@sarab.example`) => ({ id, name: id, roleTitle: null, email, hasAccount: !!projectRole, onProject: true, projectRole }) as Member;
 /** Somebody who was removed, whose work still carries their name. */
@@ -37,6 +37,15 @@ describe('who stands where', () => {
     // Where the invitations aren't there, nobody is said to have none.
     expect(invitationOf(person('dana'), null)).toBeUndefined();
     expect(strangers(open, [party('internal', [person('dana')])]).map((i) => i.email)).toEqual(['new@qamar.example']);
+  });
+
+  it('finds who has a name already, however it is typed, of those still on the project', () => {
+    const all = [party('internal', [person('Layla Haddad')], 'Sarab'), party('client', [person('Salma Rahman'), person('أحمد الكريم'), gone('Omar Nasser')], 'Qamar')];
+    expect(namesakeOf(' salma  RAHMAN ', all)).toEqual({ name: 'Salma Rahman', from: 'Qamar' });
+    expect(namesakeOf('احمَد الكريم', all)).toEqual({ name: 'أحمد الكريم', from: 'Qamar' });
+    expect(namesakeOf('Omar Nasser', all)).toBeNull();
+    expect(namesakeOf('Salma', all)).toBeNull();
+    expect(namesakeOf(' ', all)).toBeNull();
   });
 
   it('finds an invitation that ran out unused, of whoever has no other and can’t sign in', () => {

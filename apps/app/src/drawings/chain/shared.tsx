@@ -2,7 +2,7 @@ import { useEffect, useMemo, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSharedValue, withDelay, withTiming, Easing, ReduceMotion } from 'react-native-reanimated';
 import { isoOfDay, type WorkPlace, type WorkRoom } from '@almodeer/charts';
-import { chainWords, formatDate, names, type ChainWords, type Locale } from '@almodeer/i18n';
+import { axisMonth, chainWords, names, type ChainWords, type Locale } from '@almodeer/i18n';
 import { growthOf, movement, styleOf } from '@almodeer/tokens';
 import type { Day, Person } from '../../kit/hand';
 import { useLook } from '../../kit/look';
@@ -48,7 +48,7 @@ export function useAxisWords(today: Day): (key: string) => ReactNode {
     if (key.startsWith('month:'))
       return (
         <Words as="small" tone="mute" piece>
-          {formatDate(locale, key.slice(6), 'month')}
+          {monthSaid(locale, key)}
         </Words>
       );
     return undefined;
@@ -56,7 +56,13 @@ export function useAxisWords(today: Day): (key: string) => ReactNode {
 }
 
 /** A month's name as a layout asks for it, by a day in it. */
-export const monthOf = (locale: Locale) => (day: number) => formatDate(locale, isoOfDay(day), 'month');
+export const monthOf = (locale: Locale) => (day: number, year: boolean) => axisMonth(locale, isoOfDay(day), year);
+
+/** The same by the key of its place on an axis (`monthKey`). */
+export const monthSaid = (locale: Locale, key: string): string => {
+  const [, on = '', year] = key.split(':');
+  return axisMonth(locale, on, year === 'year');
+};
 
 /** Every one of them by name; a page is never told "and two others". */
 export function useNames(): (who: readonly Person[]) => string {

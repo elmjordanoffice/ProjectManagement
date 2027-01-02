@@ -7,7 +7,7 @@ import { lineOf, trackOf } from './say';
 import { StandsAt } from './StandsAt';
 
 /** One benefit: how it stands, its latest figure, and how much of the way from before to its target it has come. */
-export function BenefitTile({ benefit, at, size, told = false }: { benefit: BenefitRow; at: SlipReader; size: TileSize; /** The page says over them all that how they are measured isn't set. */ told?: boolean }) {
+export function BenefitTile({ benefit, at, size, told = false }: { benefit: BenefitRow; at: SlipReader; size: TileSize; /** The page says over them all that how they are measured, or how often, isn’t set. */ told?: boolean }) {
   const { locale, today } = at;
   const w = benefitPageWords(locale);
   const { name, now, before, goal, share, nothing, open } = trackOf(at, benefit);

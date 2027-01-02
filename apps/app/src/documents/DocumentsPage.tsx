@@ -370,7 +370,7 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
   const { at, sent, put } = useAddress();
   const { order, only, narrow } = at;
   const [narrowing, setNarrowing] = useState(false);
-  const [words, setWords] = useTyped();
+  const [words, setWords, settle] = useTyped();
   const [whole, setWhole] = useState(false);
   const looking = words.trim().length > 1;
   const left = narrowed(files, narrow);
@@ -408,7 +408,7 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
   return (
     <View>
       <View ref={spot('files')} style={{ flexDirection: 'row', flexWrap: scale >= 1.5 ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: 20, rowGap: 12 }}>
-        <FindBox ref={find} words={w.find} value={words} onChange={setWords} />
+        <FindBox ref={find} words={w.find} value={words} onChange={setWords} onLeave={settle} />
         {looking || phone ? null : small ? (
           pagesOrList
         ) : (

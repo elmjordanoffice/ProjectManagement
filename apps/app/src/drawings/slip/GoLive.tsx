@@ -71,7 +71,8 @@ export function GoLiveRoom() {
 /** The same in one line, under the project's name in a phone's bar: the forecast where there is one, and the contract's date until then. `brief` where the way back takes the room its name needs. */
 export function GoLiveWords({ today, due, metOn, lands, unread, brief = false }: GoLiveProps & { brief?: boolean }) {
   const { locale } = useLook();
-  const [contract, now] = goLiveDays({ locale, today }, due, lands, metOn, unread);
+  // One line has room for one day: the contract's own, where that is a day off.
+  const [contract, now] = goLiveDays({ locale, today }, due.off ? { on: ownDay(due) } : due, lands, metOn, unread);
   const bits = metOn || lands?.pace ? (now ?? contract!) : contract!;
   const late = bits.some((bit) => bit.late);
   const words = slipText(bits);

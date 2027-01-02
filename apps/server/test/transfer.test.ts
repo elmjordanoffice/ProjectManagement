@@ -364,6 +364,18 @@ describe('reading files to import', () => {
     expect(read.plan.links).toEqual([{ from: 2, to: 1, type: 'FS', lag: 0, lagUnit: 'd' }]);
   });
 
+  it('reads «السابق» as what comes before, and names a column that holds something and isn’t read', () => {
+    const rows = [
+      ['المهمة', 'المدة', 'السابق', 'المنطقة', 'الملاحظات', 'فارغ'],
+      ['كتابة التصميم', 5, null, 'الرياض', 'مسودة أولى', null],
+      ['مراجعة التصميم', 3, 1, 'جدة', null, null],
+    ];
+    const read = readPlanFile(writeXlsx([{ name: 'Plan', rows }], {}), WEEK);
+    if (!read.ok) throw new Error(read.error);
+    expect(read.plan.links).toEqual([{ from: 0, to: 1, type: 'FS', lag: 0, lagUnit: 'd' }]);
+    expect(read.plan.unread).toEqual(['المنطقة']);
+  });
+
   it('says plainly why a file cannot be imported', () => {
     expect(readPlanFile(new TextEncoder().encode('hello'), WEEK)).toEqual({ ok: false, error: 'unsupported' });
     // A Project .mpp file (or an old .xls) is an OLE file, which must first be saved as XML.
@@ -404,6 +416,19 @@ describe('importing into the plan', () => {
     expect(preview.warnings.summaryLinks).toBe(1);
     // Nothing was written.
     expect((await api('layla').plan.get.query({ projectId: P })).tasks.length).toBe(before.tasks.length);
+  });
+
+  it('starts work that has no date and nothing before it from today, where the project is under way, and says so first', async () => {
+    const text = 'Task\tDuration\tPredecessors\tStart\t% complete\nWrite the menus\t3\t\t\t\nTranslate the menus\t2\t1\t\t\nPrint the menus\t1\t\t2027-04-04\t\nCollect the old menus\t2\t\t\t50%\n';
+    const read = await api('layla').transfer.readPaste.mutate({ projectId: P, text, afterTaskId: null });
+    if (!read.ok) throw new Error(read.error);
+    expect(read.preview).toMatchObject({ fromToday: 1, keptStarts: 1, unread: [] });
+    expect(read.preview.tasks.map((t) => t.start)).toEqual([TODAY, '2027-03-15', '2027-04-04', expect.any(String)]);
+    const before = await api('layla').plan.get.query({ projectId: P });
+    const done = await api('layla').transfer.applyImport.mutate({ projectId: P, plan: read.plan });
+    const added = (await api('layla').plan.get.query({ projectId: P })).tasks.slice(before.tasks.length);
+    expect(added.map((t) => t.constraint)).toEqual([{ type: 'SNET', date: TODAY }, { type: 'ASAP', date: null }, { type: 'SNET', date: '2027-04-04' }, { type: 'ASAP', date: null }]);
+    await api('layla').transfer.undoImport.mutate({ projectId: P, tasks: done.tasks });
   });
 
   it('adds the tasks after the plan’s last task in one change, and undoes it whole', async () => {

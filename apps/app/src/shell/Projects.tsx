@@ -29,13 +29,14 @@ function useProjectChoices(): ProjectChoice[] {
   const day = useProject().data?.today;
   const { data, isLoading } = useQuery(useTRPC().status.finishes.queryOptions());
   return projects.map((p) => {
-    const { status = null, finish = null, live = null, inContract = false } = data?.find((f) => f.projectId === p.id) ?? {};
+    const read = data?.find((f) => f.projectId === p.id);
+    const { status = null, finish = null, live = null } = read ?? {};
     const today = finish?.today ?? day;
     return {
       id: p.id,
       name: p.name,
       state: p.archivedOn ? { stone: 'done', words: archivedOnLine(locale, { on: p.archivedOn, by: null }) } : status ? { stone: stateStone(status), words: m.reporting.status.words[status] } : null,
-      goLive: today && !isLoading && !p.archivedOn ? goLiveOf(finish, live, { today, startsOn: p.startsOn, finishesOn: p.finishesOn }, inContract) : null,
+      goLive: today && !isLoading && !p.archivedOn ? goLiveOf(finish, live, { today, startsOn: p.startsOn, finishesOn: p.finishesOn }, read) : null,
       finished: !!p.archivedOn || status === 'finished' || !!live?.done,
     };
   });

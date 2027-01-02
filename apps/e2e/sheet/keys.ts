@@ -1045,7 +1045,7 @@ const checks: Check[] = [
   ...(
     [
       ['plan', [1440, 820, 390], '1 contract date missed', 'فات موعد واحد في العقد'],
-      ['missedToo', [1440, 390], '1 contract date missed, 1 met late', 'فات موعد واحد في العقد، وأُنجز عمل موعد آخر بعد فواته'],
+      ['missedToo', [1440, 820, 390], '1 contract date missed, 1 met late', 'فات موعد واحد في العقد، وأُنجز عمل موعد آخر بعد فواته'],
       ['delivered', [1440], '1 contract date met late', 'موعد واحد في العقد أُنجز عمله بعد فواته'],
       ['inTime', [1440, 390], 'No contract date missed', 'لم يفت أي موعد في العقد'],
       // None is missed, and some would be: that is for "From today" to say, with what it rests on.
@@ -1064,7 +1064,9 @@ const checks: Check[] = [
           if (!(await said.isVisible().catch(() => false))) return 'nothing is said of them';
           if (asWritten(await said.innerText()) !== words) return `it says "${asWritten(await said.innerText())}"`;
           const [its, name] = await Promise.all([said.boundingBox(), page.getByRole('heading', { level: 1 }).boundingBox()]);
-          return its!.y < name!.y + name!.height + 8 ? null : `it stands at ${its!.y}, and the name ends at ${name!.y + name!.height}`;
+          // A tablet's tools leave no room for it beside the name: it has one whole line under it.
+          if (width === 820 && its!.height > 30) return `it takes ${its!.height} of height, more than one line`;
+          return its!.y < name!.y + name!.height + (width === 820 ? 20 : 8) ? null : `it stands at ${its!.y}, and the name ends at ${name!.y + name!.height}`;
         },
       }),
     ),
@@ -1975,7 +1977,7 @@ const checks: Check[] = [
     run: async (page, lang) => {
       const main = page.locator('main');
       const write = main.getByRole('button', { name: pick(lang, /^Write to Dana$/, /^رسالة إلى .?Dana.?$/) });
-      const letter = page.getByRole('dialog', { name: pick(lang, 'Write to Dana Yassin', /^رسالة إلى .?Dana Yassin.?$/), exact: true });
+      const letter = page.getByRole('dialog', { name: pick<string | RegExp>(lang, 'Write to Dana Yassin', /^رسالة إلى .?Dana Yassin.?$/), exact: true });
       const on = async () => asWritten((await focused(page)).name).replace(/[\u2066-\u2069]/g, '');
       await write.focus();
       await page.keyboard.press('Enter');
@@ -2298,6 +2300,22 @@ const checks: Check[] = [
         if ((await count()) !== chosen) return `after ${key} on ${row} ${await count()} are chosen, not ${chosen}`;
       }
       return (await heard(page)).includes(pick(lang, '3 rows chosen', '3 صفوف محددة')) ? null : `it was told: ${await heard(page)}`;
+    },
+  },
+  {
+    name: 'table: a press with Shift chooses the rows between, and none of their words',
+    story: RISKS,
+    width: 1440,
+    run: async (page) => {
+      const box = page.locator('[data-line] [role=checkbox]');
+      await box.nth(0).click();
+      await box.nth(3).click({ modifiers: ['Shift'] });
+      const chosen = await page.locator('[role=checkbox][aria-checked=true]').count();
+      if (chosen !== 4) return `${chosen} rows are chosen, not 4`;
+      const words = await page.evaluate(() => getSelection()?.toString() ?? '');
+      if (words) return `the browser chose the words "${words.slice(0, 40)}"`;
+      const on = await focused(page);
+      return on.role === 'checkbox' ? null : `the keyboard is on ${on.tag} "${on.name}"`;
     },
   },
   {

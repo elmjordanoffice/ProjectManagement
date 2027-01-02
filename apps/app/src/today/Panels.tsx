@@ -211,10 +211,10 @@ export function SinceLines({ of: { list, first, follow, markAll }, label }: { of
         <Loading blocks={[{ kind: 'rows', count: 4 }]} />
       ) : list.isError && !view ? (
         <NotLoaded error={list.error} onRetry={() => void list.refetch()} />
-      ) : shown.length ? (
+      ) : view && shown.length ? (
         <Rows label={label}>
           {shown.map((line) => {
-            const { text, detail } = lineWords(locale, line);
+            const { text, detail } = lineWords(locale, line, view.timeZone);
             return <Row key={line.id} landing={`since:${line.id}`} name={<Words weight="500">{text}</Words>} note={detail} open={{ onPress: () => follow(line) }} />;
           })}
         </Rows>

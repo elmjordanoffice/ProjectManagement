@@ -194,6 +194,7 @@ export const DeputyReadingSchema = z.strictObject({
   /** The clauses it relies on, and those on how changes are agreed, as citations of the decision. */
   reliedCitationIds: z.array(z.uuid()).min(1).max(8),
   procedureCitationIds: z.array(z.uuid()).max(8),
+  /** Of its quotes, how many are in the contract word for word and how many were left out. */
   kept: z.number().int().min(0),
   dropped: z.number().int().min(0),
   /** What Deputy did, where this reading is logged. */

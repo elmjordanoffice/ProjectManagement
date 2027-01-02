@@ -2,8 +2,8 @@
  * What the portfolio's pages say, worked out of the counts and dates the server gives the organisation's leaders
  * (docs/ui/pages/roles.md sections 5 and 6). Nothing here is a person's: the counts are of projects and their work.
  */
-import { calendarDaysBetween, datedCommitments, deliveredOf, portfolioStatus } from '@almodeer/domain';
-import { headlines, interpolate, landsWords, portfolioPageWords, projectStatusWord, slipDay, type BenefitStateForWords, type HeadlineAt, type HeadlineSaid, type Locale } from '@almodeer/i18n';
+import { calendarDaysBetween, datedCommitments, deliveredOf, portfolioStatus, withOff } from '@almodeer/domain';
+import { headlines, interpolate, landsWords, portfolioPageWords, projectStatusWord, slipDay, slipDue, type BenefitStateForWords, type HeadlineAt, type HeadlineSaid, type Locale } from '@almodeer/i18n';
 import type { ProjectEnd } from '../drawings/chain/contract';
 import type { Press } from '../kit/hand';
 import type { PartState } from '../kit/tiles/contract';
@@ -11,7 +11,7 @@ import type { GoLive } from '../today/standing';
 import { stateStone } from '../shell/frameFacts';
 import type { PortfolioRow } from './data';
 
-export type Row = Pick<PortfolioRow, 'id' | 'name' | 'client' | 'stage' | 'status' | 'since' | 'planned' | 'unlinked' | 'startsOn' | 'contract' | 'likely' | 'doneOn' | 'deliveredOn' | 'deliveredTo' | 'needsManager' | 'figuresFailed' | 'counts' | 'benefits'>;
+export type Row = Pick<PortfolioRow, 'id' | 'name' | 'client' | 'stage' | 'status' | 'since' | 'planned' | 'unlinked' | 'startsOn' | 'contract' | 'off' | 'likely' | 'doneOn' | 'deliveredOn' | 'deliveredTo' | 'needsManager' | 'figuresFailed' | 'counts' | 'benefits'>;
 
 /** What a project's plan has to say of its finish: nothing while it has no plan, or a go-live that no work leads to. */
 type Plans = Pick<Row, 'planned' | 'unlinked'>;
@@ -42,16 +42,16 @@ export function daysLate({ contract, likely, doneOn, deliveredOn }: Pick<Row, 'c
  * When it goes live, for the project's own pages as the organisation's leaders read them: the same day the portfolio gave, so
  * nobody is told one finish there and another here. Null where the portfolio says none.
  */
-export function goLiveHere(row: Plans & Pick<Row, 'contract' | 'likely' | 'doneOn' | 'deliveredOn'>): GoLive | null {
+export function goLiveHere(row: Plans & Pick<Row, 'contract' | 'off' | 'likely' | 'doneOn' | 'deliveredOn'>): GoLive | null {
   const { contract, likely, doneOn, deliveredOn } = row;
   if (doneOn || deliveredOn || !likely || !saysFinish(row)) return null;
-  return { is: 'lands', on: likely, days: contract ? calendarDaysBetween(contract, likely) : null, basis: 'pace', contract, plan: null, pace: likely };
+  return { is: 'lands', on: likely, days: contract ? calendarDaysBetween(contract, likely) : null, basis: 'pace', contract, ...withOff(row), plan: null, pace: likely };
 }
 
 /** "8 December instead of 31 August": the day it is likely to finish and the one in its contract. Null while it isn't late. */
-export function insteadOf(at: HeadlineAt, row: Pick<Row, 'contract' | 'likely' | 'doneOn' | 'deliveredOn'>): string | null {
+export function insteadOf(at: HeadlineAt, row: Pick<Row, 'contract' | 'off' | 'likely' | 'doneOn' | 'deliveredOn'>): string | null {
   if (!daysLate(row)) return null;
-  return interpolate(portfolioPageWords(at.locale).needs.instead, { likely: slipDay(at, row.likely!), contract: slipDay(at, row.contract!) });
+  return interpolate(portfolioPageWords(at.locale).needs.instead, { likely: slipDay(at, row.likely!), contract: slipDue(at, { on: row.contract!, off: row.off }) });
 }
 
 /** The states the benefits' stones are drawn in, in the order the sentence under them names them. */
@@ -160,7 +160,7 @@ export function endOf(locale: Locale, today: string, row: Row, more: { open: Pre
     status: shown && row.status ? { stone: stateStone(shown), words: shown === 'finished' ? landsWords(locale, today).wentLive : projectStatusWord(locale, shown) } : null,
     note: row.needsManager ? needs.noManager : (noFinish(locale, row)?.words ?? (shown || delivered ? more.note : projectHeadline({ locale, today }, row).lines.join(' ')) ?? null),
     start: row.startsOn,
-    due: row.contract ? { on: row.contract } : null,
+    due: row.contract ? { on: row.contract, ...withOff(row) } : null,
     delivered,
     lands: met || delivered || row.needsManager || !saysFinish(row) ? null : { plan: null, pace: row.likely },
     met,

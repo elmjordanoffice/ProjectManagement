@@ -41,7 +41,7 @@ export default function Change() {
       seen={seen}
       acts={acts}
       talk={<Talk id={request.id} />}
-      attach={(onClose) => (document ? <SignedPanel id={document.id} name={`CR-${request.number}`} onDone={onClose} onClose={onClose} /> : null)}
+      attach={(onClose) => (document ? <SignedPanel id={document.id} name={request.label} onDone={onClose} onClose={onClose} /> : null)}
     />
   );
 }

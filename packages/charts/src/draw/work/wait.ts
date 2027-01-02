@@ -11,7 +11,7 @@ export interface WaitData {
   rows: readonly { id: string; wait: Stretch | null; idle: Stretch | null; work: Stretch }[];
   /** Whether the last landing is another one than the first, so that a bracket says what an answer in time saves. */
   saves: boolean;
-  monthName: (day: number) => string;
+  monthName: (day: number, year: boolean) => string;
 }
 
 /**

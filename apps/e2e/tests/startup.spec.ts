@@ -317,6 +317,8 @@ test('an approved plan exports to Word and PDF, with headings in English or Arab
     const download = page.waitForEvent('download');
     await sheet.getByRole('button', { name: 'Download' }).click();
     const file = await download;
+    await expect(sheet.getByRole('status')).toHaveText({ Word: 'Word file downloaded', PDF: 'PDF downloaded' }[format]);
+    await sheet.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(sheet).toBeHidden();
     return { name: file.suggestedFilename(), bytes: await readFile((await file.path())!) };
   };

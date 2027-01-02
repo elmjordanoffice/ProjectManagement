@@ -6,8 +6,8 @@
  */
 import { useState } from 'react';
 import { View } from 'react-native';
-import type { BenefitStateKey, BenefitVerdictKey } from '@almodeer/domain';
-import { benefitAmount, benefitHead, benefitName, benefitPageWords, benefitStateWord, benefitWhen, interpolate, isolate, isolateName, notStartedLine, personName, pluralise, slipDay, type SlipReader } from '@almodeer/i18n';
+import { measureBegun, type BenefitStateKey, type BenefitVerdictKey } from '@almodeer/domain';
+import { benefitAmount, benefitHead, benefitName, benefitPageWords, benefitSoFar, benefitStateWord, benefitWhen, interpolate, isolate, isolateName, notStartedLine, personName, pluralise, slipDay, type SlipReader } from '@almodeer/i18n';
 import { Values } from '../drawings/benefit';
 import { Act, Acts, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, PageHead, Panel, Second, Tile, TileActs, TilePage, useLanding, useLook, useInFrame, Words } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
@@ -22,6 +22,7 @@ import type { BenefitActs, BenefitSeen } from './contract';
 import { FormPanel } from './FormPanel';
 import { Measured, Written } from './Measured';
 import { MeasurePanel } from './MeasurePanel';
+import { measureWhole } from './measuring';
 import { NotDone } from './NotDone';
 import { Owner } from './Owner';
 import { RecordPanel, type Recording } from './RecordPanel';
@@ -67,7 +68,7 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
   const stands = !!markedBy || !told || !!under || !!values || others.length > 0;
   const standing = standingOf(benefit, liveBy);
   // Where the page asks for what is missing, its head says how the benefit stands without it.
-  const headed = lead && (standing.is === 'undated' || standing.is === 'unset') ? benefitStateWord(locale, benefit.state) : benefitHead(at, standing, benefit.measure);
+  const headed = lead && (standing.is === 'undated' || standing.is === 'unset' || standing.is === 'often') ? benefitStateWord(locale, benefit.state) : benefitHead(at, standing, benefit.measure);
   const excuse = () => setOpen({ is: 'excuse' });
   const fine = (
     <Act small onPress={excuse}>
@@ -109,6 +110,11 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
           <>
             <Tile tone="lead" size="lead">
               <LeadLine words={lead.says} />
+              {lead.under ? (
+                <Words tone="mute" style={{ marginTop: 10 }}>
+                  {lead.under}
+                </Words>
+              ) : null}
               <LeadFoot>
                 <Go arrow onPress={() => setOpen(lead.opens)}>
                   {lead.words}
@@ -152,7 +158,7 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
         {lead ? null : owner}
         {lead ? null : verdictTile}
         {history.some(({ type }) => type === 'value') ? <Came seen={seen} at={at} onCorrect={corrects ? () => setOpen({ is: 'record', of: { correcting: true } }) : undefined} /> : null}
-        <Measured seen={seen} at={at} asked={lead?.opens.is === 'measure'} onChange={changes && benefit.measureReady ? () => setOpen({ is: 'measure' }) : undefined} />
+        <Measured seen={seen} at={at} drawn={!!values} asked={lead?.opens.is === 'measure'} onChange={changes && benefit.measureReady ? () => setOpen({ is: 'measure' }) : undefined} />
         {lead ? verdictTile : null}
         <Written seen={seen} at={at} alone={!stands}>
           {changes && gap?.variant === 'measure' ? (
@@ -185,7 +191,7 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
           seen={seen}
           onSave={async (change, version) => {
             if (Object.keys(change).length) await acts.setMeasure({ id: benefit.id, version }, change);
-            done(w.measure.form.done);
+            done(measureWhole(benefit.measure, change) ? w.measure.form.done : w.measure.form.donePart);
           }}
           onClose={close}
         />
@@ -275,8 +281,13 @@ interface Step {
   opens: BenefitOpen;
 }
 
+interface Lead extends Step {
+  says: string;
+  under?: string | null;
+}
+
 /** What can be done with the benefit now. The one that waits for the reader leads the page: how it is measured, a value whose period is over, or the verdict. */
-function stepsOf(seen: BenefitSeen, at: SlipReader, changes: boolean): { lead: (Step & { says: string }) | null; others: Step[]; corrects: boolean } {
+function stepsOf(seen: BenefitSeen, at: SlipReader, changes: boolean): { lead: Lead | null; others: Step[]; corrects: boolean } {
   const { locale } = at;
   const w = benefitPageWords(locale);
   const { today, benefit } = seen;
@@ -287,8 +298,11 @@ function stepsOf(seen: BenefitSeen, at: SlipReader, changes: boolean): { lead: (
   const first = verdictFirst(seen);
   const value = kinds.includes('value');
   const period = due[0] ? benefitWhen(at, measure.every, due[0]) : '';
-  const leads: (Step & { says: string })[] = [
-    ...(changes && !measureReady ? [{ says: w.stands.unset, words: w.page.setMeasure, opens: { is: 'measure' } as const }] : []),
+  const leads: Lead[] = [
+    // Once part of it is set, that is said, and what is asked for is what is missing.
+    ...(changes && !measureReady
+      ? [measureBegun(measure) ? { says: pluralise(locale, w.often, 1), under: benefitSoFar(locale, measure), words: w.page.setOften, opens: { is: 'measure' } as const } : { says: w.stands.unset, words: w.page.setMeasure, opens: { is: 'measure' } as const }]
+      : []),
     ...(changes && measureReady && undated ? [{ says: w.nothing.undated, words: w.page.setDay, opens: { is: 'measure' } as const }] : []),
     ...(value && due[0] ? [{ says: due.length > 1 ? pluralise(locale, w.next.dueMore, due.length) : interpolate(w.next.due, { period }), words: interpolate(w.page.record, { period }), opens: { is: 'record', of: { correcting: false, kind: 'value', for: due[0] } } as const }] : []),
     ...(first ? [{ says: w.tiles.ready, words: w.verdict[first], opens: { is: 'judge', verdict: first } as const }] : []),

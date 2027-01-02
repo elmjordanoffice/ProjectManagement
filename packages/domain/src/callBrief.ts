@@ -205,7 +205,7 @@ export interface CallTopics {
   /** Decisions the sponsor has been asked for that name the client. */
   decisions: { decisionId: string; question: string; decideBy: string | null }[];
   /** The key date: in the contract, if the rest goes to plan, and at the pace so far. `delivered` is there once what it dates was delivered and waits to be accepted: it is said in place of the forecast. */
-  keyDate: { name: string | null; contract: string | null; source: string | null; dates: TwoDates; delivered?: Delivered } | null;
+  keyDate: { name: string | null; contract: string | null; /** The contract's own day, where that is a day off. */ off?: DayOff; source: string | null; dates: TwoDates; delivered?: Delivered } | null;
   /** What we delivered to them that waits for their answer, the earliest first: on the call it stands on its own day, and says nothing of this until they were asked. */
   delivered: { taskId: string; name: string; on: string; asked: AskedDelivery | null }[];
   /** The kept changes that bring it back to the contract's date if the rest goes to plan. */

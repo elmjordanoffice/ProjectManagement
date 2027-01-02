@@ -26,7 +26,7 @@ export interface SidesData {
   /** The first day of the calendar. */
   from: number;
   rows: readonly SidesRow[];
-  monthName: (day: number) => string;
+  monthName: (day: number, year: boolean) => string;
 }
 
 export type SidesForm = 'lying' | 'facing' | 'standing';

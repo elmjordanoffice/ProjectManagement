@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { headlines, reviewPageWords, type ReviewPageWords } from '@almodeer/i18n';
 import { Reach, Signs } from '../../drawings';
-import { Act, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Loading, Menu, NotLoaded, NotSaved, Panel, Row, Rows, Second, Acts, Tool, useInFrame, useLook, Words } from '../../kit';
+import { Act, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Loading, Menu, NotLoaded, NotSaved, Panel, Row, Rows, Second, Acts, Tool, useInFrame, useLook, usePage, Words } from '../../kit';
 import { httpStatus, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useSaid } from '../../plan/said';
 import { useGoOn } from '../../state/goOn';
@@ -207,6 +207,24 @@ const useOthers = (id: string) => (usePrivateReviews().data ?? []).filter((r) =>
 /** Whether the review has decisions or other reviews to end on. */
 const useFootOf = ({ id, facts }: PrivateReview): boolean => useOthers(id).length + facts.decisions.length > 0;
 
+/** One list at the end. By itself on a wide page it has its name beside it, as what stands over it has, so that no half is left empty. */
+function Ending({ title, alone, children }: { title: string; alone: boolean; children: ReactNode }) {
+  const { wide } = usePage();
+  const name = <Heading size="name">{title}</Heading>;
+  const rows = <Rows label={title}>{children}</Rows>;
+  return alone && wide ? (
+    <>
+      <Col of={6}>{name}</Col>
+      <Col of={6}>{rows}</Col>
+    </>
+  ) : (
+    <Col of={6} narrow={alone ? 12 : 6}>
+      {name}
+      {rows}
+    </Col>
+  );
+}
+
 /** The end of the page, quiet: the questions decided on the way, each answered on its own page, and the other reviews, the newest first. */
 function Foot({ review, w }: { review: PrivateReview; w: ReviewPageWords }) {
   const { locale } = useLook();
@@ -215,25 +233,19 @@ function Foot({ review, w }: { review: PrivateReview; w: ReviewPageWords }) {
   return (
     <Cols>
       {decisions.length ? (
-        <Col of={6} narrow={6}>
-          <Heading size="name">{w.decisions.title}</Heading>
-          <Rows label={w.decisions.title}>
-            {decisions.map((d) => (
-              // A decision opens for whoever still sees the project.
-              <Row key={d.id} name={decisionName(locale, { name: d.question, on: d.decidedOn })} note={w.decided(d)} open={review.onProject ? { href: `/run/decisions/${d.id}` } : undefined} caret={review.onProject} />
-            ))}
-          </Rows>
-        </Col>
+        <Ending title={w.decisions.title} alone={!others.length}>
+          {decisions.map((d) => (
+            // A decision opens for whoever still sees the project.
+            <Row key={d.id} name={decisionName(locale, { name: d.question, on: d.decidedOn })} note={w.decided(d)} open={review.onProject ? { href: `/run/decisions/${d.id}` } : undefined} caret={review.onProject} />
+          ))}
+        </Ending>
       ) : null}
       {others.length ? (
-        <Col of={6} narrow={6}>
-          <Heading size="name">{w.others.title}</Heading>
-          <Rows label={w.others.title}>
-            {others.map((r) => (
-              <Row key={r.id} name={milestoneName(locale, { name: r.milestone, on: r.milestoneOn })} note={w.other({ on: r.milestoneOn, reached: r.occasion !== 'passed', days: daysOff(r) })} open={{ href: `/today/review/${r.id}` }} caret />
-            ))}
-          </Rows>
-        </Col>
+        <Ending title={w.others.title} alone={!decisions.length}>
+          {others.map((r) => (
+            <Row key={r.id} name={milestoneName(locale, { name: r.milestone, on: r.milestoneOn })} note={w.other({ on: r.milestoneOn, reached: r.occasion !== 'passed', days: daysOff(r) })} open={{ href: `/today/review/${r.id}` }} caret />
+          ))}
+        </Ending>
       ) : null}
     </Cols>
   );

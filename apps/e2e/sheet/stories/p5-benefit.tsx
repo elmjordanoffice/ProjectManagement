@@ -55,6 +55,7 @@ const corrected = historyOf(CALLS).flatMap((row) => {
   return [{ ...row, id: 'now', at: '2027-02-09T09:00:00.000Z', on: '2027-02-09', by: 'Hana Aziz', reason: 'The first count left out two clinics.', replaces: { id: 'was', value: '2900.00' } } as unknown as typeof row, was];
 });
 const unset: BenefitGiven = { id: 'B4', title: 'Fewer missed appointments.', owner: null, start: null, startedOn: null, measure: {}, words: { measure: 'Appointments missed without notice, a month.', target: 'A third fewer by the end of 2027', startingValue: 'About 900 a month' }, targetDate: '2027-12-31' };
+const begun: BenefitGiven = { ...unset, owner: 'omar', start: { kind: 'go_live' }, words: {}, targetDate: null, measure: { unit: '% of bookings', better: 'up', decimals: 0, targetValue: 60, measureFrom: { milestone: 'go-live' } } };
 const gap = { check: 'benefit_incomplete', key: 'entry:B4', variant: 'owner', target: { kind: 'entry', id: 'B4', entryKind: 'benefit' }, register: 'benefits' } as never;
 const excused = { ...(gap as object), answer: { by: 'Hana Aziz', on: '2027-03-01', reason: 'The clinics answer for it together.' } } as never;
 
@@ -72,6 +73,9 @@ const stories: Stories = {
   'before-unset': show({ ...unset, owner: 'omar', start: { kind: 'go_live' }, targetDate: null, words: { measure: 'Appointments missed without notice, a month.' } }, { liveBy: { on: '2027-08-31', from: 'contract' } }),
   undated: show({ ...CALLS, ...later, start: { kind: 'go_live', undated: true } }),
   unset: show(unset, { gap }),
+  /** All but how often is set. */
+  begun: show(begun, { measureSet: SET.filter((field) => begun.measure![field] !== undefined).map((field) => ({ field, on: TODAY, by: 'Hana Aziz' })), liveBy: { on: '2027-08-31', from: 'contract' } }),
+  'begun-read': show({ ...begun, canRecord: false }, { manages: false, offered: [], measureSet: [] }),
   excused: show(unset, { excused }),
   'set-again': show(CALLS, { measureSet: SET.map((field) => ({ field, on: field === 'valuesFrom' || field === 'targetValue' ? TODAY : '2026-10-20', by: field === 'targetValue' ? 'Layla Haddad' : 'Hana Aziz' })) }),
   early: show({ ...CALLS, values: CALLS.values!.slice(0, 2), before: null }),

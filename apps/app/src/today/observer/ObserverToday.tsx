@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { calendarDaysBetween, deliveredOf, finishOf } from '@almodeer/domain';
-import { deliveryWords, headlines, portfolioPageWords, slipWords } from '@almodeer/i18n';
+import { deliveryWords, dueDays, headlines, portfolioPageWords, slipWords, type OffDay } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import { FigureLine, PageHead, PinGrid, Second, Tile, TilePage, useLook, useInFrame, Words, type PageHeadProps } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
@@ -113,13 +113,14 @@ function StandsHead({ reads, status, ...head }: Head & { reads: Followed; status
   return <PageHead {...head} title={spoken(useStanding(stoodOf(status, useGoLive(reads).live)))} />;
 }
 
-/** The contract's date for go-live, or the day it went live. */
+/** The contract's date for go-live, which is the day it gives where that is a day off, or the day it went live. */
 function useGoLive(reads: Followed) {
   const { today } = useDayPage();
-  const { finishesOn, keyDate } = reads.project.data!;
+  const { keyDate, off, ...project } = reads.project.data!;
+  const finishesOn = off?.on ?? project.finishesOn;
   const live = keyDate?.done ? (keyDate.doneOn ?? finishesOn) : null;
   const waits = !live && keyDate?.deliveredOn ? deliveredOf({ status: 'not_started', deliveredOn: keyDate.deliveredOn, deliveredTo: keyDate.deliveredTo, dates: finishesOn ? [finishesOn] : [] }) : null;
-  return { finishesOn, live, waits, days: finishesOn && !live && !waits ? calendarDaysBetween(today, finishesOn) : 0 };
+  return { finishesOn, off, live, waits, days: finishesOn && !live && !waits ? calendarDaysBetween(today, finishesOn) : 0 };
 }
 
 /** The contract's date in a sentence, or what became of it. */
@@ -134,17 +135,17 @@ function useDateSaid(reads: Followed) {
 const DateHead = ({ reads, ...head }: Head & { reads: Followed }) => <PageHead {...head} title={useDateSaid(reads)} />;
 
 /** What the tile of the contract's date holds: the days until it, or in words what became of it. */
-type Contract = { on: string; days: number } | { words?: string; note?: string };
+type Contract = { on: string; off?: OffDay; days: number } | { words?: string; note?: string };
 
 /** `said`: the page's own line says the date already, and a tile that would only say it again isn't there. */
 function useContract(reads: Followed, said: boolean): Contract | null {
   const { locale } = useLook();
   const { say, today } = useDayPage();
   const words = useDateSaid(reads);
-  const { finishesOn, live, waits, days } = useGoLive(reads);
-  if (finishesOn && days > 0) return { on: finishesOn, days };
+  const { finishesOn, off, live, waits, days } = useGoLive(reads);
+  if (finishesOn && days > 0) return { on: finishesOn, off, days };
   // Its day has come or gone by. What that means is the status's to say.
-  if (finishesOn && !live && !waits) return said ? null : { words: say.date(finishesOn), note: say.clear.contract };
+  if (finishesOn && !live && !waits) return said ? null : { words: dueDays(locale, { on: finishesOn, off }, say.date), note: say.clear.contract };
   const delivery = waits && deliveryWords(locale, today, waits);
   const note = delivery ? [delivery.after, delivery.waits].filter((bit) => bit !== null).join(slipWords(locale).comma) : '';
   const told = said || (!live && !waits) ? null : words;
@@ -153,13 +154,15 @@ function useContract(reads: Followed, said: boolean): Contract | null {
 
 /** Go-live as the contract has it. */
 function ContractTile({ of, size }: { of: Contract; size: TileSize }) {
+  const { locale } = useLook();
   const { say, today } = useDayPage();
   return (
     <Tile size={size} name={say.tiles.goLive}>
       {'on' in of ? (
         <>
           <FigureLine {...say.daysLeft(of.days)} />
-          <PinGrid today={today} pins={[{ id: 'contract', on: of.on, words: say.pinContract(of.on) }]} said={`${say.clear.contract}: ${say.date(of.on)}.`} />
+          {of.off ? <Words tone="mute">{dueDays(locale, of, say.date)}</Words> : null}
+          <PinGrid today={today} pins={[{ id: 'contract', on: of.on, words: say.pinContract(of.on) }]} said={`${say.clear.contract}: ${dueDays(locale, of, say.date)}.`} />
         </>
       ) : (
         <>

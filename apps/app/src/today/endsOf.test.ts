@@ -12,8 +12,9 @@ describe('a project of the reader’s, on the calendar of their projects', () =>
   });
   it('has the contract’s own day beside the working day before it, where that is a day off', () => {
     const off = { on: '2027-08-01', by: '2027-07-29', holiday: false };
-    const held = read({ finish: { ...read({}).finish!, contract: { date: '2027-07-29', source: 'Clause 4.4', off } } } as Partial<Read>);
-    expect(projectEnd('en', '2027-03-10', project, held, more).due).toEqual({ on: '2027-07-29', off });
+    expect(projectEnd('en', '2027-03-10', project, read({ off }), more).due).toEqual({ on: '2027-07-29', off });
+    // Whoever reads no forecast is told it too.
+    expect(projectEnd('en', '2027-03-10', project, read({ off, finish: null, status: null }), more).due).toEqual({ on: '2027-07-29', off });
     expect(projectEnd('en', '2027-03-10', project, read({}), more).due).toEqual({ on: '2027-07-29' });
   });
   it('says a live project went live, and draws no forecast of it', () => {

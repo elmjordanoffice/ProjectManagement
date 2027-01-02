@@ -75,6 +75,8 @@ export const refusalsEn = {
     // The contract and its documents.
     noDocuments: 'There is no document here that Deputy can read yet.',
     readingInProgress: 'Deputy is reading the documents already.',
+    questionsWaiting: 'Deputy is still answering five of your questions. Ask again when one is done.',
+    deputyDayDone: 'Deputy has done all it may do for your organisation today. It goes on tomorrow.',
     packLive: 'A closure pack to them is still open. Finish that one before preparing another.',
     notOwed: 'No milestone is owed to them, so there is nothing to hand over.',
     itemChanged: 'Something in it changed after it was approved. Approve it again first.',

@@ -39,6 +39,7 @@ import { requireManager, requireProjectManager } from '../access';
 import { correctedLine, type Corrected } from '../delivery/corrected';
 import { logoFor, organisationLogo } from '../delivery/letterhead';
 import { orgProcedure, router } from '../trpc';
+import { deputyHasTime } from '../deputyDay';
 import { recordEvent } from '../living/actions';
 import { loadDue, todayOf } from '../living/load';
 import { todayIn } from '../plan/snapshot';
@@ -808,6 +809,7 @@ export const reportsRouter = router({
     ctx.run(async (tx) => {
       await draftOf(tx, input.id);
       if (!ctx.ai().available) throw bad('deputyOff');
+      await deputyHasTime(tx, ctx.config);
       return { queued: await queueDraftWords(tx, input.id) };
     }),
   ),

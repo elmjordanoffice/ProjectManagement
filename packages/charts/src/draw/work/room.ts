@@ -2,7 +2,7 @@ import { marks } from '@almodeer/tokens';
 import { estimateTextWidth } from '../../geometry';
 import { isoOfDay, monthStarts } from '../../time';
 import { countable, spanBar, ticks, type MarkTone } from '../marks';
-import { across, down, evenly, type DayScale, type Shape } from '../shapes';
+import { across, down, namedMonths, type DayScale, type Shape } from '../shapes';
 
 /**
  * What the drawings of people and work share: the room they are given, the places of their words, the axis of months,
@@ -63,8 +63,8 @@ export interface Months {
   places: WorkPlace[];
 }
 
-/** The key of a month's name, by its first day. */
-export const monthKey = (day: number): string => `month:${isoOfDay(day)}`;
+/** The key of a month's name, by its first day; with its year where it says it. */
+export const monthKey = (day: number, year = false): string => `month:${isoOfDay(day)}${year ? ':year' : ''}`;
 
 /**
  * The one axis of a drawing: a strip at `y`, a line of small words tall. Every month has a tick with its name beside it
@@ -72,16 +72,15 @@ export const monthKey = (day: number): string => `month:${isoOfDay(day)}`;
  * marked without its name. `lines` is the height that month lines start from: only a drawing whose words stand in
  * columns of their own asks for them, because a line never runs through a word.
  */
-export function monthAxis(room: WorkRoom, days: DayScale, from: number, to: number, y: number, monthName: (day: number) => string, { edge = Infinity, lines }: { edge?: number; lines?: number } = {}): Months {
+export function monthAxis(room: WorkRoom, days: DayScale, from: number, to: number, y: number, monthName: (day: number, year: boolean) => string, { edge = Infinity, lines }: { edge?: number; lines?: number } = {}): Months {
   // A calendar that opens on the first of a month names that month too.
-  const all = monthStarts(from - 1, to - 1).map((day) => ({ day, x: days.at(day), w: room.sizeOf(monthKey(day))?.width ?? estimateTextWidth(monthName(day), 13 * room.scale) }));
-  const shown = evenly(all).filter((m) => m.x + 5 + m.w <= edge);
+  const shown = namedMonths(monthStarts(from - 1, to - 1), days.at, (day, year) => room.sizeOf(monthKey(day, year))?.width ?? estimateTextWidth(monthName(day, year), 13 * room.scale)).filter((m) => m.x + 5 + m.w <= edge);
   return {
     shapes: shown.flatMap((m) => [
       { d: down(m.x, y + 3, y + 15 * room.scale), line: 'planned', width: 1 } as const,
       ...(lines === undefined ? [] : [{ d: down(m.x, lines, y + 3), line: 'hair', width: marks.line.hair } as const]),
     ]),
-    places: shown.map((m) => ({ key: monthKey(m.day), s: m.x + 5, y, w: 130 * room.scale, silent: true })),
+    places: shown.map((m) => ({ key: monthKey(m.on, m.year), s: m.x + 5, y, w: 130 * room.scale, silent: true })),
   };
 }
 
