@@ -2,7 +2,7 @@ import { createTRPCClient, httpBatchLink, splitLink, TRPCClientError } from '@tr
 import { createTRPCContext } from '@trpc/tanstack-react-query';
 import superjson from 'superjson';
 import type { AppRouter } from '@almodeer/server/router';
-import { CALLS_AT_ONCE } from '@almodeer/domain';
+import { CALLS_AT_ONCE } from '@almodeer/domain/callsAtOnce';
 import { felt } from './felt';
 import { heard } from './heard';
 import { FileRefused, refusals } from './refusal';
