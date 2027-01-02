@@ -2,14 +2,16 @@ import { useLayoutEffect, useRef } from 'react';
 import { useRouter, type Href } from 'expo-router';
 import { frameWords, interpolate, isolateName } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
-import { keptLately } from '../lib/heard';
+import { onChangeEnded } from '../lib/heard';
 import { usePathname } from '../lib/here';
 import { actNowhere, forgetProject, queryClient } from '../lib/query';
 import { openOrg } from '../lib/trpc';
 import { landingFor, mayOpen, outsideProjects, type TodayFacts } from '../shell/navOrder';
 import { useToast } from '../ui/Toast';
-import { leftOrganisation, movedFrom, placeOf, type Place } from './place';
+import { didItThemselves, leftOrganisation, movedFrom, placeChanged, placeOf, type Place } from './place';
 import type { Me, ProjectSummary, Session } from './session';
+
+onChangeEnded(placeChanged);
 
 /** Says it until it is read: nobody asked for it, and another page stands there now. */
 function useSays() {
@@ -46,12 +48,12 @@ export function usePlace({ org, project, projects, facts, openNext }: Standing):
     if (moved.kind === 'gone') {
       const next = openNext();
       if (!outsideProjects(pathname)) router.replace(next as Href);
-      if (!keptLately()) says(place.gone, moved.name);
+      if (!didItThemselves()) says(place.gone, moved.name);
       return;
     }
     void queryClient.invalidateQueries();
     if (!mayOpen(pathname, moved.role)) router.replace(landingFor(moved.role, org.role, facts, moved.id) as Href);
-    if (!keptLately()) says(moved.role ? place.role : place.noRole, moved.name, moved.role ? m.projectRoles[moved.role] : '');
+    if (!didItThemselves()) says(moved.role ? place.role : place.noRole, moved.name, moved.role ? m.projectRoles[moved.role] : '');
   });
 }
 

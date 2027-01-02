@@ -5,6 +5,20 @@
  */
 import type { ProjectRole } from '@almodeer/domain/roles';
 
+/** The person's own changes that can give them another place, which the page they were made on speaks of. */
+const OWN: ReadonlySet<string> = new Set(['invitations.accept', 'organisation.setRole']);
+/** What became of it is heard within this of the answer. */
+const HEARD_MS = 3_000;
+let didAt = -Infinity;
+
+/** Hears how each change ended (`lib/heard.ts`). */
+export function placeChanged(path: string, error: unknown): void {
+  if (error === null && OWN.has(path)) didAt = Date.now();
+}
+
+/** Whether another place they have now is of their own doing. Anything else that was saved a moment ago, by them or by the page itself, says nothing of it. */
+export const didItThemselves = (): boolean => Date.now() - didAt < HEARD_MS;
+
 type Listed = { id: string; name: string; myRole: ProjectRole | null };
 
 /** The project that stood open, in which organisation, and the person's role on it. */

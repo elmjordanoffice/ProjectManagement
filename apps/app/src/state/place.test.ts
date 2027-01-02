@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { leftOrganisation, movedFrom, placeOf } from './place';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { didItThemselves, leftOrganisation, movedFrom, placeChanged, placeOf } from './place';
 
 const QPP = { id: 'qpp', name: 'Qamar patient portal', myRole: 'co_manager' as const };
 const WGR = { id: 'wgr', name: 'Wadi Ghaim refill app', myRole: 'manager' as const };
@@ -21,6 +21,24 @@ describe('what became of somebody’s place on the project that is open', () => 
   it('is another role, or none', () => {
     expect(movedFrom(open, 'sarab', [{ ...QPP, myRole: 'observer' }])).toEqual({ kind: 'role', id: 'qpp', name: 'Qamar patient portal', role: 'observer' });
     expect(movedFrom(open, 'sarab', [{ ...QPP, myRole: null }])).toEqual({ kind: 'role', id: 'qpp', name: 'Qamar patient portal', role: null });
+  });
+});
+
+describe('whose doing it was', () => {
+  afterEach(() => void vi.useRealTimers());
+
+  it('is somebody else’s, whatever the page saved by itself or the person saved of their work a moment before', () => {
+    for (const path of ['commitments.prepareDrafts', 'people.refresh', 'plan.updateTask']) placeChanged(path, null);
+    placeChanged('invitations.accept', new Error('noLongerValid'));
+    expect(didItThemselves()).toBe(false);
+  });
+
+  it('is their own where they have just taken that place, and not for long', () => {
+    vi.useFakeTimers();
+    placeChanged('invitations.accept', null);
+    expect(didItThemselves()).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(didItThemselves()).toBe(false);
   });
 });
 

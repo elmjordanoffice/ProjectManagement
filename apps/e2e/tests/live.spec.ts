@@ -11,15 +11,13 @@ import { DEMO, USERS, presetLook, signInAs, trpc } from './helpers';
  * a refusal says why.
  */
 
-test.describe.configure({ mode: 'serial' });
-
 test.beforeAll(() => {
   test.setTimeout(180_000);
   resetDatabase();
 });
 
 const LOCALES: readonly Locale[] = ['en', 'ar'];
-const HANDBOOK = 'Write the staff handbook';
+const HANDBOOK = 'Write the operations handbook';
 const PROJECT = 'Qamar patient portal';
 
 /** Somebody at a window of their own. */
