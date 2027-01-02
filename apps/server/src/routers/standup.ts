@@ -117,6 +117,8 @@ export const standupRouter = router({
               : sql`select answer_id, version from app.answer_flow_standup(${input.projectId}, ${person}, ${input.todayLine || null}, ${JSON.stringify(input.stuck)}::jsonb, ${today}::date, ${input.version})`,
           )
         ).rows[0]!;
+        // Nothing is no answer. What was said before can be taken back, and then none is counted.
+        if (input.version === null && !(await tx.execute<{ said: boolean }>(sql`select app.standup_said(${row.answer_id}) as said`)).rows[0]!.said) throw new TRPCError({ code: 'BAD_REQUEST', message: 'nothingSaid' });
         return { answerId: row.answer_id, version: row.version, stuck: input.stuck.length, teamLead: await teamLeadName(tx, input.projectId) };
       }),
     ),

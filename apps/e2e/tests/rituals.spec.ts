@@ -158,7 +158,8 @@ test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records t
       await item.getByRole('textbox', { name: 'What would help?' }).fill(stuck.why);
     }
     if (line) await form.getByRole('textbox', { name: `What ${first} works on today` }).fill(line);
-    await form.getByRole('button', { name: `Save ${first}’s answer`, exact: true }).click();
+    // An answer that says nothing is none: a day with nothing to add has a word of its own.
+    await form.getByRole('button', { name: line || stuck ? `Save ${first}’s answer` : 'Nothing today', exact: true }).click();
     await expect(form).toHaveCount(0);
   };
   await record('Tariq Habib', 'Finishing the branch choice on the map.');

@@ -99,6 +99,7 @@ export const ritualsEn = {
   },
 
   errors: {
+    nothingSaid: 'Write what you will work on, or press “Nothing today”.',
     answeredByThem: 'Their own answer for today is in, so it stays as they gave it.',
     notYet: 'This is recorded from the sprint’s last day.',
     heldOnOutside: 'Choose a day from the sprint’s last day to today.',

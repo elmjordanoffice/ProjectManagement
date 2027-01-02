@@ -44,7 +44,17 @@ describe('the stand-up of 10 March 2027', () => {
 
   it('reads 3 of 4 once Lina answers and Yousef records Tariq’s and Sami’s, Sami’s stuck, naming nobody who has not answered', async () => {
     const mine = (await api('lina').standup.mine.query(P()))!;
-    await api('lina').standup.answer.mutate({ ...P(), sprintId: mine.sprint!.id, personId: null, todayLine: 'Checking the expired prescriptions fix on older phones.', stuck: [], version: null });
+    // Nothing said is no answer, by her or for somebody else.
+    const empty = { ...P(), sprintId: mine.sprint!.id, todayLine: ' ', stuck: [], version: null };
+    const refused = (e: unknown) => message(e) === 'nothingSaid';
+    await expect(api('lina').standup.answer.mutate({ ...empty, personId: null })).rejects.toSatisfy(refused);
+    await expect(api('yousef').standup.answer.mutate({ ...empty, personId: (await api('yousef').standup.team.query(P())).people.find((p) => p.name === 'Tariq Habib')!.id })).rejects.toSatisfy(refused);
+    const first = await api('lina').standup.answer.mutate({ ...empty, personId: null, todayLine: 'Nothing today' });
+    expect((await api('yousef').standup.summary.query(P())).summary).toMatchObject({ answered: 1 });
+    // Taken back, it isn't counted any more, and she is asked again.
+    const back = await api('lina').standup.answer.mutate({ ...empty, personId: null, version: first.version });
+    expect(await api('yousef').standup.summary.query(P())).toMatchObject({ answers: [], summary: { answered: 0 } });
+    await api('lina').standup.answer.mutate({ ...P(), sprintId: mine.sprint!.id, personId: null, todayLine: 'Checking the expired prescriptions fix on older phones.', stuck: [], version: back.version });
     const team = await api('yousef').standup.team.query(P());
     const person = (name: string) => team.people.find((p) => p.name === name)!;
     const tariq = person('Tariq Habib');
@@ -150,7 +160,7 @@ describe('the stand-up of 10 March 2027', () => {
   it('reads All 4 answers once Dana’s is recorded', async () => {
     const team = await api('yousef').standup.team.query(P());
     const dana = team.people.find((p) => p.name === 'Dana Yassin')!;
-    await api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: dana.id, todayLine: null, stuck: [], version: null });
+    await api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: dana.id, todayLine: 'Nothing today', stuck: [], version: null });
     expect(standupSummaryText('en', (await api('yousef').standup.summary.query(P())).summary)).toBe('All 4 answers are in. 1 item is stuck.');
   });
 

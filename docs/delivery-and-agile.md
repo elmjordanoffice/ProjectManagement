@@ -587,8 +587,8 @@ The Scrum Guide 2020 gives the developers a short daily event to inspect progres
 **The card, on the person's own Today:** "Your stand-up for today" «وقفتك اليومية لهذا اليوم», counted as one item in their Today ring until answered. It opens over the page, and is the same whether it is answered there or on the sprint's page. It holds:
 - each of their unfinished items in the sprint with four words, "Sure", "Likely", "At risk" and "Stuck" «مؤكد، مرجّح، معرّض للخطر، متعثّر». The first three are the one-tap confidence of `docs/commitments.md` section 2: a tap saves a check-in, as everywhere, and "It will miss its day" «سيفوت موعده» follows an item at risk. With every item of theirs done, the card says "Your items in this sprint are done." «أُنجزت بنودك في هذه الدورة.» and asks only for the line below;
 - "What would help?" «ما الذي يساعد؟» under an item that is at risk, where it can be left empty, and under one that is stuck, where it is asked for (1 to 500 characters);
-- "What will you work on today?" «علامَ ستعمل اليوم؟», optional, one line of up to 280 characters;
-- "Save" «حفظ».
+- "What will you work on today?" «علامَ ستعمل اليوم؟», one line of up to 280 characters. It may stay empty where they said how sure they are of something, or what is stuck;
+- "Save" «حفظ», which waits for a word. A stand-up that says nothing isn't saved and isn't counted as an answer: whoever has nothing for the day presses "Nothing today" «لا شيء اليوم», and that is their answer (1 January 2027).
 
 Saving with an item stuck says "Saved, and thank you for saying so early. It reaches Yousef Karim, the team lead." «حُفظت إجابتك، وشكرًا لقول ذلك مبكرًا. يصل ذلك إلى Yousef Karim، قائد الفريق.», as lowering confidence is thanked (principle 5). The answer can be changed until the project's day ends.
 

@@ -101,3 +101,67 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
 $$;
 revoke execute on function app.my_requests(uuid) from public;
 grant execute on function app.my_requests(uuid) to almodeer_app;
+
+-- A stand-up that says nothing is no answer: no line for the day, nothing stuck, and no word that day on how sure they are of what
+-- they hold in it. That somebody has nothing for the day is an answer once they say so, in their line.
+create function app.standup_said(p_answer uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select a.today_line is not null or a.stuck <> '[]' or exists (
+    select 1 from public.commitment_checkin k join public.plan_task t on t.id = k.task_id
+    where k.project_id = a.project_id and k.person_id = a.person_id and k.checked_on = a.on_day
+      and t.backlog_rank is not null and t.sprint_id is not distinct from coalesce(a.sprint_id, t.sprint_id))
+  from public.standup_answer a where a.id = p_answer and a.org_id = app.org_id()
+$$;
+revoke execute on function app.standup_said(uuid) from public;
+grant execute on function app.standup_said(uuid) to almodeer_app;
+
+-- As migration 0177 has them, counting and giving the answers that say something.
+create or replace function app.standup_summary(p_sprint uuid, p_day date)
+returns table (answers jsonb, answered integer, expected integer, still_to_come integer, stuck_items integer)
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  with x as (
+    select s.* from public.sprint s where s.id = p_sprint and s.org_id = app.org_id() and app.reads_team_records(s.project_id)),
+  asked as (
+    select distinct ta.person_id from x
+    join public.plan_task t on t.sprint_id = x.id and t.backlog_rank is not null
+    join public.task_assignment ta on ta.task_id = t.id),
+  given as (
+    select a.*, pe.name as person_name, u.name as recorded_by_name from x
+    join public.standup_answer a on a.sprint_id = x.id and a.on_day = p_day and app.standup_said(a.id)
+    join public.person pe on pe.id = a.person_id
+    join public.app_user u on u.id = a.recorded_by)
+  select
+    coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'version', g.version, 'personId', g.person_id, 'name', g.person_name, 'at', g.at,
+                'todayLine', g.today_line, 'stuck', g.stuck, 'asTold', g.as_told, 'recordedBy', g.recorded_by_name)
+              order by jsonb_array_length(g.stuck) = 0, g.at, g.id) from given g), '[]'),
+    (select count(*)::integer from given g where g.person_id in (select person_id from asked)),
+    (select count(*)::integer from asked),
+    (select count(*)::integer from asked a where a.person_id not in (select g.person_id from given g)),
+    (select count(distinct j->>'taskId')::integer from given g, jsonb_array_elements(g.stuck) j)
+  from x
+$$;
+
+create or replace function app.flow_standup_summary(p_project uuid, p_day date)
+returns table (answers jsonb, answered integer, expected integer, still_to_come integer, stuck_items integer)
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  with x as (
+    select pr.id from public.project pr where pr.id = p_project and pr.org_id = app.org_id() and app.reads_team_records(pr.id) and app.records_open(pr.id, null)),
+  asked as (
+    select distinct ta.person_id from x
+    join public.plan_task t on t.project_id = x.id and t.backlog_rank is not null and t.status = 'in_progress'
+    join public.task_assignment ta on ta.task_id = t.id),
+  given as (
+    select a.*, pe.name as person_name, u.name as recorded_by_name from x
+    join public.standup_answer a on a.project_id = x.id and a.sprint_id is null and a.on_day = p_day and app.standup_said(a.id)
+    join public.person pe on pe.id = a.person_id
+    join public.app_user u on u.id = a.recorded_by)
+  select
+    coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'version', g.version, 'personId', g.person_id, 'name', g.person_name, 'at', g.at,
+                'todayLine', g.today_line, 'stuck', g.stuck, 'asTold', g.as_told, 'recordedBy', g.recorded_by_name)
+              order by jsonb_array_length(g.stuck) = 0, g.at, g.id) from given g), '[]'),
+    (select count(*)::integer from given g where g.person_id in (select person_id from asked)),
+    (select count(*)::integer from asked),
+    (select count(*)::integer from asked a where a.person_id not in (select g.person_id from given g)),
+    (select count(distinct j->>'taskId')::integer from given g, jsonb_array_elements(g.stuck) j)
+  from x
+$$;

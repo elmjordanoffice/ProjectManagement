@@ -41,7 +41,7 @@ export const sprintMomentsRouter = router({
         ? (
             await tx.execute<{ items: number; answered: boolean }>(
               sql`select (select count(*)::int from plan_task t join task_assignment a on a.task_id = t.id where t.sprint_id = ${active.id} and t.backlog_rank is not null and a.person_id = ${me.person}) as items,
-                         exists (select 1 from standup_answer s where s.sprint_id = ${active.id} and s.person_id = ${me.person} and s.on_day = ${today}::date) as answered`,
+                         exists (select 1 from standup_answer s where s.sprint_id = ${active.id} and s.person_id = ${me.person} and s.on_day = ${today}::date and app.standup_said(s.id)) as answered`,
             )
           ).rows[0]!
         : { items: 0, answered: false };

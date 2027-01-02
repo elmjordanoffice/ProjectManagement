@@ -1139,8 +1139,17 @@ describe('the stand-up (section 10.1, decision D6)', () => {
       expect(JSON.stringify(rows)).not.toContain('Dana');
     }
     await app.as(U.yousef.id, DEMO.org, async (q) => {
-      await answer(q, P.dana, null);
-      expect((await q('select answered, expected, still_to_come from app.standup_summary($1, $2)', [S.s4, TODAY]))[0]).toEqual({ answered: 4, expected: 4, still_to_come: 0 });
+      const counted = async () => (await q('select answered, expected, still_to_come from app.standup_summary($1, $2)', [S.s4, TODAY]))[0];
+      // One that says nothing is no answer. That there is nothing today is one.
+      const [first] = await answer(q, P.dana, null);
+      expect(await counted()).toEqual({ answered: 3, expected: 4, still_to_come: 1 });
+      await q('savepoint empty');
+      await answer(q, P.dana, 'Nothing today', [], TODAY, first!.version as number);
+      expect(await counted()).toEqual({ answered: 4, expected: 4, still_to_come: 0 });
+      await q('rollback to savepoint empty');
+      // So is how sure they are of something they hold.
+      await q("select app.check_in($1, $2, 'likely', null, null, null, $3)", [I.ready, P.dana, TODAY]);
+      expect(await counted()).toEqual({ answered: 4, expected: 4, still_to_come: 0 });
       expect(((await q('select answers from app.standup_summary($1, $2)', [S.s4, TODAY]))[0]!.answers as { version: number }[]).map((a) => a.version)).toEqual([1, 1, 1, 1]);
     });
   });
