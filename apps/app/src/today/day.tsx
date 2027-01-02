@@ -110,7 +110,7 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, leav
   // Work that was moved is drawn as it moved, until it is put back.
   const replan = visit.shown.find((matter) => matter.kind === 'replan');
   const preview = (replan && (visit.of(replan.key).busy || visit.settled(replan.key)) ? moved : null) ?? day.moves.data;
-  // One of no work was read before or after what needs the person: it is read again, and until then it isn't there.
+  // One of no work was read before or after what needs the person: it isn't there, and the tile that waits for it has it read again.
   const moves = preview?.updates.length && from ? { of: preview, drawn: movesOf(preview, from) } : null;
   const asking = visit.shown.find((matter) => matter.kind === 'questions');
   const language = useReadableContract()?.language ?? locale;

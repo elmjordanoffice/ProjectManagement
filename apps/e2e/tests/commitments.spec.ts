@@ -758,6 +758,52 @@ test('when commitments do not load, Today says so and tries again, never that no
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
+test('an offer to move work that comes with no work is asked for once more, and then has its work, says so or is gone', async ({ page }) => {
+  // How often the server's answer is given with no work to move in it, as one that was read before the rest of the page is, and whether the move is still among what needs her.
+  let without = 1;
+  let needed = true;
+  await page.route(
+    (url) => /plan\.moveUnfinishedPreview|matters\.list/.test(url.pathname),
+    async (route) => {
+      const response = await route.fetch();
+      const procedures = decodeURIComponent(new URL(route.request().url()).pathname).split('/trpc/')[1]!.split(',');
+      const body = (await response.json()) as { result?: { data: { json: { updates?: unknown[]; matters?: { kind: string }[] } } } }[];
+      for (const [i, one] of body.entries()) {
+        const answer = one.result?.data.json;
+        if (procedures[i] === 'plan.moveUnfinishedPreview' && answer && without-- > 0) answer.updates = [];
+        if (procedures[i] === 'matters.list' && answer?.matters && !needed) answer.matters = answer.matters.filter((matter) => matter.kind !== 'replan');
+      }
+      await route.fulfill({ response, json: body });
+    },
+  );
+  await signInAs(page, USERS.layla.email, '/today');
+  const main = page.getByRole('main');
+  const offer = tile(page, /^\d+ tasks are still planned before today$/);
+  const moves = offer.getByRole('button', { name: /^Move \d+ tasks$/ });
+  await expect(moves).toBeVisible();
+  const things = async () => Number((await main.getByText(/^\d+\sthings need you$/).innerText()).match(/\d+/)![0]);
+  const before = await things();
+
+  // The same again and again while the move still needs her: nobody waits for what doesn't come, and there is one way on.
+  without = Infinity;
+  await page.reload();
+  await expect(offer.getByRole('alert')).toContainText('This didn’t load', { timeout: 20_000 });
+  await expect(offer.getByTestId('loading')).toHaveCount(0);
+  without = 0;
+  await offer.getByRole('button', { name: 'Try again' }).click();
+  await expect(moves).toBeVisible();
+
+  // Moved elsewhere meanwhile: once what needs her is read again there is nothing to offer, and it isn't counted.
+  without = Infinity;
+  await page.reload();
+  await expect(offer.getByRole('alert')).toBeVisible({ timeout: 20_000 });
+  needed = false;
+  await offer.getByRole('button', { name: 'Try again' }).click();
+  await expect(offer).toHaveCount(0);
+  await expect.poll(things).toBe(before - 1);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test('every brief for the meetings ahead is listed, and briefs for earlier meetings can still be opened and deleted', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
   const create = (meetsOn: string, title: string) =>

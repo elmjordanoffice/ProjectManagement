@@ -3,7 +3,8 @@ import { interpolate } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import type { Matter } from '@almodeer/domain';
 import { useMovingWorkList } from '../../drawings';
-import { Done, Go, LeadFoot, LeadLine, ListPanel, Loading, MoveBars, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, Words } from '../../kit';
+import { Awaited, Done, Go, LeadFoot, LeadLine, ListPanel, MoveBars, NotSaved, Second, Third, Tile, TileActs, useLook, Words } from '../../kit';
+import { together, useLooked } from '../../lib/looked';
 import { moveGroups } from '../../plan/moveGroups';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { sprintLabel } from '../../sprints/words';
@@ -18,11 +19,16 @@ export type ReplanMatter = Extract<Matter, { kind: 'replan' }>;
 /** As many tasks as the drawing has lines for. The sentence over it says what all of them do. */
 const DRAWN = 8;
 
-/** Where the work would go isn't here: on its way, or not to be had. */
-function NoMoves() {
+/**
+ * Where the work would go isn't here: on its way, or not to be had. An answer with nothing to move was read before or after what
+ * needs the reader, which asks for the move: both are read once more, and then the tile has its work or is gone.
+ */
+function NoMoves({ matter }: { matter: ReplanMatter }) {
   const { day } = useDayPage();
-  const failed = [day.moves, day.work].find((read) => read.isError && !read.data);
-  return failed ? <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} /> : <Loading blocks={[{ kind: 'drawing', height: 120 }, { kind: 'button' }]} />;
+  const reading = together(day.moves, day.work, day.read);
+  const looked = useLooked(matter.key, day.moves.data && day.work.data ? day.moves.data.updates.length > 0 : null, reading);
+  // While the tile stands there it is asked for, whatever that answer held: there is a way to ask again, and no waiting for nothing.
+  return <Awaited looked={looked === 'gone' ? 'unread' : looked} reading={reading} blocks={[{ kind: 'drawing', height: 120 }, { kind: 'button' }]} />;
 }
 
 /** What moving it does to go-live, and what has to come first. While no work leads to go-live, moving does nothing to it: that is a matter of its own. */
@@ -62,7 +68,7 @@ export function ReplanTile({ matter, size }: { matter: ReplanMatter; size?: Tile
   if (!moves) {
     return (
       <Tile name={name} size={size}>
-        <NoMoves />
+        <NoMoves matter={matter} />
       </Tile>
     );
   }
@@ -92,7 +98,7 @@ export function ReplanLead({ matter }: { matter: ReplanMatter }) {
       <Tile tone="lead" size="lead">
         <HandSays>
           {line}
-          <NoMoves />
+          <NoMoves matter={matter} />
         </HandSays>
         <LeadFoot>{leave ? <Third onPress={leave.does}>{leave.words}</Third> : null}</LeadFoot>
         <HandEnds />
