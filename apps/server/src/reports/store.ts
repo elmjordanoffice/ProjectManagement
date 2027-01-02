@@ -162,8 +162,8 @@ export interface NewReport {
   language: 'en' | 'ar' | 'both';
   partyId: string | null;
   milestoneTaskId: string | null;
-  /** The rule and date that scheduled it, when the communication plan did. */
-  rule: { id: string; on: string; communicationItemId: string | null; templateId: string | null } | null;
+  /** The rule and the day that it is made for, when the communication plan owes it. `id` is null where that day had its own before, which was put away. */
+  rule: { id: string | null; on: string; communicationItemId: string | null; templateId: string | null } | null;
 }
 
 /** The previous report of the same rule, or of the same kind for the same readers, before a date: its period starts after it. */
@@ -172,7 +172,7 @@ async function previousDate(tx: Tx, r: NewReport, date: string): Promise<string 
     await tx.execute<{ on: string | null }>(
       sql`select max(coalesce(o.occurs_on, o.period_to))::text as on from outgoing o join report rp on rp.outgoing_id = o.id
           where o.project_id = ${r.projectId} and o.status <> 'cancelled' and coalesce(o.occurs_on, o.period_to) < ${date}::date
-            and ${r.rule ? sql`o.rule_id = ${r.rule.id}` : sql`rp.kind = ${r.kind}::report_kind and rp.audience = ${r.audience}::report_audience and o.to_party_id is not distinct from ${r.partyId}::uuid`}`,
+            and ${r.rule?.id ? sql`o.rule_id = ${r.rule.id}` : sql`rp.kind = ${r.kind}::report_kind and rp.audience = ${r.audience}::report_audience and o.to_party_id is not distinct from ${r.partyId}::uuid`}`,
     )
   ).rows[0];
   return row?.on ?? null;
@@ -245,7 +245,7 @@ export async function createReport(tx: Tx, userId: string, pinnedToday: string |
   const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
   await tx.execute(sql`insert into outgoing (id, org_id, project_id, kind, title, language, to_party_id, period_from, period_to, rule_id, occurs_on, content, created_by)
                        values (${id}, app.org_id(), ${r.projectId}, 'report', ${title}, ${r.language}::document_language, ${r.partyId}, ${period.from}::date, ${period.to}::date,
-                               ${r.rule?.id ?? null}::uuid, ${r.rule?.on ?? null}::date, ${JSON.stringify(content)}::jsonb, app.user_id())`);
+                               ${r.rule?.id ?? null}::uuid, ${r.rule?.id ? r.rule.on : null}::date, ${JSON.stringify(content)}::jsonb, app.user_id())`);
   await tx.execute(sql`insert into report (outgoing_id, org_id, project_id, kind, audience, template_id, communication_item_id)
                        values (${id}, app.org_id(), ${r.projectId}, ${r.kind}::report_kind, ${r.audience}::report_audience, ${r.rule?.templateId ?? null}::uuid,
                                ${r.rule?.communicationItemId ?? null}::uuid)`);

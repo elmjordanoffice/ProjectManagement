@@ -15,7 +15,7 @@ import { createDb, DEMO } from '@almodeer/db';
 import { FIXTURE, insertRegisterFixture } from '../../../packages/db/test/registers-fixture';
 import { planId } from '../../../packages/db/seed/plan';
 import { projectsTouched } from '../src/status/afterChange';
-import { message } from './helpers';
+import { code, message } from './helpers';
 import { confirmProposed, fact, P, readAndConfirm, startLiving, stopLiving, type Living } from './living-setup';
 
 let l: Living;
@@ -337,5 +337,81 @@ describe('a report made by hand (section 12.9)', { timeout: 120_000 }, () => {
     expect((await waiting()).find((r) => r.id === own.id)).toMatchObject({ late: false, status: 'draft' });
     expect(await layla().reports.get.query({ projectId: P, id: own.id, locale: 'en' })).toMatchObject({ late: false });
     expect((await reports()).rules.find((r) => r.id === set)).toMatchObject({ late: ['2027-06-10'] });
+  });
+
+  describe('"Prepare it now" beside a day that is owed (section 12.2)', { timeout: 120_000 }, () => {
+    const [EARLY, GIVEN, AWAY] = ['2027-06-24', '2027-07-08', '2027-07-22'] as const;
+    const press = (on: string, ruleId = set) => layla().reports.prepare.mutate({ projectId: P, ruleId, on });
+    const rule = async (id = set) => (await reports()).rules.find((r) => r.id === id)!;
+    /** All that the plan itself prepares on a day: the worker's sweep, and opening the project. */
+    const prepared = async (on: string) => {
+      l.setToday(on);
+      await l.built.worker.sweepReports();
+      await l.built.worker.drain();
+      await layla().dates.prepare.mutate({ projectId: P });
+      return (await waiting()).filter((r) => r.ruleId === set);
+    };
+
+    it('makes the report of that day, long before the rule would, and the rule makes no other', async () => {
+      l.setToday('2027-06-14');
+      expect(await rule()).toMatchObject({ next: EARLY, nextReportId: null });
+      const [{ id }, twice] = await Promise.all([press(EARLY), press(EARLY)]);
+      expect(twice).toEqual({ id });
+      expect((await waiting()).find((r) => r.id === id)).toMatchObject({ kind: 'client_progress', audience: 'client', ruleId: set, occursOn: EARLY, late: false, period: { to: EARLY } });
+      expect((await prepared('2027-06-21')).filter((r) => r.occursOn === EARLY).map((r) => r.id)).toEqual([id]);
+      // Pressed from a page that was read before, it opens the same one, brought up to today.
+      expect(await press(EARLY)).toEqual({ id });
+      expect(await layla().reports.get.query({ projectId: P, id, locale: 'en' })).toMatchObject({ composedOn: '2027-06-21', period: { to: EARLY } });
+    });
+
+    it('owes nothing more for a day once its report was given, also before that day', async () => {
+      const { id } = await press(GIVEN);
+      await send(id, '2027-06-21');
+      const now = await rule();
+      expect(now).toMatchObject({ next: EARLY });
+      await send((await waiting()).find((r) => r.occursOn === EARLY)!.id, '2027-06-21');
+      expect(await rule()).toMatchObject({ next: AWAY, nextPutAway: false });
+      await expect(press(GIVEN)).rejects.toSatisfy((e) => message(e) === 'notOwed');
+      await expect(press('2027-07-09')).rejects.toSatisfy((e) => message(e) === 'notOwed');
+    });
+
+    it('makes another for a day whose own was put away, which the plan doesn’t', async () => {
+      const first = await press(AWAY);
+      await layla().reports.cancel.mutate({ id: first.id, version: (await l.owner.query('select version from outgoing where id = $1', [first.id])).rows[0]!.version as number });
+      expect(await rule()).toMatchObject({ next: AWAY, nextReportId: null, nextPutAway: true });
+      expect((await prepared('2027-07-19')).filter((r) => r.occursOn === AWAY)).toEqual([]);
+      const { id } = await press(AWAY);
+      expect(id).not.toBe(first.id);
+      expect((await waiting()).find((r) => r.id === id)).toMatchObject({ ruleId: set, occursOn: AWAY, period: { to: AWAY } });
+      expect(await press(AWAY)).toEqual({ id });
+      await send(id, '2027-07-19');
+      expect(await rule()).toMatchObject({ next: '2027-08-05' });
+    });
+
+    it('is for the readers that the plan names, and one of a milestone is that day’s too', async () => {
+      const days = async (kind: 'steering_pack' | 'milestone_closure') => {
+        const { version } = await rule();
+        await layla().reports.schedule.mutate({ itemId: FIXTURE.message('report'), version, kind, audiencePartyId: DEMO.partyClient, language: 'ar', templateId: null, every: { n: 2, unit: 'weeks' }, firstOn: '2027-08-05', remindDays: 5 });
+        return (await rule()).next!;
+      };
+      const on = await days('steering_pack');
+      expect(await rule()).toMatchObject({ audience: 'client', party: 'Qamar Health Cluster' });
+      const pack = await press(on);
+      // By itself the steering pack is the sponsor's. Here the client's people get it.
+      expect((await waiting()).find((r) => r.id === pack.id)).toMatchObject({ kind: 'steering_pack', audience: 'client', party: 'Qamar Health Cluster', occursOn: on });
+      expect((await layla().reports.get.query({ projectId: P, id: pack.id, locale: 'en' })) as object).toMatchObject({ papers: [{ language: 'ar' }] });
+      await send(pack.id, '2027-07-19');
+      const next = await days('milestone_closure');
+      // That one is the sponsor's, though the row names the client, and the page says so.
+      expect(await rule()).toMatchObject({ audience: 'sponsor', party: null });
+      const make = (kind: 'milestone_closure' | 'monthly') => layla().reports.create.mutate({ projectId: P, kind, language: 'en', owed: { ruleId: set, on: next } });
+      await expect(make('monthly')).rejects.toSatisfy((e) => message(e) === 'notOwed');
+      const { id } = await make('milestone_closure');
+      expect((await waiting()).find((r) => r.id === id)).toMatchObject({ kind: 'milestone_closure', audience: 'sponsor', ruleId: set, occursOn: next });
+    });
+
+    it('is the managers’ to press', async () => {
+      await expect(l.api('yousef').reports.prepare.mutate({ projectId: P, ruleId: set, on: '2027-08-19' })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    });
   });
 });

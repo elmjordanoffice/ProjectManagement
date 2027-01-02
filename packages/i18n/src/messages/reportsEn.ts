@@ -50,6 +50,7 @@ export const reportsEn = {
     changedElsewhere: 'Someone else changed this report. Look at it again.',
     notAllowed: 'This isn’t yours to do.',
     notFound: 'This report is not available.',
+    notOwed: 'No report is owed on that day any more: its days were changed, or it was given.',
     projectArchived: 'This project is archived. Nothing in it changes until it is restored.',
     badPeriod: 'A report covers days up to today, and its first day comes before its last.',
     badValue: 'That value doesn’t fit this figure.',

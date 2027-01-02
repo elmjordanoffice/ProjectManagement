@@ -10,7 +10,7 @@ import { Acts, Choices, Go, Loading, NotLoaded, NotSaved, Panel, PickField, useL
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useGoOn } from '../../state/goOn';
 import { useSession } from '../../state/session';
-import { useRefreshReports, type ReportListRow } from '../data';
+import { useRefreshReports, type ReportListRow, type ReportRule } from '../data';
 import { reportPage } from './hrefs';
 import { useReportRefusal } from './refusals';
 
@@ -19,7 +19,14 @@ const KINDS = ['client_progress', 'weekly_status', 'monthly', 'steering_pack', '
 export const LANGUAGES = ['en', 'ar', 'both'] as const;
 const WHOLE = 'closure';
 
-export function NewReport({ today, onClose }: { today: string; onClose: () => void }) {
+/** A day that a rule owes a report on. */
+export interface OwedDay {
+  rule: ReportRule;
+  on: string;
+}
+
+/** `owed` is the day it was opened for: what is asked starts with the report that is owed on it, and what is made is that day's. */
+export function NewReport({ today, owed, onClose }: { today: string; owed?: OwedDay | undefined; onClose: () => void }) {
   const { locale } = useLook();
   const w = reportsPageWords(locale).create;
   const trpc = useTRPC();
@@ -31,20 +38,20 @@ export function NewReport({ today, onClose }: { today: string; onClose: () => vo
   const { project } = useSession();
   const projectId = project?.id ?? '';
   const offer = useQuery(trpc.reports.offer.queryOptions({ projectId }, { enabled: !!project }));
-  const [kind, setKind] = useState<ReportListRow['kind']>('client_progress');
+  const [kind, setKind] = useState<ReportListRow['kind']>(owed?.rule.kind ?? 'client_progress');
   const [about, setAbout] = useState<string>(WHOLE);
   const [chosenAudience, setAudience] = useState<ReportListRow['audience'] | null>(null);
   const [partyId, setPartyId] = useState<string | null>(null);
   const [language, setLanguage] = useState<(typeof LANGUAGES)[number]>(locale);
   const milestoneTaskId = kind === 'milestone_closure' && about !== WHOLE ? about : null;
-  const owed = offer.data?.milestones.find((m) => m.id === milestoneTaskId)?.owed ?? false;
+  const toParty = offer.data?.milestones.find((m) => m.id === milestoneTaskId)?.owed ?? false;
   const allowed = offer.data?.kinds.find((k) => k.kind === kind)?.audiences ?? [];
-  const audience = chosenAudience && allowed.includes(chosenAudience) ? chosenAudience : reportAudience(kind, { milestoneOwedToParty: owed });
+  const audience = chosenAudience && allowed.includes(chosenAudience) ? chosenAudience : reportAudience(kind, { milestoneOwedToParty: toParty });
   const parties = offer.data?.parties ?? [];
   const party = audience === 'client' ? (parties.find((p) => p.id === partyId) ?? parties[0] ?? null) : null;
   const nobody = audience === 'client' && !party;
   const create = useMutation({
-    mutationFn: () => client.reports.create.mutate({ projectId, kind, audience, partyId: party?.id ?? null, language, milestoneTaskId }),
+    mutationFn: () => client.reports.create.mutate({ projectId, kind, audience, partyId: party?.id ?? null, language, milestoneTaskId, ...(owed?.rule.kind === kind ? { owed: { ruleId: owed.rule.id, on: owed.on } } : null) }),
     onMutate: atPress,
     onSuccess: async (made, _given, goOn) => {
       await refresh();
