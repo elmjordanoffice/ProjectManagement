@@ -39,7 +39,7 @@ export async function pickDocument(types: string[] = ACCEPT): Promise<PickedFile
 export type UploadResult =
   | { ok: true; id: string }
   /** `unanswered`: the line broke before an answer came, so it may have been kept. */
-  | { ok: false; error: 'no_file' | 'too_large' | 'unsupported' | 'duplicate' | 'not_allowed' | 'failed'; documentId?: string; unanswered?: unknown };
+  | { ok: false; error: 'no_file' | 'too_large' | 'unsupported' | 'duplicate' | 'not_allowed' | 'failed'; documentId?: string; unanswered?: unknown; refused?: unknown };
 
 /**
  * Sends a file to the project. The server checks the role, the size and the format again. `read`
@@ -56,11 +56,11 @@ export async function uploadDocument(projectId: string, picked: PickedFile, kind
   if (opts.read) form.append('read', '1');
   if (opts.again) form.append('again', '1');
   try {
-    const { ok, body } = await sendForm<{ id: string; documentId: string }>(`/api/projects/${projectId}/documents`, form);
+    const { ok, body, refused } = await sendForm<{ id: string; documentId: string }>(`/api/projects/${projectId}/documents`, form);
     if (ok && body.id) return { ok: true, id: body.id };
     const known = ['no_file', 'too_large', 'unsupported', 'duplicate', 'not_allowed'] as const;
     const error = known.find((k) => k === body.error) ?? 'failed';
-    return { ok: false, error, documentId: body.documentId };
+    return { ok: false, error, documentId: body.documentId, refused };
   } catch (unanswered) {
     return { ok: false, error: 'failed', unanswered };
   }

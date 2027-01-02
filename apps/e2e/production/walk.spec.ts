@@ -221,7 +221,7 @@ for (const { name, managed } of [
         const [one, two] = servers as [Running, Running];
         const session = (await made.first.request.storageState()).cookies.map((c) => `${c.name}=${c.value}`).join('; ');
         // Straight to the second server, past what stands in front.
-        const stream = await fetch(`http://127.0.0.1:${two.port}/api/projects/${made.project}/events?org=${made.first.org}`, { headers: { cookie: session } });
+        const stream = await fetch(`http://127.0.0.1:${two.port}/api/live?org=${made.first.org}`, { headers: { cookie: session } });
         expect(stream.status).toBe(200);
         const heard: string[] = [];
         const listening = (async () => {
@@ -234,7 +234,7 @@ for (const { name, managed } of [
           body: JSON.stringify({ json: { projectId: made.project, name: 'Hand over the portal' } }),
         });
         expect(change.status, await change.clone().text()).toBe(200);
-        await expect.poll(() => heard.join('')).toContain('event: plan');
+        await expect.poll(() => heard.join('')).toContain('event: changed');
 
         // The host takes the second server out and stops it while requests keep coming.
         const statuses: number[] = [];

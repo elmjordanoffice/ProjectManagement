@@ -2,9 +2,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { onlineManager } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { messages, type Locale } from '@almodeer/i18n';
-import { readErrorText, saveErrorText } from './readErrorText';
+import { readErrorText, saveErrorText, whyNotTaken, whyRefused } from './readErrorText';
+import { FileRefused } from './refusal';
+import { refused } from './trpc';
 
-const refusal = (code: string, message: string) => TRPCClientError.from({ error: { code: -32000, message, data: { code } } } as never);
+const STATUS: Record<string, number> = { BAD_REQUEST: 400, UNAUTHORIZED: 401, FORBIDDEN: 403, NOT_FOUND: 404, TIMEOUT: 408, CONFLICT: 409, TOO_MANY_REQUESTS: 429, INTERNAL_SERVER_ERROR: 500 };
+const refusal = (code: string, message: string) => TRPCClientError.from({ error: { code: -32000, message, data: { code, httpStatus: STATUS[code] } } } as never);
+const unfit = (...issues: object[]) => refusal('BAD_REQUEST', JSON.stringify(issues));
 const LOCALES: Locale[] = ['en', 'ar'];
 const connection = { en: /connection|offline/i, ar: /اتصال|متصل/ };
 
@@ -70,4 +74,54 @@ describe('saveErrorText', () => {
     expect(saveErrorText(t, refusal('FORBIDDEN', 'notAllowed'))).toBe(messages('en').common.notAllowed);
     expect(saveErrorText(t, refusal('INTERNAL_SERVER_ERROR', 'x'))).toBe('That did not save. Try again.');
   });
+
+  it.each(LOCALES)('asks to try again only what trying again can save (%s)', (locale) => {
+    const t = { m: messages(locale) };
+    const again = t.m.plan.errors.generic;
+    expect(saveErrorText(t, refusal('INTERNAL_SERVER_ERROR', 'internal'))).toBe(again);
+    expect(saveErrorText(t, new Error('a fault of the page'))).toBe(again);
+    // What the page showed isn't so any more, in words of its own or in none.
+    for (const word of ['notWaiting', 'phaseNotEmpty', 'aWordNobodyWroteFor']) expect(saveErrorText(t, refusal('BAD_REQUEST', word)), word).not.toBe(again);
+    expect(saveErrorText(t, refusal('BAD_REQUEST', 'aWordNobodyWroteFor'))).toBe(t.m.refusals.since);
+    expect(saveErrorText(t, refusal('CONFLICT', 'CONFLICT'))).toBe(t.m.refusals.why.changedElsewhere);
+  });
+
+  it.each(LOCALES)('says of what was typed what is wrong with it, and never that the record isn’t there (%s)', (locale) => {
+    const t = { m: messages(locale) };
+    const tooLong = unfit({ code: 'too_big', origin: 'string', maximum: 300, path: ['name'], message: 'Too big' });
+    expect(saveErrorText(t, tooLong)).toContain('300');
+    expect(saveErrorText(t, tooLong)).not.toBe(t.m.common.notFound);
+    if (locale === 'en') expect(saveErrorText(t, tooLong)).toBe('It’s too long. Shorten it to 300 characters, and save again.');
+    // With an id that names nothing beside it, the words are the part that the person can mend.
+    expect(saveErrorText(t, unfit({ code: 'invalid_format', format: 'uuid', path: ['id'] }, { code: 'invalid_format', format: 'email', path: ['email'] }))).toBe(t.m.refusals.unfit.address);
+    expect(saveErrorText(t, unfit({ code: 'invalid_format', format: 'uuid', path: ['id'] }))).toBe(t.m.common.notFound);
+  });
+});
+
+describe('whyRefused', () => {
+  const m = messages('en');
+
+  it('gives no reason where the server refused nothing, and none beside what is said everywhere', () => {
+    for (const error of [new TypeError('Failed to fetch'), refusal('INTERNAL_SERVER_ERROR', 'internal'), refusal('FORBIDDEN', 'notAllowed'), refusal('NOT_FOUND', 'notFound'), null]) expect(whyRefused(m, error)).toBeUndefined();
+  });
+
+  it('takes a request that was never decided for no refusal: it may pass the next time', () => {
+    for (const error of [new TypeError('Failed to fetch'), refusal('TIMEOUT', 'TIMEOUT'), refusal('TOO_MANY_REQUESTS', 'tooManyAtOnce'), refusal('INTERNAL_SERVER_ERROR', 'internal')]) expect(refused(error)).toBe(false);
+    for (const error of [refusal('BAD_REQUEST', 'dayTaken'), refusal('FORBIDDEN', 'notAllowed'), refusal('NOT_FOUND', 'notFound'), refusal('CONFLICT', 'changedElsewhere')]) expect(refused(error)).toBe(true);
+    expect(whyRefused(m, refusal('TIMEOUT', 'TIMEOUT'))).toBeUndefined();
+    expect(whyRefused(m, refusal('TOO_MANY_REQUESTS', 'tooManyAtOnce'))).toMatch(/in a minute/);
+  });
+
+  it('reads a refusal of a file as that of a change', () => {
+    expect(whyRefused(m, new FileRefused('project_archived', 403))).toBe(whyRefused(m, refusal('FORBIDDEN', 'projectArchived')));
+  });
+});
+
+it('says why a file wasn’t taken, and asks for it again only where that can help', () => {
+  const m = messages('en');
+  const words = { tooLarge: 'large', failed: 'again' };
+  expect(whyNotTaken(m, words, 'tooLarge', new FileRefused('too_large', 413))).toBe('large');
+  expect(whyNotTaken(m, words, 'failed', new FileRefused('not_allowed', 403))).toBe(m.common.notAllowed);
+  expect(whyNotTaken(m, words, 'failed', new FileRefused('not_found', 404))).toBe(m.common.notFound);
+  expect(whyNotTaken(m, words, 'failed', undefined)).toBe('again');
 });

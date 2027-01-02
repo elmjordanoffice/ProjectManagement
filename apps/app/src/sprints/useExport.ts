@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useLook } from '../kit/look';
 import { openFileLink } from '../lib/files';
 import { asksForFile } from '../lib/query';
+import { whyNotTaken } from '../lib/readErrorText';
 import { useTRPC } from '../lib/trpc';
 import { useSaid } from '../plan/said';
 import { useSession } from '../state/session';
@@ -12,7 +13,7 @@ export function useExport(): () => void {
   const trpc = useTRPC();
   const say = useSaid();
   const { project } = useSession();
-  const link = useMutation(trpc.backlogExport.link.mutationOptions({ meta: asksForFile, onSuccess: ({ url }) => openFileLink(url), onError: () => say.error(m.transfer.failed) }));
+  const link = useMutation(trpc.backlogExport.link.mutationOptions({ meta: asksForFile, onSuccess: ({ url }) => openFileLink(url), onError: (error) => say.error(whyNotTaken(m, m.transfer, 'failed', error)) }));
   return () => {
     if (project && !link.isPending) link.mutate({ projectId: project.id, language: locale });
   };

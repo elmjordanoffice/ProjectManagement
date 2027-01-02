@@ -109,7 +109,7 @@ export function PlanView(props: PlanViewProps) {
         ) : table ? (
           <Trying w={w} {...table} tried={tried} onChoose={setChosen} />
         ) : null}
-        {dates ? <Dates today={reads.today} {...dates} /> : null}
+        {dates ? <Dates today={reads.today} {...dates} silent={head.is === 'written'} /> : null}
         {!phone && lines.length > FEW ? <GroupHeading end={waits.length ? <Waits ways={waits} /> : undefined}>{w.rests.title}</GroupHeading> : null}
         {lost.map(({ name, error, retry }) => (
           <Tile key={name} size={lost.length > 1 ? 'half' : 'full'} name={name}>
@@ -142,7 +142,7 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
   const [listed, setListed] = useState(false);
   const phone = layout === 'phone';
   // A plan without work, or without a go-live, says what it waits for in the place of a number.
-  const begins = head.is === 'unlinked' ? (finish?.unlinked?.work ? w.lead.unlinked : w.lead.firstTasks) : act && act.is in FIRST ? w.lead[FIRST[act.is as keyof typeof FIRST]] : null;
+  const begins = head.is === 'unlinked' ? (finish?.unlinked?.work ? w.lead.unlinked : w.lead.firstTasks) : act && act.is in FIRST ? w.lead[act.is === 'facts' && head.is === 'written' ? 'firstWritten' : FIRST[act.is as keyof typeof FIRST]] : null;
   const says = days
     ? w.against(days.n, days.basis, !!finish?.contract?.off)
     : head.is === 'done'
@@ -151,7 +151,7 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
         ? { words: `${deliveredText(locale, finish.delivered)}.` }
         : begins
           ? { words: begins }
-          : !finish?.key && (head.is === 'end' || head.is === 'none')
+          : !finish?.key && (head.is === 'end' || head.is === 'none' || head.is === 'written')
             ? { words: manages ? w.line.noKey : w.line.noKeyReader }
             : null;
   const more = [why && (days || !says) ? noDateText(locale, why) : null, phaseBefore ? w.lead.phase : null, owed].filter((said) => said !== null);
@@ -292,7 +292,7 @@ function Trying({ w, line, tries, tried, onChoose }: { w: PlanHomeWords; line: P
 }
 
 /** The contract's dates that have passed with nothing said of them, then those that come up. */
-function Dates({ today, view, error, retry }: NonNullable<PlanViewProps['dates']> & { today: string }) {
+function Dates({ today, view, error, retry, silent }: NonNullable<PlanViewProps['dates']> & { today: string; /** The page's title has the contract's date and says that it isn't confirmed: with nothing else to come there is no more to say. */ silent: boolean }) {
   const { m } = useLook();
   const open = { href: DATES_HREF, words: m.today.comingUpSeeAll };
   if (!view)
@@ -303,6 +303,7 @@ function Dates({ today, view, error, retry }: NonNullable<PlanViewProps['dates']
     ) : null;
   const passed = view.groups.passed.slice(0, MOST);
   const next = view.groups.coming_up.slice(0, MOST);
+  if (silent && !passed.length && !next.length) return null;
   return (
     <>
       {passed.length ? (
@@ -342,23 +343,19 @@ function Start({ deputy, begun }: { deputy: boolean; begun: boolean }) {
   const { locale, m } = useLook();
   const { project } = useSession();
   const tell = useTell();
-  const [failed, setFailed] = useState(false);
   const d = m.drafting;
-  const start = useStartRegisters(
-    (result) => tell(result.deputy ? d.startedDeputy : d.started),
-    () => setFailed(true),
-  );
+  const start = useStartRegisters((result) => tell(result.deputy ? d.startedDeputy : d.started));
   const refuse = useRefuseDrafts();
   return (
     <Tile size="full" name={begun ? d.offer.title : d.startTitle}>
       <Words style={{ maxWidth: 640 }}>{begun ? d.offer.body : deputy ? d.startBody : d.startBodyNoDeputy}</Words>
       <TileActs>
-        <Second waiting={start.isPending} onPress={() => project && (setFailed(false), start.mutate({ projectId: project.id, language: locale }))}>
+        <Second waiting={start.isPending} onPress={() => project && start.mutate({ projectId: project.id, language: locale })}>
           {begun ? d.offer.yes : d.start}
         </Second>
         {begun ? <Act onPress={() => project && refuse.mutate(project.id)}>{d.offer.no}</Act> : null}
       </TileActs>
-      {failed ? <NotSaved why={d.startFailed} /> : refuse.error ? <NotSaved error={refuse.error} /> : null}
+      {start.error ? <NotSaved error={start.error} /> : refuse.error ? <NotSaved error={refuse.error} /> : null}
     </Tile>
   );
 }

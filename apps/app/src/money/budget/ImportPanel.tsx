@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { COST_COLUMNS, mappingComplete, type CostColumn, type CostMapping, type RowChoice } from '@almodeer/domain';
 import { budgetDay, budgetPageWords, formatDate, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { Act, Acts, Facts, Go, Heading, Loading, NotLoaded, NotSaved, Panel, PickField, Row, Rows, Second, useLook, useRest, Words } from '../../kit';
+import { whyNotTaken } from '../../lib/readErrorText';
 import type { ImportPreview } from '../data';
 import type { BudgetActs, BudgetSeen, FinanceFile, OnDone } from './contract';
 import { Amount, useSums } from './sums';
@@ -59,7 +60,7 @@ export function ImportPanel({ seen, acts, onClose, onAddLine, onDone, first }: I
     reading.save(async () => {
       const result = await acts.readFile();
       if (!result) return;
-      setRefused(result.ok ? null : b.importErrors[result.error]);
+      setRefused(result.ok ? null : whyNotTaken(m, b.importErrors, result.error, result.refused));
       if (!result.ok) return;
       setFile(result);
       setMapping(result.mapping);

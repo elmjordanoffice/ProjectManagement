@@ -6,7 +6,6 @@ import { useLook } from '../kit/look';
 import { BackTo, Empty, Loading, NotLoaded, NotShared } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
-import { usePlanLive } from '../plan/data';
 import { useAgileNav } from '../shell/nav';
 import { ItemPanel } from '../shell/parts';
 import { useBacklog, usePastSprint, useSprint } from './data';
@@ -16,7 +15,6 @@ import { burnDataOf, LeftDrawing, useTall } from './Points';
 import { useSprintWords, useVoices } from './useWork';
 
 export default function PastSprintScreen() {
-  usePlanLive();
   const { m, layout } = useLook();
   const params = useLocalSearchParams<{ number?: string; item?: string }>();
   const nav = useAgileNav();

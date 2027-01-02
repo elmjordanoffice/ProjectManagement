@@ -176,7 +176,7 @@ A state in `code` can be opened in the built page with `#state=…`; most have a
 
 ## 7. What if
 
-**Compact line.** What if…, 4 changes kept. One change, Side by side. ⋯. *Try a change*, an outline. The orange action is in the bar at the foot.
+**Compact line.** What if…, 4 changes kept. One change, Side by side. ⋯, which also lets a new change go or puts one back as it was saved. *Try a change*, an outline. The orange action is in the bar at the foot, once the change moves a task, for better or for worse: the answer over it says which, in its colour.
 
 | Part | Its job |
 | --- | --- |
@@ -184,12 +184,12 @@ A state in `code` can be opened in the built page with `#state=…`; most have a
 | The sentence | "Start **Build appointment booking** once **UX design and clickable prototype** is **50%** done". What is underlined is pressed to change it. In Arabic each name has a line of its own and the words stand over it |
 | The drawing under it | The control. The prototype is drawn as in the Schedule: solid to today, for the 50% that is done, then outline to 21 March. The handle moves only on the outline, five points at a time, with the finger, the arrow keys, Home and End, or by pressing the 50% in the sentence; a phone also has a minus and a plus. The second task's bar carries its name and follows, over where it was. Every kind of change has its own: a bar that stretches, days off as a gap, an arrival |
 | The line under that | What the share means: "It is 50% done now, so the build can start today", or "It is 50% done now and reaches 90% by 21 March, if the design goes to plan" |
-| Go-live, contract dates, commitments | The answer, each with what it was, as what would happen: "3 contract dates would be missed, was 6", "21 of 24 commitments land after their dates, was all 24" |
+| Go-live | The answer, with what it was |
 | If the rest goes to plan, At the pace so far | Which of the two forecasts the dates below are |
-| Six contract dates on one axis | The contract's tick, where it lands in the plan as it is, an arrow to where it lands now, and the words "on its date" or "30 days late" |
-| Back on their dates | Whose commitments come back, with the old date |
-| What else moves | What others would be asked for earlier or later; the money, or *Confirm the fee* until it can be worked out |
-| Bar at the foot | "Not in the plan", "The baseline and the contract's dates stay", **Move 14 tasks**, with the number each change moves. Afterwards "14 tasks moved in the Schedule" and *Undo* |
+| What it does to the rest | One list, a line for each, with what it was at its end: "3 contract dates would be missed", "21 of 24 commitments land after their dates", "14 tasks get new dates", the money, or *Confirm the fee* until it can be worked out. Each opens all of what it counts |
+| The contract's dates, unfolded in their line | On one axis: the contract's tick, where it lands in the plan as it is, an arrow to where it lands now, and the words "on its date" or "30 days late". They go on moving while the change is held |
+| Back on their dates, What else moves | Under the list, where there are any: whose commitments come back, with the old date, and what others would be asked for earlier or later |
+| Bar at the foot | "Not in the plan", "The baseline and the contract's dates stay", *Save it* until it is saved, **Move 14 tasks**, with the number each change moves. Afterwards "14 tasks moved in the Schedule" and *Undo* |
 | **Side by side:** a lane for each | The plan as it is and up to three changes on one axis: go-live if the rest goes to plan, at the pace so far, the contract's date as a line through all of them; the contract dates it would miss; the commitments that would land late; *Open*. A round tick says which one the bar at the foot would move |
 | **Side by side:** where the contract's dates land | A table that holds only what differs, with the days late under each date that changes and a tick on each that is met. A date in grey is the one in the plan as it is. What is the same in every one is a sentence. The changes are named here by a short name, *Early build*, *May holidays*, *Messaging later* |
 

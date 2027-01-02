@@ -141,10 +141,11 @@ const ROLE_PAGES: Record<NavRole, readonly Section[]> = {
   // The sponsor is assigned no work and cannot edit, so Tasks is not offered, and reads the budget's totals on
   // their own home, which takes the place of their Today (docs/reports-and-sponsor.md section 3).
   sponsor: ['sponsorHome', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'plans', 'documents', 'sprint', 'flow', 'commitments', 'decisions', 'lessons', 'stages', 'reports'],
-  // Clients and vendors see neither the Schedule nor the plan set; Stages shows them the track only, and Reports
-  // holds the reports sent to their party, once one has been. The backlog's items shared with their party are theirs to read.
-  client_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'stages', 'reports'],
-  vendor_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'stages', 'reports'],
+  // Clients and vendors see neither the Schedule nor the plan set. Of the project's stages they would read one word, so no line
+  // leads to Stages, and Report is theirs once a report or a closure pack has been sent to their party. The backlog's items
+  // shared with their party are theirs to read.
+  client_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'reports'],
+  vendor_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'reports'],
   // An observer has no plan and no commitments, so no Run: they follow the project from Today, Stages and the reports shared with them.
   observer: ['today', 'team', 'documents', 'stages', 'reports'],
   // Owners, admins and portfolio leads already see readiness (app.sees_readiness), so they have Stages too.
@@ -210,7 +211,7 @@ function offered(section: Section, role: ProjectRole | null, facts: NavFacts): b
 }
 
 /** The roles whose Report opens on its home (docs/reports-and-sponsor.md sections 3 and 4.2). */
-const REPORT_HOME_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'observer', 'client_rep', 'vendor_rep'];
+const REPORT_HOME_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'observer'];
 
 /**
  * Whether a space opens on a home of its own, which says its sentence, shows its visual and lists
@@ -218,11 +219,11 @@ const REPORT_HOME_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'tea
  * a Plan sentence it may read. Run does for those who read the Schedule and the commitments, whose
  * work bar and sentence are its answer; a client's or vendor's Run holds their Commitments alone and
  * opens there, as their party's list carries no start dates to count what has started. Today is a
- * page itself. Report does for the managers, team members and observers, who read the status, and
- * for client and vendor representatives, who read how many reports their party has been sent
- * (docs/reports-and-sponsor.md section 4); the sponsor's Report holds Stages alone until a report is
- * sent to them, and opens on its home once it holds Reports too; the organisation's leaders without a
- * project role read no report, so theirs opens on Stages.
+ * page itself. Report does for the managers, team members and observers, who read the status
+ * (docs/reports-and-sponsor.md section 4); a client's or vendor's holds Reports alone, so it opens
+ * there; the sponsor's holds Stages alone until a report is sent to them, and opens on its home once it
+ * holds Reports too; the organisation's leaders without a project role read no report, so theirs opens
+ * on Stages.
  */
 function opensOnHome(space: Space, role: ProjectRole | null, pages: readonly Section[]): boolean {
   if (space === 'plan') return true;
@@ -350,6 +351,16 @@ export function needsProject(pathname: string): boolean {
 /** Whether a page is the same whatever projects the person has: the Organisation area, Knowledge, their own settings, and starting a project. */
 export function outsideProjects(pathname: string): boolean {
   return inOrganisation(pathname) || inKnowledge(pathname) || pathname === '/settings' || pathname === NEW_PROJECT;
+}
+
+/** Whether a role has a page, where it is a page of the project at all. What it holds for them the page says itself. */
+export function mayOpen(pathname: string, role: ProjectRole | null): boolean {
+  if (pathname === ALL_TODAY) return true;
+  const theirs = ROLE_PAGES[role ?? 'none'];
+  const section = sectionFor(pathname);
+  if (section) return theirs.includes(section);
+  const space = spaceHomeOf(pathname);
+  return !space || IN_SPACE[space].some((page) => theirs.includes(page));
 }
 
 /** What a phone screen's back button returns to: a space, by its name, a page, by its own, the Organisation area's list of pages or one of them, or Knowledge. */

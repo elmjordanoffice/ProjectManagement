@@ -7,7 +7,6 @@ import { useMutation } from '@tanstack/react-query';
 import { emptySection, gapRemains, isGapCheck, sectionsIn, type ChallengeResponse, type PlanContent, type PlanKind, type SectionValue } from '@almodeer/domain';
 import { useLook } from '../kit';
 import { errorCode, useTRPCClient } from '../lib/trpc';
-import { usePlanLive } from '../plan/data';
 import { useSession } from '../state/session';
 import { draftAt } from '../drafts/store';
 import { useDraftName } from '../drafts/useDraft';
@@ -104,7 +103,6 @@ export function usePlan(kind: PlanKind, versionId: string | undefined) {
   const { project } = useSession();
   const refreshPlans = useRefreshPlans();
   const read = usePlanPage(kind, versionId, locale);
-  usePlanLive();
   const page = read.data;
   const version = page?.version ?? null;
   const id = version?.id ?? null;

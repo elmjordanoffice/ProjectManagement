@@ -43,6 +43,7 @@ import { organisationPageAr } from './organisationPageAr';
 import { portfolioPageAr } from './portfolioPageAr';
 import { newProjectPageAr } from './newProjectPageAr';
 import { settingsPageAr } from './settingsPageAr';
+import { refusalsAr } from './refusalsAr';
 import { signInAr } from './signInAr';
 import { feelAr } from './feelAr';
 import { ritualsAr } from './ritualsAr';
@@ -136,6 +137,7 @@ export const ar: Messages = {
     other: 'مستند',
   },
   signIn: signInAr,
+  refusals: refusalsAr,
   overview: {
     guestNothingYet: 'لا شيء مطلوب منكم بعد.',
     noProjectsBody: 'تظهر هنا المشاريع التي تُدعى إليها. كل مشروع يبدأ من عقده.',
@@ -280,7 +282,7 @@ export const ar: Messages = {
   riskReasons: troubleAr.reasons,
   today: {
     comingUpTitle: 'المواعيد القادمة',
-    comingUpNone: 'لا موعد قادمًا في العقد.',
+    comingUpNone: 'لا موعد مؤكدًا قادمًا في العقد.',
     comingUpSeeAll: 'عرض كل مواعيد العقد',
     prepareMeeting: 'التحضير لاجتماع',
   },
@@ -773,7 +775,6 @@ export const ar: Messages = {
     start: 'بدء السجلات',
     started: 'بدأت السجلات، والمسودات المؤلَّفة من العقد وقائمة الفريق جاهزة للتأكيد.',
     startedDeputy: 'بدأت السجلات، ويصوغ النائب الباقي.',
-    startFailed: 'لم تبدأ السجلات. حاول مرة أخرى.',
     offer: {
       title: 'لم يصُغ النائب السجلات بعد',
       body: 'يبقى ما فيها كما هو. ويُضاف ما يأتي مباشرة من العقد وقائمة الفريق، ويصوغ النائب الباقي. ولا يُحتسب شيء حتى تؤكده إدارة المشروع.',

@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { devSignIn, fetchServerConfig, settleSignOut } from '../lib/auth';
 import { isSignedIn, signInWith } from '../lib/authClient';
+import { draftsWait } from '../lib/kept';
 import { sessionEnded } from '../lib/owner';
 import { clearLocalData } from '../lib/query';
 import { signingIn, type WayIn } from '../lib/wayIn';
@@ -32,6 +33,7 @@ export function useSignIn() {
   // The check answers "no session" without an error, and a sign-out that is still owed is finished before it.
   const session = useQuery({ queryKey: ['session'], queryFn: () => settleSignOut().then(isSignedIn), retry: false, gcTime: 0 });
   const [ended] = useState(sessionEnded);
+  const [unsent] = useState(draftsWait);
   const [wrong, setWrong] = useState<Wrong | null>(() => (error ? cameBack(error) : null));
   /** The way that was pressed, or the address of the person that was chosen. */
   const [going, setGoing] = useState<string | null>(null);
@@ -70,5 +72,5 @@ export function useSignIn() {
     }
   };
 
-  return { next, ended, config, signedIn: !!session.data, wrong, going, withAccount, asPerson };
+  return { next, ended, /** What somebody wrote and hadn't sent waits here for them alone. */ unsent, config, signedIn: !!session.data, wrong, going, withAccount, asPerson };
 }

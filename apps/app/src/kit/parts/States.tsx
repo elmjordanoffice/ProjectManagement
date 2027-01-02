@@ -3,7 +3,7 @@ import { View, type DimensionValue } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { partsWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
-import { faultOf, readErrorText, saveErrorText } from '../../lib/readErrorText';
+import { faultOf, readErrorText, saveErrorText, whyRefused } from '../../lib/readErrorText';
 import { Icon } from '../../ui/Icon';
 import { LockSimpleIcon, WifiSlashIcon } from '../../ui/icons';
 import { edge } from '../edge';
@@ -151,10 +151,14 @@ export function NoConnection() {
   );
 }
 
-/** Beside the button that was pressed. What was typed or chosen stays. Where it says why, that says what to do as well. */
-export function NotSaved({ error, why, asked }: NotSavedProps) {
+/**
+ * Beside the button that was pressed. What was typed or chosen stays. Where it says why, that says what to do as well, and nobody
+ * is told to try again what the server would refuse again.
+ */
+export function NotSaved({ error, why: own, asked }: NotSavedProps) {
   const { locale, m } = useLook();
   const { notSaved, notCome, tryAgain } = partsWords(locale);
+  const why = own ?? whyRefused(m, error);
   const known = !error || ['ours', 'unknown', ...(asked ? ['unreachable'] : [])].includes(faultOf(error));
   const lead = asked ? notCome[asked] : notSaved;
   return (

@@ -29,7 +29,16 @@ const RECORDS: Partial<Record<Path, (said: Said) => boolean>> = {
 };
 
 /** Changes that nobody pressed for. */
-const UNSEEN: ReadonlySet<string> = new Set<Path>(['today.prepare', 'dates.prepare', 'since.open']);
+export const UNSEEN: ReadonlySet<string> = new Set<Path>([
+  'today.prepare',
+  'dates.prepare',
+  'since.open',
+  'commitments.prepareDrafts',
+  'people.refresh',
+  'privateReview.prepare',
+  'conversation.keepPlace',
+  'conversation.dropFile',
+]);
 
 /** `status` is the one a refusal came with, and null where the server did what was asked. Someone who isn't signed in was not refused, and a fault of ours is no refusal. */
 export function momentOf(path: string, said: unknown, status: number | null): Moment | null {

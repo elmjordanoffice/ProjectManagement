@@ -253,8 +253,8 @@ The Overview asks the manager and co-manager once a week while unfinished work s
 
 ## 5. Working together
 
-- **Live updates.** When anyone changes the plan or a task, everyone with the project open sees it within a second:
-  - a server-sent event stream per project;
+- **Live updates.** When anyone changes the plan or a task, everyone with the project open sees it within a few seconds, on whichever page they are (`docs/architecture.md`, section 3.6.1):
+  - one server-sent event stream for each open tab;
   - PostgreSQL `LISTEN/NOTIFY` across server instances;
   - rows someone has just changed light up for a moment.
 - **Presence.** The avatars of who has the plan open.

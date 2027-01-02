@@ -42,6 +42,14 @@ describe('what the page says of go-live', () => {
     expect(of({ key: null, restToPlan: null, atPace: null }).head).toEqual({ is: 'none' });
   });
 
+  it('says the day the project was started with until a milestone carries one', () => {
+    const none = { key: null, contract: null, restToPlan: null, atPace: null, noDate: 'no_schedule' } as const;
+    expect(standsOf({ ...demo, ...none }, '2027-08-30').head).toEqual({ is: 'written', on: '2027-08-30' });
+    expect(standsOf({ ...demo, ...none, key: demo.key }, '2027-08-30').head).toEqual({ is: 'written', on: '2027-08-30' });
+    expect(standsOf({ ...demo, key: null }, '2027-08-30').head).toEqual({ is: 'end', on: '2027-09-26' });
+    expect(standsOf(demo, '2027-08-30').head).toEqual({ is: 'pace', on: '2027-12-08' });
+  });
+
   it('forecasts nothing once it is live, or delivered', () => {
     expect(of({ finished: { on: '2027-09-28', days: 28 }, restToPlan: null, atPace: null })).toEqual({ head: { is: 'done', on: '2027-09-28' }, days: null, met: 28, why: null });
     expect(of({ finished: { on: null, days: null } }).head).toEqual({ is: 'doneNoDay' });

@@ -156,7 +156,7 @@ test('a plan whose live stream the server once refused still hears about changes
   // a browser never retries that by itself.
   let refused = 0;
   await page.route(
-    (url) => url.pathname.startsWith('/api/projects/') && url.pathname.endsWith('/events'),
+    (url) => url.pathname === '/api/live',
     async (route) => {
       if (refused > 0) return route.continue();
       refused++;

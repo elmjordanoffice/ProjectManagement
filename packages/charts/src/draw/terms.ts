@@ -2,7 +2,7 @@ import { round } from '../geometry';
 import { monthStarts } from '../time';
 import { contractDay, diamond, touching } from './marks';
 import { across, box, dayScale, down, evenly, type Shape } from './shapes';
-import { nameSteps } from './nameSteps';
+import { flags, type Flown } from './flags';
 
 /**
  * What was signed, on one line (docs/ui/pages/roles.md section 17): the contract's dates over it, each with its
@@ -43,8 +43,13 @@ export interface TermRoom {
   width: number;
   /** The reader's text size. */
   scale: number;
-  /** How wide a date's words come out on one line, how tall a share's name does in a column, and how wide the longest word of that is. */
-  name: (i: number) => number;
+  /** How tall a line of words is, and how wide the gap between two of them. */
+  line: number;
+  space: number;
+  /** How wide a date is as it is said, and what follows it, each on a line of its own: how wide its words are. */
+  day: (i: number) => number;
+  name: (i: number) => readonly (readonly number[])[];
+  /** How tall a share's name comes out in a column, and how wide the longest word of it is. */
   foot: (i: number, room: number) => number;
   word: (i: number) => number;
   /** How wide a month's name is. */
@@ -62,7 +67,7 @@ export interface TermsDrawn {
   height: number;
   under: Shape[];
   over: Shape[];
-  names: (TermPlace & { end: boolean })[];
+  names: (TermPlace & Pick<Flown, 'h' | 'end' | 'lines'>)[];
   months: { on: number; s: number; y: number }[];
   today: { s: number; y: number } | null;
   shares: (TermPlace & { met: boolean })[];
@@ -92,8 +97,6 @@ export function feeBar(facts: TermFacts, width: number, y: number, h: number): {
 
 /** Under this much of the page's own points the names have no room beside each other, and the bar stands alone over rows. */
 export const TERMS_WIDE = 700;
-
-const STEP = 25;
 
 /** Between the names of two shares. */
 const APART = 8;
@@ -136,24 +139,23 @@ export function terms(facts: TermFacts, room: TermRoom): TermsDrawn {
   const last = Math.max(today, ...dates.map((d) => Math.max(d.on, d.or ?? 0, d.metOn ?? 0)));
   const from = first - 2;
   const to = last + Math.max(14, Math.round((last - first) * 0.14));
-  // The scale gives way until the name of every date stands inside the drawing.
-  const end = Math.min(w - 8, ...dates.map((d, i) => ((w - 12 - room.name(i)) * (to - from)) / Math.max(1, d.on - from)));
-  const X = dayScale(from, to, 0, Math.max(end, w * 0.55));
+  const X = dayScale(from, to, 0, w);
   const at = dates.map((d) => X.at(d.on));
-  // A name that would still run past the end stands before its stem.
-  const turned = dates.map((_, i) => at[i]! + 9 + room.name(i) > w);
-  const steps = nameSteps(at.map((x, i) => ({ x, start: turned[i] ? x - room.name(i) - 9 : x + 9, width: room.name(i) })));
-  const step = STEP * k;
-  const Y = Math.max(0, ...steps.map((s) => s + 1)) * step + 26;
+  // One that was missed says so before any other has its name, then the next of them and the last.
+  const next = dates.findIndex((d) => d.on >= today);
+  const { of, tall } = flags(
+    dates.map((d, i) => ({ x: at[i]!, head: room.day(i), after: room.name(i), first: missed(d, today) || i === next || i === dates.length - 1, rather: d.on >= today })),
+    { width: w, scale: k, line: room.line, space: room.space },
+  );
+  const Y = Math.max(tall + 2, 26);
   const T = X.at(today);
 
   const under: Shape[] = [];
   const over: Shape[] = [];
-  const names = dates.map((date, i) => {
-    const y = Y - 22 - (steps[i]! + 1) * step + 4;
-    const late = missed(date, today);
-    under.push({ d: down(at[i]!, y + 6, Y), line: late ? 'late' : 'planned', width: late ? 1.75 : 1.25 });
-    return { i, s: turned[i] ? at[i]! - 9 : at[i]! + 9, y, w: room.name(i) + 8, end: turned[i]! };
+  const names = of.map(({ i, up, ...one }) => {
+    const late = missed(dates[i]!, today);
+    under.push({ d: down(at[i]!, Y - up + 3, Y), line: late ? 'late' : 'planned', width: late ? 1.75 : 1.25 });
+    return { ...one, i, y: Y - up };
   });
   under.push({ d: across(0, w, Y), line: 'planned', width: 1.5 });
   over.push({ d: box(0, Y - 2.5, Math.max(T, 2), 5, 2.5), fill: 'ink' });
@@ -168,12 +170,14 @@ export function terms(facts: TermFacts, room: TermRoom): TermsDrawn {
   over.push({ d: down(T, Y - 12, Y + 14), line: 'today', width: 2.5, round: true });
 
   const by = Y + 9;
-  const months = evenly(monthStarts(from, to).map((on) => ({ on, x: X.at(on), w: room.month }))).filter(({ x }) => x < w - room.month - 8);
-  under.push(...months.map(({ x }): Shape => ({ d: down(x, by + 3, by + 3 + 11 * k), line: 'planned', width: 1 })));
+  // One whose name would stand under Today is left out with its mark.
   const near = (x: number) => x > T - room.month - 10 && x < T + 52 * k;
+  const shown = evenly(monthStarts(from, to).map((on) => ({ on, x: X.at(on), w: room.month }))).filter(({ x }) => x < w - room.month - 8 && !near(x));
+  under.push(...shown.map(({ x }): Shape => ({ d: down(x, by + 3, by + 3 + 11 * k), line: 'planned', width: 1 })));
+  const months = shown.map(({ on, x }) => ({ on, s: x + 5, y: by }));
 
   if (facts.shares.length === 0) {
-    return { height: by + 20 * k, under, over, names, months: months.filter(({ x }) => !near(x)).map(({ on, x }) => ({ on, s: x + 5, y: by })), today: { s: T + 6, y: by }, shares: [], feet: [] };
+    return { height: by + 20 * k, under, over, names, months, today: { s: T + 6, y: by }, shares: [], feet: [] };
   }
   // Each share is joined to its date by a line that leaves the axis, crosses in its own lane and comes down on the share's middle.
   const top = by + 18 * k + 12;
@@ -195,7 +199,7 @@ export function terms(facts: TermFacts, room: TermRoom): TermsDrawn {
     under,
     over,
     names,
-    months: months.filter(({ x }) => !near(x)).map(({ on, x }) => ({ on, s: x + 5, y: by })),
+    months,
     today: { s: T + 6, y: by },
     shares: bar.boxes.map((b, i) => ({ i, s: b.x + b.w / 2, y: B + H / 2, w: b.w, met: b.met })),
     feet,

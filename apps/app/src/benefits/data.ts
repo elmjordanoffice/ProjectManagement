@@ -63,15 +63,15 @@ const SHEET_ERRORS = ['unreadable', 'noRows', 'noColumns', 'tooMany', 'tooLarge'
 export type SheetError = (typeof SHEET_ERRORS)[number] | 'failed';
 
 /** Sends the values file to the project's import route; the server keeps it and reads its columns. Nothing becomes a value until the import is applied. */
-export async function readValuesFile(projectId: string, picked: PickedFile): Promise<{ ok: true; file: StoredValuesFile } | { ok: false; error: SheetError }> {
+export async function readValuesFile(projectId: string, picked: PickedFile): Promise<{ ok: true; file: StoredValuesFile } | { ok: false; error: SheetError; refused?: unknown }> {
   if (picked.size !== null && picked.size > MAX_VALUES_MB * 1024 * 1024) return { ok: false, error: 'tooLarge' };
   const form = new FormData();
   if (Platform.OS === 'web' && picked.file) form.append('file', picked.file, picked.name);
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   try {
-    const { ok, body } = await sendForm<{ file: StoredValuesFile }>(`/api/projects/${projectId}/benefits/import`, form);
+    const { ok, body, refused } = await sendForm<{ file: StoredValuesFile }>(`/api/projects/${projectId}/benefits/import`, form);
     if (ok && body.file) return { ok: true, file: body.file };
-    return { ok: false, error: SHEET_ERRORS.find((k) => k === body.error) ?? 'failed' };
+    return { ok: false, error: SHEET_ERRORS.find((k) => k === body.error) ?? 'failed', refused };
   } catch {
     return { ok: false, error: 'failed' };
   }

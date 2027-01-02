@@ -241,19 +241,6 @@ describe('the way back', () => {
 });
 
 describe('what else waits for it', () => {
-  it('a live update waits until nothing is on its way, and no longer than it says', async () => {
-    const heard: string[] = [];
-    void w.changes.quiet(2000).then(() => heard.push('nothing was'));
-    await vi.advanceTimersByTimeAsync(0);
-    w.press({ status: 'done' });
-    void w.changes.quiet(2000).then(() => heard.push('landed'));
-    void w.changes.quiet(5).then(() => heard.push('long enough'));
-    await vi.advanceTimersByTimeAsync(5);
-    expect(heard).toEqual(['nothing was', 'long enough']);
-    await vi.advanceTimersByTimeAsync(20);
-    expect(heard).toEqual(['nothing was', 'long enough', 'landed']);
-  });
-
   it.each([
     ['one that lands', {}, 1, 20],
     ['one that goes once more, because somebody changed something beside it,', { name: 'theirs', version: 2 }, 2, 50],
@@ -277,15 +264,6 @@ describe('what else waits for it', () => {
     expect([w.server.sent, changesGoing(), w.changes.waits()]).toEqual([2, true, true]);
     await vi.advanceTimersByTimeAsync(20);
     expect([changesGoing(), w.changes.waits()]).toEqual([false, false]);
-  });
-
-  it('and is told whether what it asks for has been asked for again since', async () => {
-    const before = Date.now();
-    w.press({ status: 'done' });
-    expect(w.changes.readSince(before, w.kind.reread)).toBe(false);
-    await over();
-    expect(w.changes.readSince(before, w.kind.reread)).toBe(true);
-    expect(w.changes.readSince(Date.now(), w.kind.reread)).toBe(false);
   });
 
   it('what is drawn is given anew only when it changes, not each time a change goes on its way', async () => {

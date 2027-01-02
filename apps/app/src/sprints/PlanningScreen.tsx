@@ -20,7 +20,6 @@ import { Workbench } from '../kit/Workbench';
 import { chosenFor, estimateOf } from '../lib/instant/kinds/planning';
 import { useTRPCClient } from '../lib/trpc';
 import { useManagesProject } from '../money/data';
-import { usePlanLive } from '../plan/data';
 import { useHeard, useSaid } from '../plan/said';
 import { AddSprintsSheet, nextLine } from '../plan/SprintLane';
 import { SaidBar } from '../schedule/Bars';
@@ -51,7 +50,6 @@ import { releaseLabel } from './words';
 type Planned = PlanningPage & { sprint: NonNullable<PlanningPage['sprint']> };
 
 export default function PlanningScreen() {
-  usePlanLive();
   const { m, layout } = useLook();
   const nav = useAgileNav();
   const planning = usePlanning();

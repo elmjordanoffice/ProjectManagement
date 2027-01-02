@@ -22,6 +22,7 @@ const words = {
       doneNoDay: 'The project is live',
       delivered: 'Go-live is delivered and waits to be accepted',
       none: 'No go-live date yet',
+      written: '{date} is in the contract',
       end: 'If the rest goes to plan, the work ends on {date}',
       plain: 'Plan',
       unlinked: finishEn.unlinked.title,
@@ -46,6 +47,7 @@ const words = {
       before: plural({ one: 'day before its contract date', other: 'days before its contract date' }),
       met: 'On its contract date',
       firstFacts: 'The dates become a plan once you confirm them. The pace is measured after four weeks of work.',
+      firstWritten: 'Confirm it to plan from it.',
       firstTasks: 'The dates of the contract are here. The work that reaches them is not on the Schedule yet.',
       /** No work leads to go-live, though there is some. */
       unlinked: finishEn.unlinked.until,
@@ -138,6 +140,7 @@ const words = {
       doneNoDay: 'بدأ التشغيل',
       delivered: 'سُلِّم التشغيل وينتظر القبول',
       none: 'لا موعد للتشغيل بعد',
+      written: 'موعد العقد {date}',
       end: 'إذا سار باقي العمل وفق الخطة، ينتهي العمل في {date}',
       plain: 'الخطة',
       unlinked: finishAr.unlinked.title,
@@ -166,6 +169,7 @@ const words = {
       before: plural({ zero: 'يوم قبل موعده في العقد', one: 'يوم قبل موعده في العقد', two: 'يومان قبل موعده في العقد', few: 'أيام قبل موعده في العقد', many: 'يومًا قبل موعده في العقد', other: 'يوم قبل موعده في العقد' }),
       met: 'في موعده المحدد في العقد',
       firstFacts: 'تصبح هذه المواعيد خطة بعد تأكيدها. ولا تُقاس الوتيرة قبل مضيّ أربعة أسابيع عمل.',
+      firstWritten: 'أكّده لتُبنى عليه الخطة.',
       firstTasks: 'هذه مواعيد العقد، أما العمل الذي يوصل إليها فليس في الجدول الزمني بعد.',
       unlinked: finishAr.unlinked.until,
       phase: 'رُبطت به مرحلة، والربط بالمراحل لا يُحتسب. المطلوب أن تُربط به مهمة من المرحلة بدلًا منها.',
@@ -262,6 +266,8 @@ export type PlanHead =
   | { is: 'pace' | 'plan'; on: string; /** A change is being tried, and this is the plan as it is. */ tried?: boolean }
   | { is: 'done' | 'end'; on: string }
   | { is: 'asked'; on: string; /** The contract's own day, where that is a day off. */ off?: OffDay }
+  /** The project has the contract's date, and nobody has confirmed it as a fact to plan from yet. */
+  | { is: 'written'; on: string }
   /** No work leads to go-live yet: the contract's date stands under it, and the day the open work ends, if there is any. */
   | { is: 'unlinked'; workEnds: string | null }
   | { is: 'doneNoDay' | 'delivered' | 'none' | 'plain' };

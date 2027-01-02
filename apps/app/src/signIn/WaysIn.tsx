@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { interpolate, signInWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { edge } from '../kit/edge';
 import { useLook } from '../kit/look';
+import { Act, Acts } from '../kit/parts/Buttons';
 import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 import type { ServerConfig } from '../lib/auth';
@@ -38,16 +40,24 @@ const WAYS: readonly WayIn[] = ['google', 'microsoft', 'oidc'];
 
 /**
  * The ways in this copy has, so that none leads nowhere. They weigh the same, so none is orange, and the one used last on this
- * device comes first.
+ * device comes first. `again`: whoever was here a moment ago signs in again, so that one stands alone until the others are asked for.
  */
-export function WaysIn({ has, going, onChoose }: { has: ServerConfig['providers']; going: string | null; onChoose: (way: WayIn) => void }) {
+export function WaysIn({ has, going, again, onChoose }: { has: ServerConfig['providers']; going: string | null; again: boolean; onChoose: (way: WayIn) => void }) {
+  const { locale } = useLook();
+  const [all, setAll] = useState(false);
   const last = lastWayIn();
   const ways = WAYS.filter((way) => has[way]).sort((a, b) => Number(b === last) - Number(a === last));
+  const alone = again && !all && ways.length > 1 && ways[0] === last;
   return (
     <View style={{ gap: 12 }}>
-      {ways.map((way) => (
-        <Way key={way} way={way} name={has.oidc} last={way === last} going={going === way} onPress={() => (going ? undefined : onChoose(way))} />
+      {(alone ? ways.slice(0, 1) : ways).map((way) => (
+        <Way key={way} way={way} name={has.oidc} last={way === last && !alone} going={going === way} onPress={() => (going ? undefined : onChoose(way))} />
       ))}
+      {alone ? (
+        <Acts>
+          <Act onPress={() => setAll(true)}>{signInWords(locale).otherWays}</Act>
+        </Acts>
+      ) : null}
     </View>
   );
 }

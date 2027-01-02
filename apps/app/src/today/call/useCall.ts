@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { CallBrief, CallQuestion, Matter, OpenQuestion } from '@almodeer/domain';
 import { useTRPC } from '../../lib/trpc';
-import { usePlanLive } from '../../plan/data';
 import type { ProjectSummary } from '../../state/session';
 import { useDay, type Day } from '../dayData';
 
@@ -42,7 +41,6 @@ export interface CallDay {
  */
 export function useCall(project: ProjectSummary): CallDay {
   const trpc = useTRPC();
-  usePlanLive();
   const rest = useDay(project.id, { plan: false, matters: false });
   const call = useQuery(trpc.briefs.forCall.queryOptions({ projectId: project.id }));
   const of = call.data;

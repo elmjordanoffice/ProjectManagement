@@ -36,8 +36,6 @@ export class Changes {
   private next = 1;
   private readonly heard = new Set<() => void>();
   private readonly owing = new Set<AnyKind>();
-  /** When what a kind changes was last asked for again. */
-  private readonly readAt = new Map<AnyKind['reread'], number>();
 
   constructor(
     private readonly around: Around,
@@ -136,7 +134,6 @@ export class Changes {
     const landed = new Set(this.list.map((p) => p.id));
     const kinds = new Set(this.owing);
     this.owing.clear();
-    for (const { reread } of kinds) this.readAt.set(reread, Date.now());
     const shown = (p: Pending) => {
       const answer = this.around.answer(p.kind, p.input);
       return !answer || this.shows(p, answer);
@@ -144,23 +141,4 @@ export class Changes {
     const over = () => this.put(this.list.filter((p) => !landed.has(p.id) || !shown(p)));
     this.around.reread(kinds).then(over, over);
   }
-
-  /** Once nothing is on its way, or `most` has passed. */
-  quiet(most: number): Promise<void> {
-    if (!this.waits()) return Promise.resolve();
-    return new Promise((resolve) => {
-      const done = () => {
-        clearTimeout(wait);
-        stop();
-        resolve();
-      };
-      const wait = setTimeout(done, most);
-      const stop = this.subscribe(() => {
-        if (!this.waits()) done();
-      });
-    });
-  }
-
-  /** Whether all that this asks for has been asked for again since. */
-  readSince = (at: number, reread: AnyKind['reread']): boolean => (this.readAt.get(reread) ?? -Infinity) >= at;
 }

@@ -12,7 +12,7 @@ import { Brought } from '../drafts/Brought';
 import { Act, Acts, Choices, Field, Go, Lands, NotSaved, Panel, PickField, useLanding, useLook, useRest, useTell, Words } from '../kit';
 import { Chosen, DropPlace } from '../kit/sheet';
 import { pickDocument, uploadDocument, type PickedFile } from '../lib/files';
-import { saveErrorText } from '../lib/readErrorText';
+import { saveErrorText, whyNotTaken } from '../lib/readErrorText';
 import { useTRPC } from '../lib/trpc';
 import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
@@ -118,14 +118,14 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
         if (r.ok) return added(r.id);
         if (r.unanswered) return lost(r.unanswered);
         const errors = { no_file: m.upload.noFile, too_large: m.upload.tooLarge, unsupported: m.upload.unsupported, duplicate: m.upload.duplicate, not_allowed: m.common.notAllowed, failed: m.upload.failed };
-        return refuse({ words: errors[r.error], again: r.error === 'failed', ...(r.error === 'duplicate' && r.documentId ? { open: `/plan/documents/${r.documentId}` } : {}) });
+        return refuse({ words: whyNotTaken(m, errors, r.error, r.refused), again: r.error === 'failed' && !r.refused, ...(r.error === 'duplicate' && r.documentId ? { open: `/plan/documents/${r.documentId}` } : {}) });
       }
       const { of, day } = form;
       const about = needsWords || of.description ? { description: of.description } : {};
       const r = await uploadArchiveFile(project.id, file, { kind: named ? 'correspondence' : of.kind, title, lifecycle: of.lifecycle, datedOn: day ?? null, tags: tagsOf(of), roles: of.roles, parties: of.parties, ...about });
       if (r.ok) return added(r.id);
       if (r.unanswered) return lost(r.unanswered);
-      return refuse({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed', again: r.error === 'failed' });
+      return refuse({ words: whyNotTaken(m, m.archive.add.errors, r.error, r.refused), needsWords: r.error === 'description_needed', again: r.error === 'failed' && !r.refused });
     },
     onMutate: atPress,
     onSuccess: async (added, _given, goOn) => {

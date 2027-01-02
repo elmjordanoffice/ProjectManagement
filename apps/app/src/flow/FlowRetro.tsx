@@ -10,7 +10,6 @@ import { useLook } from '../kit/look';
 import { BackTo, Loading, NotLoaded, NotShared } from '../kit/parts';
 import { Workbench } from '../kit/Workbench';
 import { useTRPCClient } from '../lib/trpc';
-import { usePlanLive } from '../plan/data';
 import { useProjectId } from '../rituals/data';
 import { Retrospective } from '../rituals/Retro';
 import { useAgileNav } from '../shell/nav';
@@ -18,7 +17,6 @@ import { useSprintWords } from '../sprints/useWork';
 import { useFlowRetrospective } from './data';
 
 export default function FlowRetroScreen() {
-  usePlanLive();
   const { locale, m, layout } = useLook();
   const client = useTRPCClient();
   const projectId = useProjectId();
