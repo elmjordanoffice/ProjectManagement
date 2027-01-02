@@ -456,7 +456,7 @@ const reading: Check[] = [
     name: 'the days of a report keep the day that was typed until they are read',
     story: 'p4-reports/daysReadSlowly',
     writes: async (page, lang) => {
-      await page.getByRole('button', { name: lang === 'ar' ? /^تغيير مواعيد:/ : /^Change the days of:/ }).first().click();
+      await page.getByRole('button', { name: lang === 'ar' ? /^تغيير مواعيدها:/ : /^Change its days:/ }).first().click();
       await field(page, lang, ['The first one', 'أول موعد']).fill(pick(lang, '26 March 2027', '26 مارس 2027'));
       await presses(page, lang, ['Set these days', 'اعتماد هذه المواعيد']);
     },
