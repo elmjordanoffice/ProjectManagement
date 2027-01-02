@@ -166,13 +166,13 @@ export interface NewReport {
   rule: { id: string; on: string; communicationItemId: string | null; templateId: string | null } | null;
 }
 
-/** The previous report of the same rule, or of the same kind and audience, before a date: its period starts after it. */
+/** The previous report of the same rule, or of the same kind for the same readers, before a date: its period starts after it. */
 async function previousDate(tx: Tx, r: NewReport, date: string): Promise<string | null> {
   const row = (
     await tx.execute<{ on: string | null }>(
       sql`select max(coalesce(o.occurs_on, o.period_to))::text as on from outgoing o join report rp on rp.outgoing_id = o.id
           where o.project_id = ${r.projectId} and o.status <> 'cancelled' and coalesce(o.occurs_on, o.period_to) < ${date}::date
-            and ${r.rule ? sql`o.rule_id = ${r.rule.id}` : sql`rp.kind = ${r.kind}::report_kind and rp.audience = ${r.audience}::report_audience`}`,
+            and ${r.rule ? sql`o.rule_id = ${r.rule.id}` : sql`rp.kind = ${r.kind}::report_kind and rp.audience = ${r.audience}::report_audience and o.to_party_id is not distinct from ${r.partyId}::uuid`}`,
     )
   ).rows[0];
   return row?.on ?? null;
