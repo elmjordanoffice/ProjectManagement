@@ -1,7 +1,7 @@
 /**
  * Who is on a project that is running (migration 0193, docs/delivery-and-agile.md section 4.5): its managers add a company and a
- * person, put a name or an address right, and take back what was just added while nothing has been given to it. Whoever is
- * invited is found by the address they were given, and a guest never lands on our side.
+ * person, put a name or an address right, take back what was just added while nothing has been given to it, and take somebody off
+ * it (migration 0224). Whoever is invited is found by the address they were given, and a guest never lands on our side.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { planId } from '../seed/plan';
@@ -62,6 +62,7 @@ const CORRECT = 'select * from app.correct_person($1, $2, $3, $4, $5)';
 const CORRECT_COMPANY = 'select app.correct_company($1, $2, $3)';
 const TAKE_BACK = 'select app.take_back_person($1)';
 const TAKE_BACK_COMPANY = 'select app.take_back_company($1)';
+const TAKE_OFF = 'select app.take_off_project($1)';
 
 describe('who may change who is on it', () => {
   it('is its managers, and nobody else: not the sponsor, not a guest, not the organisation’s owner who doesn’t run it, and nobody from another organisation', async () => {
@@ -72,6 +73,7 @@ describe('who may change who is on it', () => {
       await attempt(q, CORRECT_COMPANY, [DEMO.partyVendor, 1, 'Bayan Cloud']),
       await attempt(q, TAKE_BACK, [DEMO.people.lina]),
       await attempt(q, TAKE_BACK_COMPANY, [DEMO.partyVendor]),
+      await attempt(q, TAKE_OFF, [DEMO.people.tariq]),
     ];
     for (const who of [U.yousef, U.omar, U.salma, U.rami, U.faris, U.noura]) {
       const refusals = await app.as(who.id, DEMO.org, everything);
@@ -98,6 +100,7 @@ describe('who may change who is on it', () => {
         [CORRECT_COMPANY, [vendor, 1, 'Nakheel']],
         [TAKE_BACK, [added]],
         [TAKE_BACK_COMPANY, [vendor]],
+        [TAKE_OFF, [DEMO.people.yousef]],
       ] as const)
         expect([text, await attempt(q, text, [...params])]).toEqual([text, 'projectArchived']);
     }));
@@ -379,7 +382,129 @@ describe('taking back what was just added', () => {
 
 describe('the page that is open', () => {
   it('hears that somebody came, was corrected or went', async () => {
-    const listener = await owner.as(null, null, (q) => q("select tgname, tgrelid::regclass::text as at from pg_trigger where tgname in ('person_notify', 'party_notify') order by 1"));
-    expect(listener).toEqual([{ tgname: 'party_notify', at: 'party' }, { tgname: 'person_notify', at: 'person' }]);
+    const listener = await owner.as(null, null, (q) => q("select tgname, tgrelid::regclass::text as at from pg_trigger where tgname in ('person_notify', 'party_notify', 'project_member_notify') order by 1"));
+    expect(listener).toEqual([{ tgname: 'party_notify', at: 'party' }, { tgname: 'person_notify', at: 'person' }, { tgname: 'project_member_notify', at: 'project_member' }]);
   });
+});
+
+describe('taking somebody off the project', () => {
+  const member = (q: Query, user: string) => q('select role from project_member where project_id = $1 and user_id = $2', [P, user]);
+  const joins = async (q: Query, user: string, role: string, name: string) => {
+    await q('insert into project_member (id, org_id, project_id, user_id, role, party_id) values (app.uuidv7(), $1, $2, $3, $4, $5)', [DEMO.org, P, user, role, DEMO.partyUs]);
+    return (await one(q, 'insert into person (id, org_id, project_id, party_id, name, user_id) values (app.uuidv7(), $1, $2, $3, $4, $5) returning id', [DEMO.org, P, DEMO.partyUs, name, user])).id as string;
+  };
+
+  it('ends what whoever has an account reads of it at once, and nothing else of theirs', () =>
+    running(async (q) => {
+      const has = async () => [(await q('select count(*)::int as n from task_assignment where person_id = $1', [DEMO.people.yousef]))[0]!.n, (await q('select count(*)::int as n from commitment_checkin where person_id = $1', [DEMO.people.yousef]))[0]!.n];
+      const before = await has();
+      await q(TAKE_OFF, [DEMO.people.yousef]);
+      expect(await member(q, U.yousef.id)).toEqual([]);
+      expect(await has()).toEqual(before);
+      expect(await q('select name from person where id = $1', [DEMO.people.yousef])).toEqual([{ name: 'Yousef Karim' }]);
+      expect(await q('select role from membership where org_id = $1 and user_id = $2', [DEMO.org, U.yousef.id])).toEqual([{ role: 'member' }]);
+      expect(await said(q, 'person.take_off')).toEqual([{ actor_user_id: U.layla.id, subject_id: DEMO.people.yousef, details: { party: DEMO.partyUs, role: 'team' } }]);
+      await actAs(q, U.yousef.id);
+      expect((await one(q, 'select app.can_see_project($1) as r', [P])).r).toBe(false);
+    }));
+
+  it('takes whoever has no account off altogether while nothing carries their name, with an invitation that was handed on, and says so otherwise', () =>
+    running(async (q) => {
+      const zain = await person(q, DEMO.partyVendor, 'Zain Haddad', 'zain@nakheel.example');
+      const sent = await invited(q, 'zain@nakheel.example', DEMO.partyVendor);
+      await q('update invitation set handed_on = now() where id = $1', [sent]);
+      // The notice that added them can't undo it any more, and they can be taken off all the same.
+      expect(await attempt(q, TAKE_BACK, [zain])).toBe('linkHandedOn');
+      await q(TAKE_OFF, [zain]);
+      expect(await personRow(q, zain)).toEqual([]);
+      expect(await q('select revoked_at is not null as stopped from invitation where id = $1', [sent])).toEqual([{ stopped: true }]);
+      expect(await attempt(q, TAKE_OFF, [DEMO.people.dana])).toBe('givenSomething');
+      expect(await personRow(q, DEMO.people.dana)).toHaveLength(1);
+    }));
+
+  it('leaves it somebody who manages it: nobody takes themselves off, and only a project manager takes another one off', () =>
+    running(async (q) => {
+      expect(await attempt(q, TAKE_OFF, [DEMO.people.layla])).toBe('notYourself');
+      const second = await joins(q, U.noura.id, 'manager', 'Noura');
+      await actAs(q, U.hana.id);
+      expect(await attempt(q, TAKE_OFF, [DEMO.people.layla])).toMatch(/project manager/);
+      expect(await attempt(q, TAKE_OFF, [second])).toMatch(/project manager/);
+      await actAs(q, U.layla.id);
+      await q(TAKE_OFF, [second]);
+      expect(await q("select user_id from project_member where project_id = $1 and role = 'manager'", [P])).toEqual([{ user_id: U.layla.id }]);
+      // Who is off it already is nobody's to take off again.
+      expect(await attempt(q, TAKE_OFF, [second])).toMatch(/not found/);
+    }));
+
+  it('gives the managers back what a sponsor was asked and hasn’t answered, and leaves what they answered', () =>
+    running(async (q) => {
+      const asked = () => q('select status, asks, asked_at is not null as asked, addressed_to_person_id as of, jsonb_array_length(options) as options, version from decision where id = any ($1) order by status', [ids]);
+      const ids = (await q('select id from decision where project_id = $1 and addressed_to_person_id = $2', [P, DEMO.people.omar])).map((r) => r.id as string);
+      // He has answered the one he approves, and the other still waits.
+      await actAs(q, U.omar.id);
+      await q("select app.decide_decision(d.id, d.version, 'approve', null, '{}', null, null, '{}', '2027-03-10') from decision d where d.id = any ($1) and d.asks = 'approve'", [ids]);
+      await actAs(q, U.layla.id);
+      const before = await asked();
+      expect(before.map((r) => [r.status, r.asked])).toEqual([['decided', true], ['open', true]]);
+      expect(await attempt(q, 'update decision set addressed_to_person_id = null, asks = null, asked_by = null, asked_at = null where id = any ($1) and status = $2', [ids, 'open'])).toMatch(/stays asked/);
+      await q(TAKE_OFF, [DEMO.people.omar]);
+      const after = await asked();
+      expect(after.filter((r) => r.status === 'decided')).toEqual(before.filter((r) => r.status === 'decided'));
+      for (const was of before.filter((r) => r.status === 'open')) expect(after).toContainEqual({ status: 'open', asks: null, asked: false, of: null, options: was.asks === 'decide' ? was.options : 0, version: (was.version as number) + 1 });
+    }));
+});
+
+describe('one person, one name', () => {
+  const ALONG = 'select app.take_my_name_along() as n';
+  const named = (q: Query) => q('select id, user_id, name, version from person order by id');
+  const rename = (q: Query, user: string, to: string) => q('update app_user set name = $2 where id = $1', [user, to]);
+  /** A project like the demo's, for an entry of somebody's on another one. */
+  const another = async (q: Query, org: string = DEMO.org) => {
+    const [project, party] = [await one(q, 'select app.uuidv7() as id', []), await one(q, 'select app.uuidv7() as id', [])].map((row) => row.id as string);
+    await q("insert into project (id, org_id, name, code, starts_on) values ($1, $2, 'Waha app', 'WAP', '2027-01-03')", [project, org]);
+    await q("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'Us', 'internal')", [party, org, project]);
+    return { project: project!, party: party! };
+  };
+  const entry = async (q: Query, at: { project: string; party: string }, user: string, name: string, org: string = DEMO.org) =>
+    (await one(q, 'insert into person (id, org_id, project_id, party_id, user_id, name) values (app.uuidv7(), $1, $2, $3, $4, $5) returning id', [org, at.project, at.party, user, name])).id as string;
+  const nameOf = async (q: Query, id: string) => (await one(q, 'select name from person where id = $1', [id])).name;
+
+  it('is the account’s, on every project the person is on, whatever a manager had written there, and each project keeps a note of it', () =>
+    running(async (q) => {
+      const other = await entry(q, await another(q), U.yousef.id, 'Joseph K.');
+      const before = await named(q);
+      await rename(q, U.yousef.id, 'Yousef K. Karim');
+      expect((await q(ALONG))[0]).toEqual({ n: 2 });
+      expect(await named(q)).toEqual(before.map((row) => (row.user_id === U.yousef.id ? { ...row, name: 'Yousef K. Karim', version: (row.version as number) + 1 } : row)));
+      const notes = await q("select subject_id, details from audit_event where action = 'person.correct' and actor_user_id = $1", [U.yousef.id]);
+      expect(new Map(notes.map((note) => [note.subject_id, note.details]))).toEqual(new Map([DEMO.people.yousef, other].map((id) => [id, { changed: ['name'], own: true }])));
+      expect((await q(ALONG))[0]).toEqual({ n: 0 });
+    }, U.yousef.id));
+
+  it('reaches nobody else’s entry, whoever asks: another member, a guest, or somebody of another organisation', async () => {
+    for (const [who, org] of [[U.layla, DEMO.org], [U.omar, DEMO.org], [U.salma, DEMO.org], [OTHER.pm, OTHER.org], [OTHER.pm, DEMO.org]] as const) {
+      await owner.as(null, null, async (q) => {
+        await rename(q, U.yousef.id, 'Yousef K. Karim');
+        await rename(q, who.id, `${who.name} Again`);
+        const before = await named(q);
+        await actAs(q, who.id, org);
+        await q(ALONG);
+        const changed = (await named(q)).filter((row, i) => row.name !== before[i]!.name);
+        expect(changed.every((row) => row.user_id === who.id && row.name === `${who.name} Again`), who.name).toBe(true);
+      });
+    }
+    await owner.as(null, null, async (q) => void expect(await attempt(q, ALONG)).toMatch(/not signed in/));
+  });
+
+  it('leaves an archived project, and an organisation the person has left, as they are', () =>
+    running(async (q) => {
+      const archived = await another(q);
+      const [kept, left] = [await entry(q, archived, U.yousef.id, 'Yousef Karim'), await entry(q, await another(q, OTHER.org), U.yousef.id, 'Yousef Karim', OTHER.org)];
+      await q('select app.open_archive_writes()');
+      await q("update project set archived_at = now(), archived_on = '2027-03-10', archived_by = $2 where id = $1", [archived.project, U.layla.id]);
+      await q('select app.close_archive_writes()');
+      await rename(q, U.yousef.id, 'Yousef K. Karim');
+      await q(ALONG);
+      expect([await nameOf(q, DEMO.people.yousef), await nameOf(q, kept), await nameOf(q, left)]).toEqual(['Yousef K. Karim', 'Yousef Karim', 'Yousef Karim']);
+    }, U.yousef.id));
 });

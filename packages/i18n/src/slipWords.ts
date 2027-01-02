@@ -40,8 +40,8 @@ export interface SlipLands {
 /** Why there is no day for go-live: no work leads to it yet, or it is too early to say. */
 export const slipNoDay = (locale: Locale, lands: Pick<SlipLands, 'unlinked'> | null): string => slipWords(locale)[lands?.unlinked ? 'unlinked' : 'tooEarly'];
 
-/** What is said of go-live beside a change that leaves it where it is: that it doesn’t move, or that no work leads to it yet. */
-export const slipFixed = (locale: Locale, lands: Pick<SlipLands, 'unlinked'>): string => slipWords(locale)[lands.unlinked ? 'fixedUnlinked' : 'fixed'];
+/** What is said of go-live beside a change that gives it no other day: that it doesn’t move, that no work leads to it yet, or that none would under the change. */
+export const slipFixed = (locale: Locale, lands: Pick<SlipLands, 'unlinked'>, was?: Pick<SlipLands, 'unlinked'>): string => slipWords(locale)[!lands.unlinked ? 'fixed' : was && !was.unlinked ? 'cutOff' : 'fixedUnlinked'];
 
 export type SlipBasis = 'due' | 'plan' | 'pace';
 
@@ -197,7 +197,7 @@ export function slipMoved(locale: Locale, count: number): string | null {
 /** A day of go-live beside the plan as it is: what the change did to it, the day, and how that stands to the contract. */
 export function slipChanged(at: SlipReader, due: SlipDue, was: string | null, on: string): { moved: string | null; date: string; against: SlipBit } {
   const { locale } = at;
-  const against = on === due.on && !due.or ? slipWords(locale).changes.onDate : landedLateness(locale, on, due);
+  const against = on === due.on && !slipTwice(due) ? slipWords(locale).changes.onDate : landedLateness(locale, on, due);
   return { moved: was === null ? null : slipMoved(locale, days(was, on)), date: slipDay(at, on), against: { words: against, ...(on > due.on ? { late: true } : {}) } };
 }
 

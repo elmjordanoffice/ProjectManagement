@@ -67,7 +67,7 @@ interface Phrases {
   moves: { said: Plural; follow: Plural; alone: string; short: { follow: Plural; alone: string }; after: string; list: Plural; listNote: string; before: string; following: string };
   countdown: { said: string };
   far: { row: string; and: string };
-  ruler: { none: string; value: string; back: string; on: string; type: string; give: string; clear: string; unread: string; outside: string };
+  ruler: { none: string; value: string; off: string; back: string; on: string; type: string; give: string; clear: string; unread: string; outside: string };
   rating: { likelihood: string; impact: string; said: string; attention: string; below: string; none: string; choose: string };
   lists: { chain: Plural; freed: string; finished: string; chainNote: string; late: Plural; both: Plural; after: string; alone: Plural; startsAfter: { one: string; both: string; all: string }; cascade: string; cascadeNote: string; cascadeTried: string };
 }
@@ -132,6 +132,7 @@ const en: Phrases = {
   ruler: {
     none: 'No date yet',
     value: '{date}, in {days}',
+    off: 'a day off',
     back: 'A day back',
     on: 'A day on',
     type: 'Type a date',
@@ -236,6 +237,7 @@ const ar: Phrases = {
   ruler: {
     none: 'بلا موعد',
     value: '{date}، بعد {days}',
+    off: 'يوم عطلة',
     back: 'يوم إلى الوراء',
     on: 'يوم إلى الأمام',
     type: 'كتابة موعد',
@@ -354,6 +356,8 @@ export function chainWords(locale: Locale, today: string) {
         .join('. '),
     ruler: {
       none: w.ruler.none,
+      /** Beside a day nobody works on. */
+      off: w.ruler.off,
       back: w.ruler.back,
       on: w.ruler.on,
       type: w.ruler.type,

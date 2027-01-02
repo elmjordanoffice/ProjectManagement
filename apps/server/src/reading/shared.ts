@@ -67,7 +67,7 @@ export async function carrying(tx: Tx, copy: () => Promise<void>): Promise<void>
 }
 
 /**
- * Queues a reading of every parsed document of the project, answers included, as the person in the
+ * Queues a reading of every parsed document of the project, the answers that still stand included, as the person in the
  * transaction, in their language. Where the latest reading stopped partway and was of these same
  * documents, the new one goes on from there with its facts, and pays for no step twice. Says why not when a reading is already under way or nothing is
  * parsed yet; Deputy being set up is the caller's to check.
@@ -79,7 +79,8 @@ export async function queueReading(tx: Tx, orgId: string, projectId: string): Pr
   if (busy) return { refused: 'readingInProgress' };
   const docs = (
     await tx.execute<{ id: string }>(
-      sql`select id from source_document where project_id = ${projectId} and status = 'parsed' and purpose = 'source'
+      sql`select id from source_document d where project_id = ${projectId} and status = 'parsed' and purpose = 'source'
+            and (kind <> 'answer' or exists (select 1 from question q where q.answer_document_id = d.id))
           order by array_position(array['contract','annex','rfp','proposal','minutes','message','other','answer']::document_kind[], kind), created_at`,
     )
   ).rows.map((r) => r.id);

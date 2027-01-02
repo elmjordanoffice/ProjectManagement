@@ -19,7 +19,7 @@ import { usePeople, useProject } from '../screens/hooks';
 import { useSession } from '../state/session';
 import type { Workload } from '../tasks/weeks';
 import { initialsOf } from '../ui/initials';
-import type { Duty, Invitation, Member, Party } from './view';
+import type { Duty, Expired, Invitation, Member, Party } from './view';
 
 export function useTeamWords(today: string) {
   const { locale } = useLook();
@@ -41,6 +41,8 @@ export interface TeamRead {
   parties: readonly Party[];
   /** The open ones, or `null` where they couldn't be read: then nobody is said to have none. */
   invitations: readonly Invitation[] | null;
+  /** Those that ran out unused. */
+  expired: readonly Expired[];
   /** The eight weeks ahead of everyone on our side, for the managers. */
   weeks: Workload | null;
   plan: PlanSnapshot | null;
@@ -64,6 +66,14 @@ export function useInvitations() {
   return useQuery(trpc.invitations.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && !project.archivedOn && !!about.data?.can.invite }));
 }
 
+/** The ones that ran out unused, for the same people. */
+export function useExpired() {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const about = useProject();
+  return useQuery(trpc.invitations.expired.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && !project.archivedOn && !!about.data?.can.invite }));
+}
+
 /** `ahead`: with the weeks ahead of our own people, which People alone draws. */
 export function useTeam({ ahead = true }: { ahead?: boolean } = {}): { read: TeamRead | null; missing: TeamMissed; error: unknown; retry: () => void } {
   const trpc = useTRPC();
@@ -72,6 +82,7 @@ export function useTeam({ ahead = true }: { ahead?: boolean } = {}): { read: Tea
   const people = usePeople();
   const about = useProject();
   const invitations = useInvitations();
+  const expired = useExpired();
   const manages = !!about.data?.can.manage;
   const counts = manages && ahead;
   const plan = usePlan(counts);
@@ -79,7 +90,7 @@ export function useTeam({ ahead = true }: { ahead?: boolean } = {}): { read: Tea
   const live = !project?.archivedOn;
   const invites = !!about.data?.can.invite && live;
   // What stands in the rows comes before they are drawn, so that nothing moves under the reader.
-  const waits = (invites && invitations.isPending) || (counts && sees && (plan.isPending || (!!plan.data && weeks.isPending)));
+  const waits = (invites && (invitations.isPending || expired.isPending)) || (counts && sees && (plan.isPending || (!!plan.data && weeks.isPending)));
   const read = useMemo(
     (): TeamRead | null =>
       people.data && about.data && !waits
@@ -93,11 +104,12 @@ export function useTeam({ ahead = true }: { ahead?: boolean } = {}): { read: Tea
             sees,
             parties: people.data.parties,
             invitations: invitations.data ?? (invites ? null : []),
+            expired: expired.data ?? [],
             weeks: weeks.data ?? null,
             plan: plan.data ?? null,
           }
         : null,
-    [people.data, about.data, waits, me.user.email, orgRole, invites, manages, live, sees, invitations.data, weeks.data, plan.data],
+    [people.data, about.data, waits, me.user.email, orgRole, invites, manages, live, sees, invitations.data, expired.data, weeks.data, plan.data],
   );
   const failed = [people, about].filter((q) => q.error);
   const missing = { invitations: missed(invitations), weeks: counts ? (missed(plan) ?? missed(weeks)) : null };
@@ -115,7 +127,7 @@ export function sideWords(w: TeamPageWords, party: Party, parties: readonly Part
 }
 
 /** Opens a message to somebody in the reader's own mail. Almodeer sends nothing itself. */
-export const mailTo = (email: string, mail?: { subject: string; body: string }) => `mailto:${email}${mail ? `?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}` : ''}`;
+export const mailTo = (email: string, mail?: { subject: string; body: string }) => `mailto:${email}${mail ? `?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body.replaceAll('\n', '\r\n'))}` : ''}`;
 
 type Change = { personId: string; letter: AppRouterInputs['matrix']['setLetter']['letter']; was: AppRouterInputs['matrix']['setLetter']['letter'] };
 type DraftRow = { id: string; version: number };
@@ -167,6 +179,7 @@ export function useCrewActs() {
   return {
     add: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['add']) => client.team.add.mutate(of).then(then) }),
     takeBack: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['takeBack']) => client.team.takeBack.mutate(of).then(then) }),
+    takeOff: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['takeOff']) => client.team.takeOff.mutate(of).then(then) }),
     correct: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['correct']) => client.team.correct.mutate(of).then(then) }),
     rename: useMutation({ ...says, mutationFn: (of: AppRouterInputs['team']['correctCompany']) => client.team.correctCompany.mutate(of).then(then) }),
   };
@@ -178,7 +191,7 @@ export function useInviteActs() {
   const trpc = useTRPC();
   const qc = useQueryClient();
   const says = { meta: { saysWhy: true } } as const;
-  const then = <T,>(done: T) => qc.invalidateQueries(trpc.invitations.list.queryFilter()).then(() => done);
+  const then = <T,>(done: T) => Promise.all([trpc.invitations.list, trpc.invitations.expired].map((of) => qc.invalidateQueries(of.queryFilter()))).then(() => done);
   return {
     make: useMutation({ ...says, mutationFn: (input: AppRouterInputs['invitations']['create']) => client.invitations.create.mutate(input).then(then) }),
     handed: useMutation({ ...says, mutationFn: (id: string) => client.invitations.handed.mutate({ id }).then(then) }),

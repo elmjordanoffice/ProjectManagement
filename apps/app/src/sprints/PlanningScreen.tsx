@@ -20,7 +20,6 @@ import { Workbench } from '../kit/Workbench';
 import { chosenFor, estimateOf } from '../lib/instant/kinds/planning';
 import { useTRPCClient } from '../lib/trpc';
 import { useManagesProject } from '../money/data';
-import { usePlanLive } from '../plan/data';
 import { useHeard, useSaid } from '../plan/said';
 import { AddSprintsSheet, nextLine } from '../plan/SprintLane';
 import { SaidBar } from '../schedule/Bars';
@@ -34,10 +33,11 @@ import { useInstant } from '../state/history';
 import { useSession } from '../state/session';
 import { CardStyle } from '../tasks/CardStyle';
 import { useCardDrag } from '../tasks/useCardDrag';
-import { ArrowsClockwiseIcon, DotsThreeIcon, ListBulletsIcon, PlusIcon, UploadSimpleIcon } from '../ui/icons';
+import { ArrowsClockwiseIcon, CalendarBlankIcon, DotsThreeIcon, ListBulletsIcon, PlusIcon, UploadSimpleIcon } from '../ui/icons';
 import { Measured } from '../ui/Measured';
 import { web } from '../ui/web';
 import { useBacklog, usePlanning, type BacklogItem, type BacklogPage, type PlanningPage } from './data';
+import { DatesPanel } from './DatesPanel';
 import { GoalLine } from './GoalLine';
 import { Bold, HoldBox, InsideRow, LyingBox, WhoDoesWhat, type HeldIn } from './HoldBox';
 import { GivePanel } from './GivePanel';
@@ -50,7 +50,6 @@ import { releaseLabel } from './words';
 type Planned = PlanningPage & { sprint: NonNullable<PlanningPage['sprint']> };
 
 export default function PlanningScreen() {
-  usePlanLive();
   const { m, layout } = useLook();
   const nav = useAgileNav();
   const planning = usePlanning();
@@ -146,7 +145,7 @@ function Desk({ data }: { data: Planned }) {
   const instant = useInstant();
   const say = useSaid();
   const start = useSave();
-  const [open, setOpen] = useState<'add' | 'sprints' | 'inside' | null>(null);
+  const [open, setOpen] = useState<'add' | 'dates' | 'sprints' | 'inside' | null>(null);
   const shut = useShut(open, setOpen);
   const [giving, setGiving] = useState<readonly BacklogItem[] | null>(null);
   const shutGiving = useShut(giving, setGiving);
@@ -201,6 +200,7 @@ function Desk({ data }: { data: Planned }) {
   const ways: MenuWay[][] = [
     [
       ...(mayAdd ? [{ words: p.menu.add, icon: PlusIcon, onPress: () => setOpen('add') }] : []),
+      ...(data.days ? [{ words: p.menu.dates, icon: CalendarBlankIcon, onPress: () => setOpen('dates') }] : []),
       ...(data.addSprints ? [{ words: p.menu.sprints, icon: ArrowsClockwiseIcon, onPress: () => setOpen('sprints') }] : []),
       ...(lists.data?.can.importJira ? [{ words: p.menu.jira, icon: UploadSimpleIcon, href: '/plan/backlog?open=jira' }] : []),
     ],
@@ -376,6 +376,7 @@ function Desk({ data }: { data: Planned }) {
       {itemOpen ? <ItemPanel key={itemOpen} itemId={itemOpen} onClose={() => openItem(null)} /> : null}
       {giving ? <GivePanel key={giving.map((item) => item.id).join()} items={giving} projectId={projectId} w={w} onClose={shutGiving} /> : null}
       {open === 'add' && lists.data ? <AddItemPanel w={w} projectId={projectId} backlog={lists.data} onClose={shut} /> : null}
+      {open === 'dates' && data.days ? <DatesPanel sprint={sprint} days={data.days} today={data.today} projectId={projectId} w={w} onClose={shut} /> : null}
       {open === 'sprints' && data.addSprints ? <AddSprintsSheet weeks={data.addSprints.weeks} onClose={shut} /> : null}
       {open === 'inside' ? (
         <Panel open onClose={shut} title={w.of(p.inside, sprint)} sub={sum}>

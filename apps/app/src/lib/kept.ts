@@ -22,6 +22,9 @@ export const WAITS = 'waiting';
 export const DRAFT = 'draft';
 const waits = (key: string): boolean => [WAITS, DRAFT].some((kind) => key.includes(`.${kind}.`));
 
+/** Whether something that was written and not sent waits on this device for whoever wrote it. */
+export const draftsWait = (): boolean => local.names('kept.').some((key) => key.includes(`.${DRAFT}.`));
+
 /** The names of everything of this kind kept for this person. */
 export const keptOf = (userId: string, kind: string): KeptKey[] => local.names(of(userId)).filter((key) => key.includes(`.${kind}.`));
 

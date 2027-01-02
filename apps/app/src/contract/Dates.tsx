@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import type { DueMarkStatus } from '@almodeer/domain';
-import { clauseLabel, contractPageWords, formatDate, interpolate, isolate, ofHundred, opening, pluralise, slipDay, slipDue, slipLateness, slipSoBy } from '@almodeer/i18n';
+import { clauseLabel, contractPageWords, formatDate, interpolate, isolate, ofHundred, opening, paperState, pluralise, slipDay, slipDue, slipLateness, slipSoBy } from '@almodeer/i18n';
 import { Act, Acts, Done, Field, Go, Lines, ListPanel, NotSaved, Panel, Second, useLanding, useLook, useTell, Words, type ListPanelProps } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { useDeliveries, type CalendarRowView, type DatesView } from '../living/data';
@@ -122,7 +122,7 @@ export function DatesList({ view, waits, kept, shares, readOnly, onRow, onShare,
 }
 
 /** One date: what is known of it, and what can be done with it. */
-export function DatePanel({ row, waits, view, clauses, proofs, readOnly, onEdit, onClose }: { row: CalendarRowView; /** Its milestone while no work leads to it. */ waits?: Waits; view: DatesView; clauses: FactClauses; /** Where the contract itself writes its day, or both of them. */ proofs: ReturnType<typeof provenBy>; readOnly: boolean; onEdit: () => void; onClose: () => void }) {
+export function DatePanel({ row, waits, view, clauses, proofs, readOnly, onEdit, onClose }: { row: CalendarRowView; /** Its milestone while no work leads to it. */ waits?: Waits; view: DatesView; clauses: FactClauses; /** Where the contract itself writes its day, or both of them. */ proofs: ReturnType<typeof provenBy>; readOnly: boolean; onEdit: () => void; onClose: (taken?: boolean) => void }) {
   const { m, locale } = useLook();
   const words = contractPageWords(locale);
   const w = words.day;
@@ -256,7 +256,7 @@ export function DatePanel({ row, waits, view, clauses, proofs, readOnly, onEdit,
 }
 
 /** One share of the fee: what releases it, what became of it, and the request for it where no delivery makes one. */
-export function SharePanel({ share, view, clauses, readOnly, onPrepare, onClose }: { share: ContractShare; view: DatesView; clauses: FactClauses; readOnly: boolean; onPrepare: () => void; onClose: () => void }) {
+export function SharePanel({ share, view, clauses, readOnly, onPrepare, onClose }: { share: ContractShare; view: DatesView; clauses: FactClauses; readOnly: boolean; onPrepare: () => void; onClose: (taken?: boolean) => void }) {
   const { m, locale } = useLook();
   const words = contractPageWords(locale);
   const w = words.day;
@@ -305,7 +305,7 @@ export function SharePanel({ share, view, clauses, readOnly, onPrepare, onClose 
             ...(shown.length
               ? shown.map((r) => ({
                   label: w.request,
-                  value: `${interpolate(m.dates.requestLine, { number: String(r.sequence), status: m.outgoing.statuses[r.status as keyof typeof m.outgoing.statuses] ?? '' })}${r.fromDelivery ? ` · ${m.dates.fromDelivery}` : ''}`,
+                  value: `${interpolate(m.dates.requestLine, { number: String(r.sequence), status: paperState({ locale, today: view.today }, r) })}${r.fromDelivery ? ` · ${m.dates.fromDelivery}` : ''}`,
                 }))
               : [{ label: w.request, value: share.delivery && !share.delivery.unrequested ? w.onceAccepted : words.dates.notRequested }]),
           ]}

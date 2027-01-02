@@ -6,6 +6,7 @@ import { ownDay } from '@almodeer/i18n';
 import { useLook, useInFrame } from '../../kit';
 import { usePrepareReviews } from '../../foresight/data';
 import { usePrepareOnOpen } from '../../living/data';
+import { useBegan } from '../../newProject/began';
 import { useFinish } from '../../plan/finish';
 import { usePrepareRegisters } from '../../registers/data';
 import { ReportNow } from '../../reports/ReportNow';
@@ -29,6 +30,7 @@ import { goLiveOf } from '../standing';
 import { useStands } from '../Stands';
 import { useRetrospective } from '../Retrospective';
 import { AnnouncedTile, useMarks } from '../Talk';
+import { BeganTile } from './BeganTile';
 import { useWaits } from './Hand';
 import { OpeningTile } from './Lead';
 import { openingOf, opensWithFacts, type Opening } from './leading';
@@ -56,8 +58,7 @@ export function ManagerToday({ projectId }: { projectId: string }) {
   if (!day.list) return <NoDay name={m.nav.spaces.today} read={day.read} />;
   return (
     <DayProvider key={projectId} day={day} asked={asked} leaves>
-      <Morning opens={asked !== null} />
-      <TheDay />
+      <TheDay asked={asked !== null} />
       <Panels />
     </DayProvider>
   );
@@ -93,9 +94,11 @@ function useCalm(): CalmOf | null {
   return line && { line, dates, goLive, next: next && { due: dueDay(next), name: next.name }, ours: true };
 }
 
-function TheDay() {
+/** `asked`: the address asks for something that opens over the page. */
+function TheDay({ asked }: { asked: boolean }) {
   const { layout, locale, m } = useLook();
-  const { day, me, say, today, visit } = useDayPage();
+  const { day, me, projectId, say, today, visit } = useDayPage();
+  const began = useBegan(projectId);
   useInFrame({ name: m.nav.spaces.today });
   const { matters, waits } = useWaits();
   const done = useDone();
@@ -114,7 +117,7 @@ function TheDay() {
   const unplanned = opening?.kind === 'contract' || opening?.kind === 'plan';
   // With what was answered on this visit, so that no tile is named otherwise while the reader goes on.
   const begun = !unplanned && !opensWithFacts(visit.shown, today);
-  const waiting = spares.length > 0;
+  const spare = spares.length > 0;
   const next = day.work.data ? nextInContract(day.work.data.commitments, today) : null;
   const awaits = stands.some((one) => one.waits);
   // What waits to be marked met says itself that its milestone was accepted, and its date that was met is said once it is marked.
@@ -129,11 +132,11 @@ function TheDay() {
   const group = drawn?.goLive ? stands.filter((one) => one.key !== 'goLive') : stands;
   const dated = next && (quiet ? drawn !== null || opening?.kind === 'met' : !phone && n <= 2) ? next : null;
 
-  // A quiet day has the time for what is next. What goes on has the place of an empty list.
+  // A quiet day has the time for what is next. What goes on has the place of a list that nothing stands in.
   const free = quiet && begun;
-  const goes = free && goesOn && !waiting;
-  const spare = !goes && (begun || waiting);
-  const coming = begun || comes.length > 0 ? comingBeside(comes, dated && `task:${dated.taskId}`) : null;
+  const goes = free && goesOn && !spare;
+  const upcoming = comingBeside(comes, dated && `task:${dated.taskId}`);
+  const coming = upcoming.length ? upcoming : null;
   // One thing to come needs less room than the list beside it.
   const one = coming?.length === 1;
   const after = !coming ? 'full' : one ? 'lead' : 'beside';
@@ -148,6 +151,7 @@ function TheDay() {
   ];
   return (
     <TodaySources questions={visit.questions} today={today}>
+      <Morning opens={asked || began !== null} />
       <HandPage
         waits={waits}
         done={done}
@@ -156,7 +160,7 @@ function TheDay() {
         title={unplanned && quiet ? greeting : undefined}
         line={phone || (unplanned && quiet) ? date : say.under(greeting, date)}
         height={HIGH[locale]}
-        first={announced.length ? <AnnouncedTile of={announced} /> : null}
+        first={began ? <BeganTile of={began} /> : announced.length ? <AnnouncedTile of={announced} /> : null}
         beside={stands.find((one) => one.key === 'goLive') ?? null}
         next={dated && !drawn ? <ContractNext name={dated.name} due={dueDay(dated)} /> : null}
         also={!quiet && beside ? [{ key: 'opening', tile: () => <OpeningTile of={beside} dark={false} /> }] : []}

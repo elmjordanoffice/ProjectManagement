@@ -8,9 +8,12 @@ import { useForm } from '../drafts/useDraft';
 import { Act, Acts, Answers, Field, Go, Row, Rows, useBringUp, useLook, useTell, Words } from '../kit';
 import { Stone } from '../drawings';
 import { optionLabel } from '../money/decisionWords';
+import { useTaskSheet } from '../plan/TaskSheet';
+import { inSchedule } from '../today/due';
 import { changesSaid, heldBy, lateBy } from './changed';
 import { Chosen, InTime, Part, Refused } from './parts';
 import type { DecisionActs, DecisionRead } from './useDecision';
+import { workLeft } from './view';
 
 interface Props {
   read: DecisionRead;
@@ -45,6 +48,7 @@ export function WhatWasChosen({ read, acts, w, dated }: Props & { /** The page h
           {interpolate(m.money.decisions.newDueAgainst, { date: w.day(decision.newDueOn) })}
         </Words>
       ) : null}
+      {canManage ? <WorkNow read={read} w={w} /> : null}
       {risks.length ? <Raised read={read} acts={acts} w={w} /> : null}
       {decision.decidedBy ? (
         <Words as="note" tone="mute" style={{ marginTop: 28 }}>
@@ -56,6 +60,31 @@ export function WhatWasChosen({ read, acts, w, dated }: Props & { /** The page h
           <Refused error={acts.confirm.error} />
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** What the decision asks for in the Schedule, which it doesn't change by itself, and the way there. */
+function WorkNow({ read, w }: Pick<Props, 'read' | 'w'>) {
+  const { layout } = useLook();
+  const sheet = useTaskSheet();
+  const task = read.plan?.canEdit ? read.plan.tasks.find((t) => t.id === read.of.task?.id) : undefined;
+  const left = workLeft(read.of.decision, task ? { ...task, byDate: !task.summary && !task.sprintDated && !task.inSprints } : null, read.calendar);
+  if (!task || !left) return null;
+  return (
+    <View style={{ marginTop: left.is === 'moved' ? 2 : 12, gap: 10 }}>
+      {left.is === 'plan' ? null : <Words as="note">{left.is === 'moved' ? w.work.has : w.stillOn(left.from)}</Words>}
+      {left.is === 'moved' ? null : (
+        <Acts>
+          {left.is === 'move' ? (
+            <Go wide={layout === 'phone'} onPress={() => sheet.open(task.id, undefined, { day: left.to })}>
+              {w.moveTo(left.to)}
+            </Go>
+          ) : (
+            <Act href={inSchedule(task.id)}>{w.work.plan}</Act>
+          )}
+        </Acts>
+      )}
     </View>
   );
 }

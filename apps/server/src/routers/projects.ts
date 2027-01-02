@@ -1,12 +1,13 @@
 import { sql } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { approachOf, DELIVERY_APPROACHES, type DeliveredTo, type DeliveryApproach, type DeputyAuthority, type DocumentKind, type PartyKind, type ProjectRole, type Stage } from '@almodeer/domain';
+import { approachOf, DELIVERY_APPROACHES, withOff, type DeliveredTo, type DeliveryApproach, type DeputyAuthority, type DocumentKind, type PartyKind, type ProjectRole, type Stage } from '@almodeer/domain';
 import type { RefusalReason } from '@almodeer/documents';
 
 export type DocumentStatus = 'uploaded' | 'parsing' | 'parsed' | 'refused' | 'failed' | 'stored';
 import { orgProcedure, router } from '../trpc';
 import { signFileLink } from '../files';
+import { goLiveDayOff } from '../commitments/party';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { todayIn } from '../plan/snapshot';
 import { agreedFinishOf, agreeFinish } from '../projects/agreedFinish';
@@ -59,8 +60,8 @@ export const projectsRouter = router({
   /** The project of the record an address names, or null where this person reads no such record. */
   whereIs: orgProcedure.input(z.object({ id: z.uuid() })).query(({ ctx, input }) => ctx.run(async (tx) => ({ projectId: await whereIs(tx, input.id) }))),
 
-  get: orgProcedure.input(projectInput).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+  get: orgProcedure.input(projectInput).query(async ({ ctx, input }) => {
+    const project = await ctx.run(async (tx) => {
       const r = (
         await tx.execute<{
           id: string; name: string; code: string; phase: Stage; approach: DeliveryApproach; starts_on: string | null;
@@ -113,8 +114,10 @@ export const projectsRouter = router({
         keptSprints: r.kept_sprints,
         agile: { phaseInSprints: r.phase_in_sprints, teamLead: r.team_lead, productOwner: r.product_owner, sharedWithParty: r.shared === true },
       };
-    }),
-  ),
+    });
+    // The contract's own day where that is a day off, which its date is said with.
+    return { ...project, ...withOff({ off: project.finishesOn ? await goLiveDayOff(ctx, project.id, project.finishesOn, project.myRole === null) : null }) };
+  }),
 
   /**
    * Changes the project's name, client, start, contract date and approach, as one change made
@@ -156,6 +159,8 @@ export const projectsRouter = router({
         finishesOn: z.iso.date(),
         agreedBy: z.union([z.strictObject({ personId: z.uuid() }), z.strictObject({ name: z.string().trim().min(1).max(200) })]),
         said: z.string().trim().min(1).max(2000),
+        /** The signed change that it carries out, where it is recorded from one. */
+        changeId: z.uuid().optional(),
         language: z.enum(['en', 'ar']),
       }),
     )

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import Svg from 'react-native-svg';
-import { calendarDaysBetween, whyStays, type ChangeDates, type TwoDates, type WhatIfBase, type WhatIfMilestone, type WhatIfPlan } from '@almodeer/domain';
+import { calendarDaysBetween, fromOwnDay, whyStays, type ChangeDates, type TwoDates, type WhatIfBase, type WhatIfMilestone, type WhatIfPlan } from '@almodeer/domain';
 import { dayNumber, isoOfDay, landingAxis, layLanding } from '@almodeer/charts';
 import { chancesSaid, formatNumber, sentenceBits, unlinkedDates, unlinkedItsWords, unlinkedLine, type WhatIfPageWords } from '@almodeer/i18n';
 import { styleOf } from '@almodeer/tokens';
@@ -40,7 +40,7 @@ function Answered({ page, answer, result }: { page: WhatIf; answer: ChangeDates;
   const stays = now === was;
   const placed = page.chosen?.state === 'moved';
   const says = stays ? (key.name ? w.answer.stays : w.answer.staysEnd) : placed ? (key.name ? w.answer.moved : w.answer.movedEnd) : key.name ? w.answer.moves : w.answer.movesEnd;
-  const stands = now ? standsOf(w, answer, now) : null;
+  const stands = now ? standsOf(w, answer, now, plan.off) : null;
   const tone = stands?.late ? 'lateInk' : 'ink';
   const why = stays && base === 'plan' && !placed ? whyStays(plan, result) : null;
   const line = now ? sentenceBits(w.keyed(says, key.name)) : [];
@@ -107,13 +107,15 @@ function Answered({ page, answer, result }: { page: WhatIf; answer: ChangeDates;
   );
 }
 
-/** How the end date stands to the contract's, or to the two it holds: on it, so many days before it, or late. */
-function standsOf(w: WhatIfPageWords, { key, milestones }: Pick<ChangeDates, 'key' | 'milestones'>, now: string): { words: string; late: boolean } | null {
+/** How the end date stands to the contract's, or to the two it holds: on it, so many days before it (`off`: its own day, where that is a day off), or late. */
+function standsOf(w: WhatIfPageWords, { key, milestones }: Pick<ChangeDates, 'key' | 'milestones'>, now: string, off: WhatIfPlan['off']): { words: string; late: boolean } | null {
   if (!key.contract) return null;
   const past = calendarDaysBetween(key.contract, now);
   const other = milestones.find((m) => m.taskId === key.taskId)?.other;
   if (other) return { words: w.stands(past, calendarDaysBetween(other.date, now)), late: past > 0 };
-  return { words: past === 0 ? w.answer.onContract : w.count(past < 0 ? w.answer.before : w.answer.after, Math.abs(past)), late: past > 0 };
+  if (past > 0) return { words: w.count(w.answer.after, past), late: true };
+  const before = -fromOwnDay(past, key.contract, off?.[key.taskId ?? '']);
+  return { words: before ? w.count(w.answer.before, before) : w.answer.onContract, late: false };
 }
 
 /** How many of the contract's dates would be missed, and how many commitments land after their days. */
@@ -123,36 +125,17 @@ export const missedWords = (w: WhatIfPageWords, count: number, { placed, others 
 };
 export const lateWords = (w: WhatIfPageWords, count: number, all: number) => (!count ? w.answer.lateNone : count < all ? w.count(w.answer.late, count, { all }) : all === 1 ? w.answer.lateOne : w.fill(w.answer.lateAll, { count: all }));
 
-/** How many contract dates and commitments the change leaves after their days, each with what it was; first the milestones no work leads to, of which it can't tell. */
-export function Counts({ page }: { page: WhatIf }) {
-  const { w, answer, base, result, settled } = page;
-  const { locale } = useLook();
-  if (!answer || !result) return null;
+/** How many contract dates and commitments the change leaves after their days, each with what it was. Null where there are none to count, or no pace to count them at. */
+export function countsOf({ w, answer, base, result, chosen }: WhatIf): Record<'dates' | 'late', { words: string; was: string } | null> {
+  if (!answer || !result) return { dates: null, late: null };
   const { milestones, unlinked, missed, late } = answer;
   const all = result.commitments.dates?.length ?? 0;
   const asIs = countAsIs(result, milestones, base);
-  const lines = [
-    missed[base] === null || !milestones.length ? null : { now: missed[base], was: asIs.missed, words: missedWords(w, missed[base], { placed: page.chosen?.state === 'moved', others: unlinked.length > 0 }), all: 0 },
-    late[base] === null || !all ? null : { now: late[base], was: asIs.late, words: lateWords(w, late[base], all), all },
-  ].filter((line) => line !== null);
-  return (
-    <View aria-busy={!settled} style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28, rowGap: 6 }}>
-      {unlinked.length ? (
-        <Words as="note" weight="500">
-          {unlinkedLine(locale, unlinked.map(({ name }) => name))}
-        </Words>
-      ) : null}
-      {lines.map(({ now, was, words, all: of }) => (
-        <Words key={words} as="note" tone="mute">
-          <Words as="note" weight="500" tone="ink">
-            {words}
-          </Words>
-          {w.comma}
-          {now === was ? w.answer.asPlan : w.fill(of > 1 && was === of ? w.answer.wasAll : w.answer.wasCount, { count: was })}
-        </Words>
-      ))}
-    </View>
-  );
+  const was = (now: number, then: number, of = 0) => (now === then ? w.answer.asPlan : w.fill(of > 1 && then === of ? w.answer.wasAll : w.answer.wasCount, { count: then }));
+  return {
+    dates: missed[base] === null || !milestones.length ? null : { words: missedWords(w, missed[base], { placed: chosen?.state === 'moved', others: unlinked.length > 0 }), was: was(missed[base], asIs.missed) },
+    late: late[base] === null || !all ? null : { words: lateWords(w, late[base], all), was: was(late[base], asIs.late, all) },
+  };
 }
 
 const on = (dates: TwoDates, base: WhatIfBase): string => (base === 'pace' ? (dates.likely ?? dates.earliest) : dates.earliest);
@@ -165,26 +148,24 @@ function countAsIs(result: NonNullable<WhatIf['result']>, milestones: readonly W
   };
 }
 
-/** Every date the contract sets on one axis: its tick, where the plan lands, and where the change does. A milestone that no work leads to lands nowhere, so it stands under them in words, with what can be done about it. */
+/** Every date the contract sets on one axis: its tick, where the plan lands, and where the change does. */
 export function ContractDates({ page }: { page: WhatIf }) {
-  const { w, answer, base, result, settled } = page;
+  const { w, base, result, plan } = page;
   const { c, locale, layout, scale, rtl } = useLook();
   const [width, setWidth] = useState(0);
   const faces = useFaces();
-  if (!answer || !result) return null;
-  const { unlinked } = answer;
-  const rows = result.milestones.filter((m) => !m.done && !m.unlinked);
-  const met = result.milestones.filter((m) => m.done);
-  if (!rows.length && !met.length && !unlinked.length) return null;
+  const rows = result?.milestones.filter((m) => !m.done && !m.unlinked) ?? [];
+  if (!result || !rows.length) return null;
   const today = dayNumber(result.today);
   const under = layout === 'phone' || scale >= 1.6;
-  const all = rows.flatMap((m) => [m.deadline, ...(m.other ? [m.other.date] : []), ...(m.deliveredOn ? [m.deliveredOn] : [on(m.dates, base), on(m.asIs, base)])]).map(dayNumber);
+  const dayOf = (m: WhatIfMilestone): string => plan.off?.[m.taskId]?.on ?? m.deadline;
+  const all = rows.flatMap((m) => [dayOf(m), ...(m.other ? [m.other.date] : []), ...(m.deliveredOn ? [m.deliveredOn] : [on(m.dates, base), on(m.asIs, base)])]).map(dayNumber);
   const first = isoOfDay(Math.min(today, ...all)).slice(0, 8);
   const axis = { from: dayNumber(`${first}01`), to: Math.max(today + 28, ...all) + 14 };
   const month = monthOf(locale);
   const place = Math.max(0, under ? width : width - NAMES);
-  const names = place ? landingAxis(place, axis, (d) => faces.wide(month(d), 'small', '500') + 8).names : [];
-  const drawn = (
+  const names = place ? landingAxis(place, axis, (d, year) => faces.wide(month(d, year), 'small', '500') + 8).names : [];
+  return (
     <>
       <Measured onSize={(size) => setWidth(Math.floor(size.width))} style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: c.control }}>
         {under ? null : (
@@ -195,34 +176,49 @@ export function ContractDates({ page }: { page: WhatIf }) {
           </View>
         )}
         <View aria-hidden style={{ flex: 1, minHeight: styleOf('small', locale, layout).line * scale + 4 }}>
-          {names.map(({ x, day: d }) => (
+          {names.map(({ x, day: d, year }) => (
             <View key={d} style={{ position: 'absolute', start: x + 4 }}>
               <Words as="small" tone="mute" piece>
-                {month(d)}
+                {month(d, year)}
               </Words>
             </View>
           ))}
         </View>
       </Measured>
       <View role="list" aria-label={w.answer.dates}>
-        {rows.map((m) => (
-          <Landing key={m.taskId} m={m} base={base} axis={axis} today={today} width={place} under={under} w={w} rtl={rtl} />
+        {rows.map((m, i) => (
+          <Landing key={m.taskId} last={i === rows.length - 1} m={m} day={dayOf(m)} base={base} axis={axis} today={today} width={place} under={under} w={w} rtl={rtl} />
         ))}
       </View>
     </>
   );
+}
+
+/** What the list of what it does can't draw: the milestones that no work leads to, which land nowhere, with what can be done about each; those met already; and what the pace so far says of the end date. */
+export function Beside({ page }: { page: WhatIf }) {
+  const { w, answer, base, result } = page;
+  const { locale } = useLook();
+  if (!answer || !result) return null;
+  const { unlinked } = answer;
+  const met = result.milestones.filter((m) => m.done);
+  const chances = base === 'pace' && result.chances && result.chances.now.case !== 'none';
+  if (!unlinked.length && !met.length && !chances) return null;
   return (
-    <View aria-busy={!settled}>
-      {rows.length ? drawn : null}
-      {unlinked.length ? <Apart of={unlinked} off={page.plan.off} today={result.today} /> : null}
-      {met.length ? (
-        <View style={{ marginTop: 10 }}>
-          <Words as="note" tone="mute">
-            {w.fill(w.answer.met, { names: w.names(met.map((m) => m.name)) })}
+    <View style={{ gap: 10 }}>
+      {unlinked.length ? (
+        <View>
+          <Words as="note" weight="500">
+            {unlinkedLine(locale, unlinked.map(({ name }) => name))}
           </Words>
+          <Apart of={unlinked} off={page.plan.off} today={result.today} />
         </View>
       ) : null}
-      {base === 'pace' && result.chances ? <Chances page={page} /> : null}
+      {met.length ? (
+        <Words as="note" tone="mute">
+          {w.fill(w.answer.met, { names: w.names(met.map((m) => m.name)) })}
+        </Words>
+      ) : null}
+      {chances ? <Chances page={page} /> : null}
     </View>
   );
 }
@@ -243,7 +239,7 @@ function Apart({ of, off, today }: { of: readonly WhatIfMilestone[]; off: WhatIf
   );
 }
 
-function Landing({ m, base, axis, today, width, under, w, rtl }: { m: WhatIfMilestone; base: WhatIfBase; axis: { from: number; to: number }; today: number; width: number; under: boolean; w: WhatIfPageWords; rtl: boolean }) {
+function Landing({ m, day, last, base, axis, today, width, under, w, rtl }: { m: WhatIfMilestone; /** The contract's own, a day off or not: its tick stands there. */ day: string; /** What comes after the list has a line over it already. */ last: boolean; base: WhatIfBase; axis: { from: number; to: number }; today: number; width: number; under: boolean; w: WhatIfPageWords; rtl: boolean }) {
   const { c, locale } = useLook();
   const { open } = useTaskSheet();
   const [high, setHigh] = useState(ROW);
@@ -252,7 +248,7 @@ function Landing({ m, base, axis, today, width, under, w, rtl }: { m: WhatIfMile
   const pastOther = m.other ? calendarDaysBetween(m.other.date, now) : undefined;
   const late = !m.deliveredOn && past > 0;
   const height = under ? 36 : high;
-  const landing = width > 0 ? layLanding(width, height, { ...axis, today, dues: [m.deadline, ...(m.other ? [m.other.date] : [])].map(dayNumber), now: dayNumber(m.deliveredOn ?? now), was: dayNumber(m.deliveredOn ?? was), delivered: !!m.deliveredOn }) : null;
+  const landing = width > 0 ? layLanding(width, height, { ...axis, today, dues: [day, ...(m.other ? [m.other.date] : [])].map(dayNumber), now: dayNumber(m.deliveredOn ?? now), was: dayNumber(m.deliveredOn ?? was), delivered: !!m.deliveredOn }) : null;
   const picture = landing ? (
     <View aria-hidden pointerEvents="none" style={[{ width, height }, rtl ? { transform: [{ scaleX: -1 }] } : null]}>
       <Svg width={width} height={height}>
@@ -262,7 +258,7 @@ function Landing({ m, base, axis, today, width, under, w, rtl }: { m: WhatIfMile
   ) : null;
   return (
     <View role="listitem">
-      <Target to={{ onPress: () => open(m.taskId) }} ring="inside" style={({ hovered }) => ({ backgroundColor: hovered ? c.hover : 'transparent', borderBottomWidth: 1, borderColor: c.hair })}>
+      <Target to={{ onPress: () => open(m.taskId) }} ring="inside" style={({ hovered }) => ({ backgroundColor: hovered ? c.hover : 'transparent', borderBottomWidth: last ? 0 : 1, borderColor: c.hair })}>
         <Measured onSize={(size) => setHigh(Math.ceil(size.height))} style={{ flexDirection: under ? 'column' : 'row', alignItems: under ? 'stretch' : 'center', minHeight: ROW }}>
           <View style={{ width: under ? undefined : NAMES, paddingTop: under ? 14 : 5, paddingBottom: under ? 6 : 5, paddingEnd: 16 }}>
             <Words as="note" weight="500" record={under ? 'longer' : 1}>

@@ -1,4 +1,5 @@
 /** What the page of a paper that goes out says of it (docs/ui/pages/paper.md, "What the papers share"). Its states are the ones of Documents, so one state has one wording. */
+import { ofHundred } from './contractPageWords';
 import { documentsPageWords, fileOn } from './documentsPageWords';
 import { interpolate, type Locale } from './format';
 import { ar } from './messages/ar';
@@ -13,6 +14,10 @@ export const outgoingPageWords = (locale: Locale): typeof outgoingPageEn => (loc
 /** What a paper that goes out is called: a payment request by its number, whatever it asks for; any other by its own title. */
 export const paperNamed = (locale: Locale, of: { kind: string; sequence: number | string | null; title: string }): string =>
   of.kind === 'payment_request' ? interpolate((locale === 'ar' ? ar : en).outgoingDoc.paymentRequest, { number: String(of.sequence ?? '') }).trim() : of.title;
+
+/** What a payment that no delivery releases is called: its share of the fee and what releases it, in the contract's words. "20% of the fee: Acceptance of the solution design document". */
+export const paymentNamed = (locale: Locale, of: { /** Null for a sum the contract gives itself. */ percent: number | null; releases: string }): string =>
+  of.percent === null ? of.releases : interpolate((locale === 'ar' ? ar : en).outgoingDoc.shareOf, { percent: ofHundred(locale, of.percent), releases: of.releases });
 
 export interface PaperGone {
   status: 'draft' | 'approved' | 'sent' | 'cancelled';
@@ -35,6 +40,12 @@ export function paperState(at: SlipReader, of: PaperGone): string {
   if (of.status === 'sent' && of.sentOn) return on('sent', of.sentOn);
   if (of.status === 'approved' && of.approvedOn) return on('approved', of.approvedOn);
   return state[of.status];
+}
+
+/** The same after the paper's number in one line: "Payment request 1, paid 10 March". */
+export function paperStateWithin(at: SlipReader, of: PaperGone): string {
+  const words = paperState(at, of);
+  return at.locale === 'en' ? words.charAt(0).toLowerCase() + words.slice(1) : words;
 }
 
 /** Everyone who reads it here, in one sentence: "Everyone at the client, the managers and the sponsor read it here.", or once it is marked as sent. */

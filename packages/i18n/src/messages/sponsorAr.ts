@@ -35,6 +35,7 @@ export const sponsorAr: typeof sponsorEn = {
     replyingTo: 'ردًّا على {name}',
     cancelReply: 'إلغاء الرد',
     first: 'يلزم كتابة التعليق أولًا.',
+    question: { label: 'سؤالك', add: 'إرسال السؤال', added: 'أُرسل السؤال', first: 'يلزم كتابة السؤال أولًا.' },
     replyFirst: 'يلزم كتابة الرد أولًا.',
     meta: '{name}، {date}',
     readers: {

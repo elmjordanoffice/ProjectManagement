@@ -42,6 +42,9 @@ export function measureForm(locale: Locale, { measure, start }: Pick<BenefitItem
   };
 }
 
+/** Whether values can be recorded once this change is kept, so that it isn't told as the whole while how often is missing. */
+export const measureWhole = (measure: BenefitMeasure, change: MeasureChange): boolean => Boolean(change.every === undefined ? measure.every : change.every);
+
 /** What can't be sent as it stands. */
 export function measureLacks({ target, starts, day }: MeasureForm): 'target' | 'day' | null {
   if (target.trim() && typedNumber(target) === null) return 'target';

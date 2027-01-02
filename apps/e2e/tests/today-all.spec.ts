@@ -61,6 +61,9 @@ const rowsOf = (page: Page, locale: 'en' | 'ar' = 'en') =>
       .locator(':scope > [role="listitem"]'),
   );
 
+/** What can wait, one line of links under the tiles. */
+const spare = (page: Page) => page.getByRole('main').getByRole('group', { name: 'When you have time' });
+
 /** Where each project is heading, on one calendar. */
 const projectsPart = (page: Page, locale: 'en' | 'ar' = 'en') => projectsTile(page, locale === 'ar' ? /^مشاريعك|^مشروعاك/ : /^Your \w+ projects$/);
 
@@ -100,13 +103,12 @@ test('T1: Layla lands on All my projects on a fresh browser and reads what needs
   await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   await expect(rows.first()).toContainText('Qamar patient portal');
   await expect(rows.first().getByRole('button', { name: 'Write the solution design document Yousef Karim 24 days late', exact: true })).toBeVisible();
-  await expect(rows.first().getByRole('button', { name: 'UX design and clickable prototype Dana Yassin Ask in person 28 days late', exact: true })).toBeVisible();
+  await expect(rows.first().getByRole('button', { name: 'UX design and clickable prototype Dana Yassin 28 days late', exact: true })).toBeVisible();
   await expect(rows.first().getByRole('button', { name: /^Ask Yousef for a date/ })).toBeVisible();
   for (const row of await rows.all()) await expect(row).toContainText(/Qamar patient portal|Wadi Ghaim refill app/);
   await expect(rows.filter({ hasText: 'Wadi Ghaim refill app' })).toHaveCount(each[1]!);
   // What waits on her: Solution design accepted, which three people wait on.
-  const waited = tile(page, 'Others wait on you');
-  await expect(waited.getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText('3 people wait on it');
+  await expect(spare(page).getByRole('button', { name: 'Solution design accepted: 3 people wait on you', exact: true })).toBeVisible();
   // Her private reviews and prompts about people are closed until she opens them, and nothing of them is said before.
   await expect(page.getByText(/private review|Prompts about people/i)).toHaveCount(0);
   const own = await openPrivate(page);
@@ -115,14 +117,15 @@ test('T1: Layla lands on All my projects on a fresh browser and reads what needs
   await own.getByRole('button', { name: 'Close', exact: true }).click();
   // The client's review waits for two late tasks of ours, so Not heard yet asks nobody for word on it: its line comes once
   // the review can start (not-heard.spec.ts).
-  await expect(tile(page, 'Not heard yet')).toHaveCount(0);
+  await expect(spare(page)).not.toContainText('Not heard yet');
   // Your projects, worst first: QPP at risk, then WGR on track, each with where it is heading and the contract's date.
   await expect(projectRows(page)).toHaveCount(2);
   await expect(projectRows(page).nth(0)).toHaveAccessibleName('Qamar patient portal: At risk, 8 December 99 days late at the pace so far, In the contract: 31 August');
   await expect(projectRows(page).nth(1)).toHaveAccessibleName('Wadi Ghaim refill app: On track, 15 July 14 days before its contract date at the pace so far, In the contract: 29 July');
-  // From an earlier project: one lesson on the page, and the rest in a panel.
-  await expect(tile(page, 'From an earlier project').getByText('Training clinic staff in groups of eight worked.')).toBeVisible();
   await expectAccessible(page);
+  // The lessons of earlier projects are one link, and answered in its panel.
+  await spare(page).getByRole('button', { name: /past lessons?$/ }).click();
+  await expect(page.getByRole('dialog', { name: 'From earlier projects' }).getByText('Training clinic staff in groups of eight worked.')).toBeVisible();
   await page.context().close();
 });
 
@@ -130,13 +133,13 @@ test('T1: a row is answered over the list or opens its page in its own project, 
   const page = await open(browser, 'layla', '/today/all');
   const rows = await allReady(page);
   // A decision to look back on opens over the list, with what was decided and why, and leaves the list where it is.
-  await rows.filter({ hasText: 'How do we run the client’s design review?' }).getByRole('button', { name: /^Look back on it/ }).click();
+  await rows.filter({ hasText: 'Decided 24 February' }).getByRole('button', { name: 'How did a decision turn out?', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'How did a decision turn out?' });
   await expect(panel.getByRole('group', { name: 'How did it turn out?' }).getByRole('button')).toHaveCount(4);
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page).toHaveURL(/\/today\/all$/);
   // A QPP row that opens a page opens it in QPP: the unfinished work, on QPP's own Today, with what would move.
-  await rows.filter({ hasText: 'tasks are still planned before today' }).getByRole('button', { name: /^See what moves/ }).click();
+  await rows.getByRole('button', { name: /^Move \d+ tasks still planned before today$/ }).click();
   await expect(page).toHaveURL(/\/today$/);
   await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
   await expect(page.getByRole('dialog', { name: /^\d+ tasks that would move$/ })).toBeVisible();
@@ -144,8 +147,8 @@ test('T1: a row is answered over the list or opens its page in its own project, 
   await page.goto('/today/all');
   await allReady(page);
   // A WGR row makes WGR the project open, so Plan, Run and Report show WGR; Today keeps its scope.
-  await rows.filter({ hasText: 'Its review is still to record' }).getByRole('button', { name: /^Record the review/ }).click();
-  await expect(page).toHaveURL(/\/run\/sprint\/4\/review$/);
+  await rows.getByRole('button', { name: 'Plan Sprint 5', exact: true }).click();
+  await expect(page).toHaveURL(/\/run\/sprint$/);
   await expect(projectButton(page, 'Wadi Ghaim refill app')).toBeVisible();
   await expect(mainNav(page).getByRole('link', { name: /^Today/ })).toHaveAttribute('href', '/today/all');
   await mainNav(page).getByRole('link', { name: /^Plan/ }).click();
@@ -155,6 +158,27 @@ test('T1: a row is answered over the list or opens its page in its own project, 
   // The people to talk to on a project open over that project's own Today.
   await (await openPrivate(page)).getByRole('listitem').filter({ hasText: 'Wadi Ghaim refill app' }).getByRole('button', { name: 'Prompts about people' }).click();
   await expect(page.getByRole('dialog', { name: 'People to talk to' }).getByRole('listitem').first()).toBeVisible();
+  await page.context().close();
+});
+
+test('T1: late work of somebody the app can’t reach is written about over the list, and that is taken back there', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/today/all');
+  const rows = await allReady(page);
+  const first = rows.first();
+  const write = first.getByRole('button', { name: /^Write to Dana/ });
+  await write.click();
+  const letter = page.getByRole('dialog', { name: 'Write to Dana Yassin' });
+  await expect(letter.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
+  await expect(letter.getByRole('textbox', { name: 'Subject' })).toHaveValue(/UX design and clickable prototype/);
+  await letter.getByRole('button', { name: 'I’ve asked in person', exact: true }).click();
+  // What was done is said, and Yousef is still to be asked; nobody is left to write to.
+  await expect(letter).toHaveCount(0);
+  await expect(first.getByText('Asked Dana today', { exact: true })).toBeVisible();
+  await expect(write).toHaveCount(0);
+  await expect(first.getByRole('button', { name: /^Ask Yousef for a date/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/today\/all$/);
+  await first.getByRole('button', { name: /^Undo/ }).click();
+  await expect(write).toBeVisible();
   await page.context().close();
 });
 
@@ -197,7 +221,7 @@ test('T1: on QPP’s own Today the two who are late are asked for a date, Yousef
   await expect(main.getByText('Asked Yousef today', { exact: true })).toBeVisible();
   await expect(ask).toHaveCount(0);
   await write.click();
-  const letter = page.getByRole('dialog', { name: 'Message' });
+  const letter = page.getByRole('dialog', { name: 'Write to Dana Yassin' });
   await expect(letter.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
   await expect(letter.getByRole('textbox', { name: 'Subject' })).toHaveValue(/UX design and clickable prototype/);
   // The app sends nothing, so she was written to once Layla says that it went.
@@ -224,16 +248,17 @@ test('T1: every row of every person with two or more projects opens without a re
     await allReady(page);
     // Each row's way in, on the list, and in the parts under it: who waits on them and what nobody has answered.
     const main = page.getByRole('main');
-    const ways = main.getByRole('listitem').getByRole('button').and(main.locator('[aria-label]'));
-    const names = [...new Set(await ways.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')!)))];
+    const ways = main.getByRole('listitem').getByRole('button').or(darkTile(page).getByRole('button')).or(spare(page).getByRole('button'));
+    const inOrder = () => ways.evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim()));
+    const names = [...new Set(await inOrder())];
     if (who !== 'salma') expect(names.length, who).toBeGreaterThan(0);
     for (const name of names) {
       await page.goto('/today/all');
       await allReady(page);
-      const button = main.getByRole('button', { name, exact: true });
+      const at = (await inOrder()).indexOf(name);
       // A row opened earlier may be handled since, as a private review is once read.
-      if ((await button.count()) === 0) continue;
-      await button.first().click();
+      if (at < 0) continue;
+      await ways.nth(at).click();
       const said = main.getByText(/not allowed|isn’t yours|don’t have access|isn’t available to you|Something went wrong|isn’t shared with you/i);
       // Asking about late work asks in place. A panel opens over the list; a page opens in the row's project. Neither
       // refuses nor sends the person elsewhere.
@@ -241,7 +266,12 @@ test('T1: every row of every person with two or more projects opens without a re
         await expect(main.getByText(/^Asked/).first(), `${who}: ${name}`).toBeVisible();
         continue;
       }
-      await page.waitForFunction(() => window.location.pathname !== '/today/all' || !!document.querySelector('[role="dialog"]'));
+      // So does putting it off, which has its way back where it stood.
+      if (name === 'Not this week') {
+        await expect(main.getByRole('button', { name: /^Undo/ }).first(), `${who}: ${name}`).toBeVisible();
+        continue;
+      }
+      await expect.poll(async () => new URL(page.url()).pathname !== '/today/all' || (await page.getByRole('dialog').count()) > 0, { message: `${who}: ${name}`, timeout: 20_000 }).toBe(true);
       const panel = page.getByRole('dialog');
       if (await panel.isVisible()) {
         await expect(panel.getByText(/not allowed|isn’t yours|isn’t shared with you/i), `${who}: ${name}`).toHaveCount(0);
@@ -448,7 +478,7 @@ test('T1: a whole morning on one project: each thing leaves as it is dealt with 
   /** The letter to her says that she can be asked in person too, and that is said there. */
   const inPerson = async () => {
     await write.click();
-    await page.getByRole('dialog', { name: 'Message' }).getByRole('button', { name: 'I’ve asked in person', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Write to Dana Yassin' }).getByRole('button', { name: 'I’ve asked in person', exact: true }).click();
   };
   await expect(write).toBeVisible();
   if (await ask.count()) await ask.click();

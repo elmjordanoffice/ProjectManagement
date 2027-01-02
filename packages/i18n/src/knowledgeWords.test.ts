@@ -76,6 +76,9 @@ describe('the moments that draft a lesson (section 13.3)', () => {
     expect(momentWords.missedDuty('en', { duty: 'Send the Client a written progress report', date: '2027-02-28', clause: '6.2' })).toBe(
       'Send the Client a written progress report was due on 28 February 2027 (Clause 6.2) and was not marked done by then.',
     );
+    // In the app's digits, and an annex as an annex, however the contract writes them.
+    expect(momentWords.missedDuty('ar', { duty: 'تقرير', date: '2027-02-28', clause: '٦-٢' })).toContain('(البند 6-2)');
+    expect(momentWords.missedDuty('en', { duty: 'A report', date: '2027-02-28', clause: 'Annex B, B.3' })).toContain('(Annex B, B.3)');
     expect(momentWords.slip('en', { task: 'Release to patients', old: '2026-09-30', new: '2026-10-28', reason: 'Hosting approved late' })).toBe(
       'Release to patients moved from 30 September 2026 to 28 October 2026: Hosting approved late.',
     );

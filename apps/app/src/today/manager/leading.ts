@@ -8,25 +8,20 @@ const SOON = 7;
 /** Matters with a tile of their own form, whatever their day. */
 const OWN_TILE: readonly Matter['kind'][] = ['chain', 'late', 'questions', 'facts', 'replan', 'look_back'];
 /** What someone here has to decide or answer by a day. */
-const ANSWERED: readonly Matter['kind'][] = ['decision', 'request'];
+const ANSWERED: readonly Matter['kind'][] = ['decision', 'request', 'asked_back'];
 
 /** What someone here has to decide or answer within the week, or should have by now, the soonest first. */
 const pressing = (matters: readonly Matter[], today: string): Matter[] =>
   matters.filter((m) => ANSWERED.includes(m.kind) && m.on !== null && calendarDaysBetween(today, m.on) <= SOON).sort((a, b) => a.on!.localeCompare(b.on!));
 
+/** Late work first, since others wait on it, then what else is past its day. */
+export const pastDue = (matters: readonly Matter[]): Matter[] => [...matters.filter((m) => m.kind === 'chain'), ...matters.filter((m) => m.kind === 'late'), ...matters.filter((m) => m.state === 'late' && !OWN_TILE.includes(m.kind))];
+
 /**
- * What can't wait, in the order it comes into hand: late work first, since others wait on it, then what else is past its day, then
- * what someone here has to decide or answer within the week, and then what was read in the contract and nobody has checked.
+ * What can't wait, in the order it comes into hand: what is past its day, then what someone here has to decide or answer within
+ * the week, and then what was read in the contract and nobody has checked.
  */
-export const pushing = (matters: readonly Matter[], today: string): Matter[] => [
-  ...new Set([
-    ...matters.filter((m) => m.kind === 'chain'),
-    ...matters.filter((m) => m.kind === 'late'),
-    ...matters.filter((m) => m.state === 'late' && !OWN_TILE.includes(m.kind)),
-    ...pressing(matters, today),
-    ...matters.filter((m) => m.kind === 'facts'),
-  ]),
-];
+export const pushing = (matters: readonly Matter[], today: string): Matter[] => [...new Set([...pastDue(matters), ...pressing(matters, today), ...matters.filter((m) => m.kind === 'facts')])];
 
 /** Whether the first thing of the day is to check what was read in the contract. All else comes after that, and not when there is time. */
 export const opensWithFacts = (matters: readonly Matter[], today: string): boolean => pushing(matters, today)[0]?.kind === 'facts';

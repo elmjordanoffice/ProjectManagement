@@ -129,7 +129,7 @@ describe('a percentage and an amount', () => {
     expect(await l.api('layla').outgoing.approve.mutate({ id: event.id, version: chosen.version })).toMatchObject({ version: chosen.version + 1 });
   });
 
-  it('a request for an event shows both figures to choose between, and is titled with the project manager’s note, never the reading’s words', async () => {
+  it('a request for an event shows both figures to choose between, and is named by its share and what releases it, never by what the project manager noted', async () => {
     // 10% at the end of the warranty is SAR 480,000; the term now also states SAR 400,000.
     const warranty = await stateAmount('End of the warranty period', 400000);
     const input = { projectId: P, payFactId: warranty.id, on: '2027-03-01', note: 'The warranty period ended.' };
@@ -141,17 +141,17 @@ describe('a percentage and an amount', () => {
     const event = await l.api('layla').payments.fromEvent.mutate({ ...input, method: 'percentage' });
     if (!event.ok) throw new Error(event.problem);
     const doc = await managerDoc('layla', event.id);
-    expect(doc).toMatchObject({ title: 'The warranty period ended.', methodChoice: { chosen: 'percentage' } });
+    expect(doc).toMatchObject({ title: '10% of the fee: End of the warranty period', kept: input.note, methodChoice: { chosen: 'percentage' } });
     expect(await amountOf(event.id)).toBe('48000000');
 
-    // Sent and shared with every role, it reaches the team, the sponsor and the client without the term's words.
+    // Sent and shared with every role, it reaches the team, the sponsor and the client without the note.
     const approved = await l.api('layla').outgoing.approve.mutate({ id: event.id, version: doc.version });
     await l.api('layla').outgoing.markSent.mutate({ id: event.id, version: approved.version, sentOn: '2027-03-10', share: ['team', 'sponsor', 'observer'] });
     for (const who of ['yousef', 'omar', 'salma'] as const) {
       const list = await l.api(who).outgoing.list.query({ projectId: P, view: 'sent' });
-      expect(list.map((r) => r.title), who).toContain('The warranty period ended.');
+      expect(list.map((r) => r.title), who).toContain('10% of the fee: End of the warranty period');
       const shared = await l.api(who).outgoing.get.query({ projectId: P, id: event.id });
-      for (const read of [list, shared]) expect(JSON.stringify(read), who).not.toContain('End of the warranty period');
+      for (const read of [list, shared]) expect(JSON.stringify(read), who).not.toContain(input.note);
     }
   });
 });

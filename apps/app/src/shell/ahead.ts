@@ -3,8 +3,9 @@
  * first answers are fetched; the code of the pages that are likely next comes once this one is still.
  */
 import { useEffect, useSyncExternalStore } from 'react';
-import { useQueryClient, type FetchQueryOptions } from '@tanstack/react-query';
+import { useQueryClient, type FetchQueryOptions, type QueryKey } from '@tanstack/react-query';
 import { useGlobalSearchParams, usePathname } from '../lib/here';
+import { waitedBefore } from '../kit/longWait';
 import { useLook } from '../kit/look';
 import { ways } from '../kit/ways';
 import { getPart, type PartLost } from '../lib/part';
@@ -60,6 +61,8 @@ export function useHeading(): string {
 
 /** This long after a page has opened, the ones likely next are fetched, one at a time. */
 export const STILL = 1000;
+/** On a slow line the page itself is still coming by then. It is looked at again this often, and what is likely next gives way to it. */
+const AGAIN = 250;
 
 /**
  * Fetches pages as presses on their links come near, for the project that is open. When there is nothing else to do it
@@ -68,8 +71,9 @@ export const STILL = 1000;
 export function usePagesAhead(likely: readonly string[], over: readonly { ahead: () => Promise<void> }[]): void {
   const trpc = useTRPC();
   const client = useQueryClient();
-  const { project, projectRole: role, orgRole } = useSession();
+  const { held: all, project, projectRole: role, orgRole } = useSession();
   const projectId = project?.id;
+  const archived = !!project?.archivedOn;
   const pathname = usePathname();
   const asked = useGlobalSearchParams();
   const phone = useLook().layout === 'phone';
@@ -79,16 +83,29 @@ export function usePagesAhead(likely: readonly string[], over: readonly { ahead:
   });
 
   useEffect(() => {
+    const asksOf = (page: string) => (projectId ? (PAGES[page]!.asks?.(trpc, { projectId, role, orgRole, archived, held: all.projects.map(({ id }) => id) }) ?? []) : []) as (FetchQueryOptions & { queryKey: QueryKey })[];
     ways.near = (href, how) => {
       const page = pageAt(href);
       if (page === null || (how === 'rests' && sparing())) return;
       if (isWeb) void fetched.fetch(page);
-      if (!projectId) return;
-      for (const ask of PAGES[page]!.asks?.(trpc, { projectId, role, orgRole }) ?? []) void client.prefetchQuery(ask as FetchQueryOptions);
+      for (const ask of asksOf(page)) void client.prefetchQuery(ask);
     };
-    ways.go = (href, leave) => fetched.go(isWeb ? pageAt(href) : null, leave);
+    ways.go = (href, leave) => {
+      const page = isWeb ? pageAt(href) : null;
+      const missing = page === null ? [] : asksOf(page).filter((ask) => client.getQueryData(ask.queryKey) === undefined);
+      let came = !missing.length;
+      const answers = came ? null : Promise.all(missing.map((ask) => client.prefetchQuery(ask))).then(() => void (came = true));
+      fetched.go(
+        page,
+        (ready) => {
+          if (!came) waitedBefore();
+          leave(ready);
+        },
+        answers,
+      );
+    };
     ways.arrived = fetched.arrived;
-  }, [trpc, client, projectId, role, orgRole]);
+  }, [trpc, client, projectId, role, orgRole, archived, all]);
 
   // There, or somewhere else, which may be the same page read another way.
   const read = Object.entries(asked).join('&');
@@ -98,6 +115,8 @@ export function usePagesAhead(likely: readonly string[], over: readonly { ahead:
   useEffect(() => {
     if (!isWeb || sparing()) return;
     let on = true;
+    const open = pageAt(pathname);
+    const comes = () => (open !== null && fetched.coming(open)) || client.isFetching() > 0;
     const wait = setTimeout(async () => {
       const [first, ...rest] = over.map((part) => part.ahead);
       const pages = next.split(',').map((href) => async () => {
@@ -105,11 +124,14 @@ export function usePagesAhead(likely: readonly string[], over: readonly { ahead:
         // One that couldn't be had is asked for again by a press, not over what is being said of it.
         if (page && !fetched.there(page) && !fetched.lost(page)) await fetched.fetch(page);
       });
-      for (const fetch of [...(first ? [first] : []), ...pages, ...rest]) if (on) await fetch();
+      for (const fetch of [...(first ? [first] : []), ...pages, ...rest]) {
+        while (on && comes()) await new Promise((then) => setTimeout(then, AGAIN));
+        if (on) await fetch();
+      }
     }, STILL);
     return () => {
       on = false;
       clearTimeout(wait);
     };
-  }, [next, pathname, over]);
+  }, [next, pathname, over, client]);
 }

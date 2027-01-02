@@ -94,6 +94,6 @@ export const conversationRecordsRouter = router({
 
   /** Asks Deputy to read what is new, when a manager opens the conversation or Today. Asks nothing for anyone else, and says so without refusing. */
   prepare: orgProcedure.input(projectInput.extend({ language: z.enum(['en', 'ar']) })).mutation(({ ctx, input }) =>
-    ctx.run((tx) => prepareConversation(tx, { orgId: ctx.orgId, ai: ctx.ai, waitMinutes: ctx.config.ALMODEER_DEPUTY_WAIT_MINUTES }, input.projectId, input.language)),
+    ctx.run((tx) => prepareConversation(tx, { orgId: ctx.orgId, ai: ctx.ai, waitMinutes: ctx.config.ALMODEER_DEPUTY_WAIT_MINUTES, dayLimit: ctx.config.ALMODEER_DEPUTY_DAY_LIMIT }, input.projectId, input.language)),
   ),
 });

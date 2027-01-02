@@ -18,6 +18,7 @@ import { Name, Parts, useFaces, type Faces } from '../schedule/type';
 import { endedOn, ownDue, standingOf } from '../schedule/work';
 import { RefusedLines } from '../sprints/RefusedLines';
 import { useTypedLines } from '../sprints/useTypedLines';
+import { useWidthOnPaper } from '../theme/sheet';
 import { Icon } from '../ui/Icon';
 import { ArrowDownIcon, ArrowUpIcon, CaretDownIcon, CaretRightIcon, PlusIcon } from '../ui/icons';
 import { domProps, web } from '../ui/web';
@@ -82,6 +83,7 @@ function List({ page, after }: ListProps) {
   const { c, scale } = useLook();
   const [room, setRoom] = useState(0);
   const area = useRef<ComponentRef<typeof View>>(null);
+  useWidthOnPaper(area, setRoom);
   const faces = useFaces();
   const foot = useFootRoom();
   // Every name there is, so that the columns stay where they are while a filter is on.

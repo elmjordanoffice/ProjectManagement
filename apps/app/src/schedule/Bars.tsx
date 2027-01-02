@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
-import type { ScheduleWords } from '@almodeer/i18n';
+import { partsWords, type ScheduleWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Grown } from '../kit/frame/Grown';
 import { useLook } from '../kit/look';
@@ -246,7 +246,14 @@ export function PlanningBar() {
 
 /** What was just done, or why it couldn't be, over the foot, with the way back. It is read out as it comes. */
 export function SaidBar({ said, w, onGone, onBack }: { said: PlanSaid; w: Pick<ScheduleWords, 'letGo'>; onGone: () => void; /** Where the keyboard goes once a press here takes the bar away. */ onBack: () => void }) {
+  const { locale } = useLook();
   const tell = useTell();
+  const undo =
+    said.undo &&
+    (() => {
+      said.undo?.();
+      onBack();
+    });
   const gone = useRef(onGone);
   useEffect(() => {
     gone.current = onGone;
@@ -276,16 +283,7 @@ export function SaidBar({ said, w, onGone, onBack }: { said: PlanSaid; w: Pick<S
           <LastElsewhere words={said.words} undo={said.undo} />
         ) : said.tone === 'success' ? (
           <>
-            <Done
-              words={said.words}
-              undo={
-                said.undo &&
-                (() => {
-                  said.undo?.();
-                  onBack();
-                })
-              }
-            />
+            <Done words={said.words} undo={undo} />
             <Saving />
           </>
         ) : (
@@ -294,6 +292,13 @@ export function SaidBar({ said, w, onGone, onBack }: { said: PlanSaid; w: Pick<S
             <Words weight="600" style={{ flexShrink: 1 }}>
               {said.words}
             </Words>
+            {undo ? (
+              <View style={{ marginVertical: -10 }}>
+                <Act small onPress={undo}>
+                  {partsWords(locale).undo}
+                </Act>
+              </View>
+            ) : null}
           </View>
         )}
       </View>

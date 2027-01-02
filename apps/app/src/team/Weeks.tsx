@@ -1,10 +1,10 @@
 import { View } from 'react-native';
 import { layLoad } from '@almodeer/charts';
-import type { TeamPageWords } from '@almodeer/i18n';
+import { formatNumber, type TeamPageWords } from '@almodeer/i18n';
 import { Say } from '../commitments/page/Say';
 import { Drawing } from '../drawings/Drawing';
 import { Shapes } from '../drawings/Shapes';
-import { Act, Words } from '../kit';
+import { Act, useLook, Words } from '../kit';
 import { weeksOf, type LoadPerson, type Workload } from '../tasks/weeks';
 import { daysIn, leftOut, overOf } from './view';
 
@@ -44,8 +44,9 @@ export const NothingPlanned = ({ w }: { w: TeamPageWords }) => (
 
 /** Somebody's planned work in the weeks ahead, or that there is none: an empty chart would read as free time. What is over the days there are is said in words, never in a colour. */
 export function Weeks({ of, starts, tasks, today, told = false, w, onTask }: { of: LoadPerson; starts: readonly string[]; tasks: Parameters<typeof leftOut>[0]; today: string; /** The page has said already that they are too full. */ told?: boolean; w: TeamPageWords; onTask: (id: string) => void }) {
+  const { letters, locale } = useLook();
   const weeks = weeksOf(of);
-  const over = overOf(weeks, starts);
+  const over = overOf(weeks);
   const [first, ...rest] = leftOut(tasks, of.personId, today);
   return (
     <View style={{ gap: 6 }}>
@@ -54,8 +55,25 @@ export function Weeks({ of, starts, tasks, today, told = false, w, onTask }: { o
           <Drawing
             said={w.saidOf(of.name, weeks.map((week, i) => ({ on: starts[i]!, planned: week.days, there: week.line })))}
             draw={({ width }) => {
-              const { height, shapes } = layLoad(weeks, { width, unit: DAY });
-              return { height, over: <Shapes of={shapes} />, labels: [] };
+              const { height, shapes, counts, pitch } = layLoad(weeks, { width, unit: DAY, count: letters('small').lineHeight + 1 });
+              return {
+                height,
+                over: <Shapes of={shapes} />,
+                labels: counts.map(({ days, x, y }) => ({
+                  key: String(x),
+                  s: x,
+                  y,
+                  w: pitch,
+                  a: 'mid' as const,
+                  bare: true,
+                  silent: true,
+                  words: (
+                    <Words as="small" weight="600" figures piece>
+                      {formatNumber(locale, days)}
+                    </Words>
+                  ),
+                })),
+              };
             }}
           />
         </View>

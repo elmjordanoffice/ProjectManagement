@@ -27,7 +27,7 @@ export function Readers({ stage }: { stage: Stage }) {
   // The budget is the sponsor's to read. Nobody else here is told that there is one.
   const home = useSponsorHome(projectRole === 'sponsor' ? (project?.id ?? null) : null);
   const all = [status, sent, readiness, home];
-  if (!status.data || unanswered(all)) return <Coming title={m.nav.spaces.report} failed={status.error} onRetry={() => void status.refetch()} />;
+  if (!status.data || unanswered(all)) return <Coming title={m.nav.spaces.report} tiles="home" failed={status.error} onRetry={() => void status.refetch()} />;
 
   const { data: view } = status;
   const { today } = view;
@@ -45,7 +45,7 @@ export function Readers({ stage }: { stage: Stage }) {
         />
       }
     >
-      <Against status={view} lanes={lanesOf({ start, today, forecast: view.forecast, budget })} budget={budget} talk={projectRole !== 'observer'}>
+      <Against status={view} lanes={lanesOf({ start, today, forecast: view.forecast, budget })} budget={budget} written={view.forecast && project?.finishesOn} talk={projectRole !== 'observer'}>
         {latest ? (
           <Go arrow href={reportPage(latest.id)}>
             {w.latest}
@@ -54,7 +54,7 @@ export function Readers({ stage }: { stage: Stage }) {
       </Against>
       <PagesOnPhone facts={{ reports: reports && { words: sentToYou(locale, reports) }, stages: { words: managementStage(locale, stage) } }} />
       {projectRole === 'sponsor' && !home.data ? (
-        <Tile size="full" name={w.foot.budget}>
+        <Tile size="full" name={w.budget}>
           {untilHere(home)}
         </Tile>
       ) : null}

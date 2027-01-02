@@ -91,16 +91,40 @@ describe('verifyItems', () => {
     expect(rejected).toMatchObject([{ subject: 'citation', reason: 'quote_not_found' }]);
   });
 
+  it('takes a quote that stops short of its own sentence’s date or days on to them, so the fact isn’t said to lack them', () => {
+    const annex = milestone('2027-06-22', 'M4 Release for user acceptance testing', 'P4');
+    const one = (fields: object, quote: string, passage: string) => verifyItems([{ ...annex, fields: { ...annex.fields, ...fields }, citations: [{ passage, quote }] }], rendered).items[0]!;
+    const m4 = one({}, 'M4 Release for user acceptance testing', 'P4');
+    expect([m4.needsConfirmation, m4.citations[0]!.quote]).toEqual([null, 'M4 Release for user acceptance testing: 22 June 2027']);
+    expect(DOCS[1]!.passages[0]!.text.slice(m4.citations[0]!.start, m4.citations[0]!.end)).toBe(m4.citations[0]!.quote);
+    // The next sentence's date isn't this one's.
+    const wrong = one({ date: '2027-08-31' }, 'M4 Release for user acceptance testing', 'P4');
+    expect([wrong.needsConfirmation, wrong.citations[0]!.quote]).toEqual(['date_not_in_quote', 'M4 Release for user acceptance testing']);
+
+    const days = (daysToPay: number, quote: string, text: string) => {
+      const own = renderDocuments([{ ...DOCS[0]!, passages: [{ id: 'p', clauseRef: '8.3', heading: null, pageStart: 1, text }] }]);
+      const fields = { trigger: 'each invoice', amount: null, currency: null, percentage: null, daysToPay };
+      const { needsConfirmation, citations } = verifyItems([{ kind: 'payment_term', fields, citations: [{ passage: 'P1', quote }] }], own).items[0]!;
+      return [needsConfirmation, citations[0]!.quote];
+    };
+    expect(days(45, 'pay each valid invoice', 'The Client shall pay each valid invoice within forty-five (45) days of receipt.')).toEqual([null, 'pay each valid invoice within forty-five (45) days']);
+    // Written in words alone, the days are there all the same.
+    expect(days(30, 'pay each invoice within thirty days', 'The Customer shall pay each invoice within thirty days of receiving it.')).toEqual([null, 'pay each invoice within thirty days']);
+    // A sentence that gives two periods leaves it to somebody which of them is meant.
+    const two = 'The Client shall pay each invoice within 30 days, and the last one within 60 days.';
+    expect(days(60, 'pay each invoice', two)).toEqual(['number_not_in_quote', 'pay each invoice']);
+  });
+
   it('marks an item for confirmation when its number or date is not in the quote', () => {
     const wrongDate = verifyItems([milestone('2027-06-22', 'is due on 15 June 2027')], rendered).items[0]!;
     expect(wrongDate.needsConfirmation).toBe('date_not_in_quote');
     const payment = {
       kind: 'payment_term' as const,
       fields: { trigger: 'each valid invoice', amount: null, currency: null, percentage: null, daysToPay: 45 },
-      citations: [{ passage: 'P3', quote: 'pay each valid invoice within forty-five' }],
+      citations: [{ passage: 'P2', quote: 'The fee is payable in instalments' }],
     };
     expect(verifyItems([payment], rendered).items[0]!.needsConfirmation).toBe('number_not_in_quote');
-    payment.citations[0]!.quote = 'pay each valid invoice within forty-five (45) days';
+    payment.citations[0] = { passage: 'P3', quote: 'pay each valid invoice within forty-five (45) days' };
     expect(verifyItems([payment], rendered).items[0]!.needsConfirmation).toBeNull();
   });
 
@@ -140,6 +164,24 @@ describe('verifyFindings and verifyQuestions', () => {
     expect(verifyQuestions([q], rendered).questions).toHaveLength(1);
     const bad = { ...q, citations: [{ passage: 'P2', quote: 'the Client project sponsor approves' }] };
     expect(verifyQuestions([bad], rendered).questions).toHaveLength(0);
+  });
+});
+
+describe('a web or e-mail address in what is read from a contract', () => {
+  const citations = [{ passage: 'P1', quote: 'is due on 15 June 2027' }];
+  const read = (address: string, held = rendered) => [
+    verifyItems([{ kind: 'scope', fields: { statement: `The release is accepted at ${address}`, boundary: 'included' }, citations }], held),
+    verifyFindings([{ kind: 'ambiguity', severity: 'low', title: 'Where it is accepted', explanation: `Ask at ${address}`, citations }], held),
+    verifyQuestions([{ question: `Did you confirm at ${address}?`, why: 'The contract is silent.', citations: [] }], held),
+  ];
+
+  it('is refused where the documents don’t hold it, whatever else the reading gives', () => {
+    for (const address of ['https://example.com/accept', 'www.example.com', 'accept@example.com']) expect(read(address).map((r) => r.rejected.map((x) => x.reason)), address).toEqual([['invalid_value'], ['invalid_value'], ['invalid_value']]);
+  });
+
+  it('is kept where they do', () => {
+    const held = renderDocuments([{ ...DOCS[0]!, passages: [...DOCS[0]!.passages, { id: 'p-99', clauseRef: '9.9', heading: 'Notices', pageStart: 4, text: 'Notices are sent to accept@example.com.' }] }]);
+    expect(read('accept@example.com', held).map((r) => r.rejected)).toEqual([[], [], []]);
   });
 });
 

@@ -1,17 +1,15 @@
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 import type { TileSize } from '@almodeer/tokens';
 import { Face } from '../../drawings';
 import { Act, Loading, NotLoaded, Row, Rows, Tile, useLook, Words } from '../../kit';
+import { WriteTo } from '../../matters/WriteTo';
 import { useDayPage } from '../day';
 import { faceOf } from '../faces';
 import { Kept } from '../hand/Passes';
-import { whoToAsk, type Person } from './party';
+import { whoToAsk } from './party';
 import { usePartyWords, type PartyReads } from './usePartyDay';
 
 const FEW = 4;
-
-/** A message of their own to one of them, in the reader's mail. */
-export const writeTo = ({ email }: Person): void => void Linking.openURL(`mailto:${email}`);
 
 type Reads = Pick<PartyReads, 'papers' | 'people'>;
 
@@ -95,9 +93,13 @@ export function PeopleTile({ reads, size }: { reads: Reads; size: TileSize }) {
                 note={p.roleTitle ? <Words record>{p.roleTitle}</Words> : undefined}
                 end={
                   p.email ? (
-                    <Act small said={say.messageTo(p.name)} onPress={() => writeTo(p)}>
-                      {say.people.message}
-                    </Act>
+                    <WriteTo to={faceOf({ name: p.name, side: 'internal' }, me)} email={p.email}>
+                      {(write) => (
+                        <Act small said={say.messageTo(p.name)} onPress={write}>
+                          {say.people.message}
+                        </Act>
+                      )}
+                    </WriteTo>
                   ) : undefined
                 }
               />

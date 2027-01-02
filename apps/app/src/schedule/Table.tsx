@@ -12,6 +12,7 @@ import { begins } from '../kit/side';
 import { Words } from '../kit/Words';
 import { dayNumber } from '../plan/scale';
 import { washOf } from '../plan/todayState';
+import { useWidthOnPaper } from '../theme/sheet';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretRightIcon } from '../ui/icons';
 import { initialsOf } from '../ui';
@@ -50,7 +51,7 @@ export interface TableHandle {
 
 export interface TableProps {
   rows: readonly ScheduleRow[];
-  plan: Pick<PlanSnapshot, 'canEdit' | 'myPersonId'>;
+  plan: Pick<PlanSnapshot, 'canEdit' | 'myPersonId' | 'keyDate' | 'agile'>;
   today: string;
   reading: GanttReading;
   chosen: ReadonlySet<string>;
@@ -99,6 +100,7 @@ export function Table(p: TableProps) {
   useImperativeHandle(p.ref, () => ({ show: (id) => surface.current?.show(id) }));
 
   const area = useRef<ComponentRef<typeof View>>(null);
+  useWidthOnPaper(area, setRoom);
   useRowPresses(area, {
     choose: plan.canEdit ? p.onChoose : undefined,
     twice: (cell) => {

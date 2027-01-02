@@ -1,6 +1,6 @@
 import { useMemo, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, type Text } from 'react-native';
-import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { headlines, heardWords, partsWords, waitWords, type HeardHow, type HeardWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
@@ -15,6 +15,7 @@ import { enteredDay } from '../../lib/dates';
 import { errorCode } from '../../lib/trpc';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { registerHref } from '../../registers/registerHref';
+import { ManagersPage } from '../../shell/NoPage';
 import { useSession } from '../../state/session';
 import { Icon, type IconComponent } from '../../ui/Icon';
 import { BuildingsIcon, ClipboardTextIcon, EnvelopeSimpleIcon, LinkSimpleIcon, ListChecksIcon, ScrollIcon, WarningIcon } from '../../ui/icons';
@@ -40,7 +41,7 @@ export function HeardPage() {
   const { managing, query } = useNotHeard();
   const name = waitWords(locale, '').title;
   useInFrame({ name, back: { words: m.nav.spaces.run, href: '/run' } });
-  if (!managing) return <Redirect href={'/run' as Href} />;
+  if (!managing) return <ManagersPage name={name} back={{ words: m.nav.spaces.run, href: '/run' }} />;
   if (query.data) return <TheSilences list={query.data} name={name} />;
   return (
     <Brief
@@ -106,7 +107,7 @@ function TheSilences({ list, name }: { list: List; name: string }) {
       <Matters all={all} page={page} leads={leads} />
       <Band>
         {next.length ? (
-          <View style={{ maxWidth: 860 }}>
+          <>
             <Heading>{w.next.title}</Heading>
             <Rows label={w.next.title}>
               {next.map((e) => (
@@ -120,7 +121,7 @@ function TheSilences({ list, name }: { list: List; name: string }) {
                 />
               ))}
             </Rows>
-          </View>
+          </>
         ) : null}
         <View style={{ maxWidth: 760, marginTop: next.length ? 24 : 0, gap: 6 }}>
           <Words as="note" tone="mute">

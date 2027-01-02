@@ -1,7 +1,8 @@
-/** What a request may hold: a larger one is refused before it is read, so that nobody fills the server's memory with one. */
+/** What a request may hold and how much it may ask: a larger one is refused before it is read or answered, so that nobody fills the server's memory with one. */
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
+import { CALLS_AT_ONCE } from '@almodeer/domain';
 import { prepareTestDatabase } from '../../../packages/db/test/harness';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
@@ -101,5 +102,29 @@ describe('a request from somebody signed in', () => {
 
   it('can’t be any larger to the sign-in service', async () => {
     expect((await send('/api/auth/update-user', 5 * MB, { cookie: manager })).status).toBe(413);
+  });
+});
+
+describe('what one request asks at once', () => {
+  const ask = async (name: string, times: number, cookie?: string) => {
+    const body = JSON.stringify(Object.fromEntries(Array.from({ length: times }, (_, i) => [i, { json: { token: 'A'.repeat(43) } }])));
+    const method = name === 'me.get' ? 'GET' : 'POST';
+    const headers = { 'content-type': 'application/json', origin: baseEnv.APP_ORIGIN, ...(cookie ? { cookie, 'x-almodeer-org': DEMO.org } : {}) };
+    const answer = await app.request(`/trpc/${Array(times).fill(name).join(',')}?batch=1`, { method, headers, ...(method === 'POST' ? { body } : {}) });
+    return { status: answer.status, answers: [await answer.json()].flat() as { result?: unknown; error?: { json: { message: string } } }[] };
+  };
+
+  it('is as much as any page asks, and nothing of a request that asks more is done', async () => {
+    const most = await ask('me.get', CALLS_AT_ONCE.person, manager);
+    expect([most.status, most.answers.filter((a) => a.result).length]).toEqual([200, CALLS_AT_ONCE.person]);
+    const more = await ask('me.get', CALLS_AT_ONCE.person + 1, manager);
+    expect([more.status, more.answers.filter((a) => a.result).length]).toEqual([400, 0]);
+  });
+
+  it('is less without an account, which is told to sign in, as a page whose session has ended is', async () => {
+    const most = await ask('liveLink.open', CALLS_AT_ONCE.nobody);
+    expect([most.status, most.answers.filter((a) => a.result).length]).toEqual([200, CALLS_AT_ONCE.nobody]);
+    const more = await ask('liveLink.open', CALLS_AT_ONCE.nobody + 1);
+    expect([more.status, [...new Set(more.answers.map((a) => a.error?.json.message))]]).toEqual([401, ['signInRequired']]);
   });
 });

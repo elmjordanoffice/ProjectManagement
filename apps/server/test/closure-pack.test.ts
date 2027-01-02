@@ -37,6 +37,20 @@ const managerView = async () => {
   if (v.view !== 'manager') throw new Error('Hana manages QLR');
   return v;
 };
+/** The pack's own file, as a manager or whoever it was sent to takes it along. */
+const taken = async (who: 'hana' | 'salma', format: 'pdf' | 'docx' = 'pdf') => {
+  const address = async () => {
+    if (who === 'hana') {
+      const link = await p.api('hana').closurePack.exportLink.mutate({ id: pack, format, language: 'en' });
+      return link.ok ? link.url : '';
+    }
+    const v = await get('salma');
+    return v.view === 'shared' ? v.files.find((f) => f.language === 'en')!.url : '';
+  };
+  const res = await fetchPath(await address());
+  expect(res.status).toBe(200);
+  return Buffer.from(await res.arrayBuffer());
+};
 const lines = (v: Awaited<ReturnType<typeof managerView>>, key: string, language = 'en') => v.documents.find((d) => d.language === language)!.sections.find((s) => s.key === key)!;
 
 describe('the closure card and what goes in (gate items 1 and 2)', () => {
@@ -58,7 +72,7 @@ describe('the closure card and what goes in (gate items 1 and 2)', () => {
       [
         'file:Acceptance certificate', 'file:CR-1 signed', 'file:User guide',
         // Payment request 1 is titled by its event, Payment request 2 by the delivery it claims for.
-        'outgoing:Change request 1', 'outgoing:Change request 2', 'outgoing:Milestone and closure report: Go-live', 'outgoing:The agreement was signed.', 'outgoing:Go-live',
+        'outgoing:Change request 1', 'outgoing:Change request 2', 'outgoing:Milestone and closure report: Go-live', 'outgoing:30% of the fee: Signing', 'outgoing:Go-live',
       ].sort(),
     );
     expect(offers.offers.filter((o) => o.offer === 'offered' && !o.picked).map(label).sort()).toEqual(
@@ -369,6 +383,8 @@ describe('approval, export and the package (gate items 5 and 6)', () => {
     const zip = unzipSync(new Uint8Array(await (await fetchPath(ready.download!)).arrayBuffer()));
     const names = Object.keys(zip).sort();
     expect(names).toContain('Handover and acceptance.pdf');
+    // The pack in it is the very file its managers take on its own.
+    expect(Buffer.from(zip['Handover and acceptance.pdf']!).equals(await taken('hana'))).toBe(true);
     expect(names).toContain('Index.xlsx');
     expect(names).toContain('Index.pdf');
     const index = readXlsx(zip['Index.xlsx']!);
@@ -404,6 +420,9 @@ describe('approval, export and the package (gate items 5 and 6)', () => {
   });
 });
 
+/** The packs among what needs this person on the project, each with the day it is asked for by. */
+const packsWaiting = async (who: 'salma' | 'omar') => (await p.api(who).matters.list.query({ projectId: p.qlr.project })).matters.flatMap((m) => (m.kind === 'pack' ? [[m.pack.id, m.on]] : []));
+
 describe('sending and reading (gate item 8)', () => {
   it('refuses ticking the team, as the pack holds payments, and marks it sent to Salma Rahman with the sponsor ticked', async () => {
     const options = await p.api('hana').closurePack.sendOptions.query({ id: pack });
@@ -414,6 +433,7 @@ describe('sending and reading (gate item 8)', () => {
       { role: 'observer', reason: 'changes' },
     ].sort((a, b) => (a.role === b.role ? a.reason.localeCompare(b.reason) : a.role === 'team' ? -1 : 1)));
     expect(options.people.map((x) => x.name)).toEqual(['Salma Rahman']);
+    expect(options.proposed).toBe(options.people[0]!.id);
     const v = await managerView();
     const salma = options.people[0]!.id;
     const team = await p.api('hana').closurePack.markSent.mutate({ id: pack, version: v.version, sentOn: '2027-03-10', share: ['team'], recipients: [salma] }).catch((e: unknown) => e);
@@ -428,6 +448,9 @@ describe('sending and reading (gate item 8)', () => {
     // She answers it, so the list says by which day; the sponsor, who only reads it, is asked for nothing.
     expect(sent.others[0]!.answerBy).toBe((await get('salma')).answerBy);
     expect((await p.api('omar').reports.list.query({ projectId: p.qlr.project, view: 'sent' })).others.map((o) => [o.kind, o.answerBy])).toEqual([['closure_pack', null]]);
+    // It is what needs her on the project, with its day, and nothing that needs him.
+    expect(await packsWaiting('salma')).toEqual([[pack, (await get('salma')).answerBy]]);
+    expect(await packsWaiting('omar')).toEqual([]);
     const v = await get('salma');
     if (v.view !== 'shared') throw new Error('Salma reads the sent pack');
     // Her own name and role stand on the certificate before she answers; which files were new to her stays ours.
@@ -448,6 +471,12 @@ describe('sending and reading (gate item 8)', () => {
     expect(code(await p.api('salma').archive.file.query({ id: p.qlr.files.photo }).catch((e: unknown) => e))).toMatch(/NOT_FOUND|FORBIDDEN/);
   });
 
+  it('is the same file each time it is downloaded, by whoever downloads it', async () => {
+    const first = { pdf: await taken('hana'), docx: await taken('hana', 'docx') };
+    expect((await taken('salma')).equals(first.pdf)).toBe(true);
+    expect((await taken('hana', 'docx')).equals(first.docx)).toBe(true);
+  });
+
   it('lets Omar, the sponsor ticked, read it, and Yousef see nothing of it', async () => {
     expect(await get('omar')).toMatchObject({ view: 'shared', me: null, canAnswer: false });
     expect(code(await get('yousef').catch((e: unknown) => e))).toBe('NOT_FOUND');
@@ -457,8 +486,10 @@ describe('sending and reading (gate item 8)', () => {
 
 describe('the answer (gate item 9, first run)', () => {
   it('records Salma’s acceptance on 15 March 2027 and meets closing’s handover from it', async () => {
+    const [sentPdf, sentWord] = [await taken('hana'), await taken('hana', 'docx')];
     p.day('2027-03-15');
     await p.api('salma').closurePack.answer.mutate({ projectId: p.qlr.project, id: pack, accept: true, reason: 'The Arabic user guide follows in April.' });
+    expect(await packsWaiting('salma')).toEqual([]);
     const v = await managerView();
     const answer = { outcome: 'signed', on: '2027-03-15', by: 'Salma Rahman', role: 'Director of digital health', via: 'app', reason: 'The Arabic user guide follows in April.' };
     expect([v.state, v.answer]).toEqual(['accepted', answer]);
@@ -467,6 +498,12 @@ describe('the answer (gate item 9, first run)', () => {
     const certificate = JSON.stringify(packExportDoc(content, 'en', { answered: v.answer }).sections.at(-1));
     for (const said of ['Exceptions: The Arabic user guide follows in April.', 'Name: Salma Rahman', 'Role: Director of digital health', 'Accepted: 15 March 2027', 'Role: Project manager']) expect(certificate).toContain(said);
     expect(certificate).not.toMatch(/Please answer/);
+    // It is another paper than the one that was sent, and the same one for both sides from now on.
+    const answered = await taken('hana');
+    expect(answered.equals(sentPdf)).toBe(false);
+    expect((await taken('salma')).equals(answered)).toBe(true);
+    const wordsOf = (docx: Buffer) => Buffer.from(unzipSync(new Uint8Array(docx))['word/document.xml']!).toString('utf8').replace(/<[^>]+>/g, '');
+    expect([wordsOf(sentWord).includes('15 March 2027'), wordsOf(await taken('hana', 'docx')).includes('15 March 2027')]).toEqual([false, true]);
     // The photo's page says how far the pack got.
     expect((await p.api('hana').archive.file.query({ id: p.qlr.files.photo })).packs).toEqual([
       { id: pack, number: 1, party: 'Qamar Health Cluster', state: 'accepted', sentOn: v.sentOn, answeredOn: '2027-03-15' },
@@ -485,5 +522,29 @@ describe('the answer (gate item 9, first run)', () => {
     const check = await p.api('hana').archive.check.query({ projectId: p.qlr.project });
     const signed = check.lines.find((l) => l.check === 'signed_copy_missing')!;
     expect(signed.items.map((i) => i.label)).not.toContain('Closure pack 1 to Qamar Health Cluster');
+  });
+
+  it('is said to whoever opens the link from then on, as the certificate says it', async () => {
+    const link = await p.api('hana').closurePack.makeLink.mutate({ id: pack });
+    if (!link.ok) throw new Error('every item holds');
+    const opened = await p.api('salma').closurePack.openLink.mutate({ token: link.url.split('/p/')[1]! });
+    if (!opened.available) throw new Error('the link serves');
+    expect(opened.answer).toEqual({ outcome: 'signed', on: '2027-03-15', by: 'Salma Rahman', role: 'Director of digital health', via: 'app', reason: 'The Arabic user guide follows in April.' });
+  });
+
+  it('leaves the managers its exceptions, until one of them makes a task of them, and again once that task is deleted', async () => {
+    const waiting = async (who: 'hana' | 'omar' | 'salma') => (await p.api(who).matters.list.query({ projectId: p.qlr.project })).matters.flatMap((m) => (m.kind === 'exceptions' ? [m.pack] : []));
+    const exceptions = { packId: pack, party: 'Qamar Health Cluster', words: 'The Arabic user guide follows in April.', acceptedOn: '2027-03-15' };
+    expect(await waiting('hana')).toEqual([exceptions]);
+    for (const who of ['omar', 'salma'] as const) expect([who, await waiting(who)]).toEqual([who, []]);
+    const make = (who: 'hana' | 'omar' | 'salma') => p.api(who).closurePack.exceptionsTask.mutate({ projectId: p.qlr.project, id: pack });
+    for (const who of ['omar', 'salma'] as const) await expect(make(who)).rejects.toThrow();
+    const { id } = await make('hana');
+    const task = async () => (await p.api('hana').plan.get.query({ projectId: p.qlr.project })).tasks.find((t) => t.id === id);
+    expect(await task()).toMatchObject({ name: 'The Arabic user guide follows in April.', start: '2027-03-15', assignees: [] });
+    expect(await waiting('hana')).toEqual([]);
+    expect(message(await make('hana').catch((e: unknown) => e))).toBe('noLongerValid');
+    await p.api('hana').plan.deleteTasks.mutate({ projectId: p.qlr.project, tasks: [{ taskId: id, version: 1 }] });
+    expect(await waiting('hana')).toEqual([exceptions]);
   });
 });

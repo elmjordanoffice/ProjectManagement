@@ -761,11 +761,11 @@ describe('whatever a model answers', () => {
     if (Array.isArray(x)) return x.flatMap((v) => texts(v, key));
     return x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => texts(v, k)) : [];
   };
-  /** Every row of every table but the messages themselves, as text. */
+  /** What every row of every table holds, but for the messages themselves, as text. The names of the columns are code. */
   const database = async () => {
     const tables = (await c.owner.query<{ t: string }>("select format('%I.%I', schemaname, tablename) as t from pg_tables where schemaname in ('public', 'auth') and tablename <> 'message'")).rows;
     const out: string[] = [];
-    for (const { t } of tables) out.push((await c.owner.query<{ all: string | null }>(`select string_agg(to_jsonb(x)::text, ' ') as all from ${t} x`)).rows[0]!.all ?? '');
+    for (const { t } of tables) out.push((await c.owner.query<{ all: string | null }>(`select string_agg(v.value, ' ') as all from ${t} x, jsonb_each_text(to_jsonb(x)) v`)).rows[0]!.all ?? '');
     return out;
   };
   /** Everything the sponsor's pages ask for: his home, the plan, the decisions, the commitments, the search and what is new. */

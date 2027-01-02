@@ -9,6 +9,7 @@ import { Icon, type IconComponent } from '../../ui/Icon';
 import { CaretUpDownIcon, MagnifyingGlassIcon, SidebarSimpleIcon } from '../../ui/icons';
 import { domProps, isWeb, web } from '../../ui/web';
 import type { Press } from '../hand';
+import { lined } from '../edge';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
@@ -31,8 +32,17 @@ export const SIDE = 236;
 
 /** The corner of the sidebar and the rail, and of a row in them: each is a pill. */
 export const BAR_RADIUS = 30;
-const ROW = 44;
-const SUB_ROW = 32;
+/** How high a space's row is and a page's under it, and the same in a window too low for them all, where a mouse or a trackpad chooses between them. */
+const USUAL = { row: 44, sub: 32 };
+const CLOSE = { row: 36, sub: 28 };
+/** In a window lower than this the rows stand closer, so that fewer of a space's pages are out of sight. */
+const LOW = 800;
+
+function useRowSizes() {
+  const { touch, window } = useLook();
+  return !touch && window.height < LOW ? CLOSE : USUAL;
+}
+
 /** Less than at its start, so the longest of the pages' names stands on one line. */
 const SUB_END = 6;
 
@@ -248,10 +258,11 @@ function Pages({ space, facts: { here, needs } }: { space: Space; facts: FrameFa
 /** The open space's pages, in the room that is left between the places. A line stands at an edge there are more pages behind. */
 function Room({ name, here, fewest, children }: { name: string; here: string | undefined; fewest: number; children: ReactNode }) {
   const { c } = useLook();
+  const { sub } = useRowSizes();
   const { rows, over, under } = useRows(`${here}`);
   const line = (more: boolean) => <View style={{ height: 1, marginStart: 46, marginEnd: SUB_END, backgroundColor: more ? c.hair : undefined }} />;
   return (
-    <View style={{ flexShrink: 1, minHeight: fewest * SUB_ROW, marginBottom: 8 }}>
+    <View style={{ flexShrink: 1, minHeight: fewest * sub, marginBottom: 8 }}>
       {line(over)}
       <ScrollView {...rows} style={[{ flexGrow: 0 }, faded(over, under)]}>
         <View role="list" aria-label={name}>
@@ -265,6 +276,7 @@ function Room({ name, here, fewest, children }: { name: string; here: string | u
 
 function Row({ to, words, icon, open, on, inside, count = 0 }: { to: Press; words: string; icon: IconComponent; open: boolean; on: boolean; inside: boolean | undefined; count?: number }) {
   const { appearance, c, firm, locale } = useLook();
+  const { row } = useRowSizes();
   const place = placeColours(appearance, 'side', firm);
   const heard = heardAs(count ? spokenCount(locale, 'today', count) : null);
   return (
@@ -273,7 +285,7 @@ function Row({ to, words, icon, open, on, inside, count = 0 }: { to: Press; word
       ring="inside"
       aria-current={on ? (inside ? 'true' : 'page') : undefined}
       aria-label={heard.label}
-      style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: ROW, paddingHorizontal: 14, borderRadius: ROW / 2, ...corner, backgroundColor: on ? place.ground : hovered ? c.hover : undefined })}
+      style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: row, paddingHorizontal: 14, borderRadius: row / 2, ...corner, backgroundColor: on ? place.ground : hovered ? c.hover : undefined, ...(on ? lined(3) : null) })}
     >
       <Icon icon={icon} weight={open ? 'fill' : 'regular'} color={on ? place.words : c.ink} />
       {heard.words}
@@ -289,6 +301,7 @@ function Row({ to, words, icon, open, on, inside, count = 0 }: { to: Press; word
 
 function SubRow({ page, on, inside }: { page: PageLink; on: boolean; inside: boolean | undefined }) {
   const { appearance, c, firm, touch } = useLook();
+  const { sub } = useRowSizes();
   const place = placeColours(appearance, 'side', firm);
   const words: ReactNode = (
     <Words as="note" record={page.record} weight={on ? '600' : '500'} tone="mute" grows={SIDE_GROWS} style={on ? { color: place.words } : null}>
@@ -300,7 +313,7 @@ function SubRow({ page, on, inside }: { page: PageLink; on: boolean; inside: boo
       to={page}
       ring="inside"
       aria-current={on ? (inside ? 'true' : 'page') : undefined}
-      style={({ hovered }) => ({ minHeight: touch ? 44 : SUB_ROW, justifyContent: 'center', paddingVertical: 4, marginStart: 32, paddingStart: 14, paddingEnd: SUB_END, borderRadius: SUB_ROW / 2, ...corner, backgroundColor: on ? place.ground : hovered ? c.hover : undefined })}
+      style={({ hovered }) => ({ minHeight: touch ? 44 : sub, justifyContent: 'center', paddingVertical: sub === CLOSE.sub ? 2 : 4, marginStart: 32, paddingStart: 14, paddingEnd: SUB_END, borderRadius: sub / 2, ...corner, backgroundColor: on ? place.ground : hovered ? c.hover : undefined, ...(on ? lined(3) : null) })}
     >
       {words}
     </Target>
@@ -319,7 +332,7 @@ function Account({ facts: { me, invited }, opened, onOpen }: Pick<SidebarProps, 
       aria-label={heard.label}
       aria-expanded={opened === 'account'}
       {...domProps({ 'aria-haspopup': 'menu' })}
-      style={({ hovered }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4, paddingHorizontal: 8, borderRadius: ROW / 2, backgroundColor: hovered ? c.hover : undefined })}
+      style={({ hovered }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4, paddingHorizontal: 8, borderRadius: USUAL.row / 2, backgroundColor: hovered ? c.hover : undefined })}
     >
       <View aria-hidden>
         <MyFace me={me} invited={invited} />

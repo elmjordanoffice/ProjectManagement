@@ -20,7 +20,7 @@ export const reportingEn = {
     countsAfter: plural({ one: 'Counts from {date} if it still holds: 1 of {of} working days so far.', other: 'Counts from {date} if it still holds: {count} of {of} working days so far.' }),
   },
   /** A date as a reason names it: with where the contract sets it, or alone. */
-  due: { withSource: '{date} ({source})', plain: '{date}', clause: '{date} (Clause {clause})', comma: '{date}, {source}' },
+  due: { withSource: '{date} ({source})', plain: '{date}', comma: '{date}, {source}' },
   /** The reasons, as the managers read them (section 9.2). */
   reasons: {
     key_date_missed: '{key} was due on {due} and is not done.',

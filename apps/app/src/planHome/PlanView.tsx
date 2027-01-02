@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import type { Finish } from '@almodeer/domain';
@@ -33,12 +33,13 @@ import {
 import type { CalendarRowView, DatesView } from '../living/data';
 import { rowTitle, sourceWords } from '../living/words';
 import type { PlanSnapshot } from '../plan/data';
-import { useStartRegisters } from '../registers/data';
+import { useRefuseDrafts, useStartRegisters } from '../registers/data';
 import type { PageItem } from '../shell/nav';
 import { useSession } from '../state/session';
 import { useManages } from '../status/data';
 import { beginTry } from '../whatIf/store';
 import { saidOn, type PlanReads } from './facts';
+import { useLineInSight } from './inSight';
 import type { ContractLine, PlanLine } from './line';
 import type { Tried, Tries } from './tries';
 import type { FirstAct, Stands } from './view';
@@ -62,8 +63,8 @@ export interface PlanViewProps {
   /** The changes tried couldn't come. */
   failed: { error: unknown; retry: () => void } | null;
   dates: { view: DatesView | undefined; error: unknown; retry: () => void } | null;
-  /** No register is started yet, and whether Deputy would draft them. */
-  start: { deputy: boolean } | null;
+  /** No register is started yet, or they were begun by hand and Deputy hasn't drafted them; and whether Deputy would. */
+  start: { deputy: boolean; begun: boolean } | null;
   /** What waits in the whole of what the plan rests on: the gaps, the drafts and the changes proposed. */
   waits: readonly Way[];
   /** What of that couldn't come. */
@@ -86,10 +87,14 @@ const MOST = 5;
 /** Up to this many pages stand in one tile. */
 const FEW = 5;
 
+/** Where a part stands on the page. */
+type At = RefObject<ComponentRef<typeof View> | null>;
+
 export function PlanView(props: PlanViewProps) {
   const { w, contract, stands, finish, tries, failed, dates, start, waits, lost, pages, lines, reads, moved, children } = props;
   const phone = useLook().layout === 'phone';
   const [chosen, setChosen] = useState<string | null>(null);
+  const sight = useLineInSight(setChosen);
   const tried = tries?.changes.find(({ id }) => id === chosen) ?? null;
   const head = stands.head.is === 'pace' && tried ? { ...stands.head, tried: true } : stands.head;
   const due = contract.line?.milestones.at(-1)?.due ?? (finish?.key && finish.contract ? { on: finish.contract.date, off: finish.contract.off } : null);
@@ -100,16 +105,16 @@ export function PlanView(props: PlanViewProps) {
         // On a phone what waits in the whole of the plan stands in the head, and says what it is of.
         head={<PageHead title={w.title(head)} line={w.under({ due, plan: finish?.restToPlan?.on ?? null, title: head, days: !table }) || undefined} below={phone && waits.length ? <Waits ways={waits} /> : undefined} />}
       >
-        <Lead {...props} tried={tried} />
+        <Lead {...props} tried={tried} at={sight.line} />
         {phone ? <OnPhone w={w} pages={pages} lines={lines} reads={reads} /> : null}
         {failed ? (
           <Tile size="full" name={w.changes.title}>
             <NotLoaded error={failed.error} onRetry={failed.retry} />
           </Tile>
         ) : table ? (
-          <Trying w={w} {...table} tried={tried} onChoose={setChosen} />
+          <Trying w={w} {...table} tried={tried} at={sight.changes} onChoose={sight.onChoose} />
         ) : null}
-        {dates ? <Dates today={reads.today} {...dates} /> : null}
+        {dates ? <Dates today={reads.today} {...dates} silent={head.is === 'written'} /> : null}
         {!phone && lines.length > FEW ? <GroupHeading end={waits.length ? <Waits ways={waits} /> : undefined}>{w.rests.title}</GroupHeading> : null}
         {lost.map(({ name, error, retry }) => (
           <Tile key={name} size={lost.length > 1 ? 'half' : 'full'} name={name}>
@@ -136,22 +141,22 @@ const Waits = ({ ways }: { ways: readonly Way[] }) => (
 );
 
 /** When go-live lands against the contract, the page's one action, and the line the contract draws. */
-function Lead({ w, contract: { line, others }, stands: { head, days, met, why }, finish, plan, owed, act, wait, phaseBefore, onMethod, tried }: PlanViewProps & { tried: Tried | null }) {
+function Lead({ w, contract: { line, others }, stands: { head, days, met, why }, finish, plan, owed, act, wait, phaseBefore, onMethod, tried, at }: PlanViewProps & { tried: Tried | null; at: At }) {
   const { locale, layout } = useLook();
   const manages = useManages();
   const [listed, setListed] = useState(false);
   const phone = layout === 'phone';
   // A plan without work, or without a go-live, says what it waits for in the place of a number.
-  const begins = head.is === 'unlinked' ? (finish?.unlinked?.work ? w.lead.unlinked : w.lead.firstTasks) : act && act.is in FIRST ? w.lead[FIRST[act.is as keyof typeof FIRST]] : null;
+  const begins = head.is === 'unlinked' ? (finish?.unlinked?.work ? w.lead.unlinked : w.lead.firstTasks) : act && act.is in FIRST ? w.lead[act.is === 'facts' && head.is === 'written' ? 'firstWritten' : FIRST[act.is as keyof typeof FIRST]] : null;
   const says = days
-    ? w.against(days.n, days.basis)
+    ? w.against(days.n, days.basis, !!finish?.contract?.off)
     : head.is === 'done'
       ? w.wentLive(met)
       : head.is === 'delivered' && finish?.delivered
         ? { words: `${deliveredText(locale, finish.delivered)}.` }
         : begins
           ? { words: begins }
-          : !finish?.key && (head.is === 'end' || head.is === 'none')
+          : !finish?.key && (head.is === 'end' || head.is === 'none' || head.is === 'written')
             ? { words: manages ? w.line.noKey : w.line.noKeyReader }
             : null;
   const more = [why && (days || !says) ? noDateText(locale, why) : null, phaseBefore ? w.lead.phase : null, owed].filter((said) => said !== null);
@@ -197,7 +202,7 @@ function Lead({ w, contract: { line, others }, stands: { head, days, met, why },
         </View>
       )}
       {line ? (
-        <View style={{ marginTop: phone ? 20 : 26 }}>
+        <View ref={at} style={{ marginTop: phone ? 20 : 26 }}>
           <SlipLine {...line} tried={tried} onList={() => setListed(true)} />
           {phone && line.milestones.some(({ apart }) => apart) ? (
             <View style={{ marginTop: 18 }}>
@@ -252,7 +257,7 @@ function useAfter(w: PlanHomeWords, today: string, others: ContractLine['others'
 }
 
 /** The changes tried, or what a first one would do. Choosing one bends the line over them, and nothing in the plan changes. */
-function Trying({ w, line, tries, tried, onChoose }: { w: PlanHomeWords; line: PlanLine; tries: Tries; tried: Tried | null; onChoose: (id: string | null) => void }) {
+function Trying({ w, line, tries, tried, at, onChoose }: { w: PlanHomeWords; line: PlanLine; tries: Tries; tried: Tried | null; at: At; onChoose: (id: string | null) => void }) {
   const { layout } = useLook();
   const { project } = useSession();
   const router = useRouter();
@@ -283,7 +288,7 @@ function Trying({ w, line, tries, tried, onChoose }: { w: PlanHomeWords; line: P
           <ShortSlip {...line} tried={tried} changes={tries.changes} />
         </View>
       ) : null}
-      <View style={{ marginTop: 10 }}>
+      <View ref={at} style={{ marginTop: 10 }}>
         <Changes {...line} changes={tries.changes} chosen={tried?.id ?? null} onChoose={onChoose} label={kept ? undefined : w.changes.ideas} under={phone ? under : undefined} />
       </View>
       {phone ? null : under}
@@ -292,7 +297,7 @@ function Trying({ w, line, tries, tried, onChoose }: { w: PlanHomeWords; line: P
 }
 
 /** The contract's dates that have passed with nothing said of them, then those that come up. */
-function Dates({ today, view, error, retry }: NonNullable<PlanViewProps['dates']> & { today: string }) {
+function Dates({ today, view, error, retry, silent }: NonNullable<PlanViewProps['dates']> & { today: string; /** The page's title has the contract's date and says that it isn't confirmed: with nothing else to come there is no more to say. */ silent: boolean }) {
   const { m } = useLook();
   const open = { href: DATES_HREF, words: m.today.comingUpSeeAll };
   if (!view)
@@ -303,6 +308,7 @@ function Dates({ today, view, error, retry }: NonNullable<PlanViewProps['dates']
     ) : null;
   const passed = view.groups.passed.slice(0, MOST);
   const next = view.groups.coming_up.slice(0, MOST);
+  if (silent && !passed.length && !next.length) return null;
   return (
     <>
       {passed.length ? (
@@ -337,26 +343,24 @@ function DateRows({ label, today, rows }: { label: string; today: string; rows: 
   );
 }
 
-/** No register is started yet: what starting them does, and the press that does it. */
-function Start({ deputy }: { deputy: boolean }) {
+/** What starting the registers does, and the press that does it. Where they were begun by hand Deputy's drafts can be turned down too. */
+function Start({ deputy, begun }: { deputy: boolean; begun: boolean }) {
   const { locale, m } = useLook();
   const { project } = useSession();
   const tell = useTell();
-  const [failed, setFailed] = useState(false);
   const d = m.drafting;
-  const start = useStartRegisters(
-    (result) => tell(result.deputy ? d.startedDeputy : d.started),
-    () => setFailed(true),
-  );
+  const start = useStartRegisters((result) => tell(result.deputy ? d.startedDeputy : d.started));
+  const refuse = useRefuseDrafts();
   return (
-    <Tile size="full" name={d.startTitle}>
-      <Words style={{ maxWidth: 640 }}>{deputy ? d.startBody : d.startBodyNoDeputy}</Words>
+    <Tile size="full" name={begun ? d.offer.title : d.startTitle}>
+      <Words style={{ maxWidth: 640 }}>{begun ? d.offer.body : deputy ? d.startBody : d.startBodyNoDeputy}</Words>
       <TileActs>
-        <Second waiting={start.isPending} onPress={() => project && (setFailed(false), start.mutate({ projectId: project.id, language: locale }))}>
-          {d.start}
+        <Second waiting={start.isPending} onPress={() => project && start.mutate({ projectId: project.id, language: locale })}>
+          {begun ? d.offer.yes : d.start}
         </Second>
+        {begun ? <Act onPress={() => project && refuse.mutate(project.id)}>{d.offer.no}</Act> : null}
       </TileActs>
-      {failed ? <NotSaved why={d.startFailed} /> : null}
+      {start.error ? <NotSaved error={start.error} /> : refuse.error ? <NotSaved error={refuse.error} /> : null}
     </Tile>
   );
 }

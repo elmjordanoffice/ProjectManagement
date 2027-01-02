@@ -20,6 +20,7 @@ describe('where go-live stands', () => {
   it('says the day the contract gives where that is a day off, with the working day before it', () => {
     const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
     expect(both((w) => w.title({ is: 'asked', on: off.by, off }))).toEqual(['The contract asks for go-live on 15 May (a Saturday, so by 13 May)', 'موعد التشغيل في العقد 15 مايو (يوم السبت، أي بحلول 13 مايو)']);
+    expect(both((w) => w.against(0, 'plan', true).words)).toEqual(['In time for the contract’s date if the rest goes to plan', 'يلحق بموعد العقد إذا سار باقي العمل وفق الخطة']);
     expect(plain(en.under({ due: { on: off.by, off }, plan: '2027-06-01', title: { is: 'plan', on: '2027-06-01' } }))).toBe('The contract asks for 15 May (a Saturday, so by 13 May).');
   });
 
@@ -55,7 +56,7 @@ describe('what a change does', () => {
 
   it('says the rest of it in short sentences, or nothing', () => {
     expect(plain(en.does({ missed: -3, back: 5, moved: 1, deferred: [] }))).toBe('3 fewer contract dates are missed. 5 commitments are back on their dates. 1 task gets other dates.');
-    expect(plain(en.does({ missed: 0, back: 0, moved: 0, deferred: ['Build secure messaging'] }))).toBe('Build secure messaging needs a change request.');
+    expect(plain(en.does({ missed: 0, back: 0, moved: 0, deferred: ['Build secure messaging'] }))).toBe('Moving Build secure messaging to after go-live needs a change request.');
     expect(plain(ar.does({ missed: 1, back: 2, moved: 12, deferred: [] }))).toBe('يزيد ما يفوت من مواعيد العقد بموعد واحد. يعود التزامان إلى موعديهما. تتغيّر مواعيد 12 مهمة.');
     expect(en.does({ missed: 0, back: 0, moved: 0, deferred: [] })).toBeNull();
   });

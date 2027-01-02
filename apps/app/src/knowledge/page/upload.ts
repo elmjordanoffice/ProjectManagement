@@ -10,16 +10,16 @@ export type Stored = FileFacts & { fileKey: string; sha256: string };
 const MOST = 50 * 1024 * 1024;
 
 /** Sends a template file to the Library's store, before the item that will hold it is saved. The server checks who sends it and its size again. */
-export async function uploadTemplate(picked: PickedFile): Promise<Stored | 'tooLarge' | 'noFile'> {
-  if (picked.size !== null && picked.size > MOST) return 'tooLarge';
+export async function uploadTemplate(picked: PickedFile): Promise<{ kept: Stored } | { error: 'tooLarge' | 'failed'; refused?: unknown }> {
+  if (picked.size !== null && picked.size > MOST) return { error: 'tooLarge' };
   const form = new FormData();
   if (Platform.OS === 'web' && picked.file) form.append('file', picked.file, picked.name);
   // React Native's FormData reads a file part from a URI.
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   try {
-    const { ok, body } = await sendForm<Stored>('/api/knowledge/files', form);
-    return ok ? (body as Stored) : 'noFile';
+    const { ok, body, refused } = await sendForm<Stored>('/api/knowledge/files', form);
+    return ok ? { kept: body as Stored } : { error: 'failed', refused };
   } catch {
-    return 'noFile';
+    return { error: 'failed' };
   }
 }

@@ -122,7 +122,7 @@ export const transferRouter = router({
       const plan = checked(input.plan);
       const today = todayIn(data.project.time_zone, ctx.config.ALMODEER_TODAY);
       const projectStart = data.project.starts_on ?? today;
-      const resolved = resolveImport(plan, data, projectStart);
+      const resolved = resolveImport(plan, data, projectStart, today);
       const anchor = input.afterTaskId ? data.tasks.find((t) => t.id === input.afterTaskId) : undefined;
       if (input.afterTaskId && !anchor) throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
       const parentId = anchor?.parent_id ?? null;

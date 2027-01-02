@@ -194,7 +194,8 @@ export type ReadinessReason =
   | 'rehearsal_not_held'
   // Closing's handover from closure packs (docs/closure-and-portfolio.md section 4.8).
   | 'handover_met'
-  | 'handover_waiting';
+  | 'handover_waiting'
+  | 'handover_unprepared';
 
 export interface ReadinessItem {
   key: string;
@@ -376,8 +377,10 @@ export function assessReadiness(stage: Stage | 'monitoring', evidence: Readiness
       const unprepared = Math.max(0, h.owed - (h.prepared ?? h.owed));
       // While a party owed has had no pack, the item takes the project manager's mark, so it is not code's alone.
       const auto = unprepared === 0;
-      const waiting = h.owed - h.answered.length - (mark?.status === 'ready' ? unprepared : 0);
+      // Nobody is said to keep us waiting for an answer to a pack that isn't there.
+      const waiting = h.owed - unprepared - h.answered.length;
       if (waiting > 0) return { key, status: 'missing', auto, reason: 'handover_waiting', count: waiting, plan: null, note: null };
+      if (unprepared > 0 && mark?.status !== 'ready') return { key, status: 'missing', auto, reason: 'handover_unprepared', count: unprepared, plan: null, note: null };
       const latest = h.answered[h.answered.length - 1];
       if (!latest) return { key, status: 'ready', auto, reason: 'marked_ready', count: null, plan: null, note: mark?.note ?? null };
       return { key, status: 'ready', auto, reason: 'handover_met', count: null, plan: null, note: auto ? null : (mark?.note ?? null), handover: { on: latest.on, party: latest.party, via: latest.via } };

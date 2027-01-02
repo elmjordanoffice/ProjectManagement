@@ -439,6 +439,7 @@ function statusBlock(s: ReportSources, req: ComposeRequest, f: Figures): Content
       case: fc.case,
       keyName: fc.key?.name ?? null,
       contractSource: fc.contract?.source ?? null,
+      ...(fc.contract?.off ? { contractOff: fc.contract.off } : {}),
       pace: fc.pace,
       remaining: fc.remaining,
       needed: fc.needed,
@@ -450,7 +451,8 @@ function statusBlock(s: ReportSources, req: ComposeRequest, f: Figures): Content
       ...(fc.unlinked && req.audience !== 'client' ? { unlinked: { workEnds: fc.unlinked.workEnds } } : {}),
       ...(early ? { agile: { tooEarly: early.tooEarly, releases: early.releases.map((r) => ({ case: r.case, ...('flow' in r ? { flow: true } : {}) })) } } : {}),
     },
-    note: st.note,
+    // Whoever writes it is told that the people on this project read it: a client never does.
+    note: req.audience === 'client' ? null : st.note,
   };
 }
 

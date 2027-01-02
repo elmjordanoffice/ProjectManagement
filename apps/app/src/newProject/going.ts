@@ -45,6 +45,15 @@ export const sentOf = (key: string): Sent | null => {
   return going && 'draft' in going ? going : null;
 };
 
+/**
+ * The contract that its page shows. `held` is the one the server keeps for the person, which is none from the moment the project
+ * has it: what was sent stands then, also while the draft is still there, so that no step says "No contract yet" on the way out.
+ */
+export const shownContract = (key: string, held: KeptContract | null, drafting: boolean): KeptContract | null => {
+  const sent = sentOf(key);
+  return sent && !drafting ? sent.kept : (held ?? sent?.kept ?? null);
+};
+
 /** Keeps how it stands, by the key of its draft; with null forgets it. */
 export function keepGoing(key: string, going: Going | null): void {
   if (going) all.set(key, going);

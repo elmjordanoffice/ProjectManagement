@@ -81,12 +81,6 @@ export function whyStays(plan: Pick<WhatIfPlan, 'schedule'>, { key, tasks }: Pic
   return free && moved.every((t) => t.start <= t.asIsStart && t.finish <= t.asIsFinish) ? { why: 'others', tasks: count } : null;
 }
 
-/** Whether a change brings anything nearer to its day on a forecast: the key date sooner, or a contract date or a commitment back on its own. */
-export function brings({ key, milestones, backOnDates }: ChangeDates, base: WhatIfBase): boolean {
-  const at = (d: TwoDates) => (base === 'pace' ? (d.likely ?? d.earliest) : d.earliest);
-  return at(key.dates) < at(key.asIs) || backOnDates[base].length > 0 || milestones.some((m) => at(m.asIs) > m.deadline && at(m.dates) <= m.deadline);
-}
-
 /** What a change is, for its name until a person gives it another: its kind, and the record or the days it is about. The words are packages/i18n's. */
 export type ChangeFacts =
   | { kind: 'start' | 'defer'; name: string }

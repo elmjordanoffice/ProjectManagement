@@ -6,14 +6,14 @@
  * Everything Deputy sees is the planning brief: the facts the project manager confirmed, the
  * answers they gave, the issues found in the documents, the team and the plan's milestones, each
  * with a short number (F3, A1, G2, T4, M1). Deputy cites by number; code checks that every number
- * exists and drops the ones that do not. An entry whose text or reason has a number or date that is
- * not in the sources it cites is marked for the manager to check, and a point of the second opinion
- * lists any number or date that neither its sources nor the reviewed plan contain (the plan's dates
+ * exists and drops the ones that do not. An entry whose text or reason has a number, a date or an
+ * address that is not in the sources it cites is marked for the manager to check, and a point of the
+ * second opinion lists any that neither its sources nor the reviewed plan contain (the plan's dates
  * count only as whole dates). Sections that come straight from the facts are composed by code
  * (packages/domain/src/planCompose.ts), never by the model.
  */
 import { z } from 'zod';
-import { asciiDigits, datesIn, numbersIn } from '@almodeer/documents';
+import { addressesMissing, asciiDigits, datesIn, numbersIn } from '@almodeer/documents';
 import {
   BLANK,
   ClientEmail,
@@ -92,6 +92,8 @@ export interface DeputyBrief extends PlanningBrief {
 }
 
 interface Source {
+  /** An issue in the documents that is no longer open. */
+  settled?: boolean;
   ref: PlanRef;
   /** The source's own words, which numbers in an entry are checked against. */
   text: string;
@@ -152,7 +154,7 @@ export function renderBrief(brief: DeputyBrief): RenderedBrief {
   lines.push('', 'Issues found in the documents (contradictions, gaps and unclear wording), with their status:');
   brief.findings.forEach((g, i) => {
     const n = `G${i + 1}`;
-    sources.set(n, { ref: { kind: 'finding', id: g.id, label: clip(oneLine(g.title), 120) }, text: `${g.title} ${g.explanation}` });
+    sources.set(n, { ...(g.status === 'open' ? null : { settled: true }), ref: { kind: 'finding', id: g.id, label: clip(oneLine(g.title), 120) }, text: `${g.title} ${g.explanation}` });
     lines.push(`${n} ${g.kind}, ${g.severity}, ${g.status}: ${oneLine(g.title)}. ${oneLine(g.explanation)}`);
   });
   if (brief.findings.length === 0) lines.push('(none)');
@@ -311,12 +313,13 @@ function numbersOutsideDates(text: string): Set<string> {
   return numbersIn(plain.replace(DATE_SHAPE, (m) => (isDate(m) ? ' ' : m)));
 }
 
-/** Numbers and dates in a text that its sources do not contain. */
+/** Whether a text holds a number, a date or an address that its sources do not. */
 function unsupported(texts: string[], sources: Source[]): boolean {
   const written = withoutReferences(texts.join('\n'));
+  const pool = withoutReferences(sources.map((s) => s.text).join('\n'));
+  if (addressesMissing(written, pool).length > 0) return true;
   const numbers = numbersIn(written);
   if (numbers.size === 0) return false;
-  const pool = withoutReferences(sources.map((s) => s.text).join('\n'));
   const known = numbersIn(pool);
   const knownDates = datesIn(pool);
   for (const d of datesIn(written)) if (!knownDates.has(d)) return true;
@@ -389,9 +392,10 @@ class Builder {
     return { block: 'text', text, ...this.base([text], out.refs, out.why, text !== '') };
   }
 
-  list(out: z.infer<typeof ListOut>): SectionValue {
+  /** `open`: the entries say what is still open, so one that rests on an issue that was settled is left out, whatever it says. */
+  list(out: z.infer<typeof ListOut>, open = false): SectionValue {
     const items: ListItem[] = out
-      .filter((e) => e.text.trim() !== '')
+      .filter((e) => e.text.trim() !== '' && !(open && resolveRefs(e.refs, this.rendered).sources.some((s) => s.settled)))
       .slice(0, LIMITS.entries)
       .map((e) => {
         const text = clip(oneLine(e.text), LIMITS.item);
@@ -431,7 +435,7 @@ export function applyDraft<K extends PlanKind>(kind: K, composed: PlanContent, o
     const value = out[def.key];
     if (value === undefined) continue;
     if (def.block === 'text') sections[def.key] = b.text(value as z.infer<typeof TextOut>);
-    if (def.block === 'list') sections[def.key] = b.list(value as z.infer<typeof ListOut>);
+    if (def.block === 'list') sections[def.key] = b.list(value as z.infer<typeof ListOut>, def.key === 'risks');
   }
 
   if (kind === 'stakeholders') {
@@ -688,7 +692,7 @@ const OutlineOut = z.object({
 const EmailOut = z.object({ subject: z.string(), body: z.string().describe('The whole email, greeting to sign-off, as plain text.'), refs: Refs });
 
 /**
- * Numbers and dates written in Deputy's text that the material it worked from does not contain, for
+ * Numbers, dates and addresses written in Deputy's text that the material it worked from does not contain, for
  * the manager to check. `uncited` is material Deputy saw but does not cite for this text, such as the
  * whole plan a second opinion reviews. Its dates count only as whole dates: a plan is full of them,
  * and their days and months would otherwise vouch for almost any small number, so "by the 3rd" would
@@ -700,7 +704,7 @@ function unverified(texts: string[], material: string, uncited = ''): string[] {
   const wide = withoutReferences(uncited);
   const known = new Set([...numbersIn(pool), ...numbersOutsideDates(wide)]);
   const knownDates = new Set([...datesIn(pool), ...datesIn(wide)]);
-  const out = new Set<string>();
+  const out = new Set<string>(addressesMissing(written, `${pool}\n${wide}`).map((a) => a.slice(0, 40)));
   for (const d of datesIn(written)) if (!knownDates.has(d)) out.add(d);
   for (const n of numbersOutsideDates(written)) if (!known.has(n)) out.add(n);
   return [...out].slice(0, 20);

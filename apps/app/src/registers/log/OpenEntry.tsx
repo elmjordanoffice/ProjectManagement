@@ -70,6 +70,8 @@ export function OpenEntry({ page, e, w, changes, justAdded, undoFailed, onUndoAd
   if (e.asksIfHeld && !asked) setAsked(true);
   const above = (e.asksIfHeld && e.canSetStatus) || (asked && !!said);
   const draft = e.state === 'draft';
+  const issue = detail.data?.links.find((l) => l.relation === 'became' && l.direction === 'to')?.recordId;
+  const waits = issue && page.log.drafts.some((x) => x.id === issue) ? { onOpen: () => onOpen(issue) } : null;
   const lacks = page.edits ? gapsIn(gaps.data, e.id).length : 0;
   const acts = [
     ...(page.edits ? [{ words: w.correct, onPress: () => onBeside('correct') }] : []),
@@ -100,10 +102,10 @@ export function OpenEntry({ page, e, w, changes, justAdded, undoFailed, onUndoAd
           <Done words={interpolate(w.confirmed, { label: e.label ?? '' })} landing={`confirm:${e.id}`} />
         </View>
       ) : null}
-      <EntryTop {...changing} date={date} onGive={() => onBeside('give')} onAside={() => onBeside('aside')} onConfirm={confirm} answers={above ? <Stands {...changing} said={said} onSaid={setSaid} asked /> : null} menu={layout === 'phone' || !acts.length ? [] : [acts]} />
+      <EntryTop {...changing} date={date} onGive={() => onBeside('give')} onAside={() => onBeside('aside')} onConfirm={confirm} answers={above ? <Stands {...changing} said={said} onSaid={setSaid} became={waits} asked /> : null} menu={layout === 'phone' || !acts.length ? [] : [acts]} />
       <Proposed {...changing} />
       <Does {...of} onGive={above || asks.waited || asks.question ? () => onBeside('give') : null} />
-      {draft || above ? null : <Stands {...changing} said={said} onSaid={setSaid} />}
+      {draft || above ? null : <Stands {...changing} said={said} onSaid={setSaid} became={waits} />}
       {e.kind === 'risk' ? <Rated key={`rated:${e.id}`} {...changing} /> : null}
       <Dated key={`dated:${e.id}`} {...changing} date={date} />
       <Tied {...of} onOpen={onOpen} onTask={onTask} />

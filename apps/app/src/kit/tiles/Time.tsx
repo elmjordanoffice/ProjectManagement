@@ -6,7 +6,7 @@ import { formatDate, tileWords } from '@almodeer/i18n';
 import { corner, recordLines, toneGround } from '@almodeer/tokens';
 import { Drawing, type Label } from '../../drawings/Drawing';
 import { Measured } from '../../ui/Measured';
-import { edge } from '../edge';
+import { edge, OWN_INKS } from '../edge';
 import { Ground } from '../Ground';
 import { useLook } from '../look';
 import { Target } from '../Target';
@@ -17,12 +17,13 @@ import { OnTile, useTiled } from './look';
 import { None, useTileRoom } from './Tile';
 
 /** The day a pin stands for, and what it is: nothing else may be this strong on a tile. */
-function Pin({ words, late }: { words: string; late: boolean }) {
+function Pin({ words, late = false, likely = false }: { words: string; late?: boolean; likely?: boolean }) {
   const { c } = useLook();
   const { onLate } = useTiled();
+  const outline = likely && !late;
   return (
-    <View style={{ minHeight: 26, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 13, ...corner, backgroundColor: late ? c.late : c.ink }}>
-      <Words as="small" weight="600" tone="paper" piece style={late ? { color: onLate } : null}>
+    <View style={{ minHeight: 26, justifyContent: 'center', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 13, ...corner, ...(outline ? edge(c.ink, 1.5) : null), backgroundColor: outline ? c.paper : late ? c.late : c.ink }}>
+      <Words as="small" weight="600" tone={outline ? 'ink' : 'paper'} piece style={late ? { color: onLate } : null}>
         {words}
       </Words>
     </View>
@@ -43,7 +44,7 @@ export function PinGrid({ today, pins, late = null, said }: PinGridProps) {
             const laid = layPins({ today, pins, late }, { width, sizeOf, corner: space.radius });
             const { height } = laid;
             const labels: Label[] = [
-              ...laid.pins.map(({ id, s, y }) => ({ key: id, s, y, w: width, bare: true, silent: true, words: <Pin words={words[id]!.words} late={!!words[id]!.late} /> })),
+              ...laid.pins.map(({ id, s, y }) => ({ key: id, s, y, w: width, bare: true, silent: true, words: <Pin {...words[id]!} /> })),
               {
                 key: 'today',
                 s: laid.today.s,
@@ -85,33 +86,69 @@ export function PinGrid({ today, pins, late = null, said }: PinGridProps) {
 
 /** Tasks where they stood, pale, and where they go, on one line of days. The sentence with it says what moves; this shows how far. It takes all the height its tile has left. */
 export function MoveBars({ today, rows, said }: MoveBarsProps) {
-  const { c } = useLook();
-  const { track } = useTiled();
+  const { c, letters, locale } = useLook();
+  const { timeInk, track } = useTiled();
   const [room, setRoom] = useState(0);
+  const w = tileWords(locale);
+  // Today's word stands over its line, and the bars under it.
+  const head = letters('small').lineHeight + 4;
   return (
-    // What is drawn lies over the room it was measured for, so it can never make that room larger.
-    <Measured onSize={({ height }) => setRoom(Math.floor(height))} style={{ flexGrow: 1, alignSelf: 'stretch', minHeight: moveBarsHeight(rows.length) }}>
-      <View style={{ position: 'absolute', top: 0, start: 0, end: 0 }}>
-        <Drawing
-          said={said}
-          draw={({ width }) => {
-            const laid = layMoveBars(rows, today, width, room);
-            return {
-              height: laid.height,
-              labels: [],
-              under: (
-                <>
-                  {laid.rows.map(({ id, y, was, now }) => (
-                    <Bars key={id} y={y} thick={laid.bar} was={was} now={now} from={track} to={c.ink} />
-                  ))}
-                  <Line x1={laid.today} x2={laid.today} y1={0} y2={laid.height} stroke={c.today} strokeWidth={2} />
-                </>
-              ),
-            };
-          }}
-        />
+    <>
+      {/* What is drawn lies over the room it was measured for, so it can never make that room larger. */}
+      <Measured onSize={({ height }) => setRoom(Math.floor(height))} style={{ flexGrow: 1, alignSelf: 'stretch', minHeight: head + moveBarsHeight(rows.length) }}>
+        <View style={{ position: 'absolute', top: 0, start: 0, end: 0 }}>
+          <Drawing
+            said={said}
+            draw={({ width, sizeOf }) => {
+              const laid = layMoveBars(rows, today, width, room - head);
+              const word = sizeOf('today')?.width ?? 0;
+              return {
+                height: head + laid.height,
+                labels: [
+                  {
+                    key: 'today',
+                    s: Math.max(0, Math.min(width - word, laid.today - word / 2)),
+                    y: 0,
+                    w: width,
+                    bare: true,
+                    silent: true,
+                    words: (
+                      <Words as="small" weight="600" piece style={{ color: timeInk }}>
+                        {w.today}
+                      </Words>
+                    ),
+                  },
+                ],
+                under: (
+                  <>
+                    {laid.rows.map(({ id, y, was, now }) => (
+                      <Bars key={id} y={head + y} thick={laid.bar} was={was} now={now} from={track} to={c.ink} />
+                    ))}
+                    <Line x1={laid.today} x2={laid.today} y1={head} y2={head + laid.height} stroke={c.today} strokeWidth={2} />
+                  </>
+                ),
+              };
+            }}
+          />
+        </View>
+      </Measured>
+      <View aria-hidden style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 2, marginTop: 12 }}>
+        <BarMeans colour={track}>{w.planned}</BarMeans>
+        <BarMeans colour={c.ink}>{w.moved}</BarMeans>
       </View>
-    </Measured>
+    </>
+  );
+}
+
+/** What a bar of this colour is, before its words. */
+function BarMeans({ colour, children }: { colour: string; children: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View style={[OWN_INKS, { width: 18, height: 8, borderRadius: 4, backgroundColor: colour }]} />
+      <Words as="small" tone="mute">
+        {children}
+      </Words>
+    </View>
   );
 }
 
@@ -127,20 +164,25 @@ function Bars({ y, thick, was, now, from, to }: { y: number; thick: number; was:
 /** The most a card by itself is wide: what the narrower of two tiles on a computer has inside it. */
 const ALONE = 410;
 
-/** What comes next: a card a day, beside each other where a name has room, else under each other. */
+/** Three to a row need this much each for a name of a dozen words to stand in three lines, and this much is a row's own, with its day before its name. */
+const BESIDE = 240;
+const IN_ROW = 380;
+
+/** What comes next: a card a day, beside each other where a long name has room, else a row a day. */
 export function DayCards({ cards, none }: DayCardsProps) {
   const { scale } = useLook();
   const room = useTileRoom();
   if (!cards.length) return <None>{none}</None>;
-  const row = room.width / scale >= 168 * cards.length;
+  const row = room.width / scale >= BESIDE * cards.length;
+  const before = !row && room.width / scale >= IN_ROW;
   // One day by itself fills a narrow tile and no more: drawn wider it is a field of colour with a line of words in it.
   const alone = cards.length === 1 ? ALONE * scale : undefined;
   return (
     <View role="list" style={{ flexDirection: row ? 'row' : 'column', gap: 10, marginTop: 12, flexGrow: 1 }}>
       {cards.map(({ id, ...card }) => (
-        <View key={id} role="listitem" style={row ? { flex: 1, minWidth: 0, maxWidth: alone } : null}>
+        <View key={id} role="listitem" style={row ? { flex: 1, minWidth: 0, maxWidth: alone } : { flexGrow: 1 }}>
           <OnTile tone={card.tone} within="card">
-            <DayCard {...card} />
+            <DayCard {...card} before={before} />
           </OnTile>
         </View>
       ))}
@@ -148,17 +190,20 @@ export function DayCards({ cards, none }: DayCardsProps) {
   );
 }
 
-function DayCard({ on, tone, name, note, open }: Omit<DayCardsProps['cards'][number], 'id'>) {
+/** The day with its month is as wide before every name, so the names begin on one line. */
+const DAY = 112;
+
+function DayCard({ on, tone, name, note, open, before }: Omit<DayCardsProps['cards'][number], 'id'> & { /** The day stands before the name, not over it. */ before: boolean }) {
   const { appearance, c, layout, locale, scale } = useLook();
   const { space, timeInk, agreedInk, line } = useTiled();
   const ink = { risk: c.riskInk, time: timeInk, late: c.lateInk, agreed: agreedInk }[tone];
   // The figure of the day and its month, in the order both languages write them.
   const day = String(Number(on.slice(8, 10)));
   const month = formatDate(locale, on, 'dayMonth').replace(/[\d\u0660-\u0669]+/, '').trim();
-  const style = { flexGrow: 1, borderRadius: space.card - 2, ...corner, paddingHorizontal: 16, paddingVertical: layout === 'phone' ? 14 : 16, backgroundColor: toneGround(appearance, tone, 'card') } as const;
+  const style = { flexGrow: 1, borderRadius: space.card - 2, ...corner, paddingHorizontal: 16, paddingVertical: before ? 12 : layout === 'phone' ? 14 : 16, backgroundColor: toneGround(appearance, tone, 'card') } as const;
   const inside = (
-    <Ground of="paper" style={{ flexGrow: 1, gap: 6 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+    <Ground of="paper" style={before ? { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 12 } : { flexGrow: 1, gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, minWidth: before ? DAY * scale : undefined }}>
         <Digits size="day" colour={ink}>
           {day}
         </Digits>
@@ -166,15 +211,17 @@ function DayCard({ on, tone, name, note, open }: Omit<DayCardsProps['cards'][num
           {month}
         </Words>
       </View>
-      {/* Beside others a card is narrow and as high as they are, so a long name has the lines to stand whole. */}
-      <Words weight="600" record={recordLines(scale) + 4} tight style={{ marginTop: 2 }}>
-        {name}
-      </Words>
-      {note ? (
-        <Words as="small" weight="400" tone="mute" style={{ marginTop: 'auto' }}>
-          {note}
+      <View style={before ? { flex: 1, minWidth: 0, gap: 2 } : { flexGrow: 1, gap: 6 }}>
+        {/* Beside others a card is narrow and as high as they are, so a long name has the lines to stand whole. */}
+        <Words weight="600" record={recordLines(scale) + (before ? 1 : 4)} tight style={before ? null : { marginTop: 2 }}>
+          {name}
         </Words>
-      ) : null}
+        {note ? (
+          <Words as="small" weight="400" tone="mute" style={before ? null : { marginTop: 'auto' }}>
+            {note}
+          </Words>
+        ) : null}
+      </View>
     </Ground>
   );
   return open ? (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DismissedGap, Letter, OpenGap } from '../registers/data';
 import { ahead, task } from '../tasks/fixture';
-import { changesOf, daysIn, dutiesHeadline, dutiesOf, inOrder, invitationOf, leftOut, overOf, sidesFor, speaksFor, strangers, teamHeadline, tooMuch, withLetter, withPart, type Duty, type Invitation, type Member, type Party } from './view';
+import { changesOf, daysIn, dutiesHeadline, dutiesOf, expiredOf, inOrder, invitationOf, leftOut, namesakeOf, overOf, sidesFor, speaksFor, strangers, teamHeadline, tooMuch, withLetter, withPart, type Duty, type Expired, type Invitation, type Member, type Party } from './view';
 
 const person = (id: string, projectRole: Member['projectRole'] = null, email: string | null = `${id}@sarab.example`) => ({ id, name: id, roleTitle: null, email, hasAccount: !!projectRole, onProject: true, projectRole }) as Member;
 /** Somebody who was removed, whose work still carries their name. */
@@ -39,6 +39,24 @@ describe('who stands where', () => {
     expect(strangers(open, [party('internal', [person('dana')])]).map((i) => i.email)).toEqual(['new@qamar.example']);
   });
 
+  it('finds who has a name already, however it is typed, of those still on the project', () => {
+    const all = [party('internal', [person('Layla Haddad')], 'Sarab'), party('client', [person('Salma Rahman'), person('أحمد الكريم'), gone('Omar Nasser')], 'Qamar')];
+    expect(namesakeOf(' salma  RAHMAN ', all)).toEqual({ name: 'Salma Rahman', from: 'Qamar' });
+    expect(namesakeOf('احمَد الكريم', all)).toEqual({ name: 'أحمد الكريم', from: 'Qamar' });
+    expect(namesakeOf('Omar Nasser', all)).toBeNull();
+    expect(namesakeOf('Salma', all)).toBeNull();
+    expect(namesakeOf(' ', all)).toBeNull();
+  });
+
+  it('finds an invitation that ran out unused, of whoever has no other and can’t sign in', () => {
+    const late = [{ email: 'dana@sarab.example' }] as Expired[];
+    expect(expiredOf(person('dana'), late, [])?.email).toBe('dana@sarab.example');
+    expect(expiredOf(person('dana'), late, [invited('dana@sarab.example')])).toBeNull();
+    expect(expiredOf({ ...person('dana'), hasAccount: true }, late, [])).toBeNull();
+    // Where the open ones aren't there, whether there is a newer one isn't known.
+    expect(expiredOf(person('dana'), late, null)).toBeNull();
+  });
+
   it('asks which side somebody comes from only where the role has more than one', () => {
     const all = [party('internal', []), party('client', []), party('vendor', []), party('partner', [])];
     expect(sidesFor('team', all)).toEqual([]);
@@ -57,9 +75,9 @@ describe('who stands where', () => {
 
   it('names whose weeks hold more than their days, in the page’s own order', () => {
     const week = (assignedDays: number) => ({ assignedDays, capacityDays: 5, taskIds: [] });
-    const load = { weeks: [{ start: '2027-03-07' }, { start: '2027-03-14' }], people: [{ personId: 'dana', cells: [week(8), week(3)] }, { personId: 'yousef', cells: [week(6), week(9)] }, { personId: 'lina', cells: [week(5), week(0)] }] } as unknown as Parameters<typeof tooMuch>[1];
+    const load = { people: [{ personId: 'dana', cells: [week(8), week(3)] }, { personId: 'yousef', cells: [week(6), week(9)] }, { personId: 'lina', cells: [week(5), week(0)] }] } as unknown as Parameters<typeof tooMuch>[1];
     const all = [party('internal', [person('dana'), person('yousef', 'team'), person('lina')]), party('client', [person('salma')])];
-    expect(tooMuch(all, load).map(({ person: p, over }) => [p.id, over.most, over.on])).toEqual([['yousef', 9, '2027-03-14'], ['dana', 8, '2027-03-07']]);
+    expect(tooMuch(all, load).map(({ person: p, over }) => [p.id, over.most])).toEqual([['yousef', 9], ['dana', 8]]);
     expect(tooMuch(all, null)).toEqual([]);
   });
 
@@ -71,16 +89,15 @@ describe('who stands where', () => {
 });
 
 describe('a person’s weeks', () => {
-  const starts = ['2027-03-07', '2027-03-14', '2027-03-21', '2027-03-28'];
   const weeks = (days: number[], line = 5) => days.map((d) => ({ days: d, line }));
 
-  it('says in how many weeks there is more than days for, and the first of those with the most', () => {
-    expect(overOf(weeks([5, 9, 10, 10]), starts)).toEqual({ weeks: 3, days: 5, most: 10, on: '2027-03-21' });
-    expect(overOf(weeks([5, 0, 2, 5]), starts)).toBeNull();
+  it('says in how many weeks there is more than days for, and the most there is in one', () => {
+    expect(overOf(weeks([5, 9, 10, 10]))).toEqual({ weeks: 3, days: 5, most: 10 });
+    expect(overOf(weeks([5, 0, 2, 5]))).toBeNull();
   });
 
   it('gives no number of days where the weeks have different ones', () => {
-    expect(overOf([{ days: 6, line: 5 }, { days: 4, line: 3 }], starts)?.days).toBeNull();
+    expect(overOf([{ days: 6, line: 5 }, { days: 4, line: 3 }])?.days).toBeNull();
     expect(daysIn([{ workdays: 5 }, { workdays: 5 }])).toBe(5);
     expect(daysIn([{ workdays: 5 }, { workdays: 4 }])).toBeNull();
   });

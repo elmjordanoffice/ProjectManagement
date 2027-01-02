@@ -5,7 +5,7 @@
  * (docs/prd.md section 3); an owner's word is the owner's and the project manager's.
  */
 import type { StoneState } from '@almodeer/charts';
-import { calendarDaysBetween, causeGroupOf, datedReasons, downstreamOf, holdingUp, lateOrder, promisesOf, shouldHaveStarted, waysOf, type CauseGroup, type Confidence, type DayOff, type Delivered, type PartyKind, type RiskReason } from '@almodeer/domain';
+import { calendarDaysBetween, causeGroupOf, datedReasons, downstreamOf, holdingUp, lateOrder, needsSomebody, promisesOf, shouldHaveStarted, waysOf, type CauseGroup, type Confidence, type DayOff, type Delivered, type PartyKind, type RiskReason } from '@almodeer/domain';
 import { interpolate as fill, type Awaited, type CommitmentPageWords, type DeliveredHere } from '@almodeer/i18n';
 import type { Day, Person } from '../../kit/hand';
 import type { PlanLink, PlanTask } from '../../plan/data';
@@ -95,7 +95,7 @@ export interface Pieces {
   me: string | null;
   manages: boolean;
   people: ReadonlyMap<string, PagePerson>;
-  /** What an outside party is owed and nobody has yet. It is no one's commitment, and it is owed all the same. */
+  /** What nobody has yet: what an outside party is owed, and work that somebody's commitment waits for. It is no one's commitment, and it is waited for all the same. */
   unowned: readonly Piece[];
   /** Outside parties, with what stands between us. */
   parties: readonly Between[];
@@ -183,10 +183,12 @@ export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { ma
   const byId = new Map(all.map((c) => [c.id, c]));
   const ways = waysOf(tasks, links);
   const free = tasks
-    .filter((t) => outside.has(t.owedToPartyId ?? '') && !t.summary && t.assignees.length === 0 && !byId.has(t.id))
-    .map((t): Piece => {
+    .filter((t) => ((outside.has(t.owedToPartyId ?? '') && !t.summary && t.assignees.length === 0) || needsSomebody(t)) && !byId.has(t.id))
+    .flatMap((t): Piece[] => {
       const after = t.status === 'done' ? [] : ways.after(t.id).flatMap(({ id }) => (index.has(id) ? [id] : []));
-      return { ...unowned(t, data.today, outside.get(t.owedToPartyId!)!, waitsWith(t.id, t.delivered)), after, downstream: new Set(after.flatMap((id) => [id, ...downstreamOf(index, id)])).size };
+      const owed = outside.get(t.owedToPartyId ?? '') ?? null;
+      if (owed === null && after.length === 0) return [];
+      return [{ ...unowned(t, data.today, owed, waitsWith(t.id, t.delivered)), after, downstream: new Set(after.flatMap((id) => [id, ...downstreamOf(index, id)])).size }];
     });
   const pick = (list: readonly { taskId: string }[]) => list.map((c) => byId.get(c.taskId)!);
   const { roots, behind } = holdingUp(data.commitments);
@@ -219,8 +221,8 @@ export function piecesOf(data: CommitmentsData, tasks: readonly PlanTask[], { ma
 
 const byDue = (a: Piece, b: Piece) => a.due.localeCompare(b.due) || a.row - b.row;
 
-/** Something owed that nobody has yet: it is owed all the same. */
-function unowned(t: PlanTask, today: Day, party: string, delivered: DeliveredHere | null): Omit<Piece, 'downstream'> {
+/** Something that nobody has yet, and the outside party it is owed to, where there is one. */
+function unowned(t: PlanTask, today: Day, party: string | null, delivered: DeliveredHere | null): Omit<Piece, 'downstream'> {
   const kept = t.status === 'done';
   const due = t.due ?? t.finish;
   return {
@@ -366,3 +368,12 @@ export function isShown(c: Piece, show: Shown): boolean {
 }
 
 export const countOf = (all: readonly Piece[]) => ({ open: all.filter((c) => c.state !== 'done').length, late: all.filter((c) => c.state === 'late').length, risk: all.filter((c) => c.state === 'risk').length });
+
+/**
+ * Whose lists the page shows, and everyone whose can be read: the reader first, also where nothing is promised by them. A
+ * sponsor owes nothing and waits for the whole of it, so theirs are the project manager's lists.
+ */
+export function listsOf({ me, cast }: Pick<Pieces, 'me' | 'cast'>, { sponsor, managerPersonId, asked }: { sponsor: boolean; managerPersonId: string | null; asked: string | null }): { own: string | null; who: string; cast: readonly string[] } {
+  const own = me && (!sponsor || cast.includes(me)) ? me : (managerPersonId ?? cast[0] ?? me);
+  return { own, who: asked ?? own ?? '', cast: own ? [own, ...cast.filter((id) => id !== own)] : cast };
+}

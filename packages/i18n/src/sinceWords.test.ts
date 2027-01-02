@@ -16,7 +16,7 @@ const LINES: SinceLineForWords[] = [
   { kind: 'comment', on: 'risk', name: 'Scope disputes because Annex A is missing.', reply: true },
   { kind: 'comment', on: 'decision', name: 'Add a second developer', reply: false },
   { kind: 'comment', on: 'other', name: 'Weekly status, 10 March 2027', reply: false },
-  { kind: 'checkin', task: 'UX design and clickable prototype' },
+  { kind: 'checkin', task: 'UX design and clickable prototype', said: 'will_miss' },
   { kind: 'task_changed', task: 'Build appointment booking', fields: ['dates', 'duration', 'links'] },
   { kind: 'milestone_done', task: 'Project kick-off' },
   { kind: 'overdue', task: 'Solution design accepted', due: '2027-03-07' },
@@ -34,6 +34,11 @@ const LINES: SinceLineForWords[] = [
 ];
 
 describe('each line of "Since you last looked", in both languages', () => {
+  it('ends once, whether or not the name it ends with has a full stop of its own', () => {
+    for (const line of LINES) for (const text of both((l) => sinceLineText(l, line))) expect(text).not.toMatch(/[.!?؟…][”»]*\.$/u);
+    expect(both((l) => sinceLineText(l, { kind: 'comment', on: 'decision', name: 'Ask Qamar for the specification.', reply: false }))[0]).toBe('New comment on the decision Ask Qamar for the specification.');
+  });
+
   it('fills every placeholder and names what changed, never a person as its subject', () => {
     for (const line of LINES) {
       for (const locale of ['en', 'ar'] as const) {
@@ -51,6 +56,12 @@ describe('each line of "Since you last looked", in both languages', () => {
     for (const said of [enSaid, arSaid]) expect(said).not.toMatch(/\d|On track|Off track|في المسار الصحيح|خارج المسار/);
   });
 
+  it('says how sure the owner of a commitment is, and not only that something was said', () => {
+    expect(both((l) => sinceLineText(l, { kind: 'checkin', task: 'Go-live', said: 'will_miss' }))).toEqual(['Its owner says it will miss its date: Go-live.', 'بحسب المسؤول، لن يُلتزم بموعد «Go-live».']);
+    const all = (['sure', 'likely', 'at_risk', 'will_miss'] as const).map((said) => both((l) => sinceLineText(l, { kind: 'checkin', task: 'Go-live', said })).join());
+    expect(new Set(all).size).toBe(4);
+  });
+
   it('says what changed in a task and which fields', () => {
     expect(both((l) => sinceLineText(l, LINES[6]!))).toEqual([
       'Changed in Build appointment booking: the dates, the length and the links.',
@@ -59,6 +70,15 @@ describe('each line of "Since you last looked", in both languages', () => {
     expect(both((l) => sinceLineText(l, { kind: 'task_changed', task: 'Go-live', fields: ['deadline'] }))).toEqual([
       'Changed in Go-live: the deadline.',
       'ما تغيّر في «Go-live»: الموعد النهائي.',
+    ]);
+  });
+
+  it('ends with one full stop where the risk it names is written as a sentence', () => {
+    const risk = 'Scope disputes because Annex A is missing.';
+    expect(both((l) => sinceLineText(l, { kind: 'risk', risk, change: 'added' }))).toEqual(['Risk added: Scope disputes because Annex A is missing.', 'أُضيف خطر: «Scope disputes because Annex A is missing».']);
+    expect(both((l) => sinceLineText(l, { kind: 'comment', on: 'risk', name: risk, reply: false }))).toEqual([
+      'New comment on the risk Scope disputes because Annex A is missing.',
+      'تعليق جديد على الخطر «Scope disputes because Annex A is missing».',
     ]);
   });
 

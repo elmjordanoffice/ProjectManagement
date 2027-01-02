@@ -13,7 +13,6 @@ import { useLook } from '../kit/look';
 import { Act, BackTo, Go, Loading, NotLoaded, NotShared, Panel, Row, Rows, Second, Tool, Unfolds } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
-import { usePlanLive } from '../plan/data';
 import { useHeard } from '../plan/said';
 import { SaidBar } from '../schedule/Bars';
 import { RowStyle } from '../schedule/RowStyle';
@@ -35,7 +34,6 @@ import { clauseLabel, releaseLabel } from './words';
 const LIST = '/plan/backlog?view=releases';
 
 export default function ReleaseScreen() {
-  usePlanLive();
   const { m, locale, layout } = useLook();
   const params = useLocalSearchParams<{ number?: string }>();
   const number = Number(params.number ?? 0);

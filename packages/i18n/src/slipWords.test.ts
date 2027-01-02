@@ -158,6 +158,8 @@ describe('go-live, said', () => {
     expect(cell('2027-09-26', '2027-09-26')).toEqual([null, '26 September', '26 days late', true]);
     expect(cell(null, '2027-08-24')).toEqual([null, '24 August', '7 days early', false]);
     expect(seen(slipChanged(en, { on: '2027-08-31', or: '2027-09-07' }, null, '2027-08-31').against.words)).toBe('meets both dates');
+    // The working day before a day off is in time, and is not the contract's date.
+    expect(seen(slipChanged(en, { on: '2027-05-13', off: { on: '2027-05-15', by: '2027-05-13', holiday: false } }, null, '2027-05-13').against.words)).toBe('on its date');
   });
 
   it('keeps each day whole, and lets two days of different months stand on two lines', () => {
@@ -226,7 +228,7 @@ describe('the post, said', () => {
     const none = { plan: null, pace: null, unlinked: true };
     const [, , says, also] = read('en', { ...time, lands: none });
     expect([says, also, read('ar', { ...time, lands: none })[2]]).toEqual(['no work leads to go-live yet', '', 'لا عمل يوصل إلى التشغيل بعد']);
-    expect([slipNoDay('en', none), slipNoDay('en', { unlinked: false }), slipFixed('en', none), slipFixed('en', {})]).toEqual([slipEn.unlinked, slipEn.tooEarly, slipEn.fixedUnlinked, slipEn.fixed]);
+    expect([slipNoDay('en', none), slipNoDay('en', { unlinked: false }), slipFixed('en', none), slipFixed('en', none, none), slipFixed('en', none, {}), slipFixed('en', {})]).toEqual([slipEn.unlinked, slipEn.tooEarly, slipEn.fixedUnlinked, slipEn.fixedUnlinked, slipEn.cutOff, slipEn.fixed]);
   });
 
   it('counts riyals as Arabic does, and keeps the percent sign on the figure’s right', () => {

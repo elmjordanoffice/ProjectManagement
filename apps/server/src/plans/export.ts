@@ -3,7 +3,7 @@
  * headings in the chosen language, written by the shared export machinery (exports/render.ts), and
  * downloaded through a link signed for one person (exports/links.ts).
  */
-import { isIsoDate, sectionsIn, type ColumnType, type PlanContent, type PlanKind, type PlanMark, type PlanRef } from '@almodeer/domain';
+import { isIsoDate, sectionsIn, type ColumnType, type PlanContent, type PlanKind, type PlanMark, type PlanRef, type SectionDef, type TableRow } from '@almodeer/domain';
 import { formatDate, interpolate, messages, planCellText, planPageWords, pluralise, type Locale } from '@almodeer/i18n';
 import { signLink, verifyLink, type ExportFormat } from '../exports/links';
 import { WIDE_TABLE, type ExportBlock, type ExportDoc } from '../exports/render';
@@ -61,6 +61,21 @@ export const planTitle = (m: ReturnType<typeof messages>, kind: PlanKind, releas
 
 const sourcesOf = (language: Locale, refs: readonly PlanRef[]) => (refs.length > 0 ? refs.map((r) => r.label).join(language === 'ar' ? '؛ ' : '; ') : null);
 
+/**
+ * A charter's deliverables and milestones by their days, as its page has them. What the contract only counts ("45 days after the
+ * Start Date"), or gives no day, comes after, as it was written. Every other table keeps its own order.
+ */
+function inOrder(src: ExportSource, def: SectionDef, rows: readonly TableRow[]): readonly TableRow[] {
+  const when = src.kind === 'charter' && def.block === 'table' ? def.columns.find((c) => c.type === 'when')?.key : undefined;
+  if (!when) return rows;
+  const dayOf = (row: TableRow) => {
+    const two = (src.marks ?? []).flatMap((m) => (m.entryId === row.id && m.kind === 'two_dates' ? [m.due, m.other.date] : []));
+    return [row.cells[when] ?? '', ...two].filter((d) => isIsoDate(d)).sort()[0] ?? '';
+  };
+  const dated = rows.filter((row) => dayOf(row)).sort((a, b) => dayOf(a).localeCompare(dayOf(b)));
+  return [...dated, ...rows.filter((row) => !dayOf(row))];
+}
+
 export function layoutPlan(src: ExportSource, language: Locale): ExportDoc {
   const m = messages(language);
   const words = m.planSections[src.kind] as Record<string, { title: string; columns?: Record<string, string> }>;
@@ -95,7 +110,7 @@ export function layoutPlan(src: ExportSource, language: Locale): ExportDoc {
           {
             type: 'table',
             header: withSources ? [...header, m.exports.source] : header,
-            rows: value.rows.map((r) => {
+            rows: inOrder(src, def, value.rows).map((r) => {
               const marked = (column: string) => (src.marks ?? []).filter((x) => x.section === def.key && x.entryId === r.id && x.column === column);
               // The contract's own column says that it gives no date: an empty cell reads as one that was forgotten.
               const cells = def.columns.map((c) => planCellText(language, cell(c.type, r.cells[c.key] ?? '') || (c.key === 'contract' ? planPageWords(language).sheet.missing.contract : ''), marked(c.key)));

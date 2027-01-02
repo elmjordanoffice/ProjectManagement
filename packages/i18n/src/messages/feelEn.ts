@@ -11,6 +11,17 @@ export const feelEn = {
   /** What was undone or made again, in the words that were said of it. */
   undone: 'Undone: {words}',
   redone: 'Made again: {words}',
+  /** An undo that came to nothing, with Undo beside it: it never left the device, or no answer came back. `already`: it was pressed again, and it no longer can. */
+  notUndone: {
+    offline: 'You’re offline, so it wasn’t undone. Undo it again once you’re connected.',
+    unanswered: 'No answer came back, so it may not be undone. Check your connection, then undo it again.',
+    already: 'It was undone already, or has changed since.',
+  },
+  notRedone: {
+    offline: 'You’re offline, so it wasn’t redone. Redo it once you’re connected.',
+    unanswered: 'No answer came back. Check your connection, and look whether it was redone before you redo it again.',
+    already: 'It was redone already, or has changed since.',
+  },
   /** Ctrl+Z on a page where the last change wasn't made, with the button that undoes it from there. */
   lastChangeOn: 'Your last change was on {page}.',
   lastChangeElsewhere: 'Your last change was on another page.',

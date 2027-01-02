@@ -1,8 +1,7 @@
 /**
  * What a project's Today says to the people who run it (docs/ui/house-style.md section 8): every line that counts, names
  * or dates something, filled by code from messages/dayEn.ts and dayAr.ts. A date says its year only where it isn't the
- * project's own. On an Arabic page a Latin name never stands inside an address to the reader: the greeting goes without
- * it, and the client is «العميل».
+ * project's own. On an Arabic page a client whose name is in Latin letters is «العميل».
  */
 import { askDateWords } from './askDateWords';
 import { chainWords } from './chainWords';
@@ -58,7 +57,7 @@ export function dayWords(locale: Locale, today: string) {
     greet: (hour: number, name: string): string => {
       const greeting = hour >= 4 && hour < 12 ? w.greeting.morning : hour >= 12 && hour < 17 ? w.greeting.afternoon : w.greeting.evening;
       const first = firstName(name);
-      return first && inOwnLetters(locale, first) ? interpolate(w.greeting.named, { greeting, name: first }) : greeting;
+      return first ? interpolate(w.greeting.named, { greeting, name: isolateName(locale, first) }) : greeting;
     },
     /** "Wednesday 10 March", «الأربعاء 10 مارس». */
     day: (on: string) => `${weekday(on)} ${date(on)}`,
@@ -75,6 +74,8 @@ export function dayWords(locale: Locale, today: string) {
     openTasks: (n: number) => plural(w.ask.open, n),
     /** The way to give work that nobody has to somebody: the first of it, where there is more. */
     giveOne: (n: number) => plural(w.nobody.give, n),
+    /** Whose it was: it is theirs by name until somebody else has it. */
+    wasWith: (people: readonly string[]) => interpolate(w.nobody.had, { names: joinList(locale, people.map((name) => personName(locale, name))) }),
     /** The day the plan has for a milestone, past the contract's own: "Planned for 3 August, 49 days late". */
     plannedPast: (on: string, days: number) => interpolate(w.past.planned, { date: date(on), late: late(days, true) }),
     /** The way to such a milestone in the Schedule: the first of them, where there is more. */
@@ -100,7 +101,11 @@ export function dayWords(locale: Locale, today: string) {
     fill: (text: string, values: Record<string, string>) => interpolate(text, values),
     person: (name: string) => personName(locale, name),
     unread: (n: number) => plural(w.foot.unread, n),
-    toCheck: (kind: string, n: number) => interpolate(w.facts.toCheck, { kind, count: String(n) }),
+    /** So many of a kind, "3 milestones", and the same as it is heard. */
+    factsOf: (kind: keyof typeof w.facts.kinds, n: number): Figured & { heard: string } => {
+      const said = figured(locale, n, plural(w.facts.kinds[kind], n));
+      return { ...said, heard: interpolate(w.facts.toCheck, { kind: [said.figure, said.words].filter(Boolean).join(' ') }) };
+    },
     /** Undated work, after its own number: of a plan, or for a milestone or a stage, where it is one's own. */
     laterOf: (kind: keyof typeof w.later, n: number, { plan, milestone, stage }: { plan?: string | undefined; milestone?: string | undefined; stage?: string | undefined } = {}) =>
       plural(w.later[kind], n, { ...(plan ? { plan } : {}), ...(milestone ? { milestone: isolateName(locale, milestone) } : {}), ...(stage ? { stage } : {}) }),
@@ -117,7 +122,7 @@ export interface Figured {
   words: string;
 }
 
-export const figured = (locale: Locale, n: number, words: string): Figured => (locale === 'ar' && n < 3 ? { words } : { figure: formatNumber(locale, n), words });
+export const figured = (locale: Locale, n: number, words: string): Figured => (locale === 'ar' && (n === 1 || n === 2) ? { words } : { figure: formatNumber(locale, n), words });
 
 /** What the page says of itself as tiles. A count whose words stand beside its figure never says the number twice. */
 function tiled(locale: Locale, t: typeof en.day.tiles, date: (on: string) => string) {
@@ -159,11 +164,12 @@ function tiled(locale: Locale, t: typeof en.day.tiles, date: (on: string) => str
     currency: (code: string, figure?: string) => currencyName(locale, code, figure),
     pinContract: (on: string) => interpolate(t.pinContract, { date: formatDate(locale, on, 'short').replaceAll(' ', NB) }),
     /** The commitments by how each stands: the one that leads, the key's words, and all of it in a sentence. */
-    commitmentsAre: ({ done, late, risk, due }: { done: number; late: number; risk: number; due: number }) => {
+    commitmentsAre: (counts: { done: number; late: number; risk: number; due: number }) => {
+      const { done, late, risk, due } = counts;
       const all = done + late + risk + due;
       const [n, forms, tone] = late ? ([late, t.lateOf, 'late'] as const) : risk ? ([risk, t.riskOf, 'risk'] as const) : ([done, t.doneOf, 'ink'] as const);
-      const parts = { done: key(done, t.doneOf), late: key(late, t.lateOf), risk: key(risk, t.riskOf) };
-      const told = [...(['done', 'late', 'risk'] as const).flatMap((is) => ({ done, late, risk })[is] ? [parts[is]] : []), ...(due ? [plural(t.notDue, due)] : [])];
+      const parts = { done: key(done, t.doneOf), late: key(late, t.lateOf), risk: key(risk, t.riskOf), due: plural(t.toCome, due) };
+      const told = (['done', 'late', 'risk', 'due'] as const).flatMap((is) => (counts[is] ? [parts[is]] : []));
       const said = plural(t.counted, all, { parts: joinList(locale, told) });
       // With all of them done there is one thing to say, and one kind of stone, which needs no key.
       if (all && done === all) return { value: formatNumber(locale, all), words: plural(t.allDone, all), tone, note: '', parts: null, said };

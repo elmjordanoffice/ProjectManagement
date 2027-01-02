@@ -111,7 +111,8 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   await expect(rows.nth(0)).toHaveAccessibleName(/^Qamar patient portal: At risk, /);
   await expect(rows.nth(1)).toHaveAccessibleName(/^Wadi Ghaim refill app: On track, /);
   await rows.nth(1).click();
-  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'First release accepted' })).toHaveText(/^29\s*April\s*First release accepted\s*7\sdays early\. At the pace so far$/);
+  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'First release accepted' })).toHaveText(/^29\s*April\s*First release accepted\s*7\sdays early$/);
+  await expect(tile(omar, 'The contract’s other dates')).toContainText('At the pace so far');
   // How many of its points are done is on the backlog, which the sponsor reads.
   await omar.goto('/plan/backlog');
   await expect(listed(omar, 'Releases').filter({ hasText: 'Release 1' })).toContainText(spaced('60 of 96 points done'));
@@ -158,7 +159,8 @@ test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records t
       await item.getByRole('textbox', { name: 'What would help?' }).fill(stuck.why);
     }
     if (line) await form.getByRole('textbox', { name: `What ${first} works on today` }).fill(line);
-    await form.getByRole('button', { name: `Save ${first}’s answer`, exact: true }).click();
+    // An answer that says nothing is none: a day with nothing to add has a word of its own.
+    await form.getByRole('button', { name: line || stuck ? `Save ${first}’s answer` : 'Nothing today', exact: true }).click();
     await expect(form).toHaveCount(0);
   };
   await record('Tariq Habib', 'Finishing the branch choice on the map.');

@@ -9,6 +9,7 @@ import {
   importNumber,
   importPeriod,
   isPeriodEnd,
+  measureBegun,
   measureOf,
   monthEnd,
   periodEnded,
@@ -286,5 +287,9 @@ describe('the benefit’s fields', () => {
     expect(() => parseFields('benefit', { ...base, targetValue: 1.234 })).toThrow();
     expect(() => parseFields('benefit', { ...base, every: 'week' })).toThrow();
     expect(measureOf({ ...set, unit: '' })).not.toHaveProperty('unit');
+  });
+
+  it('are begun once anything of how it is measured is set, until how often is', () => {
+    expect([{}, { unit: 'calls' }, { decimals: 0 as const }, { unit: 'calls', every: 'month' as const }, { every: 'month' as const }].map(measureBegun)).toEqual([false, true, true, false, false]);
   });
 });

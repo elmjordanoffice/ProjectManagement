@@ -5,7 +5,7 @@
  * here, or anywhere, takes a status, a reason or a finish: the only status ever recorded is the
  * rule's. The evidence it rests on stays on the server.
  */
-import { ALL_DATES, budgetForecast, calendarFor, confidenceTrend, currencyDigits, finishOf, foreseeStatus, healthRingsWithSprints, occurrences, projectDayOf, STATUS_HOLDS, weekStartOf, type DeliveredTo, type ProjectStatus } from '@almodeer/domain';
+import { ALL_DATES, budgetForecast, calendarFor, confidenceTrend, currencyDigits, finishOf, foreseeStatus, healthRingsWithSprints, occurrences, projectDayOf, STATUS_HOLDS, weekStartOf, withOff, type DayOff, type DeliveredTo, type ProjectStatus } from '@almodeer/domain';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -16,7 +16,7 @@ import { loadCommitments } from '../commitments/load';
 import { daysOff } from '../living/daysOff';
 import { loadDue } from '../living/load';
 import { projectClock } from '../plan/clock';
-import { goLiveInContract } from '../commitments/party';
+import { goLiveDayOff, goLiveSaid } from '../commitments/party';
 import { keyDeliveredJson } from '../status/doneDays';
 import { actingManager, refreshStatus } from '../status/pipeline';
 import { agileRingRecords, ringRecords } from '../status/rings';
@@ -94,7 +94,7 @@ export const statusRouter = router({
    * day its milestone was delivered while that waits for its party
    * (`app.key_date_done`); `live` is null for a vendor whose own page doesn't hold that milestone, and then
    * nothing can be said past the contract's date. `inContract`: the reader may be told that the date is the contract's, which a
-   * client or a vendor is only where they can read its clause, and it gives that very day. Archived projects are left to the list.
+   * client or a vendor is only where they can read its clause. `off`: its day off, where it has one. Archived projects are left to the list.
    */
   finishes: orgProcedure.query(async ({ ctx }) => {
     const mine = await ctx.run(
@@ -112,6 +112,14 @@ export const statusRouter = router({
       const { view } = p.reads ? await readStatus(ctx.db, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, p.id) : { view: null };
       const contract = view?.forecast?.contract ?? (p.finishes_on ? { date: p.finishes_on, source: null } : null);
       const finish = view?.forecast ? finishOf({ ...view.forecast, contract }) : null;
+      // The status says by itself that the date is the contract's, to whoever reads that.
+      const said = view?.forecast
+        ? { inContract: true, ...withOff(view.forecast.contract ?? {}) }
+        : p.reads
+          ? { inContract: true, ...withOff({ off: contract && (await goLiveDayOff(ctx, p.id, contract.date, true)) }) }
+          : contract
+            ? await goLiveSaid(ctx, p.id, contract.date)
+            : { inContract: false };
       return {
         projectId: p.id,
         contract: contract?.date ?? null,
@@ -119,8 +127,7 @@ export const statusRouter = router({
         since: view?.shown ? view.since : null,
         finish,
         live: finish?.finished ? { done: true, on: finish.finished.on } : p.live,
-        // The status itself says it, to whoever reads that.
-        inContract: p.reads || (contract !== null && (await goLiveInContract(ctx, p.id, contract.date))),
+        ...said,
       };
     });
   }),
@@ -184,7 +191,10 @@ export const statusRouter = router({
     if (!run) return null;
     const ahead = foreseeStatus({ day: run.day, evidence: run.read.evidence, previous: run.previous }, STATUS_HOLDS.lookAhead, run.result);
     return ctx.run(async (tx) => {
-      const worse: Ahead | null = ahead.worse ? { on: ahead.worse.on, status: ahead.worse.status, reasons: ahead.worse.reasons.map((r) => reasonView(r, 'manager')) } : null;
+      const { schedule } = run.read.evidence;
+      const off = ahead.worse ? await daysOff(tx, input.projectId, schedule.tasks, calendarFor(schedule)) : new Map<string, DayOff>();
+      const goLive = off.get(run.result.forecast.key?.taskId ?? '');
+      const worse: Ahead | null = ahead.worse ? { on: ahead.worse.on, status: ahead.worse.status, reasons: ahead.worse.reasons.map((r) => reasonView(r, 'manager', off, goLive)) } : null;
       const better: Omit<Ahead, 'reasons'> | null = ahead.better ? { on: ahead.better.on, status: ahead.better.status } : null;
       return {
         today: run.day,

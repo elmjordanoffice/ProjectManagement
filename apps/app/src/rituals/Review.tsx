@@ -19,7 +19,6 @@ import { OnFoot } from '../kit/sheet/OnFoot';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
-import { usePlanLive } from '../plan/data';
 import { useAgileNav } from '../shell/nav';
 import { Bricks } from '../sprints/Bricks';
 import { useSave, useSprintWords } from '../sprints/useWork';
@@ -42,7 +41,6 @@ export function useSprintNumber(): number | null {
 const MOST = 500;
 
 export function ReviewScreen() {
-  usePlanLive();
   const { m, layout } = useLook();
   const trpc = useTRPC();
   const projectId = useProjectId();
@@ -298,7 +296,7 @@ function DoneRow({ item, told, ...page }: ReviewPage & { item: DoneItem; told: s
       {answerable(item) && view.can.answer ? (
         <View style={{ paddingStart: 32 }}>
           <Acts>
-            <Second waiting={save.busy} said={`${accept}: ${item.name}`} onPress={() => save.run(() => client.sprintReview.answer.mutate({ projectId, taskId: item.id, outcome: 'accepted', reason: null }), m.rituals.today.accepted)}>
+            <Second waiting={save.busy} said={`${accept}: ${item.name}`} onPress={() => save.run(() => client.sprintReview.answer.mutate({ projectId, taskId: item.id, outcome: 'accepted', reason: null }), { words: m.rituals.today.accepted, back: ({ id }) => client.backlog.takeBackAcceptance.mutate({ projectId, id }) })}>
               {accept}
             </Second>
             <Act small={wide} said={`${giveBack}: ${item.name}`} onPress={() => setOpen(true)}>

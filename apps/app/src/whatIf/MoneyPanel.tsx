@@ -160,7 +160,9 @@ function PenaltyTable({ plan, p, result, w }: { plan: MoneyPlan; p: Penalty; res
     { key: 'pace', label: r.penaltyPace, reading: p.readings.likely, at: p.readings.likely?.at ?? lands?.dates.likely ?? null, asIs: false },
     { key: 'paceAsIs', label: r.penaltyAsIs, reading: p.asIs.likely, at: p.asIs.likely?.at ?? lands?.asIs.likely ?? null, asIs: true },
   ];
-  const how = (reading: PenaltyReading | null) => (reading ? w.stands(reading.daysLate) : say(locale, r.penaltyOnTime, { deadline: w.day(deadline) }));
+  // From a day off it is counted to the contract's own day, and not to the working day before it that the page's lateness counts from.
+  const lateBy = (days: number) => (deadline === lands?.deadline ? w.stands(days) : pluralise(locale, r.penaltyAfter, days, { deadline: w.day(deadline) }));
+  const how = (reading: PenaltyReading | null) => (reading ? lateBy(reading.daysLate) : say(locale, r.penaltyOnTime, { deadline: w.day(deadline) }));
   const sums = ([row, minor]: [(typeof rows)[number], 'fullMinor' | 'partMinor']) => (row.reading ? amountOf(locale, plan, row.reading[minor]) : row.at ? r.noDelay : '');
   // An amount stays on one line. Where two columns of them leave the dates no room, each date has its two under it.
   const longest = Math.max(...rows.flatMap((row) => [sums([row, 'fullMinor']).length, sums([row, 'partMinor']).length]));

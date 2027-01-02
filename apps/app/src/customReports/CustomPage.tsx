@@ -9,6 +9,7 @@ import { useMutation } from '@tanstack/react-query';
 import type { ReportQueryDraft } from '@almodeer/domain';
 import { interpolate, isolateName, keptDroppedText, personName, type RefusalForWords } from '@almodeer/i18n';
 import { Act, Acts, BackTo, Field, Go, Loading, NotLoaded, NotSaved, PageHead, Panel, Row, Rows, Second, Tile, TileActs, TilePage, useLook, useTell, useInFrame, Words } from '../kit';
+import { whyRefused } from '../lib/readErrorText';
 import { useTRPCClient } from '../lib/trpc';
 import { REPORTS_PAGE } from '../reports/page/hrefs';
 import { useShut } from '../state/goOn';
@@ -118,7 +119,7 @@ function Builder({ catalogue }: { catalogue: Catalogue }) {
           </View>
         ) : failed ? (
           <View role="alert" style={{ marginTop: 12 }}>
-            <Words>{c.ask.failed}</Words>
+            <Words>{whyRefused(m, ask.error) ?? c.ask.failed}</Words>
           </View>
         ) : lost ? (
           <NotLoaded error={answer.error} onRetry={() => void answer.refetch()} />
@@ -193,7 +194,7 @@ function Keep({ onClose, suggested, request, draft, actionId }: { onClose: () =>
               {s.button}
             </Go>
           </Acts>
-          {save.error ? <NotSaved error={save.error} why={s.notSaved} /> : null}
+          {save.error ? <NotSaved error={save.error} /> : null}
         </>
       }
     >

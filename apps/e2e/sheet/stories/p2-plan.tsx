@@ -108,7 +108,7 @@ const many: Answers = {
 };
 /** What the project's own calendar holds of the contract's dates. */
 const calendar = those.manager['dates.view'] as Out['dates']['view'];
-const calendarOf = (groups: Partial<typeof calendar.groups>): Answers => ({ 'dates.view': { ...calendar, groups: { ...calendar.groups, passed: [], ...groups } } });
+const calendarOf = (groups: Partial<typeof calendar.groups>): Answers => ({ 'dates.view': { ...calendar, toSet: groups.needs_a_date?.length ?? calendar.toSet, groups: { ...calendar.groups, passed: [], ...groups } } });
 const LIVE = '2027-09-28';
 const live: Answers = { ...tasks((task) => ({ ...task, status: 'done', doneOn: task.doneOn ?? (task.id === goLive ? LIVE : (task.deadlines[0]?.date ?? '2027-08-01')) }), { today: '2027-10-04', counts: { ...plan.counts, done: 28, late: 0, behind: 0, critical: 0, datesMissed: 0, datesExpectedMissed: 0 } }), ...status({ case: 'finished', done: { on: LIVE, days: 28 }, today: '2027-10-04' } as Partial<FinishForecast>), ...whatIf([], { finished: true }), ...calendarOf({ coming_up: [] }) };
 const archived: Answers = { 'projects.list': said['projects.list'].map((one) => ({ ...one, archivedOn: '2027-11-30' })), 'plan.get': { ...plan, canEdit: false } };
@@ -164,6 +164,8 @@ const stories: Stories = {
   proposedOfReader: page({ ...those.drafts, ...ofReader }, [/^Layla M\. Haddad/], { focus: 'drafts-to-confirm' }),
   drafting: page({ 'drafting.state': { ...(those.drafts['drafting.state'] as object), deputy: { available: true, running: true, failed: false, handWritten: false } } }, undefined, { focus: 'drafts-to-confirm' }),
   day1: page(day1),
+  /** The day it was started: its contract is here, and nothing of it is confirmed. */
+  written: page({ ...day1, ...calendarOf({ coming_up: [], needs_a_date: [] }), ...tasks(() => null, { counts: NO_TASKS, keyDate: null, links: [] }), ...status({ case: 'no_schedule', ...none, key: null, contract: null } as Partial<FinishForecast>), 'contractPage.missing': [], 'reading.state': { ...(those.first['reading.state'] as object), counts: { ...(those.first['reading.state'] as { counts: object }).counts, proposed: 6 }, stands: false } }),
   noContract: page({ ...day1, ...calendarOf({ coming_up: [], needs_a_date: [] }), ...tasks(() => null, { counts: NO_TASKS, keyDate: null, links: [] }), ...status({ case: 'no_schedule', ...none, key: null, contract: null } as Partial<FinishForecast>), 'projects.documents': [], 'contractPage.missing': [], 'reading.state': { ...(those.first['reading.state'] as object), counts: null, stands: false } }),
   noPace: page({ ...status({ case: 'too_early', likely: null, pace: null } as Partial<FinishForecast>), ...tasks((task) => ({ ...task, atPace: null })), ...whatIf([], { paced: false, planAsIs: datesOf([], slow) }), 'whatIf.get': { plan: slow, scenario: null, result: workOutScenario(slow, [], 'plan'), kept: 0, limit: 10, applied: null } }),
   noGoLive: page({ ...tasks((task) => ({ ...task, deadlines: task.id === goLive ? [] : task.deadlines }), { keyDate: null }), ...status({ key: null, contract: null }) }),

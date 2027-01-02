@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react';
 import { dayNumber, isoOfDay, layRuler, rulerDays, rulerWords, type RulerData, type RulerMoving, type Shape, type WorkRoom } from '@almodeer/charts';
 import type { Day } from '../../kit/hand';
-import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
 import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
 import type { DayRulerProps } from './contract';
 import type { Ends } from './rolling';
-import { monthOf, placed, useAxisWords, useChainWords, useWorkRoom } from './shared';
+import { placed, useAxisWords, useChainWords, useWorkRoom } from './shared';
 import { Figure } from './Spans';
 
 export interface RulerDaysProps extends Pick<DayRulerProps, 'today' | 'calendar' | 'notes'> {
@@ -38,19 +37,12 @@ function joined(shapes: readonly Shape[]): Shape[] {
 
 /** The days, their words and the mark. `moving` lays more of them past each end, ready to come in, and `onDrawn` hears what they were laid out with. */
 export function RulerDays({ today, ends, value, marked, calendar, notes, said, moving, onDrawn }: RulerDaysProps & { moving: RulerMoving | null; onDrawn?: (drawn: RulerDrawn) => void }) {
-  const { locale } = useLook();
   const say = useChainWords(today);
   const roomOf = useWorkRoom();
   const axis = useAxisWords(today);
   const words = (key: string): ReactNode => {
     const [kind, at = ''] = key.split(':');
     if (kind === 'day') return <Figure of={Number(at)} />;
-    if (kind === 'month')
-      return (
-        <Words as="small" tone="mute" piece>
-          {monthOf(locale)(dayNumber(at))}
-        </Words>
-      );
     const note = kind === 'note' ? notes[Number(at)] : undefined;
     if (!note) return axis(key);
     return (

@@ -156,6 +156,12 @@ describe('the live preview', () => {
     expect(ruleFromForm(timing, base)).toEqual({ ok: false, problem: 'owedBy' });
   });
 
+  it('says when a window closes before the clause is chosen that makes silence an acceptance, and confirming still asks', () => {
+    const window = form({ mode: 'on_event', event: 'delivery', offsetN: '5', unit: 'working_days', onSilence: 'deemed_accepted', silenceFactId: null });
+    expect(previewFromForm(window, base, 'Sheet title').ok).toBe(true);
+    expect(ruleFromForm(window, base)).toEqual({ ok: false, problem: 'silenceClause' });
+  });
+
   it('keeps the label typed, and waits for what the timing still needs', () => {
     const typed = previewFromForm(form({ label: 'Design report', mode: 'ongoing' }), base, 'Sheet title');
     expect(typed.ok && typed.rule.label).toBe('Design report');

@@ -116,6 +116,8 @@ const invoiceReceived = (q: Query, id: string, v: number, on: string, due: strin
   q('select app.set_invoice_received($1, $2, $3::date, $4::date) as v', [id, v, on, due]);
 const setOutcome = (q: Query, id: string, v: number, outcome: string, on: string) =>
   q('select app.set_outgoing_outcome($1, $2, $3::outgoing_outcome, $4::date) as v', [id, v, outcome, on]);
+const correctDay = (q: Query, id: string, v: number, which: string, on: string | null, due: string | null = null) =>
+  q('select app.correct_payment_day($1, $2, $3, $4::date, $5::date) as v', [id, v, which, on, due]);
 
 interface Fact {
   id: string;
@@ -264,7 +266,7 @@ interface Content {
   kind: 'payment_request';
   milestone: { taskId: string; label: string } | null;
   acceptance: { id: string; status: string; on: string | null; evidence: string; answeredBy: string | null; silenceCitationIds: string[] } | null;
-  event: { on: string; note: string } | null;
+  event: { on: string } | null;
   basis: {
     method: string;
     percentage: number | null;
@@ -335,7 +337,7 @@ async function paymentContent(q: Query, claim: Claim, figures: Figures = {}): Pr
     kind: 'payment_request',
     milestone,
     acceptance,
-    event: claim.triggerOn ? { on: claim.triggerOn, note: '' } : null,
+    event: claim.triggerOn ? { on: claim.triggerOn } : null,
     basis: {
       method,
       percentage,
@@ -870,6 +872,25 @@ describe('what people who are not managers read (docs/living-plans.md 7 and 13)'
     });
   });
 
+  it('a payment that no delivery releases reaches its reader with what released it in the contract’s words, never with what a manager wrote of it', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const f = await facts(q);
+      await confirmContract(q);
+      const id = await compose(q, { triggerOn: '2027-01-10', instalment: f.signature });
+      await q("update outgoing set trigger_note = 'Salma told me on the phone' where id = $1", [id]);
+      await approve(q, id, 1);
+      await markSent(q, id, 2, ['sponsor']);
+      for (const role of ['sponsor', 'client'] as const) {
+        await actAsRole(q, role);
+        const [row] = (await q('select * from app.shared_outgoing($1) where id = $2', [DEMO.project, id])) as { content: Record<string, unknown> }[];
+        expect([role, row!.content.event]).toEqual([role, { on: '2027-01-10', what: f.signature.label }]);
+        expect([role, JSON.stringify(row).includes('on the phone')]).toEqual([role, false]);
+        expect([role, (await q("select id from app.search_memory($1, 'phone')", [DEMO.project])).length]).toEqual([role, 0]);
+      }
+    });
+  });
+
   it('a delivery reaches its party’s representative once they are asked, without its rule, instalment or criterion', async () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
       const w = await world(q);
@@ -926,6 +947,7 @@ describe('the status functions', () => {
     ['mark_outgoing_sent', (q, w) => markSent(q, w.draft, 1)],
     ['set_invoice_received', (q, w) => invoiceReceived(q, w.sent, 3, TODAY, '2027-04-24')],
     ['set_outgoing_outcome', (q, w) => setOutcome(q, w.sent, 3, 'paid', TODAY)],
+    ['correct_payment_day', (q, w) => correctDay(q, w.sent, 3, 'paid', null)],
   ];
 
   it.each(STATUS_CALLS)('%s refuses everyone but the project manager, the owner and the portfolio lead included', async (_name, call) => {
@@ -1307,7 +1329,7 @@ describe('approving an outgoing document', () => {
         ['evidenceChanged', { ...right, acceptance: { ...right.acceptance!, on: '2027-03-11' } }],
         ['evidenceChanged', { ...right, acceptance: { ...right.acceptance!, id: OTHER.acceptance } }],
         ['evidenceChanged', { ...right, milestone: { ...right.milestone!, taskId: planId('m3') } }],
-        ['evidenceChanged', { ...right, event: { on: TODAY, note: '' } }],
+        ['evidenceChanged', { ...right, event: { on: TODAY } }],
         ['evidenceChanged', { ...right, due: { ...right.due, days: 44 } }],
         ['evidenceChanged', { ...right, due: { ...right.due, unit: 'months' } }],
         ['amountMismatch', { ...right, basis: { ...right.basis, instalment: { ...right.basis.instalment, id: f.signature.id } } }],
@@ -1437,7 +1459,7 @@ describe('approving an outgoing document', () => {
     });
   });
 
-  it('states the event as the project manager entered it, note included', async () => {
+  it('states the day the project manager entered, and is refused while it holds what they wrote of it', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       const f = await facts(q);
@@ -1445,10 +1467,13 @@ describe('approving an outgoing document', () => {
       const claim = { triggerOn: '2027-01-10', instalment: f.signature };
       const id = await compose(q, claim);
       await q("update outgoing set trigger_note = 'Signed at the Riyadh office', version = version + 1 where id = $1", [id]);
-      await expect(approve(q, id, 2)).rejects.toThrow(/evidenceChanged/);
       const right = await paymentContent(q, claim);
-      await setContent(q, id, { ...right, event: { on: '2027-01-10', note: 'Signed at the Riyadh office' } });
-      expect((await approve(q, id, 3))[0]!.v).toBe(4);
+      for (const event of [{ on: '2027-01-10', note: 'Signed at the Riyadh office' }, { on: '2027-01-10', note: '' }, { on: '2027-01-11' }]) {
+        await setContent(q, id, { ...right, event });
+        await expect(approve(q, id, await version(q, 'outgoing', id))).rejects.toThrow(/evidenceChanged/);
+      }
+      await setContent(q, id, right);
+      expect((await approve(q, id, await version(q, 'outgoing', id)))[0]!.v).toBe(7);
     });
   });
 
@@ -2202,16 +2227,18 @@ describe('the rules the tables keep', () => {
       expect(await code(compose(q, { acceptance: integration, instalment: f.instalment }))).toBe('23505');
       // The delivery's own request does.
       await compose(q, { acceptance: design, instalment: f.instalment });
-      // An instalment a live request for an event claims cannot be picked for a delivery, until that request is cancelled.
+      // One that was asked for by hand can be picked for a delivery: the request that stands is its payment's, and no second one is made.
       const signed = await compose(q, { triggerOn: '2027-01-10', instalment: f.signature });
       expect(await code(compose(q, { triggerOn: '2027-01-11', instalment: f.signature }))).toBe('23505');
       expect(await code(q('update acceptance set pay_fact_id = $1, pay_fact_key = $2, pay_fact_hash = $3, pay_fact_label = $4, version = version + 1 where id = $5', [
         ...linkValues(f.signature), integration,
-      ]))).toBe('23505');
-      await cancel(q, signed, 1);
-      expect(await code(q('update acceptance set pay_fact_id = $1, pay_fact_key = $2, pay_fact_hash = $3, pay_fact_label = $4, version = version + 1 where id = $5', [
-        ...linkValues(f.signature), integration,
       ]))).toBe('ok');
+      expect(await code(compose(q, { acceptance: integration, instalment: f.signature }))).toBe('23505');
+      await approve(q, signed, 1);
+      await markSent(q, signed, 2);
+      expect((await q('select status from outgoing where id = $1', [signed]))[0]!.status).toBe('sent');
+      // Another delivery can't pick it as well.
+      expect(await code(deliver(q, 'm4', { pay: f.signature }))).toBe('23505');
     });
   });
 
@@ -2393,6 +2420,40 @@ describe('the audit trail', () => {
         }
       }
       expect(JSON.stringify(rows)).not.toMatch(/secret|2027|480000000|96000000/i);
+    });
+  });
+
+  it('a corrected day of a payment is kept with the day it was, and nothing else changes it', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const { sent } = await world(q);
+      const row = async () => (await q('select status, invoice_received_on::text as received, due_on::text as due, outcome, outcome_on::text as paid from outgoing where id = $1', [sent]))[0];
+      // Its invoice came on the day it was sent; it isn't paid yet, so there is no such day to correct.
+      expect(await code(correctDay(q, sent, 3, 'paid', TODAY))).toBe('22023');
+      await setOutcome(q, sent, 3, 'paid', '2027-04-20');
+      expect(await code(correctDay(q, sent, 3, 'paid', '2027-04-19'))).toBe('40001');
+      expect(await code(correctDay(q, sent, 4, 'signed', '2027-04-19'))).toBe('22023');
+      // The due date follows the invoice's day, by the contract's days to pay.
+      expect(await code(correctDay(q, sent, 4, 'invoice', '2027-03-09', '2027-04-24'))).toBe('23514');
+      await correctDay(q, sent, 4, 'invoice', '2027-03-09', '2027-04-23');
+      await correctDay(q, sent, 5, 'paid', '2027-04-19');
+      expect(await row()).toEqual({ status: 'sent', received: '2027-03-09', due: '2027-04-23', outcome: 'paid', paid: '2027-04-19' });
+      // Only that function changes them: recording again is refused as it was, also right after a correction.
+      expect(await code(setOutcome(q, sent, 6, 'paid', TODAY))).toBe('22023');
+      expect(await code(q("update outgoing set outcome_on = '2027-04-01' where id = $1", [sent]))).toBe('42501');
+      await correctDay(q, sent, 6, 'paid', null);
+      await correctDay(q, sent, 7, 'invoice', null);
+      expect(await row()).toEqual({ status: 'sent', received: null, due: null, outcome: null, paid: null });
+      expect(await code(correctDay(q, sent, 8, 'invoice', TODAY, '2027-04-24'))).toBe('22023');
+
+      await actAs(q, U.faris.id);
+      const said = (await q("select action, actor_user_id, details->>'was' as was, details->>'now' as now from audit_event where subject_id = $1 and action like 'outgoing.correct%' order by (details->>'version')::int", [sent])) as Record<string, unknown>[];
+      expect(said).toEqual([
+        { action: 'outgoing.correct_invoice', actor_user_id: U.layla.id, was: '2027-03-10', now: '2027-03-09' },
+        { action: 'outgoing.correct_paid', actor_user_id: U.layla.id, was: '2027-04-20', now: '2027-04-19' },
+        { action: 'outgoing.correct_paid', actor_user_id: U.layla.id, was: '2027-04-19', now: null },
+        { action: 'outgoing.correct_invoice', actor_user_id: U.layla.id, was: '2027-03-09', now: null },
+      ]);
     });
   });
 

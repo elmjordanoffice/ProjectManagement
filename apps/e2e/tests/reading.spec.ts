@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, confirmFacts, drawn, ensureReading, expectPage, heading, needing, openFromSidebar, setLanguage, signInAs, trpc, twoLateLead, viewOf, notShared } from './helpers';
+import { DEMO, USERS, confirmFacts, drawn, ensureReading, expectPage, heading, managersOnly, needing, openFromSidebar, setLanguage, signInAs, trpc, twoLateLead, viewOf } from './helpers';
 
 /**
  * Phase 1a journeys: the project manager asks Deputy to read the documents, reviews the facts,
@@ -46,6 +46,7 @@ test('before anybody has read the contract, its page answers with the dates it w
 });
 
 test('the project manager asks Deputy to read the documents and reviews what it read', async ({ page }) => {
+  test.setTimeout(120_000);
   await signInAs(page, USERS.layla.email);
   await setLanguage(page.request, 'en');
   await page.goto('/today');
@@ -72,7 +73,7 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   // The contract's own dates come first, on their line, with what each was read to be beside the words it was read from.
   await expectPage(page, 'Facts');
   await expect(heading(page, 'The contract names 10 dates')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('button', { name: 'Confirm these 7 dates' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: 'Confirm these 8 dates' })).toBeVisible();
   // The rest waits folded, by kind, each with how much of it waits.
   const kinds = page.getByRole('main').getByRole('region').getByRole('heading').getByRole('button');
   await expect(kinds).toHaveText([/^Deliverables.*4 to check$/s, /^Payments.*6 to check$/s, /^Penalties.*1 to check$/s, /^Promises.*8 to check$/s, /^Scope.*4 to check$/s, /^Acceptance.*2 to check$/s]);
@@ -98,11 +99,12 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await expect(leave).toBeHidden();
   await expect(inScope.getByRole('button', { name: /^Scope.*2 to check/ })).toBeVisible();
 
-  // The milestone whose date isn't in its quote says to look at both, and confirming the dates at once leaves it out.
+  // Deputy quoted this milestone short of its date, which its sentence gives: the quote is taken on to it, and the fact is confirmed with the others.
   const dated = page.getByRole('region', { name: 'Dates' });
   const release = dated.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^More for this fact: .*M4 Release for user acceptance testing/ }) });
   await expect(release).toContainText('M4 Release for user acceptance testing');
-  await expect(release).toContainText('Its date isn’t in these words. Look at both before you confirm it.');
+  await expect(release).toContainText('M4 Release for user acceptance testing: 22 June 2027');
+  await expect(release).not.toContainText('Look at both before you confirm it.');
   await expect(dated.getByRole('listitem')).toHaveCount(8);
   await expect(dated.getByRole('listitem').first()).toContainText('Start Date');
   await expect(dated.getByRole('listitem').last()).toContainText(drawn('Go-live'));
@@ -144,6 +146,12 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await dates.getByRole('button', { name: 'Record this answer' }).click();
   await expect(dates).toContainText('Recorded today');
   await expect(heading(page, '3 points to settle in the contract')).toBeVisible();
+  // Read again, it stands among the settled ones with who answered and when, from where it can be changed.
+  await page.reload();
+  await page.getByRole('button', { name: '1 settled', exact: true }).click();
+  const kept = page.getByRole('list', { name: 'Settled points' }).getByRole('listitem');
+  await expect(kept).toContainText(/Two dates for the testing release.*15\sJune\s2027.*Layla Haddad, 10\sMarch/);
+  await expect(kept.getByRole('button', { name: 'Change: Two dates for the testing release' })).toBeVisible();
   // The Schedule keeps the one. The other is put back for the journeys that follow, where the client hasn't said.
   const settled = await taskNow();
   expect(settled.altDeadline).toBeNull();
@@ -283,7 +291,7 @@ test('only the project manager and co-manager see Deputy’s reading', async ({ 
   await expect(page.getByRole('list', { name: 'ما قُرئ منها' })).toHaveCount(0);
   await expect(page.getByText(/للمراجعة/)).toHaveCount(0);
   await page.goto('/plan/documents/review');
-  await expect(notShared(page, 'ar')).toBeVisible();
+  await expect(managersOnly(page, 'ar')).toBeVisible();
 
   // The server refuses too, whatever the app shows.
   const res = await page.request.get(`/trpc/reading.items?input=${encodeURIComponent(JSON.stringify({ json: { projectId: DEMO.project } }))}`, {

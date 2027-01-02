@@ -3,10 +3,12 @@
  * same way (docs/design-system.md section 11.1, "Source labels follow the reader"): a clause as
  * "Clause 4.4" «البند 4.4», whether the records hold "4.4", "Clause 4.4" or «البند 4.4»; an annex as
  * "Annex B, M2" «الملحق ب، M2», its letter in the Arabic order of letters (أ، ب، ج، د…) and what
- * follows the comma (a milestone's code, a clause of the annex) kept as the contract writes it. A
+ * follows the comma (a milestone's code, a clause of the annex) kept as the contract writes it; and a date
+ * that both sides agreed to as "Agreed on 10 Mar 2027", which the app wrote in the language of whoever recorded it. A
  * reference it does not recognise is shown as written, set apart from a sentence in the other language.
  */
-import { interpolate, isolate, textDirection, type Locale } from './format';
+import { formatDate, interpolate, isolate, textDirection, type Locale } from './format';
+import { settingsPageWords } from './settingsPageWords';
 
 /** The annexes' letters in the order Arabic contracts letter them (أبجد هوز حطي). */
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] as const;
@@ -42,6 +44,22 @@ function own(locale: Locale, text: string): string {
   return textDirection(text, locale === 'ar' ? 'rtl' : 'ltr') === (locale === 'ar' ? 'rtl' : 'ltr') ? text : isolate(text);
 }
 
+/** The day of "Agreed on 10 Mar 2027", which stands beside an agreed date in the language of whoever recorded it. Null for anything a person wrote. */
+function agreedOn(text: string): Date | null {
+  for (const locale of ['en', 'ar'] as const) {
+    const before = settingsPageWords(locale).agreed.record.source.replace('{date}', '');
+    if (!text.startsWith(before)) continue;
+    const date = text.slice(before.length);
+    const [, day, year] = /^(\d{1,2})\D+(\d{4})$/.exec(date) ?? [];
+    if (!day || !year) continue;
+    for (let month = 0; month < 12; month++) {
+      const on = new Date(Date.UTC(Number(year), month, Number(day)));
+      if (formatDate(locale, on) === date) return on;
+    }
+  }
+  return null;
+}
+
 /**
  * A contract reference as the reader's language writes it: "4.4" or "Clause 4.4" is "Clause 4.4" and
  * «البند 4.4»; "Annex B, M2" is «الملحق ب، M2» in Arabic and «الملحق ب، M2» is "Annex B, M2" in
@@ -50,7 +68,7 @@ function own(locale: Locale, text: string): string {
 export function clauseLabel(locale: Locale, ref: string): string {
   const text = clauseNumber(ref);
   const w = WORDS[locale];
-  if (NUMBER.test(text)) return interpolate(w.clause, { ref: text });
+  if (NUMBER.test(text) || ANNEXED.test(text)) return interpolate(w.clause, { ref: own(locale, text) });
   for (const pattern of CLAUSE) {
     const number = pattern.exec(text)?.[1]?.trim();
     if (number && (NUMBER.test(number) || ANNEXED.test(number))) return interpolate(w.clause, { ref: own(locale, number) });
@@ -65,5 +83,6 @@ export function clauseLabel(locale: Locale, ref: string): string {
     const clause = CLAUSE.some((p) => p.test(part)) ? clauseLabel(locale, part) : own(locale, part);
     return interpolate(w.annexPart, { ref: annex, part: clause });
   }
-  return own(locale, text);
+  const agreed = agreedOn(text);
+  return agreed ? interpolate(settingsPageWords(locale).agreed.record.source, { date: formatDate(locale, agreed) }) : own(locale, text);
 }

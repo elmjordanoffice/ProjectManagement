@@ -12,8 +12,12 @@ import type { Tell } from './contract';
  */
 let line: HTMLElement | null = null;
 let waiting: ReturnType<typeof setTimeout> | undefined;
+/** How many times something was told, which says whether the line still holds the same. */
+let times = 0;
 /** The page has settled by then, and a screen reader has finished with the press itself. */
 const SETTLED = 80;
+/** What a press told before it left the page has been heard by then. */
+const HEARD = 2000;
 
 function liveLine(): HTMLElement {
   if (line?.isConnected) return line;
@@ -32,6 +36,7 @@ function tell(words: string, locale: Locale): void {
     return;
   }
   const at = liveLine();
+  times++;
   at.lang = locale;
   at.dir = textDirection(words, locale === 'ar' ? 'rtl' : 'ltr');
   at.textContent = '';
@@ -39,6 +44,14 @@ function tell(words: string, locale: Locale): void {
   waiting = setTimeout(() => {
     at.textContent = words;
   }, SETTLED);
+}
+
+/** What was told belongs to its page, and goes a moment after that is left. */
+export function letTold(): void {
+  const of = times;
+  setTimeout(() => {
+    if (line && of === times) line.textContent = '';
+  }, HEARD);
 }
 
 const tellers: Record<Locale, Tell> = { en: (words, language = 'en') => tell(words, language), ar: (words, language = 'ar') => tell(words, language) };

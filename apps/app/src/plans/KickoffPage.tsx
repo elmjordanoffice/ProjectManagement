@@ -15,7 +15,6 @@ import { InLanguage } from '../links/InLanguage';
 import { ofThisPress } from '../lib/fromPanel';
 import { ForClient } from '../living/outgoing/ForClient';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
-import { usePlanLive } from '../plan/data';
 import { PAGE_HREF } from '../shell/nav';
 import { useShut } from '../state/goOn';
 import { useSession } from '../state/session';
@@ -46,7 +45,6 @@ export function KickoffPage({ email = false }: { /** The address opens the email
   const { locale } = useLook();
   const w = kickoffPageWords(locale);
   const read = useKickoff();
-  usePlanLive();
   const { project } = useSession();
   const state = read.data;
   const back = useBack(!state || state.visible);

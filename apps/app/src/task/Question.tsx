@@ -4,6 +4,7 @@ import { CONFIDENCE_LEVELS, type Confidence } from '@almodeer/domain';
 import { Brought } from '../drafts/Brought';
 import { Acts, Answers, Done, Go, NotSaved, Second } from '../kit/parts';
 import { Words } from '../kit/Words';
+import { refused } from '../lib/trpc';
 import { isWeb } from '../ui/web';
 import { useWhy, WhyField, OfferLine } from './Offer';
 import { Unsent } from './Unsent';
@@ -66,7 +67,7 @@ export function Question({ owner }: { owner: Owner }) {
       {answer.error ? (
         <View style={{ marginTop: 12, gap: 10 }}>
           <NotSaved error={answer.error} />
-          {answer.sent ? (
+          {answer.sent && !refused(answer.error) ? (
             <Acts>
               <Second onPress={() => answer.say(answer.sent!.confidence, answer.sent!)}>{q.again}</Second>
             </Acts>

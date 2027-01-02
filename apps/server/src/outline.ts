@@ -17,11 +17,12 @@ const colours = (look: Appearance) => `--under:${tileColours(look).under};--shee
 
 /** The two lines of the paper's name, as high as the page draws them (`Loading`, apps/app/src/kit/parts/States.tsx): Arabic has its own lines. */
 const name = (size: LayoutClass) =>
-  (['', '[dir=rtl]'] as const).map((of) => `${of}.outline article>b{height:${Math.round(styleOf('lead', of ? 'ar' : 'en', size).line * 0.62)}px}`).join('');
+  (['', '[dir=rtl] '] as const).map((of) => `${of}.outline article>b{height:${Math.round(styleOf('lead', of ? 'ar' : 'en', size).line * 0.62)}px}`).join('');
 
-const STYLE = `
-.outline{${colours('light')};position:fixed;inset:0;overflow:hidden;background:var(--under);padding:68px 0 0}
-@media (prefers-color-scheme:dark){.outline{${colours('dark')}}}
+/** How it is drawn. Which way it reads and whether it is light or dark is said on what it stands in (first.ts). */
+export const OUTLINE = `
+.outline{${colours('light')};height:100%;overflow:hidden;background:var(--under);padding:68px 0 0}
+[data-look=dark] .outline{${colours('dark')}}
 .outline *{box-sizing:border-box;margin:0}
 .outline i{display:block;height:12px;border-radius:12px;background:var(--bar)}
 .outline p{display:grid;gap:14px;padding:7px 0}
@@ -55,8 +56,4 @@ ${name('desktop')}
 
 const LINES = '<p><i></i><i></i><i></i></p>';
 
-/** `spoken` is what the browser asks for its pages in, the best first. */
-export function outline(spoken: string | undefined): string {
-  const dir = /^\s*ar\b/i.test(spoken ?? '') ? 'rtl' : 'ltr';
-  return `<style>${STYLE}</style><div class="outline" dir="${dir}" aria-hidden="true"><div><aside>${LINES}</aside><article><i></i><b></b><b></b><div>${LINES.repeat(6)}</div></article></div></div>`;
-}
+export const outline = (): string => `<div class="outline"><div><aside>${LINES}</aside><article><i></i><b></b><b></b><div>${LINES.repeat(6)}</div></article></div></div>`;

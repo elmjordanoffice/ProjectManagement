@@ -41,7 +41,7 @@ export const sprintMomentsRouter = router({
         ? (
             await tx.execute<{ items: number; answered: boolean }>(
               sql`select (select count(*)::int from plan_task t join task_assignment a on a.task_id = t.id where t.sprint_id = ${active.id} and t.backlog_rank is not null and a.person_id = ${me.person}) as items,
-                         exists (select 1 from standup_answer s where s.sprint_id = ${active.id} and s.person_id = ${me.person} and s.on_day = ${today}::date) as answered`,
+                         exists (select 1 from standup_answer s where s.sprint_id = ${active.id} and s.person_id = ${me.person} and s.on_day = ${today}::date and app.standup_said(s.id)) as answered`,
             )
           ).rows[0]!
         : { items: 0, answered: false };
@@ -52,7 +52,7 @@ export const sprintMomentsRouter = router({
       const moments = sprintMoments({
         today,
         calendar,
-        sprints: records.sprints.map((s) => ({ ...s, reviewRecorded: records.reviews.has(s.id), retrospectiveRecorded: records.retrospectives.has(s.id) })),
+        sprints: records.sprints.map((s) => ({ ...s, reviewRecorded: records.reviews.has(s.id), retrospectiveRecorded: records.retrospectives.has(s.id), planned: !!s.goal?.trim() && records.items.some((i) => i.sprintId === s.id) })),
         backlog: records.items.filter((i) => i.sprintId === null && i.category !== 'done' && i.rank !== null).map((i) => ({ estimateTenths: i.estimateTenths })),
         averageTenths: average,
         activeLeft: left && left.now !== null ? { left: left.now, unit: left.unit } : null,
@@ -75,7 +75,7 @@ export const sprintMomentsRouter = router({
             const release = m.releaseId ? records.releases.find((r) => r.id === m.releaseId)! : null;
             return release
               ? { kind: 'release', on: m.on, number: release.number, name: release.name, milestoneId: release.milestoneId, ...(m.warning?.key === 'release_left' ? { undone: { amount: m.warning.left, unit: m.warning.unit } } : {}) }
-              : { kind: 'sprint', on: m.on, moment: m.kind === 'review' ? 'review' : 'start', number: m.number };
+              : { kind: 'sprint', on: m.on, moment: m.kind === 'review' ? 'review' : 'start', number: m.number, ...(m.warning?.key === 'review_left' ? { undone: { amount: m.warning.left, unit: m.warning.unit } } : {}) };
           })
         : [];
       return { cards, comingUp, sprint: active ? { number: active.number } : null };

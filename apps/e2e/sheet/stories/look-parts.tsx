@@ -241,9 +241,9 @@ function Counts() {
         { is: 'done', count: done, words: `${done} ${key.done}` },
         { is: 'late', count: late, words: `${late} ${key.late}` },
         { is: 'risk', count: risk, words: `${risk} ${key.risk}` },
-        { is: 'due', count: due },
+        { is: 'due', count: due, words: say(`${due} to come`, `${due} قادمة`) },
       ]}
-      said={say(`${done + late + risk + due} commitments: ${done} done, ${late} late, ${risk} at risk, ${due} not due yet`, `${done + late + risk + due} التزامًا: ${done} مكتملة، ${late} متأخرة، ${risk} معرّضة للخطر، ${due} لم يحن موعدها`)}
+      said={say(`${done + late + risk + due} commitments: ${done} done, ${late} late, ${risk} at risk, ${due} to come`, `${done + late + risk + due} التزامًا: ${done} مكتملة، ${late} متأخرة، ${risk} معرّضة للخطر، ${due} قادمة`)}
       none={none}
     />
   );

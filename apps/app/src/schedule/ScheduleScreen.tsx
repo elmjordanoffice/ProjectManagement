@@ -11,7 +11,7 @@ import { useCanUndo } from '../plan/actions';
 import { CalendarSheet } from '../plan/CalendarSheet';
 import { ContractMilestonesOffer } from '../plan/ContractMilestones';
 import { WaitsLine } from '../plan/WaitsList';
-import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../plan/data';
+import { usePlan, useSeesPlan, type PlanSnapshot } from '../plan/data';
 import { PasteSheet } from '../plan/PasteSheet';
 import { QuickAddSheet } from '../plan/QuickAdd';
 import { useHeard } from '../plan/said';
@@ -28,6 +28,7 @@ import { filtersOf, LayersMenu, MoreMenu, WHAT_IF, ZoomMenu } from './Menus';
 import { MovesPanel } from './MovesPanel';
 import { NewDaysPanel, Stays } from './NewDaysBar';
 import { AssignPanel, KeysPanel, RemovePanel, ShiftPanel } from './Panels';
+import { useViewers } from '../state/Live';
 import { useSession } from '../state/session';
 import { useManages } from '../status/data';
 import { NameBack, NewName } from './NewName';
@@ -46,8 +47,8 @@ export function ScheduleScreen() {
   const { locale, m, layout } = useLook();
   const sees = useSeesPlan();
   const plan = usePlan();
-  const { me } = useSession();
-  const { viewers } = usePlanLive();
+  const { me, project } = useSession();
+  const viewers = useViewers(sees ? (project?.id ?? null) : null);
   const w = useMemo(() => scheduleWords(locale, plan.data?.today ?? ''), [locale, plan.data?.today]);
   useInFrame({ name: w.name });
   if (plan.data && sees) return <Desk snapshot={plan.data} viewers={viewers.filter((v) => v.userId !== me.user.id).map((v) => v.name)} />;
@@ -156,8 +157,8 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
   return (
     <Workbench
       name={w.name}
-      // A tablet's line has no room for both, and the first filter under it says how many there are.
-      count={empty || (layout === 'tablet' && kept.length) ? undefined : w.count(w.tasks, snapshot.counts.tasks)}
+      // Where there is a row of filters, the first of them says how many there are.
+      count={empty || !phone ? undefined : w.count(w.tasks, snapshot.counts.tasks)}
       news={kept.length ? <KeptDates parts={kept} /> : undefined}
       one={empty ? undefined : <PhoneShowing page={page} />}
       views={empty || phone ? undefined : <Filter label={w.views} kinds={[{ id: 'timeline', words: w.timeline }, { id: 'table', words: w.table }]} chosen={page.view} onChoose={page.setView} />}
@@ -317,20 +318,24 @@ function Aside({ page, viewers }: { page: SchedulePage; viewers: string[] }) {
 
 /** Why a row can't be kept as it is written, and the one way out of it. */
 function Broken({ page, id }: { page: SchedulePage; id: string }) {
+  const { m } = useLook();
   const { w, snapshot, conflicts, canEdit, actions } = page;
   const task = snapshot.tasks.find((x) => x.id === id);
   const { why, linkId } = conflicts.get(id)!;
   if (!task) return null;
   const link = snapshot.links.find((x) => x.id === linkId);
+  const { type, date } = task.constraint;
+  const rule = why === 'summaryRule' ? `: ${[m.plan.constraints[type], date && w.day(date)].filter(Boolean).join(' ')}` : '';
   const fix = () => void (link ? actions.removeLink(link) : actions.updateTask(task, { constraint: { type: 'ASAP', date: null } }));
   return (
     <View role="status" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
       <Words as="note">
         <Words weight="600">{task.name}</Words> {w.conflict[why]}
+        {rule}
       </Words>
       {canEdit ? (
         <Act small onPress={fix}>
-          {w.conflict.fix}
+          {w.fix[link ? 'link' : rule ? 'rule' : 'dates']}
         </Act>
       ) : null}
     </View>
@@ -451,7 +456,7 @@ function Panels({ page }: { page: SchedulePage }) {
         <>
           {open === 'days' ? <CalendarSheet snapshot={snapshot} onClose={close} /> : null}
           <PlanImportSheet open={open === 'import'} onClose={close} />
-          <QuickAddSheet open={open === 'quickAdd' || open === 'quickMilestone'} milestone={open === 'quickMilestone'} snapshot={snapshot} onClose={close} onAdded={page.setReturnTo} />
+          <QuickAddSheet open={open === 'quickAdd' || open === 'quickMilestone'} milestone={open === 'quickMilestone'} snapshot={snapshot} change={page.carrying} onClose={close} onAdded={page.setReturnTo} />
           {paste ? <PasteSheet snapshot={snapshot} text={paste.text} afterTaskId={paste.afterTaskId} onClose={() => page.setPaste(null)} /> : null}
           {starting ? <StartPanel key={starting.task.id} row={starting} snapshot={snapshot} reading={page.reading} w={w} onStart={(day) => page.startOn(starting.task, day)} onClose={page.stopStarting} /> : null}
         </>

@@ -5,7 +5,7 @@ import type { WhatIfChange, WhatIfPlan, WhatIfResult } from '@almodeer/domain';
 import type { WhatIfPageWords } from '@almodeer/i18n';
 import { Drawing } from '../drawings/Drawing';
 import { Shapes } from '../drawings/Shapes';
-import { monthOf, placed, useChainWords, useWorkRoom } from '../drawings/chain/shared';
+import { monthOf, monthSaid, placed, useChainWords, useWorkRoom } from '../drawings/chain/shared';
 import { useLook } from '../kit/look';
 import { Round } from '../kit/parts/Choosing';
 import { useTell } from '../kit/parts';
@@ -62,7 +62,7 @@ export function TryDrawing({ w, plan, change, worked, onChange, onRest }: TryDra
     if (key.startsWith('month:'))
       return (
         <Words as="small" tone="mute" piece>
-          {month(Number(key.slice(6)))}
+          {monthSaid(locale, key)}
         </Words>
       );
     if (key === 'line')
@@ -79,7 +79,7 @@ export function TryDrawing({ w, plan, change, worked, onChange, onRest }: TryDra
       <Drawing
         said={lineOf(locale, w, worked.change, plan)}
         draw={(room) => {
-          const laid = layTry(roomOf(room), { ...tried, nameWidth: (day) => faces.wide(month(day), 'small', '500') });
+          const laid = layTry(roomOf(room), { ...tried, nameWidth: (day, year) => faces.wide(month(day, year), 'small', '500') });
           const handles = tried.holds.map((hold) => {
             const at = laid.holds.find(({ id }) => id === hold.id)!;
             return { hold, at, x: at.from + knobAt(hold, at) };

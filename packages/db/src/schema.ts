@@ -20,6 +20,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
+  type Carried,
   CHALLENGE_RESPONSES,
   CONFIDENCE_LEVELS,
   CONTRACT_ITEM_KINDS,
@@ -215,6 +216,8 @@ export const project = pgTable('project', {
   approach: deliveryApproach('approach').notNull().default('predictive'),
   startsOn: date('starts_on', { mode: 'string' }),
   finishesOn: date('finishes_on', { mode: 'string' }),
+  /** The milestone that is go-live, whose date in the contract is the project's finish (0221). */
+  goLiveTaskId: uuid('go_live_task_id'),
   currency: char('currency', { length: 3 }).notNull().default('SAR'),
   deputyAuthority: deputyAuthority('deputy_authority').notNull().default('suggest'),
   workingWeekdays: smallint('working_weekdays').array().notNull().default(sql`'{0,1,2,3,4}'`),
@@ -409,6 +412,8 @@ export const contractItem = pgTable('contract_item', {
   reviewedAt: ts('reviewed_at'),
   addedBy: uuid('added_by'),
   sameAs: uuid('same_as'),
+  /** The key that what rests on it finds it by, where the contract puts it otherwise since an earlier reading (pipeline.ts, keepKeys). */
+  knownAs: text('known_as'),
   stood: jsonb('stood'),
   ...versioned,
 });
@@ -1291,6 +1296,7 @@ export const changeRequest = pgTable('change_request', {
   fromPersonId: uuid('from_person_id'),
   assessBy: date('assess_by', { mode: 'string' }),
   assessRuleId: uuid('assess_rule_id'),
+  carried: jsonb('carried').$type<Carried>(),
   createdBy: uuid('created_by').notNull(),
   ...versioned,
 });
@@ -1412,6 +1418,7 @@ export const lastSeen = pgTable('last_seen', {
   userId: uuid('user_id').notNull(),
   space: text('space').notNull().$type<'today' | 'plan' | 'run' | 'report' | 'sponsor_home' | 'matters'>(),
   seenAt: ts('seen_at').notNull(),
+  /** The lines opened since; on the row of 'matters', the papers given to the person that they have opened. */
   opened: uuid('opened').array().notNull().default(sql`'{}'`),
   /** On the row of 'matters': each matter put off, by its key, with the day it comes back. */
   putOff: jsonb('put_off').notNull().default(sql`'{}'::jsonb`).$type<Record<string, string>>(),

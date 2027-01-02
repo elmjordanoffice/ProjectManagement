@@ -58,7 +58,7 @@ function useAsking(words: string) {
   const trpc = useTRPC();
   const [asked, setAsked] = useState<Asking | null>(null);
   // That it couldn't be sent is said where its answer would stand.
-  const { mutate: ask, isPending, isError, variables, reset } = useMutation(trpc.ask.ask.mutationOptions({ meta: { saysWhy: true }, onSuccess: ({ id }, { question, projectId }) => setAsked({ id, question, projectId }) }));
+  const { mutate: ask, isPending, error, isError, variables, reset } = useMutation(trpc.ask.ask.mutationOptions({ meta: { saysWhy: true }, onSuccess: ({ id }, { question, projectId }) => setAsked({ id, question, projectId }) }));
   const sent = isPending || isError ? variables.question === words : false;
   return {
     ask,
@@ -71,7 +71,7 @@ function useAsking(words: string) {
       reset();
     },
     standing: asked?.question === words && !sent ? asked : sent ? { id: undefined, question: words, projectId: variables?.projectId ?? null } : null,
-    lost: sent && isError,
+    unsent: sent ? error : null,
   };
 }
 
@@ -111,7 +111,7 @@ export function Search({ first, sought = null, onAdd, onClose }: {
 
   const offered = useQuery(trpc.ask.offered.queryOptions()).data?.offered === true;
   const mine = useQuery(trpc.ask.mine.queryOptions(undefined, { enabled: offered && !typed })).data;
-  const { ask, again, drop, standing, lost } = useAsking(typed);
+  const { ask, again, drop, standing, unsent } = useAsking(typed);
   // Where search looks: in the project open, or, under the answer to a question about another of them, in that one.
   const looksIn = everywhere ? null : (standing?.projectId ?? project?.id ?? null);
   const projectNamed = (id: string) => projects.find((p) => p.id === id)?.name;
@@ -267,7 +267,7 @@ export function Search({ first, sought = null, onAdd, onClose }: {
         standing ? (
           <Answer
             id={standing.id}
-            lost={lost}
+            unsent={unsent}
             lines={lines}
             everywhere={!standing.projectId}
             open={(projectId, href) => pressFor({ kind: 'href', href }, projectId)}

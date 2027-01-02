@@ -21,6 +21,11 @@ describe('the contract’s line', () => {
     expect(shares[0]!.date).toBe('m4');
   });
 
+  it('has the day a milestone was met beside the contract’s, which stays its own', () => {
+    const { dates } = termsOf(view(inPlan('Go-live', '2026-09-30', { state: 'marked', mark: { status: 'done', note: null, on: '2026-10-28' } }), inPlan('m3', '2027-04-30')), contract(), said);
+    expect(dates.map((d) => [d.due.on, d.met, d.metOn])).toEqual([['2026-09-30', true, '2026-10-28'], ['2027-04-30', false, null]]);
+  });
+
   it('leaves out a rule’s date that is no milestone’s', () => {
     expect(milestoneOf(inRule('A progress report', '2027-03-11', null))).toBeNull();
     expect(datesOnTheLine(view(inRule('A progress report', '2027-03-11', null), inPlan('m3', '2027-04-30')), []).shown.map((r) => r.label)).toEqual(['m3']);

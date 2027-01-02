@@ -5,7 +5,7 @@
  * whole minor units code computed, never from a floating-point number.
  */
 import type { OutgoingContent } from '@almodeer/domain';
-import { formatDate, formatMoneyMinor, interpolate, intlTag, isolate, messages, pluralise, type Locale } from '@almodeer/i18n';
+import { clauseNumber, formatDate, formatMoneyMinor, interpolate, intlTag, isolate, messages, pluralise, type Locale } from '@almodeer/i18n';
 import type { ExportBlock, ExportDoc } from '../exports/render';
 
 export interface QuoteView {
@@ -19,10 +19,15 @@ export interface QuoteView {
  * and labels carry the reading's words. Readers who are not managers get the content without them
  * (app.shared_outgoing), so the layout never needs them.
  */
-export type LaidOutContent = Omit<OutgoingContent, 'basis' | 'due'> & {
+export type LaidOutContent = Omit<OutgoingContent, 'basis' | 'due' | 'event'> & {
   basis: Omit<OutgoingContent['basis'], 'instalment'>;
   due: Omit<OutgoingContent['due'], 'term'>;
+  /** What released the instalment, in the contract's words, and its day. What a manager wrote of it is theirs, so no reader's copy can hold it. */
+  event: { on: string; what: string } | null;
 };
+
+/** The content of a document its managers read, as everyone it goes to reads it. */
+export const laidOut = ({ event, ...content }: OutgoingContent): LaidOutContent => ({ ...content, event: event && { on: event.on, what: content.basis.instalment.label } });
 
 export interface OutgoingSource {
   sequence: number;
@@ -79,13 +84,16 @@ export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc
   const { content } = src;
   const money = (minor: string) => formatMoneyMinor(language, minor, content.basis.digits, content.basis.currency);
   const date = (iso: string) => formatDate(language, iso, 'long');
-  const clauseOf = (id: string | null) => (id ? (src.quotes.get(id)?.clause ?? null) : null);
+  const clauseOf = (id: string | null) => {
+    const clause = id && src.quotes.get(id)?.clause;
+    return clause ? clauseNumber(clause) : null;
+  };
   // A passage without a clause number is named as the contract itself, in words written for that case.
   // The quote keeps its own direction: an English clause in an Arabic request reads in its own order.
   const quoted = (ids: readonly (string | null)[]): ExportBlock[] =>
     ids.filter((id) => id !== null).map((id) => {
       const q = src.quotes.get(id);
-      const clause = q?.clause ?? null;
+      const clause = clauseOf(id);
       const text = q?.quote
         ? clause
           ? interpolate(m.clauseQuote, { clause, quote: isolate(q.quote) })
@@ -104,7 +112,7 @@ export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc
       key: 'event',
       heading: m.event,
       blocks: [
-        { type: 'paragraph', text: content.event.note || src.title, sources: null },
+        { type: 'paragraph', text: content.event.what, sources: null },
         { type: 'note', text: interpolate(m.eventOn, { date: date(content.event.on) }) },
       ],
     });

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { packGroups, packLateBy } from '@almodeer/domain';
-import { clauseLabel, closurePaperWords, dueDayText, formatDate, formatMoneyMinor, formatNumber, formatPercent, interpolate, isolateName, joinList, messages, packGapText, packItemGiven, personName, type Locale } from '@almodeer/i18n';
+import { clauseLabel, closurePaperWords, dayOffInFull, dueDayText, formatDate, formatMoneyMinor, formatNumber, formatPercent, interpolate, isolateName, joinList, messages, packGapText, packItemGiven, personName, type Locale } from '@almodeer/i18n';
 import { Diamond } from '../../drawings/marks';
 import { Noted, Part, Target, useLook, Words, type LineNote, type PartNote, type Press } from '../../kit';
 import { useSheet } from '../../kit/Paper';
@@ -153,7 +153,7 @@ function Delivered({ of, language }: { of: readonly SheetMilestone[]; language: 
             </Words>
             <Key
               of={[
-                ...(m.dueOn ? [{ mark: 'due' as const, words: w.due, lines: [dueDayText(language, m.dueOn, m.dueOr?.on).replaceAll(' ', '\u00a0'), places(language, [m.clause, m.dueOr?.clause])] }] : []),
+                ...(m.dueOn ? [{ mark: 'due' as const, words: w.due, lines: [m.dueOff ? dayOffInFull(language, m.dueOff) : dueDayText(language, m.dueOn, m.dueOr?.on).replaceAll(' ', '\u00a0'), places(language, [m.clause, m.dueOr?.clause])] }] : []),
                 m.doneOn ? { mark: 'live' as const, words: w.live, lines: [day(language, m.doneOn), late === null ? null : packGapText(language, late, !!m.clause)] } : { mark: null, words: m.done ? w.live : w.notDone, lines: [] },
                 ...(accepted ? [{ mark: 'accepted' as const, words: how === 'deemed' ? w.deemed : w.accepted, lines: [on ? day(language, on) : null, clause ? clauseLabel(language, clause) : null, how === 'app' && by ? personName(language, by) : null] }] : []),
               ]}

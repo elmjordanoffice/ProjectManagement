@@ -16,7 +16,7 @@ import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useCanUndo } from '../plan/actions';
-import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../plan/data';
+import { usePlan, useSeesPlan, type PlanSnapshot } from '../plan/data';
 import { QuickAddSheet } from '../plan/QuickAdd';
 import { useHeard } from '../plan/said';
 import { rowAfter } from '../plan/selection';
@@ -42,7 +42,6 @@ export default function TasksScreen() {
   const { locale, m, layout } = useLook();
   const sees = useSeesPlan();
   const plan = usePlan();
-  usePlanLive();
   const w = useMemo(() => tasksWords(locale, plan.data?.today ?? ''), [locale, plan.data?.today]);
   useInFrame({ name: w.name });
   if (plan.data && sees) return <Desk snapshot={plan.data} />;
@@ -95,7 +94,8 @@ function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
       <KeptSprints />
     </View>
   ) : null;
-  const count = empty ? undefined : view === 'mine' ? w.ownCount(mine.count) || undefined : w.schedule.count(w.schedule.tasks, snapshot.counts.tasks);
+  // Where the list and the board have their row of words, the first of them says how many there are.
+  const count = empty || (!phone && (view === 'list' || view === 'board')) ? undefined : view === 'mine' ? w.ownCount(mine.count) || undefined : w.schedule.count(w.schedule.tasks, snapshot.counts.tasks);
   const faces = Math.floor((size.width - columns.start - BESIDE * Math.max(1, scale)) / FACE);
   const row = empty ? undefined : view === 'workload' ? (
     load.error && !load.data ? undefined : (

@@ -9,6 +9,7 @@ import { useLocalSearchParams } from 'expo-router';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
+import { readsStatus } from './reads';
 
 export type StatusView = AppRouterOutputs['status']['read'];
 export type ReasonView = StatusView['reasons'][number];
@@ -26,11 +27,6 @@ export const NOTHING_SAID: { body: string; to: string | null } = { body: '', to:
 export function useManages(): boolean {
   const { projectRole } = useSession();
   return projectRole === 'manager' || projectRole === 'co_manager';
-}
-
-/** Who reads the status on our side: everyone but a client's or vendor's representative. */
-export function readsStatus(role: string | null, orgRole: string): boolean {
-  return orgRole !== 'guest' && role !== 'client_rep' && role !== 'vendor_rep';
 }
 
 export function useStatus(projectId?: string) {

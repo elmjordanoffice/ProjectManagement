@@ -1,5 +1,6 @@
 export interface FormAnswer {
   ok: boolean;
+  /** What the server answered with. */
   status: number;
   /** What the answer holds, or null where it can't be read. */
   body: unknown;

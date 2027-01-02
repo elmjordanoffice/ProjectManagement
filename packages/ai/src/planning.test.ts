@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkPlan, composePlan, parsePlanContent, type ComposeWords, type MatrixSection, type TableSection, type TextSection, type ListSection } from '@almodeer/domain';
+import { checkPlan, ClientEmail, composePlan, parsePlanContent, type ComposeWords, type MatrixSection, type TableSection, type TextSection, type ListSection } from '@almodeer/domain';
 import { aiFromEnv } from './config';
 import { FIXTURE_MODEL, FixtureProvider, type FixtureSet } from './fixture';
 import { applyDraft, challengePlan, draftClientEmail, draftKickoffOutline, draftPlan, renderBrief, renderPlan, type DeputyBrief, type DraftOutput } from './planning';
@@ -81,6 +81,17 @@ describe('drafting a plan', () => {
     expect(checkPlan('charter', content).map((c) => c.section)).toEqual(expect.arrayContaining(['success', 'constraints', 'authority']));
   });
 
+  it('leaves out a risk that rests on an issue the manager settled, and keeps what else cites it', () => {
+    const settled = renderBrief({ ...brief, findings: [{ ...brief.findings[0]!, status: 'resolved' }, { ...brief.findings[0]!, id: uuid(302), title: 'Annex A is missing' }] });
+    const risk = (text: string, refs: string[]) => ({ text, refs, why: '' });
+    const output = { ...charter, risks: [risk('The design may stall.', ['A1', 'G1']), risk('Annex A is missing.', ['G2'])], assumptions: [risk('The design is accepted as agreed.', ['G1'])] };
+    const { content, stats } = applyDraft('charter', composePlan('charter', brief, words, newId), output, settled, newId);
+    const texts = (key: string) => (content.sections[key] as ListSection).items.map((i) => i.text);
+    expect(texts('risks')).toEqual(['Annex A is missing.']);
+    expect(texts('assumptions')).toEqual(['The design is accepted as agreed.']);
+    expect(stats.entries).toBe(6);
+  });
+
   it('fills the stakeholder register by person, and ignores people who are not in the brief', () => {
     const composed = composePlan('stakeholders', brief, words, newId);
     const { content, stats } = applyDraft(
@@ -137,6 +148,7 @@ describe('drafting a plan', () => {
           { risk: 'Reviews run late', likelihood: 'high', impact: 'high', owner: 'T1', response: 'Book the reviews now', trigger: 'No comments in a week', refs: ['F4'], why: 'The client has only 5 working days to review (F4).' },
           { risk: 'Testing slips', likelihood: 'medium', impact: 'high', owner: 'T1', response: 'Hold time back', trigger: 'Late builds', refs: ['F3'], why: 'Testing starts on 2027-06-15.' },
           // "F4" names the clause it relies on; it is not the number 4.
+          { risk: 'Access isn’t confirmed at www.example.com', likelihood: 'low', impact: 'low', owner: 'T1', response: 'Confirm it', trigger: 'No answer', refs: ['F4'], why: 'F4 needs it.' },
           { risk: 'Deemed acceptance (F4) catches the team out', likelihood: 'medium', impact: 'medium', owner: 'T1', response: 'Diarise each review', trigger: 'A review goes quiet', refs: ['F4'], why: 'F4 deems a deliverable accepted after ten working days.' },
         ],
       },
@@ -147,9 +159,10 @@ describe('drafting a plan', () => {
     expect(rows.map((r) => [r.why, r.check])).toEqual([
       ['The client has only 5 working days to review (F4).', 'number_not_in_sources'],
       ['Testing starts on 2027-06-15.', null],
+      ['F4 needs it.', 'number_not_in_sources'],
       ['F4 deems a deliverable accepted after ten working days.', null],
     ]);
-    expect(stats.checked).toBe(1);
+    expect(stats.checked).toBe(2);
 
     const matrix = applyDraft(
       'responsibilities',
@@ -356,12 +369,12 @@ describe('kickoff drafts', () => {
     newId,
   ).content;
 
-  it('drafts the email, and lists numbers and dates the brief does not hold for the manager to check', async () => {
+  it('drafts the email, and lists numbers, dates and addresses the brief does not hold for the manager to check', async () => {
     const result = await draftClientEmail(
       provider({
         draft_client_email: () => ({
           subject: 'Patient portal: kickoff',
-          body: 'Dear Salma,\n\nThe release for testing is due on 2027-06-15 (F3). Could we meet on 2027-01-05 with 17 people? There are 3 points to settle (G1).\n\nLayla Haddad',
+          body: 'Dear Salma,\n\nThe release for testing is due on 2027-06-15 (F3). Could we meet on 2027-01-05 with 17 people? There are 3 points to settle (G1). Please confirm at https://example.com/a-long-way-from-what-the-brief-holds.\n\nLayla Haddad',
           refs: ['F3', 'G9'],
         }),
       }),
@@ -371,7 +384,8 @@ describe('kickoff drafts', () => {
     );
     expect(result.output).toMatchObject({ language: 'en', subject: 'Patient portal: kickoff', refs: [{ id: uuid(3) }] });
     // The brief numbers its facts F1 to F5, but those are references, not figures: 3 is in none of its text.
-    expect(result.output.unverified).toEqual(['2027-01-05', '17', '3']);
+    expect(result.output.unverified).toEqual(['https://example.com/a-long-way-from-what', '2027-01-05', '17', '3']);
+    expect(ClientEmail.safeParse(result.output).success).toBe(true);
     expect(result).toMatchObject({ kept: 1, dropped: 0 });
   });
 

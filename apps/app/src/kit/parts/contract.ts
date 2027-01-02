@@ -470,12 +470,22 @@ export interface UnfoldsProps extends Pick<ViewProps, 'style' | 'role' | 'aria-l
 export interface RowsProps {
   /** What they are, where no heading right over them says it. */
   label?: string;
+  /** Beside a taller tile the rows stand a little further apart, so that both end together. */
+  shares?: boolean;
   children: ReactNode;
 }
 
 /** `Facts`: what is said about a thing, with a dot between two facts only while they share a line. */
 export interface FactsProps {
   of: readonly ReactNode[];
+}
+
+/** `FactOf`: one fact and the project or person it is of, on one line. */
+export interface FactOfProps {
+  /** Words in the note's letters. */
+  fact?: ReactNode;
+  /** A name a person typed. */
+  name: string;
 }
 
 /** `Row`: one record. The whole of it is pressed; a source in its note keeps its own press. */
@@ -492,6 +502,8 @@ export interface RowProps {
   plain?: boolean;
   /** What is said about it under its name: one thing, `Facts` beside each other, or `Lines` one under the other. */
   note?: ReactNode;
+  /** What is at its end is one short thing, a day, so the note runs on under it. */
+  runs?: boolean;
   /** What can be done about it without opening it, under its words: `Act`s. */
   acts?: ReactNode;
   end?: ReactNode;
@@ -504,7 +516,7 @@ export interface RowProps {
 }
 
 /** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. On a phone, a name that is never cut has the whole line under its date. */
-export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'> {
+export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain' | 'runs'> {
   /** Null where it should have a date and has none, which the column says. */
   when: Due | null;
   /** The project's day: a date in another year says its year. */
@@ -527,9 +539,10 @@ export interface CountRowProps {
   did?: ReactNode;
 }
 
-/** `StonesKey`: what the stones of a list mean, said once under it. */
+/** `StonesKey`: what the stones mean, said once under a list or a tile's own, or at the end of a heading. */
 export interface StonesKeyProps {
   of: readonly { state: StoneState; words: string }[];
+  atEnd?: boolean;
 }
 
 /** An entry of an open list, with what it lacks. */
@@ -682,7 +695,8 @@ export interface QuestionProps {
 /** `Panel`: one at a time, at the end of the window; a sheet on a phone, which can be pulled down to close it and up to the whole screen. It opens on its heading and gives the keyboard back. */
 export interface PanelProps {
   open: boolean;
-  onClose: () => void;
+  /** `taken`: another panel has come in its place, so a page that goes back to a list from here leaves the list where it is. */
+  onClose: (taken?: boolean) => void;
   title: string;
   /** The title is the name a person gave the thing: it keeps its own language, and is never cut. */
   named?: boolean;
@@ -720,17 +734,20 @@ export interface ListPanelProps extends Pick<PanelProps, 'open' | 'onClose' | 't
 }
 
 /** `MessagePanel`: a drafted message, addressed, every word open to change. Almodeer sends nothing itself. */
-export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose'> {
+export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose' | 'back'> {
   to: Person;
+  /** Their email address, for whoever has no mail program here to open it in. */
+  address?: string;
   subject: string;
   body: string;
   /** The contract's language. */
   language: Locale;
   onChange: (message: { subject: string; body: string }) => void;
   /** It was opened in the person's own email, so "Mark as sent" is the action now. */
-  mailed: boolean;
+  mailed?: boolean;
   onMail: () => void;
-  onSent: () => void;
+  /** They say that it went, where the app keeps that. Left out for words of their own, which nothing waits for. */
+  onSent?: () => void;
   /** Under the letter: another way to say the same, or another to write to. */
   children?: ReactNode;
 }
@@ -760,6 +777,8 @@ export interface Copying {
 /** `Loading`: after 300 ms, blocks the size of what is coming. */
 export interface LoadingProps {
   blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number; /** Rows that begin with a figure in a box, not with a face or a sign. */ boxed?: true } | /** Paragraphs of a paper, of three lines each. */ { kind: 'words'; count: number } | { kind: 'drawing'; height: number; /** The width of a second one that stands beside it. */ beside?: number })[];
+  /** What it stands in says already that it is loading. */
+  named?: true;
 }
 /** `NotLoaded`: in the place of that part only. It says why, and offers to try again only where that could help. */
 export interface NotLoadedProps {

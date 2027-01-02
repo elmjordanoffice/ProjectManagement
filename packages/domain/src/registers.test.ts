@@ -51,8 +51,8 @@ describe('entry numbers', () => {
     expect(entryLabel('risk', null)).toBeNull();
   });
 
-  it('of a change request read CR3', () => {
-    expect(changeLabel(3)).toBe('CR3');
+  it('of a change request read CR-3', () => {
+    expect(changeLabel(3)).toBe('CR-3');
   });
 });
 

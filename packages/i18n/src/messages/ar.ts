@@ -43,6 +43,7 @@ import { organisationPageAr } from './organisationPageAr';
 import { portfolioPageAr } from './portfolioPageAr';
 import { newProjectPageAr } from './newProjectPageAr';
 import { settingsPageAr } from './settingsPageAr';
+import { refusalsAr } from './refusalsAr';
 import { signInAr } from './signInAr';
 import { feelAr } from './feelAr';
 import { ritualsAr } from './ritualsAr';
@@ -136,6 +137,7 @@ export const ar: Messages = {
     other: 'مستند',
   },
   signIn: signInAr,
+  refusals: refusalsAr,
   overview: {
     guestNothingYet: 'لا شيء مطلوب منكم بعد.',
     noProjectsBody: 'تظهر هنا المشاريع التي تُدعى إليها. كل مشروع يبدأ من عقده.',
@@ -175,6 +177,14 @@ export const ar: Messages = {
       few: '{count} منها فات موعدها ولم تُنجَز بعد. أقدمها «{name}»، {when}.',
       many: '{count} منها فات موعدها ولم تُنجَز بعد. أقدمها «{name}»، {when}.',
       other: '{count} منها فات موعدها ولم تُنجَز بعد. أقدمها «{name}»، {when}.',
+    },
+    planGuestHeld: {
+      zero: 'لا شيء منها ينتظر {team}.',
+      one: '«{name}» {when}، وينتظر ما يلزم من {team} أولًا.',
+      two: 'اثنان منها ينتظران ما يلزم من {team} أولًا. أقدمهما «{name}»، {when}.',
+      few: '{count} منها تنتظر ما يلزم من {team} أولًا. أقدمها «{name}»، {when}.',
+      many: '{count} منها تنتظر ما يلزم من {team} أولًا. أقدمها «{name}»، {when}.',
+      other: '{count} منها تنتظر ما يلزم من {team} أولًا. أقدمها «{name}»، {when}.',
     },
     planGuestWasDue: 'كان استحقاقه {date}',
     planGuestWasAgreed: 'كان موعده المتفق عليه أولًا {date}',
@@ -280,7 +290,7 @@ export const ar: Messages = {
   riskReasons: troubleAr.reasons,
   today: {
     comingUpTitle: 'المواعيد القادمة',
-    comingUpNone: 'لا موعد قادمًا في العقد.',
+    comingUpNone: 'لا موعد مؤكدًا قادمًا في العقد.',
     comingUpSeeAll: 'عرض كل مواعيد العقد',
     prepareMeeting: 'التحضير لاجتماع',
   },
@@ -767,13 +777,19 @@ export const ar: Messages = {
     failed: 'لم يُحمَّل فحص الفجوات.',
   },
   drafting: {
-    startTitle: 'السجلات فارغة',
-    startBody: 'يُؤلَّف الآن ما يأتي مباشرة من العقد وقائمة الفريق، ويصوغ النائب الباقي حين يكون مُعَدًّا. ولا يُحتسب شيء حتى تؤكده إدارة المشروع.',
-    startBodyNoDeputy: 'يُؤلَّف الآن ما يأتي مباشرة من العقد وقائمة الفريق. النائب غير مُعَدّ على هذا الخادم، فإضافة الباقي متروكة لك.',
+    startTitle: 'لا مخاطر مدوّنة بعد',
+    startBody: 'يمكن للنائب أن يصوغ أولها من العقد، مع ما يجب تسليمه ومن يعنيه المشروع. ولا يُعتمد شيء منها قبل تأكيدك.',
+    startBodyNoDeputy: 'يمكن الآن أخذ ما يجب تسليمه ومن يعنيه المشروع من العقد وقائمة الفريق. أما المخاطر فإضافتها لك.',
     start: 'بدء السجلات',
     started: 'بدأت السجلات، والمسودات المؤلَّفة من العقد وقائمة الفريق جاهزة للتأكيد.',
     startedDeputy: 'بدأت السجلات، ويصوغ النائب الباقي.',
-    startFailed: 'لم تبدأ السجلات. حاول مرة أخرى.',
+    offer: {
+      title: 'لم يصُغ النائب السجلات بعد',
+      body: 'يبقى ما فيها كما هو. ويُضاف ما يأتي مباشرة من العقد وقائمة الفريق، ويصوغ النائب الباقي. ولا يُحتسب شيء حتى تؤكده إدارة المشروع.',
+      yes: 'تكليف النائب بصياغتها',
+      no: 'لا حاجة إلى ذلك',
+      refused: 'لن يصوغ النائب السجلات',
+    },
     drafting: 'يصوغ النائب مسودات السجلات',
     failed: 'توقف النائب قبل أن ينهي الصياغة، وبقي ما ألّفه «المدير».',
     waitingTitle: 'مسودات للتأكيد',
@@ -851,6 +867,7 @@ export const ar: Messages = {
     approved: 'اعتُمد في {date} · {name}',
     sent: 'أُرسل في {date}',
     milestone: 'المَعلَم',
+    shareOf: '{percent} من الأتعاب: {releases}',
     event: 'ما حدث',
     eventOn: 'في {date}',
     acceptedInApp: 'قُبل عبر «المدير» في {date} · {name}',
@@ -913,13 +930,13 @@ export const ar: Messages = {
   dates: {
     weekdayRange: 'من {first} إلى {last}',
     groups: {
-      passed: 'فات موعده ولم يُسجَّل',
+      passed: 'فات موعده ولم يُسجَّل إنجازه',
       coming_up: 'المواعيد القادمة',
       later: 'لاحقًا',
       earlier: 'سابقًا',
     },
     nonWorking: '(يوم {weekday}، ليس يوم عمل)',
-    passed: 'فات موعده ولم يُسجَّل',
+    passed: 'فات موعده ولم يُسجَّل إنجازه',
     source: {
       clause: 'البند {clause}',
       contract: 'العقد',
@@ -1099,7 +1116,7 @@ export const ar: Messages = {
     feeNone: 'لا شيء من هذه هو الأتعاب',
     vatNotStated: 'لا يذكر العقد ذلك',
     vatBasis: { excluded: 'غير شامل ضريبة القيمة المضافة', included: 'شامل ضريبة القيمة المضافة' },
-    noPayment: 'لا شرط دفع مؤكَّد يحدد أيام السداد.',
+    noPayment: 'لم تُقرأ في العقد جملة تحدد أيام السداد. ينبغي مراجعته قبل كتابتها.',
     paymentNone: 'لا شيء من هذه',
     typedTerm: 'السداد بعد استلام العميل للفاتورة',
   },
@@ -1140,6 +1157,7 @@ export const ar: Messages = {
     },
     happenedOn: 'وقع في',
     note: 'ما حدث',
+    noteFor: 'لإدارة المشروع وحدها، ولا يقرؤها العميل.',
     noteNeeded: 'اذكر ما حدث.',
     prepare: 'جهّز',
     prepared: 'أُعدّ طلب الدفعة.',
@@ -1814,8 +1832,6 @@ export const ar: Messages = {
     language: 'اللغة',
     download: 'تنزيل',
     preparing: 'جارٍ تجهيز الملف',
-    pdfMade: 'نُزّل ملف PDF',
-    excelMade: 'نُزّل ملف Excel',
     failed: 'تعذّر تجهيز الملف. حاول مرة أخرى.',
     docTitle: 'الجدول الزمني',
     datesShown: 'التواريخ المعروضة: من {from} إلى {to}',
@@ -1890,6 +1906,16 @@ export const ar: Messages = {
       many: '{count} مهمة لا تنتظر شيئًا تحتفظ ببداياتها من الملف، بقيد «تبدأ في موعد لا يسبق».',
       other: '{count} مهمة لا تنتظر شيئًا تحتفظ ببداياتها من الملف، بقيد «تبدأ في موعد لا يسبق».',
     },
+    fromToday: {
+      zero: 'لا مهام تبدأ من اليوم.',
+      one: 'مهمة واحدة بلا تاريخ ولا شيء قبلها، وتبدأ من اليوم.',
+      two: 'مهمتان بلا تاريخ ولا شيء قبلهما، وتبدآن من اليوم.',
+      few: '{count} مهام بلا تاريخ ولا شيء قبلها، وتبدأ من اليوم.',
+      many: '{count} مهمة بلا تاريخ ولا شيء قبلها، وتبدأ من اليوم.',
+      other: '{count} مهمة بلا تاريخ ولا شيء قبلها، وتبدأ من اليوم.',
+    },
+    unread: 'لم يُقرأ: {columns}.',
+    heading: '«{name}»',
     progressFound: {
       zero: 'لا تقدم مسجّلًا في الملف.',
       one: 'ويُنقل التقدم أيضًا: مهمة واحدة قيد التنفيذ أو منجزة.',
@@ -2006,7 +2032,7 @@ export const ar: Messages = {
       everywhere: 'في كل مكان',
       plan: 'الجدول الزمني',
       lists: 'القوائم',
-      search: 'البحث أو الانتقال إلى أي شيء',
+      search: 'البحث أو السؤال',
       deputy: 'فتح النائب أو إغلاقه',
       sidebar: 'طيّ الشريط الجانبي أو فتحه',
       help: 'عرض هذه الاختصارات',

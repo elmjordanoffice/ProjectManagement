@@ -5,7 +5,7 @@
  * - `prepare`, `offers`, `setItems`, `useNewerVersion`, `setAnswerBy`, `removeLine`, `includeEntry`,
  *   `sayWhyLate`, `composeAgain`, `draftLetter`, `editLetter`, `prepareFrom`: the project manager and the co-manager, on a draft;
  * - `approve`, `reopen`, `cancel`, `exportLink`, `requestPackage`, `makeLink`, `revokeLink`, `sendOptions`,
- *   `markSent`, `recordAnswer`: the project manager alone; `packages` and `links`: the managers;
+ *   `markSent`, `recordAnswer`: the project manager alone; `packages`, `links` and `exceptionsTask`: the managers;
  * - `answer`: a representative of the party the pack is addressed to, while sent and not archived;
  * - `openLink`: whoever holds a pack link, with no account.
  * A pack is an outgoing document, approved, reopened, cancelled and marked sent through the outgoing
@@ -17,16 +17,18 @@ import { randomBytes } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
-import { ClosurePackContent, dayOnCalendar, isIsoDate, PACK_LATE_WHY, PACK_LINK_DAYS, PackReasonSchema, packFlags, packLive, packMilestoneDone, SHARE_ROLES, type PackItem, type RoleRefusal } from '@almodeer/domain';
+import { ClosurePackContent, dayOnCalendar, givenTo, isIsoDate, PACK_LATE_WHY, PACK_LINK_DAYS, PackReasonSchema, packFlags, packLive, packMilestoneDone, SHARE_ROLES, type PackItem, type ProjectRole, type RoleRefusal } from '@almodeer/domain';
 import { packTitle, type Locale } from '@almodeer/i18n';
 import { requireManager, requireProjectManager } from '../access';
 import { coversOfPack } from '../archive/covers';
 import { logoFor, logoIn, organisationLogo } from '../delivery/letterhead';
-import { frozenLogo } from '../delivery/load';
+import { frozenLogo, OPEN_WORK, ROLE_HERE } from '../delivery/load';
 import { fault, log } from '../logger';
 import { orgProcedure, publicProcedure, router } from '../trpc';
+import { deputyHasTime } from '../deputyDay';
 import { apart } from '../living/apart';
 import { todayOf } from '../living/load';
+import { addTask } from '../plan/addTask';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { todayIn } from '../plan/snapshot';
 import { draftingLetter, letterEnded, queueHandoverLetter } from '../closure/jobs';
@@ -36,8 +38,10 @@ import {
   composeContent,
   heldEntries,
   languagesOf,
+  linkAnswer,
   mustReadPack,
   packApprovalMatches,
+  packExceptions,
   packItemRows,
   packOffers,
   readPackHead,
@@ -53,11 +57,19 @@ import {
   type PackRow,
 } from '../closure/store';
 
+/** What was written as a task's name: on one line, and no longer than a name may be. */
+function taskName(words: string): string {
+  const line = words.replace(/\s+/g, ' ').trim();
+  return line.length <= TASK_NAME ? line : `${line.slice(0, TASK_NAME - 1).trimEnd()}…`;
+}
+
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 
 /** Why a package is not offered: its approval ended, an item changed or could not be printed, it grew too large, or it failed. */
 const PACKAGE_PROBLEMS = ['approvalStale', 'itemChanged', 'itemUnprintable', 'tooLarge', 'failed'] as const;
 type PackageProblem = (typeof PACKAGE_PROBLEMS)[number];
+/** The most letters a task's name has (plan.addTask). */
+const TASK_NAME = 300;
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
 const projectInput = z.object({ projectId: z.uuid() });
 const rowInput = z.object({ id: z.uuid(), version: z.number().int() });
@@ -516,6 +528,7 @@ export const closurePackRouter = router({
     ctx.run(async (tx) => {
       const pack = await draftOf(tx, input.id);
       if (!ctx.ai().available) throw bad('deputyOff');
+      await deputyHasTime(tx, ctx.config);
       return { queued: await queueHandoverLetter(tx, pack.id) };
     }),
   ),
@@ -722,8 +735,22 @@ export const closurePackRouter = router({
       const unread = (['team', 'observer'] as const)
         .map((role) => ({ role, items: unreadRows.filter((u) => u.role === role).map((u) => u.title) }))
         .filter((u) => u.items.length > 0);
-      const people = (await tx.execute<{ id: string; name: string }>(sql`select pe.id, pe.name from person pe where pe.project_id = ${pack.project_id} and pe.party_id = ${pack.party_id} order by pe.name`)).rows;
-      return { party: pack.party_name, version: pack.version, today, approvedOn: onCalendar(pack.approved_on, pack.time_zone, today), refusals, unread, people };
+      const people = (
+        await tx.execute<{ id: string; name: string; open: number; role: ProjectRole | null }>(
+          sql`select pe.id, pe.name, ${OPEN_WORK} as open, ${ROLE_HERE} as role from person pe where pe.project_id = ${pack.project_id} and pe.party_id = ${pack.party_id} order by pe.name`,
+        )
+      ).rows;
+      return {
+        party: pack.party_name,
+        version: pack.version,
+        today,
+        approvedOn: onCalendar(pack.approved_on, pack.time_zone, today),
+        refusals,
+        unread,
+        /** Whom it is proposed as given to; nobody where the project's records don't say. */
+        proposed: givenTo(people.map((p) => ({ id: p.id, open: p.open, represents: p.role === 'client_rep' }))),
+        people: people.map(({ id, name }) => ({ id, name })),
+      };
     }),
   ),
 
@@ -783,6 +810,17 @@ export const closurePackRouter = router({
     }),
   ),
 
+  /** A task of what the pack was accepted with, in the party's own words, for the managers to give to somebody. Deleted, the exceptions wait again. */
+  exceptionsTask: orgProcedure.input(z.object({ projectId: z.uuid(), id: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const waits = (await packExceptions(tx, input.projectId)).find((p) => p.packId === input.id);
+      if (!waits) throw new TRPCError({ code: 'BAD_REQUEST', message: 'noLongerValid' });
+      const { id } = await addTask(tx, ctx, { projectId: input.projectId, name: taskName(waits.words), start: await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY) });
+      await tx.execute(sql`select app.make_exceptions_a_task(${input.id}, ${id})`);
+      return { id };
+    }),
+  ),
+
   /**
    * The pack link's page, /p/[token], which needs no session (section 4.6): the approved pack it serves, its
    * document in its languages, and the pack's PDF and each item to download through a link signed for five
@@ -793,9 +831,10 @@ export const closurePackRouter = router({
     const unavailable = (organisation: string | null) => ({ available: false as const, organisation });
     if (!/^[A-Za-z0-9_-]{43}$/.test(input.token)) return unavailable(null);
     // A transaction acting for no one: the link is the only key, and app.pack_by_link the only door.
-    const { row, held } = await ctx.db.transaction(async (tx) => {
+    const { row, held, answer } = await ctx.db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.user_id', '', true), set_config('app.org_id', '', true)`);
       const held = await linkHolds(tx, input.token);
+      const answer = await linkAnswer(tx, input.token);
       const row = (
         await tx.execute<{
           available: boolean;
@@ -815,7 +854,7 @@ export const closurePackRouter = router({
               from app.pack_by_link(${input.token})`,
         )
       ).rows[0];
-      return { row, held };
+      return { row, held, answer };
     });
     if (!row) return unavailable(null);
     if (!held || !row.available || !row.language || !row.approved_on || !row.expires_on || !row.items || !row.time_zone) return unavailable(row.org_name);
@@ -839,6 +878,7 @@ export const closurePackRouter = router({
       approvedOn: dayOnCalendar(row.approved_on, realToday, today),
       expiresOn: dayOnCalendar(row.expires_on, realToday, today),
       today,
+      answer,
       // A link signed for a member would open nothing for whoever has no account, so the picture itself goes with the page.
       logo: logoIn(logo),
       sheet,

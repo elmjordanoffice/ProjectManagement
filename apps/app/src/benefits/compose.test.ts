@@ -74,6 +74,8 @@ describe('how a benefit stands', () => {
     // Before go-live how it is measured can wait; after that, or without go-live, it is what is missing.
     expect(waits({ measure: {}, start: { kind: 'date', date: '2027-05-01' } })).toEqual({ is: 'unset' });
     expect(waits({ measure: {}, start: { kind: 'go_live', on: '2026-10-28' } })).toEqual({ is: 'unset' });
+    // Once part of it is set, only how often is missing.
+    expect(waits({ measure: { unit: 'calls', targetValue: 800 }, start: { kind: 'go_live', on: '2026-10-28' } })).toEqual({ is: 'often' });
     expect(standingOf(calls_({ values: [] }))).toEqual({ is: 'empty' });
   });
 
@@ -117,6 +119,14 @@ describe('what needs the reader first', () => {
     expect(leadOf({ ...page, benefits: [waits], drafts: 2, gaps })).toEqual({ is: 'drafts' });
     expect(leadOf({ ...page, benefits: [waits], gaps })).toMatchObject({ is: 'due', next: { for: '2027-01-31', count: 2, benefit: { id: 'B1' } } });
     expect(leadOf({ ...page, gaps })).toEqual({ is: 'gap', key: 'benefit:B3:owner' });
+  });
+
+  it('asks how a benefit is measured, and only how often once the rest is set', () => {
+    const [none, some] = [{}, { unit: 'calls', better: 'down' as const, targetValue: 800 }].map((measure, i) => calls_({ id: `N${i}`, startedOn: null, values: [], before: null, measure }));
+    expect(leadOf({ ...page, benefits: [none!, some!] })).toEqual({ is: 'unset', first: none, count: 1 });
+    expect(leadOf({ ...page, benefits: [some!, none!, some!] })).toEqual({ is: 'often', first: some, count: 2 });
+    const at = { locale: 'en', today: TODAY } as const;
+    expect([standsOf(at, none!), standsOf(at, some!)]).toEqual(['How it is measured isn’t set yet', 'How often it is measured isn’t set yet']);
   });
 
   it('asks nobody for a value they can’t record', () => {

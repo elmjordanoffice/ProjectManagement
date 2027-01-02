@@ -48,6 +48,7 @@ export const slipAr: typeof slipEn = {
   withChange: 'مع هذا التغيير:',
   fixed: 'لا يتغيّر موعد التشغيل',
   fixedUnlinked: finishAr.unlinked.title,
+  cutOff: 'لن يوصل أي عمل إلى التشغيل',
   goLive: 'التشغيل',
   goLiveOn: 'التشغيل {date}',
   then: '، و',

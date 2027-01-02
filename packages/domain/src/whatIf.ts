@@ -230,7 +230,7 @@ export interface WhatIfPenaltyResult {
   capMinor: string | null;
   rateClause: string | null;
   capClause: string | null;
-  /** Null until a manager says which date the penalty counts from. */
+  /** Null until a manager says which date the penalty counts from. `deadline`: the contract's own, where that is a day off too. */
   anchor: { taskId: string; name: string; deadline: string } | null;
   /** True when this scenario moves a milestone the penalty could count from, and no anchor is named yet: the question is asked. */
   ask: boolean;
@@ -583,7 +583,7 @@ function workSchedule(plan: WhatIfPlan, changes: readonly WhatIfChange[]): Worke
   const input = scenarioInput(plan, edits, removed, calendar);
   const moved = moveUnfinishedWork(input);
   const kept = plan.schedule.tasks.filter((t) => !removed.has(t.id));
-  const key = keyTaskOf({ tasks: kept, finishesOn: plan.schedule.finishesOn }, moved);
+  const key = keyTaskOf({ tasks: kept, finishesOn: plan.schedule.finishesOn, goLiveId: plan.schedule.goLiveId }, moved);
   const phases = new Set(kept.map((t) => t.parentId));
   const dated = kept.filter((t) => contractDatesOf({ ...t, summary: phases.has(t.id) }, t.id === key?.id).length > 0).map((t) => t.id);
   const apart = unlinkedAmong(dated, { tasks: kept }, leadingPlanOf({ tasks: kept, links: input.links }, plan.agile ? { ...plan.agile, items: plan.agile.items.filter((i) => !removed.has(i.id)) } : undefined));
@@ -752,13 +752,15 @@ export function workOutScenario(
 
   const penalties: WhatIfPenaltyResult[] = counted.map((p) => {
     const anchor = p.anchorTaskId ? plan.schedule.tasks.find((t) => t.id === p.anchorTaskId && t.deadline) : undefined;
+    // The contract counts its penalty from its own date, a day off or not, and never from the working day before it.
+    const deadline = anchor && (plan.off?.[anchor.id]?.on ?? countedDeadline(anchor)!);
     const movesOne = p.milestoneIds.some((m) => finishIn(now, m) !== finishIn(asIs, m));
     const read = (w: Worked) => {
       if (!anchor) return { earliest: null, likely: null };
       // How late a milestone was is a fact once it is delivered or done, which no change and no pace moves.
       const landedOn = anchor.status === 'done' ? anchor.finishedOn : anchor.deliveredOn;
       const d = landedOn ? { earliest: landedOn, likely: landedOn } : two(w, finishIn(w, anchor.id) ?? w.keyEarliest, anchor.id);
-      return { earliest: penaltyAt(p, countedDeadline(anchor)!, d.earliest), likely: penaltyAt(p, countedDeadline(anchor)!, d.likely) };
+      return { earliest: penaltyAt(p, deadline!, d.earliest), likely: penaltyAt(p, deadline!, d.likely) };
     };
     return {
       penaltyId: p.id,
@@ -766,7 +768,7 @@ export function workOutScenario(
       capMinor: p.capMinor,
       rateClause: p.rateClause,
       capClause: p.capClause,
-      anchor: anchor ? { taskId: anchor.id, name: anchor.name, deadline: countedDeadline(anchor)! } : null,
+      anchor: anchor ? { taskId: anchor.id, name: anchor.name, deadline: deadline! } : null,
       ask: !anchor && movesOne,
       readings: read(now),
       asIs: read(asIs),

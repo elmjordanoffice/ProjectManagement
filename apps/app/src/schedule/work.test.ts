@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { scheduleWords } from '@almodeer/i18n';
 import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
+import { isoOf } from '../plan/scale';
 import { washOf, washOver } from '../plan/todayState';
 import { byDate, conflictsOf, countsOf, daysFromToday, daysOf, heardRow, keptRows, keyOf, onlyToStart, owes, pastDates, rowsOf, sayingsOf, standingOf, standingToday, type ScheduleRow } from './work';
 
@@ -41,6 +42,14 @@ const plan = (tasks: PlanTask[], more: Partial<PlanSnapshot> = {}) => ({ tasks, 
 const only = (more: Partial<PlanTask>): ScheduleRow => ({ ...rowsOf(plan([task(more)])).get('a')!, folded: false });
 const says = (more: Partial<PlanTask>, reading: 'plan' | 'today' = 'plan', locale: 'en' | 'ar' = 'en') =>
   sayingsOf(only(more), reading, today, scheduleWords(locale, today), { names: true }).map((s) => s.parts.map((p) => p.words).join(''));
+
+describe('the contract’s mark of a row', () => {
+  it('stands on the contract’s own day, a day off or not', () => {
+    const due = { milestone: true, deadlines: [{ date: '2027-05-13', source: 'Annex B, B.5' }] } as Partial<PlanTask>;
+    expect(only(due).work.dues.map(isoOf)).toEqual(['2027-05-13']);
+    expect(only({ ...due, off: { on: '2027-05-15', by: '2027-05-13', holiday: false } }).work.dues.map(isoOf)).toEqual(['2027-05-15']);
+  });
+});
 
 describe('the rows after a change', () => {
   const tasks = [task({ id: 'phase', summary: true }), task({ id: 'design', parentId: 'phase' }), task({ id: 'review', parentId: 'phase', waiting: true, waitingOn: ['design'] }), task({ id: 'other' })];
@@ -214,7 +223,7 @@ describe('what a row says', () => {
   });
   it('says the contract’s own day where that is a day off, and the working day before it as long as there is room', () => {
     const m = { milestone: true, start: '2027-04-25', finish: '2027-04-25', expected: '2027-04-25', deadlines: [{ date: '2027-05-13', source: null }], off: { on: '2027-05-15', by: '2027-05-13', holiday: false } } as Partial<PlanTask>;
-    expect(says(m)).toEqual(['25 Apr, due 15 May (a Saturday, so by 13 May)', '25 Apr, due 15 May', 'Due 15 May']);
+    expect(says(m)).toEqual(['25 Apr, due 15 May (a Saturday, so by 13 May)', '25 Apr, due 15 May', '25 Apr']);
     expect(says(m, 'today', 'ar')[0]).toBe('25 أبريل، والاستحقاق 15 مايو (يوم السبت، أي بحلول 13 مايو)');
     expect(says({ ...m, expected: null, unlinked: true })).toEqual(['Due 15 May (a Saturday, so by 13 May) · No work leads to it yet', 'Due 15 May · No work leads to it yet', 'No work leads to it yet']);
     // How late it lands is counted from the day the work is due by.
@@ -240,6 +249,11 @@ describe('what a row says', () => {
     expect(only(m).work).toMatchObject({ now: null, own: null, ended: null, done: false, late: false });
     expect(only(m).work.delivered).toBe(only(m).work.dues[0]! + 3);
     expect(daysOf(only(m), 'plan')).toEqual([today, today]);
+  });
+  it('has the day it began, unless that is past the day it was to end by', () => {
+    const begun = (finish: string) => daysOf({ task: task({ start: '2027-02-01', finish, actualStartOn: '2027-02-08', percentComplete: 20 }), now: null } as unknown as ScheduleRow, 'plan');
+    expect(begun('2027-02-10')).toEqual(['2027-02-08', '2027-02-10']);
+    expect(begun('2027-02-04')).toEqual(['2027-02-01', '2027-02-04']);
   });
   it('says nothing of a phase or of finished work but who had it', () => {
     expect(says({ summary: true })).toEqual([]);

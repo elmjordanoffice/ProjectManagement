@@ -55,6 +55,18 @@ export function flownAt({ from, to, across, upright }: Flight, ms: number): Flyi
   return { x: at('x', across), y: at('y', upright), w: at('w', across) };
 }
 
+/** Where the letters of a title stand in the window. */
+export interface Letters {
+  from: number;
+  to: number;
+  top: number;
+  foot: number;
+}
+
+/** From which of its frames on it stands on none of these letters any more; 0 where it never does. */
+export const clearOf = (way: readonly Spot[], { from, to, top, foot }: Letters): number =>
+  way.reduce((clear, { x, y, w }, i) => (x + w / 2 > from && x - w / 2 < to && y + w / 2 > top && y - w / 2 < foot ? i + 1 : clear), 0);
+
 const RATE = 60;
 /** So near its end, in points and in points a second, that nobody sees the rest. */
 const NEAR = 0.2;

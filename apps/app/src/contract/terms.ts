@@ -53,7 +53,7 @@ export function termsOf(view: DatesView, contract: ContractView, w: ShareSaid, k
     const met = isDone(row);
     // Delivered and waiting for its party, it stands on the day it was delivered, open.
     if (delivered) return { id, name, due: { on: delivered.on }, met: false, delivered: true };
-    return { id, name, due: { on: off?.by ?? on!, or: other, off }, met, after: after(contract.shares.find((s) => s.taskId === id), met) };
+    return { id, name, due: { on: off?.by ?? on!, or: other, off }, met, metOn: met ? (row.occurrence!.mark!.on ?? null) : null, after: after(contract.shares.find((s) => s.taskId === id), met) };
   });
   const own = contract.shares.flatMap((s): TermsDate[] => (s.taskId === null && s.happenedOn ? [{ id: s.id, name: s.trigger, due: { on: s.happenedOn }, met: true, after: after(s, true) }] : []));
   return {

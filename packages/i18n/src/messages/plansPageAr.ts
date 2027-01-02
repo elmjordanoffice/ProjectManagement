@@ -111,5 +111,5 @@ export const plansPageAr: typeof plansPageEn = {
     notSent: 'مسودة لم تُرسل',
     sent: 'أُرسلت {date}',
   },
-  registers: { title: 'محفوظة في سجلاتها', note: 'يظهر فيها ما يخصك من البنود.' },
+  registers: { title: 'محفوظة في سجلاتها', note: 'يظهر فيها ما يخصك من البنود.', none: 'لا بند يخصّك بعد' },
 };

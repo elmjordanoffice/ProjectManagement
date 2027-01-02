@@ -13,6 +13,7 @@ import { Offered } from '../lessons/Offered';
 import { useDecisionLog } from '../money/data';
 import { useDecisionsViews, useManagesRegisters } from '../registers/data';
 import { viewHref } from '../registers/views';
+import { NothingYours } from '../shell/NoPage';
 import { Log } from './Log';
 import { useDecisionWords } from './parts';
 
@@ -37,7 +38,8 @@ function Page({ view }: { view: LogView }) {
         <NotLoaded error={failed.error} onRetry={failed.retry} />
       </Framed>
     );
-  if (!views.includes(view)) return <Redirect href={(views[0] ? viewHref('decisions', views[0], views) : '/run') as Href} />;
+  if (!views[0]) return <NoneOfIt view={view} />;
+  if (!views.includes(view)) return <Redirect href={viewHref('decisions', views[0], views) as Href} />;
   if (view === 'lessons') return <Lessons views={views} />;
   if (view === 'from-others') return <Offered views={views} />;
   return <Decisions views={views} />;
@@ -54,8 +56,14 @@ function Decisions({ views }: { views: readonly LogView[] }) {
       </Framed>
     );
   // Of an archived project a manager is told that none were recorded, though nothing of it can be changed any more.
-  if (!manages && !log.data.decisions.length) return <Redirect href={'/run' as Href} />;
+  if (!manages && !log.data.decisions.length) return <NoneOfIt view="log" />;
   return <Log log={log.data} views={views} />;
+}
+
+/** No decision involves them, and no lesson is theirs to read. */
+function NoneOfIt({ view }: { view: LogView }) {
+  const { m } = useLook();
+  return <NothingYours name={useDecisionWords('').views[view]} back={{ words: m.nav.spaces.run, href: '/run' }} />;
 }
 
 function Coming({ view }: { view: LogView }) {

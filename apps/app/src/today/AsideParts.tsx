@@ -77,6 +77,7 @@ function AsideActs({ matter, lead }: { matter: AsideMatter; lead: boolean }) {
   // What is done here comes before what only opens.
   const here: SecondProps[] = [
     ...(met ? [{ onPress: () => void visit.act(matter.key, async () => ({ words: say.matter.marked, undo: await met() })), waiting: busy, landing: matter.key, children: say.matter.markMet }] : []),
+    ...(aside.makes ? [{ onPress: () => void visit.act(matter.key, async () => ({ words: say.matter.madeTask, undo: await acts.makeTask(aside.makes!) })), waiting: busy, landing: matter.key, children: say.matter.makeTask }] : []),
     ...(aside.remind && !reminded.did ? [{ onPress: () => void visit.act(asked, async () => ({ words: say.matter.reminded, still: true, undo: await acts.remind(aside.remind!) })), waiting: reminded.busy, landing: asked, children: say.matter.remind }] : []),
   ];
   const [first, ...more] = [...here, ...ways];

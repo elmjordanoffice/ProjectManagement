@@ -180,6 +180,14 @@ export const scopePageEn = {
     /** Nobody to read it with: a person writes them down. */
     alone: 'Write down what we deliver, one at a time. Each is listed here with how it is accepted, its milestone and its share of the fee.',
     archived: 'This project was archived before its deliverables were listed.',
+    /** What was delivered all the same, of a milestone of the plan. */
+    handed: {
+      accepted: '{name} was delivered on {day} and accepted on {on}.',
+      silence: '{name} was delivered on {day} and accepted by silence on {on}.',
+      returned: '{name} was delivered on {day} and came back with defects.',
+      waits: '{name} was delivered on {day}, and no answer is recorded yet.',
+      more: plural({ one: '1 delivery is recorded in the plan, {accepted} accepted.', other: '{count} deliveries are recorded in the plan, {accepted} of them accepted.' }),
+    },
   },
   /** What someone who doesn't manage reads: the checks alone. */
   reader: {
@@ -255,7 +263,7 @@ export const scopePageEn = {
   },
   /** The way of a request, in the order it goes. */
   steps: {
-    title: 'The way of a request',
+    title: 'How a request goes',
     asked: 'Asked',
     askedHow: 'Their words, and the day',
     weighed: 'Weighed',
@@ -337,5 +345,21 @@ export const scopePageEn = {
     cancelBody: 'It stays in the documents as cancelled. The request keeps its answer, and its change request can be written again.',
     cancelled: 'The change request is cancelled',
     composed: 'The change request is written again',
+    /** What is left to do in the project once it is signed. */
+    carry: {
+      title: 'What it changes here',
+      note: 'Signing it changed nothing in the project by itself.',
+      part: { dates: 'The contract’s date', fee: 'The fee', work: 'The work' },
+      act: { dates: 'Record the new date', fee: 'Change the fee', work: 'Add the work to the plan' },
+      done: 'Mark as done',
+      aside: 'Set aside',
+      isDone: 'Done {day}',
+      isAside: 'Set aside {day}',
+      back: 'Take it back',
+      waits: 'The project manager does it.',
+      /** Over the form that it is done in, and the words both sides agreed to under it. */
+      from: '{label}, signed {day}',
+      open: 'Open the request',
+    },
   },
 };

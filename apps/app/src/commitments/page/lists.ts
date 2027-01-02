@@ -38,7 +38,7 @@ export interface WaitLink {
 }
 
 export function waitsOf(data: CommitmentsData, pieces: Pieces, links: readonly WaitLink[], who: string): Waits {
-  // What an outside party is owed and nobody has is the project manager's to answer for, so there the party waits for them.
+  // What nobody has is the project manager's to give to somebody, so whoever waits for it waits for them.
   const nobodys = new Map(who === data.managerPersonId ? pieces.unowned.filter((c) => c.state !== 'done' && !c.delivered).map((c) => [c.id, c]) : []);
   const ends = new Map([...pieces.all, ...nobodys.values()].flatMap((c) => (c.lands ? [[c.id, c.lands] as [string, Day]] : [])));
   // A day is given to the reader alone, so nobody else's list shows that it was.
@@ -62,7 +62,8 @@ export function waitsOf(data: CommitmentsData, pieces: Pieces, links: readonly W
       behind: mine && told.length === 0 ? [] : of(behind),
     };
   };
-  return { waitsFor: waitsFor.map((r) => row(r, false)), waitedOn: waitedOn.map((r) => row(r, true)) };
+  // Work that nobody has, and that only the reader's own work comes after, keeps nobody else waiting.
+  return { waitsFor: waitsFor.map((r) => row(r, false)), waitedOn: waitedOn.map((r) => row(r, true)).filter((r) => r.people.length + r.parties.length > 0) };
 }
 
 export type ListName = keyof Waits;
@@ -96,7 +97,8 @@ export function leadOf(waits: Waits, order: readonly ListName[], moves: (row: Wa
 
 /**
  * How a row stands: how late, or its date and the day it passes that. A day its owner gave is "expected", in their word. One
- * worked out from the plan is the earliest there is, if the rest goes to plan, and never said as if it were known.
+ * worked out from the plan is the earliest there is, if the rest goes to plan, and never said as if it were known. That its
+ * owner says it will miss its date is said before that, to whoever is told how sure its owner is.
  */
 export function dayOf(w: WaitWords, { piece, stands }: Pick<Wait, 'piece' | 'stands'>): Bit[] {
   if (piece.delivered) return [{ words: w.delivered(piece.delivered) }];
@@ -107,5 +109,8 @@ export function dayOf(w: WaitWords, { piece, stands }: Pick<Wait, 'piece' | 'sta
   const due: Bit = { words: w.due(dueDay(piece)), tone: 'mute' };
   if (stands !== 'miss' && stands !== 'moved') return [due];
   const day = said ?? piece.lands;
-  return [due, comma, day && day > (piece.otherDue ?? piece.due) ? { words: said ? w.expected(day) : w.earliest(day), strong: true } : { words: w.risk, tone: 'risk', strong: true }];
+  const passes: Bit[] = day && day > (piece.otherDue ?? piece.due) ? [{ words: said ? w.expected(day) : w.earliest(day), strong: true }] : [];
+  // The day they gave says it already.
+  if (piece.word?.confidence === 'will_miss' && !said) return [due, comma, { words: w.misses, tone: 'risk', strong: true }, ...(passes.length > 0 ? [comma, ...passes] : [])];
+  return [due, comma, ...(passes.length > 0 ? passes : [{ words: w.risk, tone: 'risk', strong: true } satisfies Bit])];
 }

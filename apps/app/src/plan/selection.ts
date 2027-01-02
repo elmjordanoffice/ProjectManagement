@@ -88,15 +88,6 @@ export function canOutdent<T extends Row>(tops: readonly T[]): boolean {
   return tops.length > 0 && tops.every((t) => t.parentId !== null);
 }
 
-/**
- * Whether outdenting the chosen rows one by one, from the bottom, can be undone exactly: no row
- * takes rows below it along (MS Project makes the rows below an outdented row its tasks).
- */
-export function outdentKeepsRows<T extends Row>(tasks: readonly T[], tops: readonly T[]): boolean {
-  const chosen = new Set(tops.map((t) => t.id));
-  return tops.every((t) => siblingsOf(tasks, t).every((s) => s.row <= t.row || chosen.has(s.id)));
-}
-
 /** The links "Link in sequence" adds: each chosen task to the next, top to bottom, finish to start, leaving out links already there. */
 export function sequenceLinks<T extends Row>(
   tasks: readonly T[],

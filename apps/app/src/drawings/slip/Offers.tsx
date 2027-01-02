@@ -5,6 +5,7 @@ import { formOf } from '@almodeer/tokens';
 import { heardAs } from '../../kit/Heard';
 import { useLook } from '../../kit/look';
 import { Icon } from '../../ui/Icon';
+import { Measured } from '../../ui/Measured';
 import { CaretRightIcon } from '../../ui/icons';
 import { Target } from '../../kit/Target';
 import { Words } from '../../kit/Words';
@@ -27,7 +28,7 @@ export function Offers({ onOpen, ...of }: OffersProps) {
   const dates = DATES * scale;
   const both = dates * bases.length + GAP * (bases.length - 1);
   return (
-    <View onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
+    <Measured onSize={(size) => setWidth(Math.floor(size.width))}>
       {width > 0 && ends ? (
         <View aria-hidden style={{ flexDirection: 'row', gap: GAP, paddingBottom: 6, paddingEnd: GAP + 16, justifyContent: 'flex-end' }}>
           {bases.map((basis) => (
@@ -98,6 +99,6 @@ export function Offers({ onOpen, ...of }: OffersProps) {
           })}
         </View>
       ) : null}
-    </View>
+    </Measured>
   );
 }

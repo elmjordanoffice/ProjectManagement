@@ -9,16 +9,18 @@ import { newProjectPageWords } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { usePathname } from '../lib/here';
 import { ArchivedBanner, useArchivedLine } from '../archive/ArchivedBanner';
-import { Ground, NotLoaded, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop, useUnderBar } from '../kit';
+import { Ground, letTold, NotLoaded, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop, useUnderBar } from '../kit';
+import { InvitationLines, useInvitationsHere } from '../invited/Lines';
 import { inKnowledge, KNOWLEDGE_HOME } from '../knowledge/place';
 import { ORGANISATION_HOME, orgPageOf } from '../organisation/pages';
 import { useSession } from '../state/session';
-import { PageSkeleton, useDocumentTitle, web } from '../ui';
-import { stayHere, useComing, usePageCode } from './ahead';
+import { useDocumentTitle, web } from '../ui';
+import { stayHere, useComing, useHeading, usePageCode } from './ahead';
 import { Coming } from './Coming';
 import { PageMissing } from './Missing';
 import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK, useAllProjectsShown } from './nav';
 import { inOrganisation, LANDING, needsProject, NEW_PROJECT, outsideProjects, spaceHomeOf } from './navOrder';
+import { shapeAt } from './pages';
 import { usePagePlace } from './usePlaces';
 
 /** The one column every list and working page sits in on a wide screen (UX-61). */
@@ -80,11 +82,16 @@ export function PageHost({ scroller, beside, children }: {
   const { project, projectsFailed, projectsLoading } = useSession();
   const pathname = usePathname();
   const coming = useComing(pathname);
+  const heading = useHeading();
   const code = usePageCode(pathname);
   const told = usePageInFrame();
   const archived = useArchivedLine() !== null;
+  const invited = useInvitationsHere();
+  const lines = archived || invited.length > 0;
   const host = useRef<ComponentRef<typeof ScrollView>>(null);
   useTitle(told?.name ?? null, told?.back?.href);
+  // What this page told goes with it.
+  useEffect(() => letTold, [pathname]);
   usePagePlace(scroller, project?.id);
   // A page of the new look scrolls itself; the rest are scrolled here.
   useEffect(() => {
@@ -117,23 +124,27 @@ export function PageHost({ scroller, beside, children }: {
         contentContainerStyle={told ? whole : fills ? [whole, room] : room}
       >
         <View style={told || fills ? whole : { width: '100%', maxWidth: PAGE_WIDTH }}>
-          {/* Over a page of the new look, which scrolls itself, the archive's line stands still, so both start under the bar. */}
+          {/* Over a page of the new look, which scrolls itself, these lines stand still, so both start under the bar. */}
           <UnderTheBar
-            held={!!told && archived}
+            held={!!told && lines}
             still={
-              told && archived ? (
+              told && lines ? (
                 <View style={{ paddingStart: columns.start, paddingEnd: columns.end }}>
                   <ArchivedBanner />
+                  <InvitationLines of={invited} />
                 </View>
               ) : null
             }
           >
-            {told ? null : <ArchivedBanner />}
+            {told ? null : (
+              <>
+                <ArchivedBanner />
+                <InvitationLines of={invited} />
+              </>
+            )}
             <View style={told || fills ? whole : { width: '100%', maxWidth: readingWidth(pathname) }}>
               {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
-              {projectsLoading ? (
-                <PageSkeleton rows={3} />
-              ) : projectsFailed && !outsideProjects(pathname) ? (
+              {projectsLoading ? null : projectsFailed && !outsideProjects(pathname) ? (
                 // Nobody is told that they have no project, or sent elsewhere for it, because the list didn't come.
                 <NotLoaded error={projectsFailed.error} onRetry={projectsFailed.retry} />
               ) : !project && needsProject(pathname) ? (
@@ -147,7 +158,7 @@ export function PageHost({ scroller, beside, children }: {
           </UnderTheBar>
         </View>
       </ScrollView>
-      {coming && !projectsLoading ? <Coming over={host} of={ground} room={{ ...room, paddingTop: phone ? under + space[2] : space[8] }} onBack={coming === 'press' ? stayHere : null} /> : null}
+      {coming || projectsLoading ? <Coming over={host} of={shapeAt(heading)} above={under} onBack={coming === 'press' && !projectsLoading ? stayHere : null} /> : null}
     </Ground>
   );
 }

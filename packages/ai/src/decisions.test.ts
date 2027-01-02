@@ -39,7 +39,8 @@ describe('checking a client request', () => {
     expect(r.value.procedure.map((q) => q.clause)).toEqual(['10.1']);
     // "20" is in none of the request, the quotes or the clause numbers, so the summary is dropped.
     expect(r.value.summary).toBeNull();
-    expect([r.value.kept, r.value.dropped]).toEqual([4, 2]);
+    // Two quotes and the procedure's, and the reason; of what was dropped one is a quote.
+    expect([r.value.kept, r.value.dropped, r.value.quotesDropped]).toEqual([4, 2, 1]);
   });
 
   it('shows nothing without a clause it relies on, and drops a reason that judges, runs long or invents a number', () => {

@@ -1,12 +1,36 @@
+import { marks } from '@almodeer/tokens';
 import { clamp, round } from '../../geometry';
+import { stone, type StoneState } from '../marks';
+import type { Shape } from '../shapes';
 
 /** The small drawings of a tile (docs/design-system.md section 15), from plain data and a width. `x` grows from the reading side. */
 
 /** The most stones a tile counts out. Past it nobody counts, and the same parts are drawn as one bar. */
 export const MOST_STONES = 100;
 
-/** How many counting stones stand in a row. It never follows how many there are of one kind, so two tiles count alike. */
-export const stonesAcross = (count: number): number => (count <= 56 ? 14 : 20);
+/** From one counting stone to the next, as it lies. Each has the place of one that lies, so that two rows stand in columns. */
+const PLACE = marks.stone.flat[0] + marks.stone.gap;
+/** Counting stones grow with their tile, but never to more than this of their size. */
+const LARGEST = 1.2;
+
+/** How many counting stones stand in a row. It never follows how many there are of one kind, so two tiles count alike. A wide tile has two such rows in one. */
+export function stonesAcross(count: number, width: number): number {
+  const across = count <= 56 ? 14 : 20;
+  return width + marks.stone.gap >= 2 * across * PLACE ? 2 * across : across;
+}
+
+/** A stone for each thing that is counted, in the order given, in rows as wide as the tile lets them be. */
+export function countRows(states: readonly StoneState[], width: number): { width: number; height: number; shapes: Shape[] } {
+  const across = stonesAcross(states.length, width);
+  const k = Math.min(LARGEST, width / (across * PLACE - marks.stone.gap));
+  const [place, tall, apart] = [PLACE * k, marks.stone.upright[1] * k, marks.stone.gap * k];
+  const rows = Math.ceil(states.length / across);
+  return {
+    width: Math.ceil(round(Math.min(states.length, across) * place - apart)),
+    height: Math.ceil(round(rows * (tall + apart) - apart)),
+    shapes: states.map((state, i) => stone(state, (i % across) * place + (marks.stone.flat[0] * k) / 2, Math.floor(i / across) * (tall + apart) + tall, k)),
+  };
+}
 
 export interface LateTick {
   x: number;

@@ -5,18 +5,20 @@ import { HTTPException } from 'hono/http-exception';
 import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
 import { trpcServer } from '@hono/trpc-server';
+import { TRPCError } from '@trpc/server';
 import { TRPC_ERROR_CODES_BY_KEY } from '@trpc/server/rpc';
 import superjson from 'superjson';
 import path from 'node:path';
 import type pg from 'pg';
-import { createDb, DEMO, sql, withContext } from '@almodeer/db';
-import { streamSSE } from 'hono/streaming';
+import { createDb, DEMO } from '@almodeer/db';
+import { CALLS_AT_ONCE } from '@almodeer/domain';
 import { aiFromEnv, type AiSetup } from '@almodeer/ai';
 import { createAuth } from './auth';
 import { CLIENT_ADDRESS, clientAddress, proxiesFrom } from './clientAddress';
 import { signInWays, type Env } from './env';
 import type { ServerFileStore } from './files';
 import { fileStoreFrom } from './fileStore';
+import { LOOKS_SUM } from './first';
 import { fault, log } from './logger';
 import { Health, healthRoutes } from './health';
 import { Busy } from './line';
@@ -27,7 +29,8 @@ import { fileRoutes } from './uploads';
 import { archiveRoutes } from './archive/routes';
 import { webApp } from './web';
 import { Worker } from './worker';
-import { holdOpen, PlanEvents } from './live';
+import { liveRoute } from './live/route';
+import { LiveUpdates } from './live/updates';
 import { PreviewDrawer } from './archive/preview';
 import { PdfRenderer } from './exports/render';
 import { exportRoutes } from './plans/routes';
@@ -49,6 +52,8 @@ import { inTurns } from './conversation/turns';
 import { madeInLine } from './exports/inLine';
 
 export const ORG_HEADER = 'x-almodeer-org';
+/** Says of a question that nobody waits for its answer (apps/app/src/lib/trpc.ts). */
+const NOBODY_WAITS = 'x-almodeer-again';
 
 /** People in the demo organisation, offered on the development sign-in screen. */
 const DEV_USERS = Object.values(DEMO.users).map((u) => ({ email: u.email, name: u.name, orgRole: u.orgRole, projectRole: u.projectRole }));
@@ -57,7 +62,7 @@ export interface AppOptions {
   /** The AI provider; by default chosen from the AI_* environment settings. */
   ai?: () => AiSetup;
   files?: ServerFileStore;
-  /** How often an open plan's stream beats, in milliseconds; tests make it short. */
+  /** How often an open page's stream beats, in milliseconds; tests make it short. */
   liveBeatMs?: number;
 }
 
@@ -67,8 +72,8 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   const files = options.files ?? fileStoreFrom(env);
   const fromEnv = aiFromEnv(process.env);
   const ai = options.ai ?? (() => fromEnv);
-  const worker = new Worker(db, files, ai, () => env.ALMODEER_TODAY);
-  const events = new PlanEvents(pools.app);
+  const worker = new Worker(db, files, ai, () => env.ALMODEER_TODAY, undefined, env.ALMODEER_DEPUTY_DAY_LIMIT);
+  const events = new LiveUpdates(pools.app);
   const pdf = new PdfRenderer(env.CHROMIUM_PATH);
   const app = new Hono<{ Bindings: Partial<HttpBindings> }>();
 
@@ -86,7 +91,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     secureHeaders({
       contentSecurityPolicy: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
+        scriptSrc: ["'self'", LOOKS_SUM],
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'data:', 'blob:'],
         fontSrc: ["'self'", 'data:'],
@@ -102,7 +107,14 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   // The development web server runs on another port; production serves the app from this origin.
   // A download's name is in Content-Disposition, which a page on another origin can read only when it is exposed.
   app.use('/api/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER], exposeHeaders: ['content-disposition'] }));
-  app.use('/trpc/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER] }));
+  app.use('/trpc/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER, NOBODY_WAITS] }));
+
+  // What the server answers is somebody's own: no browser writes it to its disk, where it would still lie after they signed out. The app keeps its own copy, and clears it then.
+  for (const answers of ['/api/*', '/trpc/*'])
+    app.use(answers, async (c, next) => {
+      await next();
+      if (!c.res.headers.has('cache-control')) c.header('cache-control', 'private, no-store');
+    });
 
   // What a request queues, a file to read above all, is taken up at once and not at the worker's next look.
   app.use('*', async (c, next) => {
@@ -114,10 +126,10 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.use('/api/*', filesGivenBack, madeInLine);
 
   // A proxy in front may gather an answer before it passes it on, or pack it smaller. A live stream would then say nothing for minutes, so it asks not to be.
-  app.use('/api/projects/*', async (c, next) => {
+  app.use('/api/live', async (c, next) => {
     await next();
     if (!c.res.headers.get('content-type')?.startsWith('text/event-stream')) return;
-    c.header('cache-control', 'no-cache, no-transform');
+    c.header('cache-control', 'no-store, no-transform');
     c.header('x-accel-buffering', 'no');
   });
 
@@ -181,7 +193,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.route('/', fileRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
   app.route('/', archiveRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
   app.route('/', exportRoutes({ env, db, pdf }));
-  app.route('/', outgoingRoutes({ env, db, pdf }));
+  app.route('/', outgoingRoutes({ env, db, files, pdf }));
   app.route('/', transferRoutes({ env, db, pdf, session, orgHeader: ORG_HEADER }));
   app.route('/', backlogExportRoutes({ env, db }));
   app.route('/', newProjectFileRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
@@ -195,35 +207,10 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   // A closure pack's files: a plan version or a sent document it holds is printed by the exports' own routes, fetched in process.
   app.route('/', closureRoutes({ env, db, files, pdf, fetch: async (path) => app.fetch(new Request(`http://localhost${path}`)) }));
 
-  app.route('/', conversationRoutes({ env, db, files, session, orgHeader: ORG_HEADER, events, liveBeatMs: options.liveBeatMs }));
+  app.route('/', conversationRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
 
-  // Live updates for an open plan, as server-sent events. A browser's EventSource cannot send
-  // headers, so the organisation comes in the query string; access is checked like any other read,
-  // and again every minute, so someone taken off the project stops hearing about it (holdOpen).
-  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-  app.get('/api/projects/:projectId/events', async (c) => {
-    const s = await auth.api.getSession({ headers: c.req.raw.headers });
-    if (!s) return c.json({ error: 'signInRequired' }, 401);
-    const projectId = c.req.param('projectId');
-    const orgId = c.req.query('org') ?? '';
-    if (!UUID.test(projectId) || !UUID.test(orgId)) return c.json({ error: 'invalid' }, 400);
-    const sees = () =>
-      withContext(db, { userId: s.user.id, orgId }, async (tx) => (await tx.execute<{ ok: boolean }>(sql`select app.sees_plan(${projectId}) as ok`)).rows[0]?.ok === true);
-    if (!(await sees())) return c.json({ error: 'notAllowed' }, 403);
-    return streamSSE(c, async (stream) => {
-      await stream.writeSSE({ event: 'ready', data: '{}' });
-      try {
-        const unsubscribe = await events.subscribe(orgId, projectId, { userId: s.user.id, name: s.user.name }, (event, data) => {
-          void stream.writeSSE({ event, data: JSON.stringify(data) });
-        });
-        stream.onAbort(unsubscribe);
-        await holdOpen(stream, sees, options.liveBeatMs, events.ended);
-        unsubscribe();
-      } catch (error) {
-        log('warn', 'live.stream_failed', fault(error));
-      }
-    });
-  });
+  const stillSignedIn = async (headers: Headers) => (await auth.api.getSession({ headers, query: { disableRefresh: true } }))?.user ?? null;
+  app.route('/', liveRoute({ db, who: stillSignedIn, updates: events, beatMs: options.liveBeatMs }));
 
   app.use(
     '/trpc/*',
@@ -237,19 +224,25 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   // of them and not behind all, and two of the ten database connections are always left to everyone else.
   const newerInTurn = inTurns(8);
   app.use('/trpc/*', (c, next) => (c.req.path.includes('conversation.newer') ? newerInTurn(next) : next()));
+  // So does every open page after a change elsewhere. Nobody waits for it, and it can be asked by everybody at once.
+  const againInTurn = inTurns(3);
+  app.use('/trpc/*', (c, next) => (c.req.header(NOBODY_WAITS) ? againInTurn(next) : next()));
   app.use(
     '/trpc/*',
     trpcServer({
       endpoint: '/trpc',
       router: appRouter,
+      maxBatchSize: CALLS_AT_ONCE.person,
       // A route logs its own (trpc.ts). Finding out who asks comes before any route.
       onError: ({ error, path }) => {
         if (path === undefined && error.code === 'INTERNAL_SERVER_ERROR') log('error', 'api.error', fault(error.cause));
       },
-      createContext: async (_opts, c) => {
+      createContext: async ({ info }, c) => {
         // That question alone: one asked in the same request as another is found out as any is.
         const { headers } = c.req.raw;
         const userId = await (c.req.path === '/trpc/conversation.newer' ? asksAgain.who(headers) : userOf(headers));
+        // Said as every route says it, so that a page whose session has ended goes to sign-in.
+        if (!userId && info.calls.length > CALLS_AT_ONCE.nobody) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'signInRequired' });
         const org = c.req.header(ORG_HEADER);
         return {
           db,

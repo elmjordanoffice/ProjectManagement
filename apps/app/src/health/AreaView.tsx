@@ -63,14 +63,24 @@ export function AreaView({ seen, acts, area, opens }: AreaViewProps) {
   const basis = datesOf(area).some(({ lands }) => lands) ? opening(slipBasis(locale, ['plan'])) : null;
   return (
     <TilePage head={<PageHead back={<BackTo {...home} />} title={area.name} stands={title} line={basis ?? undefined} />}>
-      {first ? (
+      {first && (first.long || !rest.length) ? (
         <Tile size="lead" fits={!!rest.length} name={first.name}>
           {first.shows}
           {act}
         </Tile>
+      ) : first ? (
+        <TileStack size="lead" fills>
+          {wrong.map(({ name, shows }, i) => (
+            <Tile key={name} name={name}>
+              {shows}
+              {i === 0 ? act : null}
+            </Tile>
+          ))}
+        </TileStack>
       ) : null}
-      {rest.length ? (
-        <TileStack size="beside">
+      {/* A long first tile has the rest beside it, under the measures; a short one has them under itself. */}
+      {first?.long && rest.length ? (
+        <TileStack size="beside" fills>
           <Tile name={checked}>{measures}</Tile>
           {rest.map(({ name, shows }) => (
             <Tile key={name} name={name}>
@@ -79,7 +89,7 @@ export function AreaView({ seen, acts, area, opens }: AreaViewProps) {
           ))}
         </TileStack>
       ) : (
-        <Tile size={first ? 'beside' : 'full'} fits={!!first?.long} name={checked}>
+        <Tile size={first ? 'beside' : 'full'} fits={wrong.some(({ long }) => long)} name={checked}>
           {measures}
           {first ? null : act}
         </Tile>

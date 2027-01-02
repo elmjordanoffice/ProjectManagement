@@ -3,17 +3,18 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { RECORDED_EVIDENCE, type RecordedEvidence, type TakenBack } from '@almodeer/domain';
-import { clauseNumber, isolate } from '@almodeer/i18n';
+import { clauseLabel, clauseNumber, isolate, paperStateWithin, scopeWithin } from '@almodeer/i18n';
 import { rereadCommitments } from '../commitments/reread';
 import { Brought } from '../drafts/Brought';
 import { useForm } from '../drafts/useDraft';
-import { Answers, Choices, DayField, Field, Go, NotSaved, useTell } from '../kit/parts';
+import { Act, Acts, Answers, Choices, DayField, Field, Go, NotSaved, useTell } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { useRefreshLiving, type Delivery, type ForTask, type PaymentProblem } from '../living/data';
 import { amountWords } from '../living/words';
 import { enteredDay } from '../lib/dates';
-import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { ConfirmRule } from '../shell/parts';
+import { refused, useTRPC, useTRPCClient } from '../lib/trpc';
 import { Clause } from './clause';
 import { useLivingWhy } from './Path';
 import { Block } from './parts';
@@ -52,7 +53,7 @@ const Part = ({ at, spot, children }: { at: string; spot: Spots['spot']; childre
 );
 
 /** A form of the path, as the panel shows it: what it is called, its fields, its button. Null while no form is open. */
-export function usePathForm(at: Form | null): { title: string; body: ReactNode; foot: ReactNode } | null {
+export function usePathForm(at: Form | null): { title: string; body: ReactNode; foot: ReactNode; /** What stands in its place until it is closed: a rule of the contract to confirm. */ over: ReactNode } | null {
   const { m, locale } = useLook();
   const { w, task, acceptance, today, go, say, hush, close, onAnswered } = useTaskPage();
   const tell = useTell();
@@ -69,7 +70,13 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
   const form = useForm('delivery', `${task.id} ${at ?? ''}`, NOTHING);
   const { on, kind, evidence, note } = form.written;
   const rule = form.written.rule ?? data?.presetRuleId ?? (data?.rules.length === 0 ? NONE : null);
-  const pay = form.written.pay ?? (data?.paymentTerms.length === 0 ? NONE : null);
+  /** What this delivery can release: a share that another delivery releases is that one's. */
+  const payable = (data?.paymentTerms ?? []).filter((x) => !x.releasedWith);
+  const pay = form.written.pay ?? data?.presetPayId ?? (data && payable.length === 0 ? NONE : null);
+  /** A rule of the contract that waits to be confirmed, open in the place of the form. */
+  const [confirming, setConfirming] = useState<ForTask['unconfirmed'][number] | null>(null);
+  /** The milestone that the contract ties the chosen payment to, where that is another: said over the button, in sight whatever is scrolled. */
+  const names = at === 'deliver' ? data?.paymentTerms.find((x) => x.fact.id === pay)?.namesAnother : null;
   const goes: 'remove' | TakenBack = d?.actions.takeBack ?? 'remove';
   /**
    * `back`: what goes, the whole of a first delivery or what was recorded last; it stays what was asked, whatever comes of the
@@ -164,6 +171,15 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
               onChoose={(next) => form.set({ rule: next })}
               choices={[...data.rules.map((r) => ({ id: r.id, words: isolate(r.label), note: [r.offset ? amountWords(locale, m, r.offset) : null, r.clause ? w.fill(m.dates.source.clause, { clause: clauseNumber(r.clause) }) : null].filter(Boolean).join(w.comma) || undefined })), { id: NONE, words: f.noRule }]}
             />
+          ) : data.unconfirmed.length ? (
+            data.unconfirmed.map((r) => (
+              <View key={r.factId} style={{ gap: 4 }}>
+                <Words as="note">{w.fill(f.ruleWaits, { clause: r.clause ? clauseLabel(locale, r.clause) : isolate(r.label), days: scopeWithin(locale, r.offset) })}</Words>
+                <Acts>
+                  <Act onPress={() => setConfirming(r)}>{f.confirmRule}</Act>
+                </Acts>
+              </View>
+            ))
           ) : (
             <Words as="note" tone="mute">
               {f.noRules}
@@ -172,12 +188,29 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
         </Part>
         <Part at="pay" spot={spot}>
           <Label>{f.pay}</Label>
-          {data.paymentTerms.length ? (
-            <Choices label={f.pay} chosen={pay} onChoose={(next) => form.set({ pay: next })} choices={[...data.paymentTerms.map((x) => ({ id: x.fact.id, words: isolate(x.fact.label), note: x.clause ? w.fill(m.dates.source.clause, { clause: clauseNumber(x.clause) }) : undefined })), { id: NONE, words: f.noPay }]} />
-          ) : (
+          {payable.length ? (
+            <Choices
+              label={f.pay}
+              chosen={pay}
+              onChoose={(next) => form.set({ pay: next })}
+              choices={[...payable.map((x) => ({ id: x.fact.id, words: isolate(x.fact.label), note: [x.clause ? w.fill(m.dates.source.clause, { clause: clauseNumber(x.clause) }) : null, x.asked ? w.fill(w.path.request, { number: w.number(x.asked.sequence), status: paperStateWithin({ locale, today }, x.asked) }) : null].filter(Boolean).join(' · ') || undefined })), { id: NONE, words: f.noPay }]}
+            />
+          ) : data.paymentTerms.length ? null : (
             <Words as="note" tone="mute">
               {f.noTerms}
             </Words>
+          )}
+          {payable.some((x) => x.fact.id === pay && x.asked) ? (
+            <Words as="note" weight="600" style={{ marginTop: 8 }}>
+              {f.payAsked}
+            </Words>
+          ) : null}
+          {data.paymentTerms.map((x) =>
+            x.releasedWith ? (
+              <Words key={x.fact.id} as="note" tone="mute" style={{ marginTop: 8 }}>
+                {w.fill(f.payWith, { payment: isolate(x.fact.label), name: w.record(x.releasedWith) })}
+              </Words>
+            ) : null,
           )}
         </Part>
       </>
@@ -214,11 +247,17 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
     );
   return {
     title: titles[at],
+    over: at === 'deliver' && confirming ? <ConfirmRule key={confirming.factId} factId={confirming.factId} label={confirming.label} onClose={() => setConfirming(null)} /> : null,
     foot: (
       <View style={{ gap: 10 }}>
         {save.error ? <NotSaved {...why(save.error)} /> : null}
+        {names ? (
+          <Words as="note" weight="600">
+            {w.fill(f.payNames, { name: w.record(names) })}
+          </Words>
+        ) : null}
         <Go wide onPress={() => void save.mutateAsync().then(form.letGo, () => undefined)} waiting={save.isPending} notYet={lacking?.why} missing={complete}>
-          {save.error ? w.question.again : button}
+          {save.error && !refused(save.error) ? w.question.again : button}
         </Go>
       </View>
     ),

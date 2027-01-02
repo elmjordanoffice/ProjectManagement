@@ -20,7 +20,7 @@ export const portfolioPageAr: typeof portfolioPageEn = {
   },
   newProject: 'مشروع جديد',
   export: 'تصدير',
-  empty: { says: 'تظهر هنا كل مشاريع المؤسسة، ومعها وضع كل مشروع وموعد انتهائه المتوقع.', noCreate: 'يظهر المشروع هنا عند إنشائه.' },
+  empty: { says: 'تظهر هنا كل مشاريع المؤسسة، ومعها وضع كل مشروع وموعد انتهائه بالوتيرة الحالية.', noCreate: 'يظهر المشروع هنا عند إنشائه.' },
   unnamed: { name: 'اسم الشركة', says: 'إلى أن تُسمّى الشركة هنا، تحمل الدعوات والتقارير اسمك الشخصي.', give: 'تسمية الشركة' },
   needs: {
     days: plural({ zero: 'يوم تأخير بالوتيرة الحالية', one: 'يوم تأخير بالوتيرة الحالية', two: 'يوما تأخير بالوتيرة الحالية', few: 'أيام تأخير بالوتيرة الحالية', many: 'يومًا من التأخير بالوتيرة الحالية', other: 'يوم تأخير بالوتيرة الحالية' }),
@@ -62,8 +62,9 @@ export const portfolioPageAr: typeof portfolioPageEn = {
         late: plural({ one: '1 فات موعده', two: '2 فات موعدهما', other: '{count} فات موعدها' }),
         risk: plural({ one: '1 معرّض للخطر', two: '2 معرّضان للخطر', other: '{count} معرّضة للخطر' }),
         done: plural({ one: '1 منجز', two: '2 منجزان', other: '{count} منجزة' }),
-        due: plural({ one: '1 لم يحن موعده', two: '2 لم يحن موعدهما', other: '{count} لم يحن موعدها' }),
+        due: plural({ one: '1 قادم', two: '2 قادمان', other: '{count} قادمة' }),
       },
+      unlinked: plural({ one: 'واحد مما لم يحن موعده لا عمل يوصل إليه بعد', two: 'اثنان مما لم يحن موعده لا عمل يوصل إليهما بعد', other: '{count} مما لم يحن موعده لا عمل يوصل إليها بعد' }),
     },
     decisions: {
       name: 'قرارات تنتظر',
@@ -79,7 +80,7 @@ export const portfolioPageAr: typeof portfolioPageEn = {
       noRegister: 'لا خطر مؤكدًا بعد',
       in: 'في {projects}',
     },
-    columns: { project: 'المشروع', commitments: 'الالتزامات', open: 'المفتوحة', late: 'فات موعدها', waits: 'تنتظر فقط', decisions: 'القرارات', risks: 'مخاطر تحتاج إلى انتباه', stage: 'مرحلة الإدارة' },
+    columns: { project: 'المشروع', commitments: 'الالتزامات', open: 'المفتوحة', late: 'فات موعدها', waits: 'تنتظر فقط', unlinked: 'لا عمل يوصل إليها', decisions: 'القرارات', risks: 'مخاطر تحتاج إلى انتباه', stage: 'مرحلة الإدارة' },
     note: { late: plural({ one: 'التزام واحد فات موعده', two: 'فات موعد {late} من أصل التزامين', few: 'فات موعد {late} من أصل {count} التزامات', many: 'فات موعد {late} من أصل {count} التزامًا', other: 'فات موعد {late} من أصل {count} التزام' }), open: plural({ one: 'التزام واحد مفتوح', two: 'التزامان مفتوحان', few: '{count} التزامات مفتوحة', many: '{count} التزامًا مفتوحًا', other: '{count} التزام مفتوح' }), risks: plural({ one: 'خطر واحد يحتاج إلى انتباه', two: 'خطران يحتاجان إلى انتباه', few: '{count} مخاطر تحتاج إلى انتباه', many: '{count} خطرًا يحتاج إلى انتباه', other: '{count} خطر يحتاج إلى انتباه' }) },
   },
   archived: {
@@ -94,6 +95,7 @@ export const portfolioPageAr: typeof portfolioPageEn = {
     for: 'لصالح {client}',
     stands: 'وضع المشروع',
     rest: 'معلومات أخرى',
+    nothing: 'لا شيء بعد',
     ask: { name: 'لمن السؤال', manager: 'إدارة المشروع: {name}', none: 'لا أحد يدير هذا المشروع بعد', open: 'فتح المشروع' },
     registers: { name: 'في السجلات', none: 'لا شيء مؤكدًا في السجلات بعد', open: 'فتح مخاطر المشروع ومشكلاته' },
     decisions: 'فتح قرارات المشروع',

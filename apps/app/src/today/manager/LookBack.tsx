@@ -109,7 +109,7 @@ export function LookBackLead({ matter }: { matter: LookBackMatter }) {
         <View style={phone ? { marginTop: -8 } : { flexBasis: '100%', maxWidth: 560 }}>
           <AnswerPills answers={IN_ORDER.map((id) => ({ id, words: say.look.outcomes[id] }))} onAnswer={(id) => turned(id as DecisionOutcome)} />
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 }}>
           {phone ? <Third {...page}>{say.matter.openDecision}</Third> : null}
           {leave ? <Third onPress={() => (busy ? undefined : void visit.act(matter.key, leave.does))}>{leave.words}</Third> : null}
         </View>

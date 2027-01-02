@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Fetched, leadsOn } from './fetched';
+import { Fetched, leadsOn, WITHOUT } from './fetched';
 
 /** Pages whose code comes when the test says so. */
 function site() {
@@ -13,7 +13,7 @@ function site() {
       }),
   );
   const gone: [string, boolean][] = [];
-  return { pages, asked, end: (page: string) => ends.get(page)!, gone, press: (page: string) => pages.go(page, (ready) => gone.push([page, ready])) };
+  return { pages, asked, end: (page: string) => ends.get(page)!, gone, press: (page: string, answers?: Promise<unknown>) => pages.go(page, (ready) => gone.push([page, ready]), answers) };
 }
 
 describe('the way to a page', () => {
@@ -78,6 +78,35 @@ describe('the way to a page', () => {
     press('/plan');
     expect(pages.waits()).toBe(false);
     expect(gone).toHaveLength(2);
+  });
+
+  it('stays a moment on the page it began on while the next one’s first answers come, and no longer', async () => {
+    const { pages, end, gone, press } = site();
+    void pages.fetch('/plan');
+    end('/plan').come();
+    await pages.fetch('/plan');
+    let come = (_: unknown) => {};
+    press('/plan', new Promise((resolve) => (come = resolve)));
+    await vi.advanceTimersByTimeAsync(WITHOUT - 50);
+    expect(gone).toEqual([]);
+    come(null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(gone).toEqual([['/plan', true]]);
+    pages.arrive('/plan');
+    // They don't come: the page opens without them, and waits itself.
+    press('/plan', new Promise(() => {}));
+    await vi.advanceTimersByTimeAsync(WITHOUT - 1);
+    expect(gone).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(gone).toHaveLength(2);
+    pages.arrive('/plan');
+    // The time its code takes is time for its answers as well.
+    press('/run', new Promise(() => {}));
+    await vi.advanceTimersByTimeAsync(WITHOUT + 100);
+    expect(gone).toHaveLength(2);
+    end('/run').come();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(gone).toHaveLength(3);
   });
 
   it('leads where the last press leads, and nowhere once the person has gone back', async () => {

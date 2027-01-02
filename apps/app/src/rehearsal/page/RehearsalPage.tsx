@@ -11,11 +11,12 @@ import { headlines, isolate, rehearsalPageWords, type RehearsalPageWords } from 
 import { ClauseSources } from '../../contract/clauses';
 import { Stones } from '../../drawings';
 import { Bits } from '../../health/Bits';
-import { Act, Acts, Brief, Demo, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Row, Rows, useInFrame, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, Brief, Demo, Heading, LargeThing, Loading, NotLoaded, NotSaved, Row, Rows, useInFrame, useLook, useTell, Words } from '../../kit';
 import { useFold } from '../../kit/parts/Fold';
 import { Warning } from '../../kit/parts/Warning';
 import { Alone } from '../../registers/log/RisksPage';
 import { ByDeputy } from '../../registers/log/Part';
+import { ManagersPage } from '../../shell/NoPage';
 import { useSession } from '../../state/session';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { useManages, type Rehearsal } from '../data';
@@ -36,10 +37,11 @@ export function RehearsalPage({ rehearsalId }: { rehearsalId: string | null }) {
   const w = rehearsalPageWords(locale, page?.today ?? '');
   // Whoever it isn't shared with may have no Risks either.
   const back = !manages ? { words: m.nav.spaces.plan, href: '/plan' } : rehearsalId ? { words: w.title, href: HERE } : { words: m.registerPages.pages.risks, href: PAGE_HREF.risks };
-  if (!manages || failed || !page)
+  if (!manages) return <ManagersPage name={w.title} back={back} />;
+  if (failed || !page)
     return (
       <Alone name={w.title} back={back}>
-        {!manages ? <NotShared back={back} /> : failed ? <NotLoaded error={failed.error} onRetry={failed.retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 320 }, { kind: 'rows', count: 3 }]} />}
+        {failed ? <NotLoaded error={failed.error} onRetry={failed.retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 320 }, { kind: 'rows', count: 3 }]} />}
       </Alone>
     );
   return (

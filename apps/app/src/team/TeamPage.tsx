@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { firstName, names } from '@almodeer/i18n';
 import { Face } from '../drawings';
-import { Acts, Brief, Go, Heading, LargeThing, Loading, NotLoaded, Row, Rows, Second, useInFrame, useLook, Words } from '../kit';
+import { Acts, Brief, Go, LargeThing, Loading, NotLoaded, Row, Rows, Second, useInFrame, useLook, Words } from '../kit';
 import { usePersonSheet } from '../people/PersonSheet';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { managesOrganisation } from '@almodeer/domain';
@@ -23,7 +23,7 @@ import { InvitationPanel } from './InvitationPanel';
 import { InvitePanel } from './InvitePanel';
 import { PeopleViews, useDutiesOffered } from './PeopleViews';
 import { faceOf, useTeam, useTeamWords, type TeamMissed, type TeamRead } from './useTeam';
-import { crewOf, headWaits, invitationOf, teamHeadline, type Member } from './view';
+import { crewOf, expiredOf, headWaits, invitationOf, teamHeadline, type Expired, type Member } from './view';
 
 export function TeamPage() {
   const { read, missing, error, retry } = useTeam();
@@ -47,7 +47,7 @@ export function Framed({ top, views, first, waiting, children }: { top: ReactNod
 }
 
 /** What is open beside the page. */
-type Beside = { what: 'add' } | { what: 'invite'; of: Member | null } | { what: 'invitation'; id: string } | { what: 'rename'; of: string };
+type Beside = { what: 'add' } | { what: 'invite'; of: Member | null; again?: Expired | undefined } | { what: 'invitation'; id: string } | { what: 'rename'; of: string };
 
 function Loaded({ read, missing, view }: { read: TeamRead; missing: TeamMissed; view: 'team' | 'duties' }) {
   const { locale } = useLook();
@@ -77,6 +77,7 @@ function Loaded({ read, missing, view }: { read: TeamRead; missing: TeamMissed; 
   const next = shut.find((x) => invitationOf(x, read.invitations) === null && invitable(x, owns)) ?? null;
   const Bring = view === 'team' && crew.people < 2 ? Go : Second;
   const views = <PeopleViews shown={view} end={invites ? <Bring onPress={() => setBeside(someone)}>{edits ? w.adding.title : w.inviteSomeone}</Bring> : undefined} />;
+  // The large line says the one or the other, and the first tile is about what it says. What a week holds is beside the person's own weeks too.
   const led = crew.people > 1 && (waits.shut > 0 || waits.over > 0);
   return (
     <>
@@ -88,40 +89,33 @@ function Loaded({ read, missing, view }: { read: TeamRead; missing: TeamMissed; 
           views={views}
           first={
             led ? (
-              <View style={{ gap: 24 }}>
-                {shut.length ? (
-                  <View style={{ gap: 14 }}>
-                    <Words style={{ maxWidth: 640 }}>{names(locale, shut.map((x) => firstName(x.name)))}</Words>
-                    {next ? (
-                      <Acts>
-                        <Go onPress={() => setBeside({ what: 'invite', of: next })}>{w.inviteOf(firstName(next.name))}</Go>
-                      </Acts>
-                    ) : null}
-                  </View>
-                ) : null}
-                {over.length ? (
-                  <View>
-                    {/* The headline says it where nobody waits to be let in. */}
-                    {shut.length ? <Heading size="name">{w.many}</Heading> : null}
-                    <Rows label={w.many}>
-                      {over.map(({ person, over: how }) => (
-                        <Row key={person.id} face={<Face {...faceOf(person, 'internal', read.me)} size="small" />} name={person.name} note={w.overOf(how)} open={{ onPress: () => people.open(person.id) }} />
-                      ))}
-                    </Rows>
-                  </View>
-                ) : null}
-              </View>
+              shut.length ? (
+                <View style={{ gap: 14 }}>
+                  <Words style={{ maxWidth: 640 }}>{names(locale, shut.map((x) => firstName(x.name)))}</Words>
+                  {next ? (
+                    <Acts>
+                      <Go onPress={() => setBeside({ what: 'invite', of: next, again: expiredOf(next, read.expired, read.invitations) ?? undefined })}>{w.inviteOf(firstName(next.name))}</Go>
+                    </Acts>
+                  ) : null}
+                </View>
+              ) : (
+                <Rows label={w.many}>
+                  {over.map(({ person, over: how }) => (
+                    <Row key={person.id} face={<Face {...faceOf(person, 'internal', read.me)} size="small" />} name={person.name} note={w.overOf(how)} open={{ onPress: () => people.open(person.id) }} />
+                  ))}
+                </Rows>
+              )
             ) : null
           }
         >
           <Crew
             read={read}
             missing={missing}
-            told={new Set(led ? over.map(({ person }) => person.id) : [])}
+            told={new Set(led && !shut.length ? over.map(({ person }) => person.id) : [])}
             w={w}
             acts={{
               person: people.open,
-              invite: (of) => setBeside({ what: 'invite', of }),
+              invite: (of, again) => setBeside({ what: 'invite', of, again }),
               invitation: ({ id }) => setBeside({ what: 'invitation', id }),
               rename: ({ id }) => setBeside({ what: 'rename', of: id }),
               task: tasks.open,
@@ -132,7 +126,7 @@ function Loaded({ read, missing, view }: { read: TeamRead; missing: TeamMissed; 
       {beside?.what === 'add' ? <AddPanel parties={read.parties} w={w} onClose={close} onAdded={({ invitationId: id }) => (id ? setBeside({ what: 'invitation', id }) : close())} /> : null}
       {renamed ? <RenamePanel key={renamed.id} party={renamed} w={w} onClose={close} /> : null}
       {beside?.what === 'invite' ? (
-        <InvitePanel key={beside.of?.id ?? 'new'} parties={read.parties} start={beside.of} adds={edits} w={w} onClose={close} onMade={(id) => setBeside({ what: 'invitation', id })} />
+        <InvitePanel key={beside.of?.id ?? beside.again?.id ?? 'new'} parties={read.parties} start={beside.of} again={beside.again} adds={edits} w={w} onClose={close} onMade={(id) => setBeside({ what: 'invitation', id })} />
       ) : null}
       {beside?.what === 'invitation' ? <InvitationPanel key={beside.id} id={beside.id} read={read} w={w} onClose={close} /> : null}
     </>

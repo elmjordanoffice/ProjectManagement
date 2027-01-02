@@ -1,7 +1,7 @@
 /** One fact on the page of facts: beside the words it was read from while nobody has checked it, and in one line after that. */
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { byHandWords, contractPaperWords, factSaid, factsPageWords, formatDate, handSaid, interpolate, isolate, type FactSaid } from '@almodeer/i18n';
+import { byHandWords, contractPaperWords, factSaid, factsPageWords, formatDate, gaveWaySaid, handSaid, interpolate, isolate, type FactSaid } from '@almodeer/i18n';
 import { Act, Done, Menu, NotSaved, QuietWay, Quote, Second, Tool, useLook, usePage, Words } from '../../kit';
 import { fieldRows } from '../../screens/reading/fields';
 import { Icon } from '../../ui';
@@ -183,7 +183,7 @@ export function KeptFact(of: FactRowOf) {
   const cited = fact.citations[0];
   const reason = left && fact.rejectionReason ? m.review.rejectReasons[fact.rejectionReason as keyof typeof m.review.rejectReasons] : null;
   const changed = !now && fact.reviewStatus === 'corrected' && fact.reviewedOn ? interpolate(paper.fact.changed, { date: formatDate(locale, fact.reviewedOn, 'medium') }) : null;
-  const under = [reason, fact.added ? handSaid(locale, fact.added) : null, changed, wasRead(m, locale, fact), fact.note ? isolate(fact.note) : null].filter(Boolean);
+  const under = [fact.gaveWayTo ? gaveWaySaid(locale, today, fact.gaveWayTo) : null, reason, fact.added ? handSaid(locale, fact.added) : null, changed, wasRead(m, locale, fact), fact.note ? isolate(fact.note) : null].filter(Boolean);
   const end = now ? (
     <Done words={now} landing={`fact:${fact.id}`} {...(readOnly ? {} : { undo: onBack })} />
   ) : left ? (
@@ -200,7 +200,7 @@ export function KeptFact(of: FactRowOf) {
       <View style={layout === 'phone' && (now || left) ? { gap: 2 } : { flexDirection: 'row', alignItems: 'center', columnGap: 16 }}>
         <View style={{ flexShrink: 1, flexGrow: 1, minWidth: 0, gap: 2 }}>
           <Words tone="mute" balance={false}>
-            <Said of={said} quiet={left} />
+            <Said of={said} quiet={left || !!fact.gaveWayTo} />
             {cited ? <Clause at={citedAt(cited)} /> : null}
           </Words>
           {under.length ? (

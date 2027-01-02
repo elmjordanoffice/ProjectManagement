@@ -47,7 +47,7 @@ const names = (row: Wait) => [...row.people.map((p) => p.name.split(' ')[0]), ..
 
 describe('the two lists', () => {
   it('lead with the same person as Today, whichever late piece holds the most, and so does Run', () => {
-    const none = { pm: true, factsToCheck: 0, reading: null, people: new Map(), asked: new Map(), slips: [], questions: [], questionsFor: null, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], unassigned: [], pastContract: [], unlinked: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [] };
+    const none = { pm: true, factsToCheck: 0, reading: null, people: new Map(), asked: new Map(), slips: [], questions: [], questionsFor: null, deliveries: [], sponsorAsks: [], exceptions: [], requests: [], toCarry: [], decisions: [], entries: [], unassigned: [], pastContract: [], unlinked: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [] };
     // The licence is latest of all and holds the least: a path of its own, after the other two.
     const plan = [...PLAN, task('s', 'Licence', 'rami', '2027-01-10', late), task('t', 'Training', 'tariq', '2027-04-20')];
     for (const by of ['a', 'b']) {
@@ -98,6 +98,31 @@ describe('what the client is owed and nobody has', () => {
     const named = (who: string, tasks: CommitmentTaskInput[]) => Object.values(waits(who, tasks)).flat().map((r: Wait) => r.id);
     for (const [who] of PEOPLE.slice(1)) expect([who, named(who, free()).includes('d')]).toEqual([who, false]);
     for (const over of [{ status: 'done', progress: 'done' }, { deadline: '2027-03-07', deliveredOn: '2027-03-09', deliveredTo: 'client', delivered: { on: '2027-03-09', daysAfter: 2, to: 'client' } }] as Partial<CommitmentTaskInput>[]) expect(named('layla', free(over))).not.toContain('d');
+  });
+});
+
+describe('work that nobody has and only our own team waits for', () => {
+  /** Dana's prototype, before anybody has it. */
+  const free = (over: Partial<CommitmentTaskInput> = {}) => PLAN.map((t) => (t.id === 'b' ? { ...t, assignees: [], ...over } : t));
+  const ours = [...LINKS.filter((l) => l.successorId !== 'c'), { predecessorId: 'b', successorId: 'e' }];
+
+  it('stands in the project manager’s list under whoever waits for it, and in nobody else’s', () => {
+    expect(waits('layla', free(), ours).waitedOn.map((r) => [r.piece.name, r.stands, names(r)])).toContainEqual(['Prototype', 'late', ['Tariq']]);
+    for (const [who] of PEOPLE.slice(1)) expect([who, waits(who, free(), ours).waitedOn.map((r) => r.id).includes('b')]).toEqual([who, false]);
+  });
+
+  it('is in the table of all of it too, while somebody waits for it', () => {
+    const unowned = (tasks: CommitmentTaskInput[], links = ours) => pieces(dataOf(tasks, links), tasks, links).unowned.map((c) => [c.id, c.owners.length, c.owedToName]);
+    expect(unowned(free())).toEqual([['b', 0, null]]);
+    expect(unowned(free({ status: 'done', progress: 'done', percentComplete: 100 }))).toEqual([]);
+    expect(unowned(free(), ours.filter((l) => l.predecessorId !== 'b'))).toEqual([]);
+    // A milestone is no work to take on.
+    expect(unowned(free({ milestone: true }))).toEqual([]);
+  });
+
+  it('is in neither list where only the manager’s own work comes after it', () => {
+    const alone = [{ predecessorId: 'b', successorId: 'd' }];
+    expect(waits('layla', free(), alone).waitedOn.map((r) => r.id)).not.toContain('b');
   });
 });
 
@@ -168,6 +193,13 @@ describe('the day a row says', () => {
     expect(said('en', 'miss', { lands: '2027-09-26', expected: '2027-10-05' })).toBe('Due 31 Aug, expected 5 Oct');
     expect(said('ar', 'miss', { lands: '2027-09-26', expected: '2027-10-05' })).toBe('الاستحقاق 31 أغسطس، المتوقع 5 أكتوبر');
     expect(said('en', 'late', { lateBy: 24, lands: '2027-04-01', expected: '2027-04-04' })).toBe('24 days late, expected 4 Apr');
+  });
+
+  it('says that its owner says it will miss its date, before the earliest there is, and not where they gave a day', () => {
+    const word = { confidence: 'will_miss' } as Wait['piece']['word'];
+    expect([said('en', 'miss', { word }), said('en', 'miss', { word, lands: '2027-09-26' })]).toEqual(['Due 31 Aug, will miss its date', 'Due 31 Aug, will miss its date, earliest 26 Sep']);
+    expect(said('ar', 'miss', { word, lands: '2027-09-26' })).toBe('الاستحقاق 31 أغسطس، لن يُنجز في موعده، أقرب موعد 26 سبتمبر');
+    expect(said('en', 'miss', { word, lands: '2027-09-26', expected: '2027-10-05' })).toBe('Due 31 Aug, expected 5 Oct');
   });
 
   it('says that work is at risk where no day passes its date, and its date alone where nothing is wrong', () => {

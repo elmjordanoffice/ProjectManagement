@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, drawn, expectAccessible, expectDemo, expectPage, mainNav, pageIn, plansPages, presetLook, signInAs, spareOnToday, trpc, trpcStatus, USERS } from './helpers';
+import { DEMO, drawn, expectAccessible, expectDemo, expectPage, mainNav, managersOnly, notShared, pageIn, plansPages, presetLook, signInAs, spareOnToday, trpc, trpcStatus, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { DEPENDENCY, ensureRehearsalRecords } from './rehearsal-fixture';
 
@@ -279,11 +279,14 @@ test('F6: nobody but the managers is offered the room, and a direct call is refu
     await expect(page.getByRole('main').getByTestId('loading')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'How could it fail?' })).toHaveCount(0);
     await page.goto('/plan/rehearsal');
-    // The room says only that it isn't shared, with the way back to Plan, and nothing of what it holds.
+    // The room says only whom it is for, with the way back to Plan, and nothing of what it holds.
     const main = page.getByRole('main');
-    await expect(main.getByText('This isn’t here, or it isn’t shared with you.')).toBeVisible();
+    await expect(managersOnly(page)).toBeVisible();
     await expect(main.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('href', '/plan');
     await expect(main).not.toContainText(/fail|sign|Hosting|answer/i);
+    // The address of one rehearsal never says whether there is one.
+    await page.goto('/plan/rehearsal/01a2309e-0000-7000-8000-00000000dead');
+    await expect(notShared(page)).toBeVisible();
     expect(await trpcStatus(page.request, 'rehearsal.get', { projectId: DEMO.project, rehearsalId: null }, 'query')).toBe(403);
     expect(await trpcStatus(page.request, 'rehearsal.start', { projectId: DEMO.project, language: 'en' }, 'mutation')).toBe(403);
     await page.context().close();

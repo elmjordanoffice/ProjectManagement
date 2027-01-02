@@ -13,6 +13,8 @@ export const reportHomeAr: typeof reportHomeEn = {
   },
   undated: 'لا التزام بموعد محدد بعد',
   undatedNote: 'بعد تأكيد موعد التشغيل في العقد يُرسم هنا مع الوقت المتبقي.',
+  written: 'موعد العقد {date}',
+  writtenNote: 'بعد تأكيده يُرسم هنا الوقت المتبقي.',
   write: 'كتابة تقرير',
   latest: 'قراءة أحدث تقرير',
   since: 'منذ {date}',
@@ -36,5 +38,6 @@ export const reportHomeAr: typeof reportHomeEn = {
     plan: 'الميزانية ومعها ما أُنفق، ناقصًا قيمة ذلك العمل فيها. التكاليف مُدخلة حتى {date}.',
     work: 'يُحسب كل عمل بما خُصص له في الميزانية، بقدر ما أُنجز منه.',
   },
-  foot: { schedule: 'الجدول الزمني', budget: 'الميزانية', communication: 'خطة التواصل' },
+  budget: 'الميزانية',
+  foot: { communication: 'خطة التواصل' },
 };

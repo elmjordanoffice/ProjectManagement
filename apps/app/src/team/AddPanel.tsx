@@ -11,7 +11,7 @@ import { Asks } from '../stakeholders/panelParts';
 import { useSpots } from '../task/spots';
 import { useAdding, type Added, type Adding } from './useAdding';
 import { sideWords } from './useTeam';
-import type { Party } from './view';
+import { namesakeOf, type Party } from './view';
 
 const ANOTHER = 'another';
 const JOINING = ['vendor', 'partner'] as const;
@@ -62,6 +62,7 @@ export function AddPanel({ parties, from = null, named = '', within, w, onClose,
   const roles = kind ? ROLES_FROM[kind].filter((r) => canInviteToProject({ orgRole, projectRole }, r)) : [];
   const role = now.role && roles.includes(now.role) ? now.role : (roles[0] ?? null);
   const email = emailInput.safeParse(now.email);
+  const namesake = namesakeOf(now.name, parties);
   const set = (part: Partial<Written>) => {
     form.set(part);
     if (adding.error) adding.reset();
@@ -122,7 +123,7 @@ export function AddPanel({ parties, from = null, named = '', within, w, onClose,
       <View style={{ gap: 24, paddingBottom: 12 }}>
         <Brought of={form} />
         <View ref={spot('name')}>
-          <Field label={a.name} value={now.name} onChange={(name) => set({ name })} onSubmit={press} focused />
+          <Field label={a.name} value={now.name} onChange={(name) => set({ name })} onSubmit={press} help={namesake ? w.namesakeOf(namesake.name, namesake.from) : undefined} focused />
         </View>
         <Field label={a.job} value={now.job} onChange={(job) => set({ job })} onSubmit={press} />
         {from ? null : (

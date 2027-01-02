@@ -11,12 +11,13 @@ import { firstName, interpolate, isolateName, knowledgePageWords, slipDay, termN
 import { Face } from '../../drawings';
 import { Act, Acts, Choices, Done, Go, Lines, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useCopy, useLanding, useLook, Words, type MenuProps } from '../../kit';
 import { errorCode, useTRPC } from '../../lib/trpc';
+import { WritePanel } from '../../matters/WriteTo';
 import { useSession } from '../../state/session';
 import { initialsOf } from '../../ui';
 import { useLibraryItem, type ItemDetail } from '../data';
 import { stops } from './AddPanel';
 import { ItemFields, useItemForm, useItemStands } from './ItemForm';
-import { fieldOf, WriteTo } from './Things';
+import { contactFace, fieldOf, Reach } from './Things';
 import { useItemSteps } from './useItemSteps';
 import { linesOf } from './ways';
 
@@ -42,7 +43,7 @@ export function ItemPanel({ id, ...rest }: ItemPanelProps) {
   );
 }
 
-type Step = 'read' | 'change' | 'hand' | 'leave';
+type Step = 'read' | 'change' | 'hand' | 'leave' | 'write';
 
 function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & { of: ItemDetail }) {
   const { item } = of;
@@ -56,7 +57,7 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
   const [keeper, setKeeper] = useState<string | null>(null);
   const trpc = useTRPC();
   const keepers = useQuery(trpc.knowledge.keepers.queryOptions(undefined, { enabled: step === 'hand' }));
-  const { me } = useSession();
+  const { me, org } = useSession();
   const land = useLanding();
   const { copy: put, byHand } = useCopy();
   const kept = item.status === 'published';
@@ -247,10 +248,12 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
   const more: MenuProps['groups'] | undefined = mine
     ? [...(left ? [] : [[{ words: w.handOn, onPress: () => setStep('hand') }]]), [{ words: w.retire, onPress: () => setStep('leave'), quiet: true }]]
     : undefined;
+  const email = fieldOf(item, 'email');
+  if (step === 'write' && email) return <WritePanel to={contactFace(item, org.name)} email={email} about="" back={{ words: name, onPress: () => setStep('read') }} onClose={onClose} />;
   return (
     <Panel open onClose={onClose} title={name} named sub={kept ? kind : `${kind}. ${w.retired}`} step={step} more={more} foot={foot}>
       <View style={{ gap: 28 }}>
-        <Body of={of} />
+        <Body of={of} onWrite={() => setStep('write')} />
         {item.kind === 'template_file' ? (
           <View style={{ gap: 8 }}>
             <Words record weight="500">
@@ -307,7 +310,7 @@ function Part({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Its own words, each kind's as it is made. */
-function Body({ of: { item } }: { of: ItemDetail }) {
+function Body({ of: { item }, onWrite }: { of: ItemDetail; onWrite: () => void }) {
   const { locale } = useLook();
   const w = knowledgePageWords(locale).item;
   const said = (label: string, key: string) => {
@@ -348,7 +351,7 @@ function Body({ of: { item } }: { of: ItemDetail }) {
         {said(w.organisation, 'organisation')}
         {said(w.phone, 'phone')}
         {said(w.email, 'email')}
-        {email ? <WriteTo name={item.title} email={email} /> : null}
+        {email ? <Reach name={item.title} email={email} onWrite={onWrite} /> : null}
       </View>
     );
   }

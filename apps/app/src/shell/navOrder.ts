@@ -6,6 +6,7 @@
  * Kept free of icons and components so it can be checked on its own.
  */
 import type { AgileNav, OrgRole, ProjectRole } from '@almodeer/domain';
+import { GUEST_PROJECT_ROLES } from '@almodeer/domain/roles';
 import { inKnowledge } from '../knowledge/place';
 import { ORGANISATION_HOME, ORG_PAGE_HREF } from '../organisation/pages';
 import { pageOffered, REGISTER_PAGES, type Reach, type RegisterPage } from '../registers/views';
@@ -79,6 +80,9 @@ export const PAGE_HREF: Record<Section, string> = {
   sponsorHome: '/sponsor',
 };
 
+/** Where an agreed change of the contract's date is recorded, with the day that was asked for. */
+export const agreedChangeHref = (on: string) => `/settings/project?agreed=${on}`;
+
 /**
  * The pages of each space, in the one order every list of them has, from the menu to its home and search
  * (docs/spaces-and-registers.md section 3.3): in Plan the Schedule first, and each page that stands in another right after it.
@@ -138,10 +142,11 @@ const ROLE_PAGES: Record<NavRole, readonly Section[]> = {
   // The sponsor is assigned no work and cannot edit, so Tasks is not offered, and reads the budget's totals on
   // their own home, which takes the place of their Today (docs/reports-and-sponsor.md section 3).
   sponsor: ['sponsorHome', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'plans', 'documents', 'sprint', 'flow', 'commitments', 'decisions', 'lessons', 'stages', 'reports'],
-  // Clients and vendors see neither the Schedule nor the plan set; Stages shows them the track only, and Reports
-  // holds the reports sent to their party, once one has been. The backlog's items shared with their party are theirs to read.
-  client_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'stages', 'reports'],
-  vendor_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'stages', 'reports'],
+  // Clients and vendors see neither the Schedule nor the plan set. Of the project's stages they would read one word, so no line
+  // leads to Stages, and Report is theirs once a report or a closure pack has been sent to their party. The backlog's items
+  // shared with their party are theirs to read.
+  client_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'reports'],
+  vendor_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'reports'],
   // An observer has no plan and no commitments, so no Run: they follow the project from Today, Stages and the reports shared with them.
   observer: ['today', 'team', 'documents', 'stages', 'reports'],
   // Owners, admins and portfolio leads already see readiness (app.sees_readiness), so they have Stages too.
@@ -206,25 +211,21 @@ function offered(section: Section, role: ProjectRole | null, facts: NavFacts): b
   return facts.readsDocuments;
 }
 
-/** The roles whose Report opens on its home (docs/reports-and-sponsor.md sections 3 and 4.2). */
-const REPORT_HOME_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'observer', 'client_rep', 'vendor_rep'];
-
 /**
  * Whether a space opens on a home of its own, which says its sentence, shows its visual and lists
  * its sub-pages (docs/spaces-and-registers.md sections 3.1 and 3.2). Plan always does: every role has
  * a Plan sentence it may read. Run does for those who read the Schedule and the commitments, whose
  * work bar and sentence are its answer; a client's or vendor's Run holds their Commitments alone and
  * opens there, as their party's list carries no start dates to count what has started. Today is a
- * page itself. Report does for the managers, team members and observers, who read the status, and
- * for client and vendor representatives, who read how many reports their party has been sent
- * (docs/reports-and-sponsor.md section 4); the sponsor's Report holds Stages alone until a report is
- * sent to them, and opens on its home once it holds Reports too; the organisation's leaders without a
- * project role read no report, so theirs opens on Stages.
+ * page itself. Report does for our own side, whether or not a report was given to them yet: the
+ * managers, the sponsor, team members and observers read the status there (docs/reports-and-sponsor.md
+ * section 4). A client's or vendor's holds Reports alone, so it opens there; the organisation's leaders
+ * without a project role read no report, so theirs opens on Stages.
  */
-function opensOnHome(space: Space, role: ProjectRole | null, pages: readonly Section[]): boolean {
+function opensOnHome(space: Space, role: ProjectRole | null): boolean {
   if (space === 'plan') return true;
   if (space === 'run') return !!role && PLAN_ROLES.includes(role);
-  if (space === 'report') return (!!role && REPORT_HOME_ROLES.includes(role)) || pages.length > 1;
+  if (space === 'report') return role !== null && !GUEST_PROJECT_ROLES.includes(role);
   return false;
 }
 
@@ -248,7 +249,7 @@ export function spacesFor(role: ProjectRole | null, facts: NavFacts): SpaceNav[]
   return SPACES.flatMap((key) => {
     const pages = IN_SPACE[key].filter((s) => offered(s, role, facts));
     if (pages.length === 0) return [];
-    const home = opensOnHome(key, role, pages);
+    const home = opensOnHome(key, role);
     const under = key === 'today' ? [] : pages;
     return [{ key, href: home ? SPACE_HOME[key]! : PAGE_HREF[pages[0]!], home, pages: under, lines: under.filter((page) => !heldIn(page, under)) }];
   });
@@ -321,6 +322,15 @@ export function inOrganisation(pathname: string): boolean {
   return pathname === ORGANISATION_HOME || pathname.startsWith(`${ORGANISATION_HOME}/`);
 }
 
+/**
+ * Whether the frame stands round the organisation: in its own area, and for whoever holds no role on the project open also on the
+ * pages that are of no project, since the one open there was never chosen by them.
+ */
+export const namesOrganisation = (pathname: string, follows: boolean): boolean => inOrganisation(pathname) || (follows && (inKnowledge(pathname) || pathname === '/settings'));
+
+/** Whether a path is where somebody opens the app: a Today, or the organisation's projects for its leaders. What waits for them alone, such as an invitation, is said there. */
+export const isFirstPage = (pathname: string): boolean => isLanding(pathname) || pathname === PORTFOLIO;
+
 /** Whether a path is a Today: the one everyone lands on, All my projects, or the sponsor's home in its place. */
 export function isLanding(pathname: string): boolean {
   return pathname === LANDING || pathname === ALL_TODAY || pathname === PAGE_HREF.sponsorHome;
@@ -347,6 +357,16 @@ export function needsProject(pathname: string): boolean {
 /** Whether a page is the same whatever projects the person has: the Organisation area, Knowledge, their own settings, and starting a project. */
 export function outsideProjects(pathname: string): boolean {
   return inOrganisation(pathname) || inKnowledge(pathname) || pathname === '/settings' || pathname === NEW_PROJECT;
+}
+
+/** Whether a role has a page, where it is a page of the project at all. What it holds for them the page says itself. */
+export function mayOpen(pathname: string, role: ProjectRole | null): boolean {
+  if (pathname === ALL_TODAY) return true;
+  const theirs = ROLE_PAGES[role ?? 'none'];
+  const section = sectionFor(pathname);
+  if (section) return theirs.includes(section);
+  const space = spaceHomeOf(pathname);
+  return !space || IN_SPACE[space].some((page) => theirs.includes(page));
 }
 
 /** What a phone screen's back button returns to: a space, by its name, a page, by its own, the Organisation area's list of pages or one of them, or Knowledge. */

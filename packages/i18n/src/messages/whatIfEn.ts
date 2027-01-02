@@ -112,6 +112,7 @@ export const whatIfEn = {
     penaltyAsIs: 'As it is: {date}',
     penaltyNoPace: 'At the pace so far: too early to say',
     penaltyOnTime: 'By {deadline}',
+    penaltyAfter: plural({ one: '1 day after {deadline}', other: '{count} days after {deadline}' }),
     /** Under a date that the contract gives twice. */
     penaltyEarlier: 'It counts from the earlier date until one of the two is settled.',
     noDelay: 'No delay',

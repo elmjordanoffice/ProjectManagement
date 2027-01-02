@@ -4,7 +4,7 @@
  */
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useArchiveItems } from '../archive/data';
-import { canRead, isReading, stageOf, undatedCount } from '../contract/reading';
+import { canRead, isReading, stageOf } from '../contract/reading';
 import { useTRPC } from '../lib/trpc';
 import { useDatesView } from '../living/data';
 import { useChangeLog } from '../money/data';
@@ -47,7 +47,7 @@ export function useRests(pages: readonly PageItem[]): { reads: PlanReads; coming
       gaps: gaps.data?.open,
       contract:
         state && files && view.data && dates.data
-          ? { stage: stageOf(state, files.some(({ kind }) => kind === 'contract')), proposed: state.counts?.proposed ?? 0, points: questions.data?.questions.length ?? 0, undated: undatedCount(view.data, dates.data) }
+          ? { stage: stageOf(state, files.some(({ kind }) => kind === 'contract')), proposed: state.counts?.proposed ?? 0, points: questions.data?.questions.length ?? 0, undated: dates.data.toSet }
           : undefined,
       requests: changes.data?.log.filter(({ status }) => status === 'assessing').length,
       plans: plans.data?.visible ? plansStand(plans.data, !!project?.archivedOn) : undefined,

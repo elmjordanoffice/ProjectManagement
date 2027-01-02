@@ -11,11 +11,11 @@ import { piecesOf } from '../commitments/page/view';
 import { groupOf, waitingHeadline } from '../decisions/view';
 import { useNotHeard } from '../foresight/data';
 import { silencesOf } from '../foresight/heard/read';
-import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useInFrame } from '../kit';
+import { Coming, useLook, useInFrame } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { useDecisionLog } from '../money/data';
 import { optionLabel, questionOf } from '../money/decisionWords';
-import { usePlan, usePlanLive, type PlanSnapshot } from '../plan/data';
+import { usePlan, type PlanSnapshot } from '../plan/data';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { usePrepareRegisters } from '../registers/data';
 import { LANDING, useNav, type PageItem } from '../shell/nav';
@@ -48,7 +48,6 @@ function Home(pages: Pages) {
   const { m } = useLook();
   const list = useCommitments();
   const plan = usePlan();
-  usePlanLive();
   // Opening Run keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
   usePrepareRegisters();
   useInFrame({ name: m.nav.spaces.run });
@@ -57,11 +56,7 @@ function Home(pages: Pages) {
   const { query: heard } = useNotHeard();
   const failed = [list, plan].find((q) => q.isError && !q.data);
   if (list.data && plan.data && !decisions.isLoading && !heard.isLoading) return <Loaded data={list.data} plan={plan.data} readAt={new Date(list.dataUpdatedAt)} {...pages} />;
-  return (
-    <TilePage head={<PageHead title={m.nav.spaces.run} />}>
-      <Tile size="full">{failed ? <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 340 }, { kind: 'button' }]} />}</Tile>
-    </TilePage>
-  );
+  return <Coming title={m.nav.spaces.run} tiles="home" failed={failed?.error} onRetry={() => void failed?.refetch()} />;
 }
 
 function Loaded({ data, plan, readAt, lines, silences }: Pages & { data: CommitmentsData; plan: PlanSnapshot; readAt: Date }) {

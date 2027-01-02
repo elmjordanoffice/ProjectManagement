@@ -60,8 +60,7 @@ test('T2: Hana’s QPP and WGR lines are a co-manager’s, her QLR lines a proje
   const page = await open(browser, 'hana', '/today/all');
   await allReady(page);
   // The decisions she may look back on are on QPP, where she is co-manager, and on QLR, which she manages.
-  await expect(rowsOf(page).filter({ hasText: 'Release to patients' })).toContainText('Qamar lab results app');
-  await expect(rowsOf(page).filter({ hasText: 'How do we run the client’s design review?' })).toContainText('Qamar patient portal');
+  await expect(rowsOf(page).filter({ hasText: 'How did a decision turn out?' })).toHaveText([/Decided 14\sSeptember\s2026.*Qamar lab results app/, /Decided 24\sFebruary.*Qamar patient portal/]);
   // What only a project manager reads is her own on QLR alone: no prompt about a person and no private review of the others.
   const own = (await openPrivate(page)).getByRole('listitem').filter({ hasText: /Your private review is ready|Prompts about people/ });
   await expect(own.first()).toBeVisible();

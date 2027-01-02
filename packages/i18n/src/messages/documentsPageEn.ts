@@ -15,7 +15,6 @@ export const documentsPageEn = {
     arrivedKept: '{file} is kept here.',
     reading: 'Deputy is reading them now. What it finds waits for you to check it.',
     unread: 'Deputy hasn’t read them yet. It takes the dates, the money and the promises out of them, for you to confirm.',
-    noContract: 'Start with the contract. Deputy reads its dates, money and promises, and you confirm each one.',
     /** To a colleague on the project. Whoever is there for the client or a vendor is told nothing of who decides. */
     open: 'The project’s managers decide who reads each file.',
     /** Some were sent in the project's conversation: beside the ones counted, or all of them. */

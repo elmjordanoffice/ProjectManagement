@@ -39,7 +39,7 @@ export function ToYou({ of, others }: { of: Reports; others: ReportsList['others
 }
 
 /** The pack that whoever reads this answers, with the day it is asked for by, and the reports beside it. Another pack stands under the first. */
-export function ToAnswer({ of, asked, under }: { of: Reports; asked: readonly Paper[]; /** What stands right after the tile with the action. */ under?: ReactNode }) {
+function ToAnswer({ of, asked }: { of: Reports; asked: readonly Paper[] }) {
   const { locale } = useLook();
   const w = reportsPageWords(locale);
   const at = { locale, today: of.today };
@@ -59,7 +59,6 @@ export function ToAnswer({ of, asked, under }: { of: Reports; asked: readonly Pa
           </Go>
         </LeadFoot>
       </Tile>
-      {under}
       {of.sent.length ? (
         <Tile size="beside" name={w.answer.reports} open={of.sent.length > FEW ? { href: `${REPORTS_PAGE}?view=sent`, words: w.sent.all } : undefined}>
           <Rows label={w.answer.reports}>

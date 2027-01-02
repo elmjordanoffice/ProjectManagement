@@ -8,7 +8,7 @@
  * it was updated. Guests read no status. The reasons' words are composed in the app from these parts
  * by packages/i18n, the same for every reader of the same kind.
  */
-import { calendarFor, countsForConfidence, currencyDigits, firstStatusAhead, projectDayOf, shownStatus, STATUS_RULE, statusRuleFor, withOff, type AgileFinishForecast, type DayOff, type ShownStatus, type FinishChances, type FinishForecast, type NoStatusReason, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason, type StatusReasonView } from '@almodeer/domain';
+import { calendarFor, countsForConfidence, currencyDigits, firstStatusAhead, projectDayOf, shownStatus, STATUS_RULE, statusRuleFor, withOff, withOwnDay, type AgileFinishForecast, type DayOff, type ShownStatus, type FinishChances, type FinishForecast, type NoStatusReason, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason, type StatusReasonView } from '@almodeer/domain';
 
 import { sql, type Db, type Tx } from '@almodeer/db';
 import { daysOff } from '../living/daysOff';
@@ -92,7 +92,7 @@ export interface StatusView {
    * "How this status is set": the key date, the rule's version and the day it came into use, and the
    * form of version 2's paragraph: work in sprints, or in continuous flow (docs/delivery-and-agile.md section 17.3).
    */
-  rule: { key: { name: string; due: string; source: string | null } | null; version: number; since: string; agile: 'sprints' | 'flow' | null };
+  rule: { key: { name: string; due: string; source: string | null; off?: DayOff } | null; version: number; since: string; agile: 'sprints' | 'flow' | null };
   note: NoteView | null;
   /** The project's sponsor, whom the managers' sentences name; null when the project has none. */
   sponsorName: string | null;
@@ -130,13 +130,13 @@ const firstReason = (said: ReasonView, reader: 'manager' | 'sponsor'): ReasonVie
  * and the day it was done. `off`: the contract's own day behind its contract date, for whoever may read the clause.
  */
 export function forecastView(run: StatusRun, reader: Exclude<StatusReaderKind, 'leader'>, off?: DayOff): ForecastView {
-  const f = run.result.forecast;
+  const f = withOwnDay(run.result.forecast, off);
   const cal = run.read.evidence.schedule.calendar;
   return {
     case: f.case,
     today: f.today,
     key: f.key,
-    contract: f.contract && { ...f.contract, ...withOff({ off }) },
+    contract: f.contract,
     earliest: f.earliest,
     likely: f.likely,
     latest: f.latest,
@@ -252,7 +252,7 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
   const off = await daysOff(tx, projectId, schedule.tasks.filter((t) => named.has(t.id) || t.id === f.key?.taskId), calendarFor(schedule), reader === 'sponsor' && own === 'manager' ? 'sponsor' : undefined);
   const goLive = off.get(f.key?.taskId ?? '');
   const said = (r: StatusReason) => reasonView(r, reader, off, goLive);
-  const keyName = f.key && f.contract ? { name: f.key.name, due: f.contract.date, source: f.contract.source } : null;
+  const keyName = f.key && f.contract ? { name: f.key.name, due: f.contract.date, source: f.contract.source, ...withOff({ off: goLive }) } : null;
   const under = await noteUnder(tx, row, run);
   return {
     ...base,

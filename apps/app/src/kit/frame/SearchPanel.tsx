@@ -264,7 +264,7 @@ function Scope({ words, record = false, chosen, onPress }: { words: string; reco
   const { c } = useLook();
   return (
     <Target to={{ onPress }} ring="inside" aria-pressed={chosen} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 13, flexShrink: 1 }}>
-      <View style={{ paddingBottom: 6, marginBottom: -8, borderBottomWidth: 2, borderColor: chosen ? c.ink : 'transparent' }}>
+      <View style={[{ marginBottom: -8 }, chosen ? { paddingBottom: 6, borderBottomWidth: 2, borderColor: c.ink } : { paddingBottom: 8 }]}>
         <Words as="note" weight={chosen ? '600' : '500'} tone={chosen ? 'ink' : 'mute'} record={record}>
           {words}
         </Words>

@@ -14,8 +14,14 @@ export function recordOf(matter: Matter): RecordOf | null {
     case 'decision':
     case 'sponsor':
       return { name: matter.decision.question, kind: matter.kind };
+    case 'asked_back':
+      return { name: matter.asked.words, kind: 'asked_back' };
+    case 'exceptions':
+      return { name: matter.pack.words, kind: 'exceptions' };
     case 'request':
       return { name: matter.request.title, kind: 'request' };
+    case 'carry':
+      return { name: matter.change.title, kind: 'carry' };
     case 'will_miss':
       return { name: matter.tasks[0]!.name, kind: 'will_miss' };
     case 'delivery':

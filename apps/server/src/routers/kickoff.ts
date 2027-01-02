@@ -10,6 +10,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { deputyHasTime } from '../deputyDay';
 import { recordEvent } from '../living/actions';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { startedOf } from '../plans/started';
@@ -99,6 +100,7 @@ export const kickoffRouter = router({
       await requireManager(tx, input.projectId);
       const ai = ctx.ai();
       if (!ai.available) throw bad('aiNotConfigured');
+      await deputyHasTime(tx, ctx.config);
       const charterIn = await approvedCharterLanguage(tx, input.projectId);
       if (!charterIn) throw bad('needsCharter');
       const sent = (

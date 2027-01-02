@@ -378,8 +378,6 @@ export const healthPageEn = {
     said: 'Cost so far {spent}, for work worth {worth}.',
   },
   load: {
-    over: plural({ one: 'More work than days in one week, {days} for {line} in the week of {date}', other: 'More work than days in {word} weeks, up to {days} for {line} in the week of {date}' }),
-    days: plural({ one: '1 day', other: '{count} days' }),
     settles: 'This is the plan’s doing. Moving work, or its dates, settles it.',
     said: '{name}: {over}',
   },

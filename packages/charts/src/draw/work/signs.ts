@@ -24,7 +24,7 @@ export interface SignsData {
   to: number;
   /** Null once today is too far from what is looked back on. */
   today: number | null;
-  monthName: (day: number) => string;
+  monthName: (day: number, year: boolean) => string;
 }
 
 export interface SignsLaid {

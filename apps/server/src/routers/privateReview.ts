@@ -27,6 +27,7 @@ import { z } from 'zod';
 import { projectToday } from '../commitments/load';
 import { todayIn } from '../plan/snapshot';
 import { orgProcedure, router } from '../trpc';
+import { deputyHasTime } from '../deputyDay';
 import { prepareReviews, reviewToCome } from '../foresight/privateReview';
 import { queueHabit } from '../foresight/habitJobs';
 
@@ -175,6 +176,7 @@ export const privateReviewRouter = router({
       ).rows[0];
       if (!r) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       if (!ctx.ai().available) throw new TRPCError({ code: 'BAD_REQUEST', message: 'deputyOff' });
+      await deputyHasTime(tx, ctx.config);
       if (!r.manages || r.archived || !suggestionOffered(r.facts)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'notOffered' });
       if (r.suggestion?.state === 'waiting') return { state: 'waiting' as const };
       await suggestionEvent(tx, r.suggestion, 'superseded');

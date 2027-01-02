@@ -30,19 +30,21 @@ const LEAST = 408;
 const OVER = 96;
 
 /**
- * Sign-in: what the app is for in one line, and the ways in. The large thing has one place in every state: what went wrong
+ * Sign-in: what the app is for in one line, or that they were signed out, and the ways in. The large thing has one place in every state: what went wrong
  * and the list for development stand under the ways in, and push nothing up. Where that list is the only way in, it is open.
  */
 export function SignInPage() {
   const { dir, layout, locale, scale, window } = useLook();
   const { top, bottom } = useSafeAreaInsets();
   const w = signInWords(locale);
-  const { next, ended, config, signedIn, wrong, going, withAccount, asPerson } = useSignIn();
+  const { next, ended, unsent, config, signedIn, wrong, going, withAccount, asPerson } = useSignIn();
   useDocumentTitle(w.title);
   const accountWrong = wrong && wrong.why !== 'dev' ? wrong.why : null;
   const noAccount = !!config.data && !Object.values(config.data.providers).some(Boolean);
   const demo = !!config.data?.devSignIn;
-  const says = next.startsWith('/invite/') ? w.invited : ended && next !== '/' ? w.ended : !noAccount ? w.work : demo ? w.noWay.demo : null;
+  const invited = next.startsWith('/invite/');
+  const again = ended && !invited;
+  const says = invited ? w.invited : again ? [next === '/' ? w.ended.other : w.ended.same, ...(unsent ? [w.ended.kept] : [])].join(' ') : !noAccount ? w.work : demo ? w.noWay.demo : null;
   if (signedIn) return <Redirect href={next as Href} />;
 
   const phone = layout === 'phone';
@@ -51,7 +53,7 @@ export function SignInPage() {
   const across = Math.min(MOST, window.width - side * 2);
   const words = (
     <View role="main" {...domProps({ id: 'main' })} style={{ maxWidth: 560 * scale }}>
-      <LargeThing says={headlines.signIn.always({ locale })} />
+      <LargeThing says={headlines.signIn[again ? 'ended' : 'always']({ locale })} />
       {says ? (
         <Words tone="mute" style={{ marginTop: phone ? 8 : 10 }}>
           {says}
@@ -64,7 +66,7 @@ export function SignInPage() {
           ) : config.isError ? (
             <NotLoaded error={config.error} onRetry={() => void config.refetch()} />
           ) : !noAccount ? (
-            <WaysIn has={config.data.providers} going={going} onChoose={(way) => void withAccount(way)} />
+            <WaysIn has={config.data.providers} going={going} again={again} onChoose={(way) => void withAccount(way)} />
           ) : demo ? null : (
             <NoWayIn asking={config.isFetching} onAgain={() => void config.refetch()} />
           )}

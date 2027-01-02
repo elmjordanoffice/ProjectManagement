@@ -25,6 +25,7 @@ import {
   type RegistersEvidence,
 } from '@almodeer/ai';
 import {
+  changeLabel,
   emptyFields,
   obligationMessages,
   parseFields,
@@ -71,6 +72,19 @@ export async function registersStarted(tx: Tx, projectId: string): Promise<boole
     )
   ).rows[0];
   return row?.started ?? false;
+}
+
+/**
+ * Whether Deputy's first drafts are still on offer in registers that already hold something, which a person may have written by
+ * hand: until Deputy has been given the first draft, or a manager has turned it down. A first draft that failed is offered again,
+ * and a project that is closing has no use for one.
+ */
+export async function draftsOffered(tx: Tx, projectId: string, runs: readonly DraftRun[]): Promise<boolean> {
+  if (runs.some((r) => r.payload.mode === 'first' && r.status !== 'failed')) return false;
+  const { rows } = await tx.execute<{ offered: boolean }>(
+    sql`select p.phase <> 'closing' and not exists (select 1 from register_draft_refusal r where r.project_id = p.id) as offered from project p where p.id = ${projectId}`,
+  );
+  return rows[0]?.offered ?? false;
 }
 
 export interface DraftRun {
@@ -435,8 +449,8 @@ async function loadEvidence(tx: Tx, projectId: string, since: string | null): Pr
     comments: comments.map((c) => ({ id: c.id, taskId: c.task_id, body: c.body, on: c.on })),
     decisions: decisions.filter((d) => d.kind !== 'request').map((d) => ({ id: d.id, question: d.question, choice: d.choice, reason: d.reason, on: d.on })),
     requests: [
-      ...decisions.filter((d) => d.kind === 'request').map((d) => ({ id: d.id, label: `CR${d.number ?? ''}`, text: d.request ?? d.question, outcome: d.choice ?? '', on: d.on })),
-      ...signed.map((s) => ({ id: s.id, label: `CR${s.number}`, text: s.request, outcome: 'signed', on: s.on })),
+      ...decisions.filter((d) => d.kind === 'request').map((d) => ({ id: d.id, label: d.number === null ? 'CR' : changeLabel(d.number), text: d.request ?? d.question, outcome: d.choice ?? '', on: d.on })),
+      ...signed.map((s) => ({ id: s.id, label: changeLabel(s.number), text: s.request, outcome: 'signed', on: s.on })),
     ],
     acceptances: acceptances.map((a) => ({ id: a.id, taskId: a.task_id, on: a.on })),
     joined: joined.map((j) => j.person_id),

@@ -7,7 +7,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { changeStands, interpolate, isolateName, requestName, scopePageWords, slipDay, weighTold } from '@almodeer/i18n';
-import { Act, Acts, Band, Brief, Go, Heading, useInFrame, useLook, Words } from '../../../kit';
+import { Act, Acts, BackTo, Band, Brief, Go, Heading, useInFrame, useLook, Words } from '../../../kit';
 import { useSaving } from '../../../lib/useSaving';
 import { useShut } from '../../../state/goOn';
 import { Clause, ClauseSources } from '../../clauses';
@@ -19,6 +19,7 @@ import { DayPanel } from '../DayPanel';
 import { RequestPanel } from '../RequestPanel';
 import { RequestSteps } from '../RequestSteps';
 import { AnswerIt, Answered, Earlier } from './Answer';
+import { CarryOut } from './CarryOut';
 import type { ChangeActs, ChangeSeen } from './contract';
 import { ContractSays } from './ContractSays';
 import { DocSheet } from './DocSheet';
@@ -46,7 +47,8 @@ export function ChangeView({ seen, acts, opens = null, attach, talk = null }: Ch
   const { today, request, document } = page;
   const w = scopePageWords(locale);
   const name = requestName(locale, request.label);
-  useInFrame({ name, back: { words: m.registerPages.views.changes, href: CHANGES } });
+  const back = { words: m.registerPages.views.changes, href: CHANGES };
+  useInFrame({ name, back });
   const [open, setOpen] = useState<ChangeOpen>(opens);
   const { tell, said } = useSaid('change-said');
   const close = useShut(open, setOpen);
@@ -69,6 +71,7 @@ export function ChangeView({ seen, acts, opens = null, attach, talk = null }: Ch
     <ClauseSources>
       <Brief
         name={name}
+        back={<BackTo {...back} />}
         top={
           <Subject
             key={request.version}
@@ -104,9 +107,10 @@ export function ChangeView({ seen, acts, opens = null, attach, talk = null }: Ch
               <View style={{ gap: phone ? (assessing ? 14 : 28) : 36 }}>
                 {said}
                 {document || request.status === 'drafted' ? <PaperStands seen={seen} acts={acts} onOpen={setOpen} tell={tell} /> : null}
+                <CarryOut seen={seen} acts={acts} />
                 {readFirst ? deputy : null}
                 {assessing ? <AnswerIt key={page.currentDecisionId} page={page} readOnly={readOnly} onAnswer={async (option, reason) => (await acts.answer(option, reason), tell(w.change.saved))} /> : <Answered page={page} readOnly={readOnly} onAgain={acts.answerAgain} />}
-                {seen.backlog ? <Backlog of={seen.backlog} readOnly={readOnly} onAdd={async () => (await acts.toBacklog(), tell(m.sprints.request.addedToast))} /> : null}
+                {seen.backlog && (seen.backlog.added || !request.parts) ? <Backlog of={seen.backlog} readOnly={readOnly} onAdd={async () => (await acts.toBacklog(), tell(m.sprints.request.addedToast))} /> : null}
                 {readFirst ? null : deputy}
                 <Earlier page={page} />
                 {talk}

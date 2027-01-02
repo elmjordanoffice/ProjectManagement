@@ -514,6 +514,8 @@ export const DECISION_KINDS = ['general', 'request', 'slip'] as const;
 export type DecisionKind = (typeof DECISION_KINDS)[number];
 export const DECISION_STATUSES = ['open', 'decided'] as const;
 export type DecisionStatus = (typeof DECISION_STATUSES)[number];
+/** Where a decision stands for whoever reads it: as it is kept, or closed by itself, because the late work it asked about is done. It is open again where that work isn't done after all. */
+export type DecisionState = DecisionStatus | 'closed';
 export const DECISION_OUTCOMES = ['as_expected', 'better', 'worse', 'mixed'] as const;
 export type DecisionOutcome = (typeof DECISION_OUTCOMES)[number];
 export const OPTION_ORIGINS = ['code', 'deputy', 'manager'] as const;
@@ -563,7 +565,7 @@ export const DecisionEvidenceSchema = z.strictObject({
 export type DecisionEvidence = z.infer<typeof DecisionEvidenceSchema>;
 
 /** A decided decision to look back on: its look-back date has come and it has no outcome yet. */
-export function toLookBackOn(decision: { status: DecisionStatus; lookBackOn: string | null; outcome: DecisionOutcome | null }, today: string): boolean {
+export function toLookBackOn(decision: { status: DecisionState; lookBackOn: string | null; outcome: DecisionOutcome | null }, today: string): boolean {
   return decision.status === 'decided' && decision.outcome === null && decision.lookBackOn !== null && decision.lookBackOn <= today;
 }
 
@@ -576,9 +578,9 @@ export type ChangeOrigin = (typeof CHANGE_ORIGINS)[number];
  */
 export const asksAsClient = (side: PartyKind | null): boolean => side === 'client';
 
-/** How a change request's number reads: CR1, CR2 … */
+/** How a change request's number reads wherever it is named: CR-1, CR-2 … */
 export function changeLabel(number: number): string {
-  return `CR${number}`;
+  return `CR-${number}`;
 }
 
 // What the server returns for the registers: the shapes the screens and exports read.

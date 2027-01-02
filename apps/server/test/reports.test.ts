@@ -797,6 +797,12 @@ describe('the copy a client’s representative reads in the app (sections 12.4 a
     expect(shared.laid.flatMap((laid) => laid.blocks.flatMap((b) => b.lines)).every((x) => x.source === null)).toBe(true);
     expect(shared.words.en?.summary).toEqual(expect.objectContaining({ text: 'The design review is with Qamar Health Cluster.', origin: null, by: null }));
     expect(JSON.stringify([shared.laid, shared.words])).not.toContain('Hana Aziz');
+    // It waits for her on her Today until she has opened it, and nobody else can say that it was opened.
+    const waits = async (who: 'salma' | 'layla' | 'omar') => (await l.api(who).matters.list.query({ projectId: P })).matters.flatMap((m) => (m.kind === 'given' ? [m.paper.id] : []));
+    expect([await waits('salma'), await waits('layla'), await waits('omar')]).toEqual([[id], [], []]);
+    await expect(l.api('omar').matters.opened.mutate({ projectId: P, id })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    for (let times = 0; times < 2; times += 1) await l.api('salma').matters.opened.mutate({ projectId: P, id });
+    expect(await waits('salma')).toEqual([]);
     // The managers' history copy keeps both values and who edited it.
     expect((await get(id)).laid[0]!.blocks.flatMap((b) => b.figures).find((f) => f.key === done.key)).toMatchObject({ edited: { by: 'Hana Aziz' } });
   });
@@ -947,6 +953,17 @@ describe('the days a report names are the project’s own (sections 9.7 and 14)'
     const status = (await l.owner.query('select content from outgoing where id = $1', [id])).rows[0].content.blocks.find((b: { key: string }) => b.key === 'status');
     expect(status.note).toMatchObject({ by: 'Layla Haddad', on: '2027-03-10' });
     expect(JSON.stringify((await get(id)).laid)).toContain('10 March 2027');
+  });
+
+  it('leaves the note beside the status out of a client’s report, for the page says that only people on the project read it', async () => {
+    const note = 'Qamar is slow to answer, and we wait.';
+    await l.api('layla').status.writeNote.mutate({ projectId: P, body: note });
+    const { id } = await create({ kind: 'steering_pack', audience: 'client' });
+    const page = await get(id);
+    await l.api('layla').reports.setBlocks.mutate({ id, version: page.version, add: ['status'], remove: [] });
+    const { rows } = await l.owner.query('select content from outgoing where id = $1', [id]);
+    expect(rows[0].content.blocks.map((b: { key: string }) => b.key)).toContain('status');
+    expect(JSON.stringify([rows[0].content, (await get(id)).laid])).not.toContain(note);
   });
 
   it('lays out Deputy’s lines on the project’s today, not the UTC day, so its words match the page', async () => {

@@ -12,10 +12,10 @@ export const outgoingPageEn = {
   go: { approve: 'Approve the request', approving: 'Approving', waits: '{name} approves it', waitsAnyone: 'The project manager approves it' },
   /** Under the title on the sheet, in the document's own language. */
   for: 'For {client}',
-  told: { approved: 'Approved. It can’t change now.', reopened: 'It’s a draft again', again: 'Worked out again from the contract', saved: 'Saved', out: 'Taken out', cancelled: 'Cancelled', sent: 'Marked as sent {date}', due: 'Payment is due {date}', paid: 'Paid' },
+  told: { approved: 'Approved. It can’t change now.', reopened: 'It’s a draft again', again: 'Worked out again from the contract', saved: 'Saved', out: 'Taken out', cancelled: 'Cancelled', sent: 'Marked as sent {date}', due: 'Payment is due {date}', paid: 'Paid', corrected: 'The day is corrected', undone: 'Undone' },
   /** A request for word is approved and marked as sent where it was prepared. */
   inNotHeard: 'Open it in {page}',
-  menu: { again: 'Work it out again', name: 'Change its line in Documents', cancel: 'Cancel the request', reopen: 'Reopen it' },
+  menu: { again: 'Work it out again', name: 'Change its line in Documents', cancel: 'Cancel the request', reopen: 'Reopen it', invoice: 'Correct the day the invoice arrived', paid: 'Correct the day it was paid' },
   /** Beside the draft. */
   note: {
     from: 'Worked out from the facts you confirmed',
@@ -23,6 +23,8 @@ export const outgoingPageEn = {
     gone: { title: 'This is no longer a confirmed fact', body: 'Confirm it again before you approve the request.', go: 'See the facts' },
     renamed: { title: 'The milestone has another name now', body: 'The plan calls it “{name}”.', go: 'Use that name' },
     two: { title: 'The contract gives two sums', body: 'Which one does the request ask for?', percentage: '{percent} of the fee', amount: 'The sum in the clause', waits: '{name} chooses', waitsAnyone: 'The project manager chooses', uses: 'Asks for {sum}' },
+    /** Over what the project manager wrote of the day a payment was released. */
+    kept: 'Only the managers read this',
     add: 'Add a note',
     own: { change: 'Change it', out: 'Take it out' },
     field: 'A note to the client',

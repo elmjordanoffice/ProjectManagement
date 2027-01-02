@@ -107,7 +107,10 @@ export interface Dated {
   date: EntryDate;
 }
 
-/** The entries of a view by when each bites, the nearest first; what waits to be confirmed or answered stands before them all. */
+/** A draft that came of what a person said of another entry: a risk that happened, an assumption proved wrong. */
+const cameOfAnswer = (e: Entry): boolean => e.state === 'draft' && e.origin === 'entry';
+
+/** The entries of a view by when each bites, the nearest first; what waits to be confirmed or answered stands before them all, and first of that what came of a person's own answer. */
 export function groupsOf(show: Show, log: Log): { id: GroupId; entries: Dated[] }[] {
   const groupOf = ({ entry: e, date }: Dated): GroupId => {
     if (e.state === 'draft') return 'confirm';
@@ -122,7 +125,7 @@ export function groupsOf(show: Show, log: Log): { id: GroupId; entries: Dated[] 
   const all = [...log.drafts, ...log.entries]
     .filter((e) => isOf(show, e))
     .map((entry): Dated => ({ entry, date: dateOf(entry, log) }))
-    .sort((a, b) => (a.date.on ?? '9999').localeCompare(b.date.on ?? '9999') || order(a.entry) - order(b.entry) || (a.entry.number ?? 0) - (b.entry.number ?? 0));
+    .sort((a, b) => Number(cameOfAnswer(b.entry)) - Number(cameOfAnswer(a.entry)) || (a.date.on ?? '9999').localeCompare(b.date.on ?? '9999') || order(a.entry) - order(b.entry) || (a.entry.number ?? 0) - (b.entry.number ?? 0));
   return GROUPS.map((id) => ({ id, entries: all.filter((x) => groupOf(x) === id) })).filter((g) => g.entries.length > 0);
 }
 

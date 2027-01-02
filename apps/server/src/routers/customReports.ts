@@ -19,6 +19,7 @@ import { phasesOf, readParties, sprintCatalogue, type PartyView } from '../custo
 import { readerContext, readerOf, runDraft } from '../customReports/run';
 import { readPlan } from '../plan/snapshot';
 import { orgProcedure, router } from '../trpc';
+import { deputyHasTime, roomForAQuestion } from '../deputyDay';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const nameInput = z.string().trim().min(1).max(200);
@@ -84,6 +85,8 @@ export const customReportsRouter = router({
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
       if (!ctx.ai().available) throw new TRPCError({ code: 'BAD_REQUEST', message: 'deputyOff' });
+      await deputyHasTime(tx, ctx.config);
+      await roomForAQuestion(tx);
       return { askId: await askQuestion(tx, ctx.orgId, input.projectId, input.request) };
     }),
   ),

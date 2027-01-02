@@ -195,6 +195,9 @@ export const taskPanelEn = {
     ifPlan: '{date} if the rest goes to plan',
     ifPace: '{date} at the pace so far',
     length: 'Length',
+    /** What a milestone has in place of a length, and what a length makes of it. */
+    milestone: 'A milestone',
+    toTask: 'With a length of its own, it becomes a task.',
     placed: 'How it is placed',
     byLinks: 'By its links',
     byHand: 'By hand',
@@ -203,6 +206,16 @@ export const taskPanelEn = {
     ruleDay: 'The rule’s date',
     contract: 'Contract date',
     contractNote: 'It never moves the task. The Schedule shows when it is missed.',
+    /** Of go-live, whose date is the contract's for the whole project. */
+    goLive: {
+      note: 'It is the contract’s date for the whole project. It changes when both sides agree, or if it was copied wrongly.',
+      who: 'Only the project manager changes it.',
+      ask: 'What changes it to {date}?',
+      agreed: 'Both sides agreed',
+      copied: 'It was copied wrongly',
+      first: 'The contract says {date}',
+      decision: 'What was agreed',
+    },
     source: 'Where the contract sets it',
     sourceLike: 'Such as Clause 4.4',
     second: 'A second date in the contract',
@@ -324,8 +337,15 @@ export const taskPanelEn = {
       rule: 'Its review',
       noRule: 'No days for a review',
       noRules: 'No rule in Contract dates runs from a delivery yet.',
+      /** The contract gives a review its days, and nobody has confirmed the rule. */
+      ruleWaits: '{clause} gives {days} from each delivery. Nobody has confirmed it yet, so this review would have no last day.',
+      confirmRule: 'Confirm this rule',
       pay: 'The payment it releases',
       noPay: 'None',
+      payNames: 'The contract ties this payment to another milestone, {name}. Check that this delivery releases it.',
+      /** One that was asked for by hand before. */
+      payAsked: 'It was asked for already. That request stays, and no other is drafted.',
+      payWith: '{payment}: released by another delivery, {name}.',
       noTerms: 'The contract has no confirmed payment term.',
       saveDay: 'Save {date}',
       save: 'Save the delivery',

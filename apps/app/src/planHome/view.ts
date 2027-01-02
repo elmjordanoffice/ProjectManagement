@@ -17,17 +17,19 @@ export interface Stands {
 
 const NOTHING = { days: null, met: null, why: null } as const;
 
-export function standsOf(finish: Finish | null): Stands {
+/** `written`: the contract's date as the project was started with it, for as long as no milestone carries one. */
+export function standsOf(finish: Finish | null, written: string | null = null): Stands {
   if (!finish) return { head: { is: 'plain' }, ...NOTHING };
   const { key, contract, finished, delivered, restToPlan: plan, atPace: pace, noDate: why } = finish;
   if (finished) return finished.on ? { ...NOTHING, head: { is: 'done', on: finished.on }, met: finished.days } : { ...NOTHING, head: { is: 'doneNoDay' } };
   if (delivered) return { ...NOTHING, head: { is: 'delivered' } };
   if (why === 'unlinked') return { ...NOTHING, head: { is: 'unlinked', workEnds: finish.unlinked?.workEnds ?? null } };
-  if (!key) return { ...NOTHING, head: plan ? { is: 'end', on: plan.on } : { is: 'none' }, why };
+  const none: PlanHead = written ? { is: 'written', on: written } : { is: 'none' };
+  if (!key) return { ...NOTHING, head: plan ? { is: 'end', on: plan.on } : none, why };
   const at = (basis: 'pace' | 'plan', { on, days }: { on: string; days: number | null }): Stands => ({ ...NOTHING, head: { is: basis, on }, days: days === null ? null : { n: days, basis }, why });
   if (pace) return at('pace', pace);
   if (plan) return at('plan', plan);
-  return { ...NOTHING, head: contract ? { is: 'asked', on: contract.date, ...withOff(contract) } : { is: 'none' }, why };
+  return { ...NOTHING, head: contract ? { is: 'asked', on: contract.date, ...withOff(contract) } : none, why };
 }
 
 export type FirstAct = 'contract' | 'facts' | 'schedule' | 'order' | 'task' | 'try';

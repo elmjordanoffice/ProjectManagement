@@ -4,7 +4,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { bandPad, movement, WIDE } from '@almodeer/tokens';
 import { Measured } from '../ui/Measured';
-import { web } from '../ui/web';
+import { isWeb, OFF_PAPER, web } from '../ui/web';
 import { BESIDE_TOOLS } from './besideTools';
 import { PageArea, type Page } from './Page';
 import { Fade } from './Fade';
@@ -61,7 +61,21 @@ export function useFootRoom(): number {
 }
 
 /** The one line over a tool: its name, what is said beside it, its views, and at the line's other end the few tools. */
-export function BenchLine({ name, back, beside, views, end, whole = false }: Pick<WorkbenchProps, 'name' | 'back' | 'views' | 'end'> & { beside?: ReactNode; /** The name keeps its one line, and what is said beside it takes a second. */ whole?: boolean }) {
+export function BenchLine({
+  name,
+  back,
+  beside,
+  under,
+  views,
+  end,
+  whole = false,
+}: Pick<WorkbenchProps, 'name' | 'back' | 'views' | 'end'> & {
+  beside?: ReactNode;
+  /** What is said on a line of its own under the name, as wide as the page: a tablet's tools leave no room for a sentence beside it. */
+  under?: ReactNode;
+  /** The name keeps its one line, and what is said beside it takes a second. */
+  whole?: boolean;
+}) {
   const { layout, scale } = useLook();
   const phone = layout === 'phone';
   // With larger text the line's parts take lines of their own rather than push one another out of the window.
@@ -95,6 +109,8 @@ export function BenchLine({ name, back, beside, views, end, whole = false }: Pic
       {/* Its words begin inside their own targets. */}
       {views ? <View style={{ marginStart: loose ? 9 : 25, flexShrink: loose ? 1 : 0 }}>{views}</View> : null}
       {end ? <View style={{ marginStart: phone ? 0 : 'auto', maxWidth: '100%', flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', gap: 6 }}>{end}</View> : null}
+      {/* The line over it is taller than its words, so it comes up to where the line under the chosen view ends. */}
+      {under ? <View style={{ width: '100%', marginTop: loose ? 0 : -5 }}>{under}</View> : null}
     </View>
   );
 }
@@ -142,9 +158,10 @@ function Bench({ name, count, news, back, views, end, row, one, foot, flow = fal
                 {count}
               </Words>
             ) : null}
-            {news}
+            {layout === 'tablet' ? null : news}
           </>
         }
+        under={layout === 'tablet' ? news : undefined}
         views={phone ? null : views}
         end={end}
         whole={!phone && !!news}
@@ -160,11 +177,11 @@ function Bench({ name, count, news, back, views, end, row, one, foot, flow = fal
   const top = { borderTopStartRadius: space.radius, borderTopEndRadius: space.radius };
   const bar = (
     <>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: 0, start: 0, end: 0, opacity: foot ? 1 : 0, transitionProperty: 'opacity', transitionDuration: still ? movement.reducedFade : movement.standard }}>
+      <Animated.View {...OFF_PAPER} pointerEvents="none" style={{ position: 'absolute', bottom: 0, start: 0, end: 0, opacity: foot ? 1 : 0, transitionProperty: 'opacity', transitionDuration: still ? movement.reducedFade : movement.standard }}>
         <Fade height={own ? Math.max(TAB_BAR.up, lowest) + act + 52 : (phone ? 208 : 132) + more} over={phone ? 56 : 44} />
       </Animated.View>
       {own ? (
-        <View pointerEvents="box-none" style={{ position: 'absolute', bottom: Math.max(TAB_BAR.up, lowest), start: 16, end: 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 10 }}>
+        <View {...OFF_PAPER} pointerEvents="box-none" style={{ position: 'absolute', bottom: Math.max(TAB_BAR.up, lowest), start: 16, end: 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 10 }}>
           {foot ? (
             // Its action is level with Deputy's button, whatever stands over it.
             <Measured role="region" aria-label={name} onSize={({ height }) => setAct(height)} style={{ flex: 1, minWidth: 0, minHeight: TAB_BAR.height, justifyContent: 'flex-end', paddingBottom: (TAB_BAR.height - 50) / 2 }}>
@@ -174,7 +191,7 @@ function Bench({ name, count, news, back, views, end, row, one, foot, flow = fal
           {dock}
         </View>
       ) : foot ? (
-        <Measured {...slides} role="region" aria-label={name} pointerEvents="box-none" onSize={({ height }) => setAct(height)} style={{ position: 'absolute', bottom: phone ? 94 : 20, start: phone ? 16 : pad, end: phone ? 16 : pad }}>
+        <Measured {...(isWeb ? { dataSet: { aside: '', paper: 'off' } } : null)} role="region" aria-label={name} pointerEvents="box-none" onSize={({ height }) => setAct(height)} style={{ position: 'absolute', bottom: phone ? 94 : 20, start: phone ? 16 : pad, end: phone ? 16 : pad }}>
           {foot}
         </Measured>
       ) : null}

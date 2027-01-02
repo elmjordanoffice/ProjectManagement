@@ -57,6 +57,17 @@ describe('every commitment by its month', () => {
     expect(xs.filter((x) => x < now)).toHaveLength(9);
   });
 
+  it('stands today in its own month where nothing of that month was due yet', () => {
+    const data: MonthsData = { ...demo, items: [...['01', '02'].map((m) => ({ on: `2027-${m}-20`, state: 'done' as const })), ...['11', '14'].map((d) => ({ on: `2027-03-${d}`, state: 'open' as const })), { on: '2027-06-01', state: 'open' }] };
+    const { laid, room } = lay(1064, data);
+    const now = Number(/M([\d.]+)/.exec(laid.shapes.find((s) => s.line === 'today')!.d)![1]);
+    const tick = laid.shapes.filter((s) => s.line === 'planned').map((s) => Number(/M([\d.]+)/.exec(s.d)![1]))[2]!;
+    const xs = laid.shapes.filter((s) => s.d.includes('S')).map((s) => Number(/M([\d.]+)/.exec(s.d)![1]));
+    expect(now).toBeGreaterThan(tick);
+    expect(xs.filter((x) => x < now)).toHaveLength(2);
+    expect(overlapping(setWords(laid.places, room))).toEqual([]);
+  });
+
   it('gives a number to each state once there are more in a month than anyone counts', () => {
     const { laid } = lay(1064, many);
     expect(laid.places.filter((p) => p.key.startsWith('count:')).map((p) => p.key)).toContain('count:2027-04:risk');

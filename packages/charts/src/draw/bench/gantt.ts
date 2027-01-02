@@ -1,4 +1,4 @@
-import { isoOfDay, monthStarts } from '../../time';
+import { isoOfDay, monthStarts, yearsSaid } from '../../time';
 import { contractDay, diamond, spanBar } from '../marks';
 import { across, box, type DayScale, type Shape } from '../shapes';
 
@@ -53,6 +53,8 @@ export interface GanttMarks {
   /** How far the marks reach. */
   from: number;
   to: number;
+  /** The empty stretch between what is drawn of the piece and the day after it that it is owed on, where there is one. */
+  clear: readonly [from: number, to: number] | null;
   ends: GanttEnds;
   /** The part that a hand takes hold of: the planned bar, or the milestone. */
   grip: readonly [from: number, to: number];
@@ -116,12 +118,18 @@ export function ganttMarks(work: GanttWork, scale: DayScale, y: number, { readin
   const under: Shape[] = [];
   const over: Shape[] = [];
   const reached = [from, to];
+  /** The middles of the days it is owed on, once they are drawn. */
+  const owing: number[] = [];
   const base = baseline && work.baseline && work.kind !== 'phase' ? work.baseline : null;
   if (base) {
     const [a, b] = work.kind === 'milestone' ? [middle(base[0]) - 4, middle(base[0]) + 4] : [scale.at(base[0]), end(base[1])];
     under.push({ d: across(a, b, y + 10), line: 'planned', width: 2 });
   }
-  const give = (ends: Omit<GanttEnds, 'y'>, grip: readonly [number, number]): GanttMarks => ({ under, over, from: Math.min(...reached), to: Math.max(...reached), ends: { ...ends, y }, grip });
+  const give = (ends: Omit<GanttEnds, 'y'>, grip: readonly [number, number]): GanttMarks => {
+    const last = Math.max(...reached);
+    const next = Math.min(...owing.filter((x) => x > last));
+    return { under, over, from: Math.min(...reached, ...owing.map((x) => x - 1)), to: Math.max(last, ...owing.map((x) => x + 1)), clear: Number.isFinite(next) ? [last, next - 1] : null, ends: { ...ends, y }, grip };
+  };
 
   if (work.kind === 'phase') {
     const [a, b] = work.done ? [scale.at(work.began ?? work.from), end(work.ended ?? work.to)] : [from, to];
@@ -152,11 +160,11 @@ export function ganttMarks(work: GanttWork, scale: DayScale, y: number, { readin
     }
     for (const day of work.dues) {
       over.push(contractDay(middle(day), y, reach));
-      reached.push(middle(day) - 1, middle(day) + 1);
+      owing.push(middle(day));
     }
     if (work.own !== null && !work.done) {
       over.push(ownDay(middle(work.own), y, reach));
-      reached.push(middle(work.own) - 1, middle(work.own) + 1);
+      owing.push(middle(work.own));
     }
     const owed = work.dues[0] ?? work.own;
     const past = next !== null && (work.late || (owed !== null && next[1] > owed));
@@ -205,11 +213,11 @@ export function ganttMarks(work: GanttWork, scale: DayScale, y: number, { readin
   // The contract's date stands taller than one the row owes only to its plan.
   for (const day of work.dues) {
     over.push(contractDay(middle(day), y, reach));
-    reached.push(middle(day) - 1, middle(day) + 1);
+    owing.push(middle(day));
   }
   if (work.own !== null) {
     over.push(ownDay(middle(work.own), y, reach));
-    reached.push(middle(work.own) - 1, middle(work.own) + 1);
+    owing.push(middle(work.own));
   }
   return give({ from: next ? from : planned[0], to, stone: false }, next ? [work.share > 0 ? Math.max(now, from) : from, to] : planned);
 }
@@ -284,15 +292,20 @@ const AIR = 9;
 const CLEAR = 6;
 
 /**
- * Finds a place for what a row says, from its whole to its least (`says`): after its marks, else before them, never over
- * one of the lines `keep` or past the drawing's edge. A row with room for two lines uses them before it says less. How a
+ * Finds a place for what a row says, from its whole to its least (`says`): after its marks, else before them, else between the
+ * piece and the day it is owed on, never over one of the lines `keep` or past the drawing's edge. A row with room for two lines uses them before it says less. How a
  * row stands is always said: at worst its words cross a line, on a ground of their own.
  */
-export function ganttWords(says: readonly GanttSay[], marks: Pick<GanttMarks, 'from' | 'to'>, { width, keep, tall }: { width: number; keep: readonly number[]; tall: boolean }): GanttWords | null {
+export function ganttWords(says: readonly GanttSay[], marks: Pick<GanttMarks, 'from' | 'to' | 'clear'>, { width, keep, tall }: { width: number; keep: readonly number[]; tall: boolean }): GanttWords | null {
   const after = marks.to + AIR;
   const before = marks.from - AIR;
   const free = (a: number, b: number) => a >= 0 && b <= width && !keep.some((x) => a - CLEAR < x && b + CLEAR - 1 > x);
-  const place = (w: number): Pick<GanttWords, 'x' | 'at'> | null => (free(after, after + w) ? { x: after, at: 'start' } : free(before - w, before) ? { x: before, at: 'end' } : null);
+  const between = (marks.clear?.[0] ?? 0) + AIR;
+  const place = (w: number): Pick<GanttWords, 'x' | 'at'> | null => {
+    if (free(after, after + w)) return { x: after, at: 'start' };
+    if (free(before - w, before)) return { x: before, at: 'end' };
+    return marks.clear && between + w + AIR <= marks.clear[1] && free(between, between + w) ? { x: between, at: 'start' } : null;
+  };
   for (const [say, { width: whole, narrow, state }] of says.entries()) {
     const one = place(whole);
     if (one) return { say, width: whole, two: false, crosses: false, ...one };
@@ -313,12 +326,12 @@ export function ganttWords(says: readonly GanttSay[], marks: Pick<GanttMarks, 'f
 export interface GanttAxis {
   /** Lines down the drawing: a month's whole, a week's fainter. */
   lines: { x: number; faint: boolean }[];
-  /** What the axis names, and where: a month by its first day, or in weeks a Sunday. */
-  names: { x: number; day: number; room: number }[];
+  /** What the axis names, and where: a month by its first day, with its year where `yearsSaid` has it, or in weeks a Sunday. */
+  names: { x: number; day: number; room: number; year: boolean }[];
 }
 
 /** The month a day stands in, and the days that start a week. The drawing's first month is named too, where it has room. */
-export function ganttAxis(scale: DayScale, from: number, to: number, weeks: boolean, nameWidth: (day: number) => number): GanttAxis {
+export function ganttAxis(scale: DayScale, from: number, to: number, weeks: boolean, nameWidth: (day: number, year: boolean) => number): GanttAxis {
   const months = monthStarts(from, to - 1);
   const starts = [from, ...months];
   const lines = months.map((day) => ({ x: scale.at(day), faint: false }));
@@ -326,23 +339,27 @@ export function ganttAxis(scale: DayScale, from: number, to: number, weeks: bool
     const at = (i: number) => scale.at(starts[i]!) + (i ? 5 : 0);
     const month = 30 * scale.per;
     // Every month, or every second or third, always evenly. The first and the last may be cut short by the drawing's edge.
-    const step = [1, 2, 3, 6].find((n) => months.every((day) => nameWidth(day) + 8 <= n * month)) ?? 12;
-    const shown = starts.map((day, i) => ({ day, i })).filter(({ i }) => i === 0 || (i - 1) % step === 0);
+    const every = (n: number) => {
+      const kept = starts.map((day, i) => ({ day, i })).filter(({ i }) => i === 0 || (i - 1) % n === 0);
+      const years = yearsSaid(kept.map(({ day }) => day));
+      return kept.map((one, j) => ({ ...one, year: years[j]! }));
+    };
+    const shown = every([1, 2, 3, 6].find((n) => every(n).every(({ day, i, year }) => i === 0 || nameWidth(day, year) + 8 <= n * month)) ?? 12);
     return {
       lines,
       names: shown
-        .map(({ day, i }, j) => ({ x: at(i), day, room: scale.at(shown[j + 1]?.day ?? to) - at(i) }))
-        .filter(({ day, room }) => nameWidth(day) + 3 <= room),
+        .map(({ day, i, year }, j) => ({ x: at(i), day, year, room: scale.at(shown[j + 1]?.day ?? to) - at(i) }))
+        .filter(({ day, room, year }) => nameWidth(day, year) + 3 <= room),
     };
   }
   // 4 January 1970, day 3, was a Sunday.
   const first = from + ((3 - (from % 7) + 7) % 7);
   const sundays = Array.from({ length: Math.max(0, Math.ceil((to - first) / 7)) }, (_, i) => first + i * 7);
   const each = 7 * scale.per;
-  const step = Math.max(1, Math.ceil((Math.max(...sundays.slice(0, 8).map(nameWidth), 0) + 8) / each));
+  const step = Math.max(1, Math.ceil((Math.max(...sundays.slice(0, 8).map((day) => nameWidth(day, false)), 0) + 8) / each));
   return {
     lines: [...sundays.map((day) => ({ x: scale.at(day), faint: true })), ...lines],
-    names: sundays.filter((_, i) => i % step === 0).map((day) => ({ x: scale.at(day) + 5, day, room: each * step - 8 })),
+    names: sundays.filter((_, i) => i % step === 0).map((day) => ({ x: scale.at(day) + 5, day, year: false, room: each * step - 8 })),
   };
 }
 

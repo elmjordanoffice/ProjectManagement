@@ -60,7 +60,9 @@ export function AnswerActs({ page, item }: { page: Pick<Work, 'w' | 'projectId'>
   const [reason, setReason] = useState<string | null>(null);
   const send = (outcome: 'accepted' | 'returned') => {
     const base = { projectId, taskId: item.id, outcome, reason: outcome === 'returned' ? reason!.trim() : null };
-    const done = w.named(outcome === 'accepted' ? w.waiting.accepted : w.waiting.returned, item.name);
+    const words = w.named(outcome === 'accepted' ? w.waiting.accepted : w.waiting.returned, item.name);
+    // One slip would accept work for the client, so it is taken back as easily. A return is written, and asks for the work again.
+    const done = outcome === 'accepted' ? { words, back: ({ id }: { id: string }) => client.backlog.takeBackAcceptance.mutate({ projectId, id }) } : words;
     save.run(() => (item.can === 'answer' ? client.backlog.accept.mutate(base) : client.backlog.recordAcceptance.mutate({ ...base, evidence: 'said_in_review', note: null })), done, () => setReason(null));
   };
   return (

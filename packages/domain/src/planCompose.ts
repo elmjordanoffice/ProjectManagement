@@ -96,6 +96,9 @@ const facts = <K extends ContractItemKind>(brief: PlanningBrief, kind: K) => bri
 export const normName = (s: string) => s.toLocaleLowerCase().replace(/\s+/g, ' ').trim();
 const norm = normName;
 
+/** What a milestone or a deliverable is called without the contract's number for it: "M4 Release for testing" is the release for testing. */
+export const unnumbered = (s: string) => norm(s.trim().replace(/^M\d+[\s:.–-]+/i, ''));
+
 const wordsOf = (s: string) => s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /**
@@ -176,10 +179,19 @@ export function composePlan(kind: PlanKind, brief: PlanningBrief, words: Compose
   const set = (key: string, value: PlanContent['sections'][string]) => {
     content.sections[key] = value;
   };
+  /**
+   * The day that holds for what the contract gives one: the Project plan's milestone of that name has it once an open point was settled or a
+   * change was agreed, and then the contract's other day goes. While the contract still gives two, each row keeps its own.
+   */
+  const holds = (name: string, date: string | null): string | null => {
+    if (!date) return null;
+    const [m, ...more] = brief.milestones.filter((x) => unnumbered(x.name) === unnumbered(name));
+    return m && !more.length && !m.other && m.contract ? m.contract : date;
+  };
   const deliverableRows = (withAcceptance: boolean) =>
     facts(brief, 'deliverable').map((d) => {
       const criteria = withAcceptance ? criteriaFor(brief, d.fields.title) : [];
-      const cells: Record<string, string> = { deliverable: d.fields.title, due: d.fields.dueDate ?? d.fields.dueRule ?? '' };
+      const cells: Record<string, string> = { deliverable: d.fields.title, due: holds(d.fields.title, d.fields.dueDate) ?? d.fields.dueRule ?? '' };
       if (withAcceptance) cells.acceptance = criteria.map((c) => c.fields.criterion).join(brief.language === 'ar' ? '؛ ' : '; ');
       return row(newId(), cells, 'contract', [factRef(d), ...criteria.map(factRef)]);
     });
@@ -190,7 +202,7 @@ export function composePlan(kind: PlanKind, brief: PlanningBrief, words: Compose
     if (kind === 'charter' && key === 'milestones') {
       set(key, {
         block: 'table',
-        rows: facts(brief, 'milestone').map((m) => row(newId(), { milestone: m.fields.title, date: m.fields.date ?? m.fields.dateRule ?? '' }, 'contract', [factRef(m)])),
+        rows: facts(brief, 'milestone').map((m) => row(newId(), { milestone: m.fields.title, date: holds(m.fields.title, m.fields.date) ?? m.fields.dateRule ?? '' }, 'contract', [factRef(m)])),
       });
     }
     if (kind === 'charter' && key === 'payments') {

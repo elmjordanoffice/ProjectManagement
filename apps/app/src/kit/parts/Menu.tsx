@@ -1,10 +1,10 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useContext, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { web } from '../../ui/web';
 import type { Press } from '../hand';
 import { closing, ManyOn, MenuRow, MenuRule } from '../MenuRow';
 import type { TargetNode } from '../Target';
-import { LEVEL } from './Buttons';
+import { Beside, LEVEL } from './Buttons';
 import type { MenuProps } from './contract';
 import { Floating } from './Floating';
 import { firstStop, menuKey } from './keys';
@@ -19,11 +19,12 @@ const stay = () => undefined;
 export function Menu({ button, label, groups, many = false, inWords = false }: MenuProps) {
   const [open, setOpen] = useState(false);
   const from = useRef<TargetNode>(null);
+  const beside = useContext(Beside);
   const shut = useCallback(() => setOpen(false), []);
   return (
     <ManyOn.Provider value={many}>
       {/* It holds nothing up by itself, so that a menu in a row's words stands over the row that is pressed as a whole. */}
-      <View ref={from} style={inWords ? web({ display: 'inline' }) : [LEVEL, { alignSelf: 'flex-start', maxWidth: '100%' }]}>
+      <View ref={from} style={inWords ? web({ display: 'inline' }) : [LEVEL, { alignSelf: beside ? 'auto' : 'flex-start', maxWidth: '100%' }]}>
         {button({ opens: { menu: true, open }, onPress: () => setOpen(!open) })}
       </View>
       {open ? (

@@ -201,14 +201,11 @@ export const whatIfPageEn = {
 
   rest: {
     back: 'Back on their dates',
-    noneBack: 'Nothing comes back to its date',
-    still: plural({ one: 'The 1 that still misses its date', other: 'The {count} that still miss theirs' }),
     lateTitle: 'Land after their dates',
     lateNote: 'If the rest goes to plan.',
     due: 'Due {date}',
     owed: 'owed to {party}',
     else: 'What else moves',
-    nothing: 'Nothing else moves.',
     neededBy: 'Needed by {date}, not {was}',
     decides: plural({ one: '1 task now holds go-live', other: '{count} tasks now hold go-live' }),
     decidesNot: plural({ one: '1 task no longer holds go-live', other: '{count} tasks no longer hold go-live' }),
@@ -233,7 +230,6 @@ export const whatIfPageEn = {
     penaltyUnlinked: 'the delay penalty isn’t counted until some work leads to its milestone',
     ask: 'the penalty needs the date it counts from',
     costs: '{amount} more to spend',
-    see: 'See the money',
   },
 
   bar: {

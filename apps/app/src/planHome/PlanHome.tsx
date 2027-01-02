@@ -11,11 +11,11 @@ import { movedText, planHomeWords, type PlanHomeWords } from '@almodeer/i18n';
 import { usePartyCommitments } from '../commitments/data';
 import { methodOf } from '../health/compose';
 import { Method } from '../health/Finish';
-import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useInFrame, type Way } from '../kit';
+import { Coming, useLook, useInFrame, type Way } from '../kit';
 import { SLOW, useWaited } from '../kit/longWait';
 import { useDatesView } from '../living/data';
 import { guestPlanSentence, ownedPlanSentence, teamPlanSentence } from '../overview/answers';
-import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../plan/data';
+import { usePlan, useSeesPlan, type PlanSnapshot } from '../plan/data';
 import { useGoLiveWaits } from '../plan/waits';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useDraftingState, useGaps, usePrepareRegisters, useProposals } from '../registers/data';
@@ -55,7 +55,6 @@ function Home(of: OfPlan) {
   const { m } = useLook();
   const { project } = useSession();
   const sees = useSeesPlan();
-  usePlanLive();
   // Opening Plan keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
   usePrepareRegisters();
   useInFrame({ name: m.nav.spaces.plan });
@@ -63,13 +62,8 @@ function Home(of: OfPlan) {
 }
 
 /** The page before it is there, and the way to ask again where it couldn't come. */
-function Waiting({ failed, retry }: { failed?: unknown; retry?: () => void }) {
-  const { m } = useLook();
-  return (
-    <TilePage head={<PageHead title={m.nav.spaces.plan} />}>
-      <Tile size="full">{failed && retry ? <NotLoaded error={failed} onRetry={retry} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'button' }, { kind: 'drawing', height: 340 }]} />}</Tile>
-    </TilePage>
-  );
+function Waiting({ failed, retry = () => {} }: { failed?: unknown; retry?: () => void }) {
+  return <Coming title={useLook().m.nav.spaces.plan} tiles="home" failed={failed} onRetry={retry} />;
 }
 
 /**
@@ -122,6 +116,7 @@ interface LoadedProps extends OfPlan {
 function Loaded({ w, plan, status, reads, pages, lines, tries, failed, over, moved }: LoadedProps) {
   const { layout, locale, m } = useLook();
   const manages = useManages();
+  const { project } = useSession();
   const router = useRouter();
   const sheet = useTaskSheet();
   const goLiveWaits = useGoLiveWaits(plan);
@@ -163,16 +158,17 @@ function Loaded({ w, plan, status, reads, pages, lines, tries, failed, over, mov
     w,
     plan,
     contract,
-    stands: standsOf(finish),
+    stands: standsOf(finish, project?.finishesOn ?? null),
     finish,
-    owed: ownedPlanSentence(m, locale, { client, tasks: plan.tasks }),
+    // Before anything is planned nobody knows yet what is owed.
+    owed: plan.counts.tasks ? ownedPlanSentence(m, locale, { client, tasks: plan.tasks }) : null,
     act: act === 'order' ? (finish?.key ? { is: act, onPress: () => sheet.open(finish.key!.taskId, undefined, 'order') } : null) : act && { is: act },
     wait: act === 'order' ? (goLiveWaits?.wait ?? null) : null,
     phaseBefore: act === 'order' && phaseBefore(plan, finish?.key?.taskId),
     tries,
     failed,
     dates: manages ? { view: dates.data, error: dates.isError ? dates.error : null, retry: () => void dates.refetch() } : null,
-    start: manages && state && !state.started && !over ? { deputy: state.deputy.available } : null,
+    start: manages && state && (!state.started || state.offered) && !over ? { deputy: state.deputy.available, begun: state.started } : null,
     waits,
     lost,
     pages,

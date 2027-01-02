@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { View } from 'react-native';
-import { callDayWords, clauseLabel, deliveryWords, isolate, slipBasis, slipLateness, type SlipBasis } from '@almodeer/i18n';
+import { callDayWords, clauseLabel, deliveryWords, isolate, ownDay, slipBasis, slipLateness, slipSoBy, type SlipBasis } from '@almodeer/i18n';
 import { calendarDaysBetween, type CallBrief, type CallReview, type CallTopics } from '@almodeer/domain';
 import { Act, Acts, Col, Cols, DatedRow, Heading, Loading, NotLoaded, NotSaved, Row, Rows, useLook, Words } from '../../kit';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
@@ -111,6 +111,7 @@ function KeyDate({ of, back }: { of: NonNullable<CallTopics['keyDate']>; back: C
   const { go, say, today } = useDayPage();
   const w = callDayWords(locale, today);
   const heading = w.namedOf(of.name ?? '');
+  const own = of.contract && ownDay({ on: of.contract, off: of.off });
   const days: { on: string; basis: SlipBasis }[] = [
     ...(of.contract ? [{ on: of.contract, basis: 'due' as const }] : []),
     ...(of.delivered ? [] : [{ on: of.dates.earliest, basis: 'plan' as const }, ...(of.dates.likely ? [{ on: of.dates.likely, basis: 'pace' as const }] : [])]),
@@ -125,10 +126,10 @@ function KeyDate({ of, back }: { of: NonNullable<CallTopics['keyDate']>; back: C
           return (
             <View key={basis} role="listitem" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 }}>
               <Words as="name" tone={late ? 'lateInk' : 'ink'} piece>
-                {say.date(on)}
+                {say.date(basis === 'due' ? own! : on)}
               </Words>
               <Words as="note" tone="mute">
-                {[slipBasis(locale, [basis], true), basis === 'due' ? of.source && clauseLabel(locale, of.source) : late ? slipLateness(locale, late) : null].filter(Boolean).join(' · ')}
+                {[slipBasis(locale, [basis], true), basis === 'due' && of.off ? slipSoBy({ locale, today }, of.off) : null, basis === 'due' ? of.source && clauseLabel(locale, of.source) : late ? slipLateness(locale, late) : null].filter(Boolean).join(' · ')}
               </Words>
             </View>
           );
@@ -141,7 +142,7 @@ function KeyDate({ of, back }: { of: NonNullable<CallTopics['keyDate']>; back: C
             {change.name}
           </Words>
           <Words as="note" tone="mute">
-            {w.bringsOf(of.contract!)}
+            {w.bringsOf(own!)}
           </Words>
           <Acts>
             <Act small {...go({ href: `${PAGE_HREF.whatIf}/${change.scenarioId}` })}>
@@ -153,7 +154,7 @@ function KeyDate({ of, back }: { of: NonNullable<CallTopics['keyDate']>; back: C
       {slips && !back.length ? (
         <Acts>
           <Act small {...go({ href: PAGE_HREF.whatIf })}>
-            {say.bringsBack(of.contract!, false)}
+            {say.bringsBack(own!, false)}
           </Act>
         </Acts>
       ) : null}

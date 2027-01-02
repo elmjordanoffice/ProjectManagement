@@ -25,9 +25,10 @@ export function useTiled(): Tiled {
 }
 
 /** Gives the parts inside it the colours that are read on a tile of this tone, on a card in one, or on the page's ground between them, without their being told. */
-export function OnTile({ tone, within = 'tile', children }: { tone: TileTone; within?: Tiled['within']; children: ReactNode }) {
+export function OnTile({ tone: asked, within = 'tile', children }: { tone: TileTone; within?: Tiled['within']; children: ReactNode }) {
   const look = useLook();
-  const { appearance, firm, layout } = look;
+  const { appearance, firm, flat, layout } = look;
+  const tone = flat && asked === 'lead' ? 'plain' : asked;
   const inside = useMemo<Look>(() => ({ ...look, c: rolesOnTile(appearance, tone, firm, within === 'card' ? 'card' : 'tile') }), [look, appearance, tone, firm, within]);
   const tile = useMemo<Tiled>(() => ({ tone, within, space: spaceOf(layout), ...tileColours(appearance, tone, firm, within === 'ground' ? 'ground' : 'tile') }), [tone, layout, appearance, firm, within]);
   return (

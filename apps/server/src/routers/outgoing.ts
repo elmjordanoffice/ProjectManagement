@@ -15,7 +15,7 @@ import { EXPORT_FORMATS, signLink } from '../exports/links';
 import { headOf, layoutOutgoing, outgoingText } from '../living/export';
 import { currentFacts, factById, linkFrom, projectCalendar, todayOf, type LiveFact } from '../living/load';
 import { approvalDay, approvalMatches, readOutgoing, readShared, sharedSource, sourceFor, type OutgoingRow } from '../living/outgoing';
-import { composeFromAcceptance, composeFromEvent, instalmentClaimed, methodChoiceFor, recompose, unrequested } from '../living/payments';
+import { composeFromAcceptance, composeFromEvent, instalmentClaim, methodChoiceFor, recompose, requestTitle, unrequested } from '../living/payments';
 import { refreshLinks } from '../living/prepare';
 import { agreementDaysOf } from '../reading/agreement';
 import { changeApprovalMatches, layoutChangeRequest, readChangeDocs } from '../decisions/changes';
@@ -26,6 +26,8 @@ const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)')
 const rowInput = z.object({ id: z.uuid(), version: z.number().int() });
 const languageInput = z.enum(['en', 'ar']);
 const methodInput = z.enum(['percentage', 'amount']);
+/** What is read as a document of its own. A report and a closure pack have pages of theirs. */
+const PAPERS: readonly string[] = ['payment_request', 'change_request', 'word_request'];
 /** Who besides the client may read a sent document in the app, ticked by the project manager. */
 const SHARE_ROLES = ['team', 'sponsor', 'observer'] as const;
 
@@ -57,8 +59,8 @@ function renamedTo(row: OutgoingRow): string | null {
   return row.status === 'draft' && row.content.milestone && now && now !== row.content.milestone.label ? now : null;
 }
 
-/** Its line in Documents once it is composed again: the milestone's name follows the plan's, and a name somebody typed stays. */
-const titleOver = (row: OutgoingRow, again: OutgoingContent): string => (row.title === row.content.milestone?.label ? (again.milestone?.label ?? row.title) : row.title);
+/** Its line in Documents once it is composed again: its name follows the plan's and the contract's, and a name somebody typed stays. */
+const titleOver = (row: OutgoingRow, again: OutgoingContent): string => (row.title === requestTitle(row.language, row.content) ? requestTitle(row.language, again) : row.title);
 
 async function requireSourcesHold(tx: Tx, row: OutgoingRow): Promise<void> {
   if (sourceStates(row, await currentFacts(tx, row.project_id)).some((s) => s.state !== 'current')) throw bad('evidenceChanged');
@@ -83,6 +85,8 @@ function actionsFor(row: OutgoingRow, pm: boolean) {
     markSent: pm && row.status === 'approved' && matches,
     invoiceReceived: pm && row.status === 'sent' && row.invoice_received_on === null,
     outcome: pm && row.status === 'sent' && row.outcome === null,
+    /** The days recorded since, which whoever records them may correct. */
+    correct: { invoice: pm && row.status === 'sent' && row.invoice_received_on !== null, paid: pm && row.outcome === 'paid' },
     export: matches,
   };
 }
@@ -104,7 +108,7 @@ async function insteadOf(tx: Tx, row: OutgoingRow, facts: readonly LiveFact[], i
   ).rows[0];
   if (request) return { request, delivery: null, event: null };
   const delivery = row.acceptance_id ? await unrequested(tx, row.acceptance_id, facts, isManager) : null;
-  const byDay = !row.acceptance_id && row.trigger_on !== null && fact && !(await instalmentClaimed(tx, row.project_id, fact.link, null));
+  const byDay = !row.acceptance_id && row.trigger_on !== null && fact && !(await instalmentClaim(tx, row.project_id, fact.link, null));
   return { request: null, delivery, event: byDay && fact.item.kind === 'payment_term' ? { factId: fact.id, trigger: fact.item.fields.trigger, on: row.trigger_on!, note: row.trigger_note ?? '', signed: paidOnSignature(fact.item.fields.trigger) ? await agreementDaysOf(tx, row.project_id) : null } : null };
 }
 
@@ -252,7 +256,7 @@ export const outgoingRouter = router({
       const manages = (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${input.projectId}) as ok`)).rows[0]?.ok ?? false;
       if (!manages) {
         const shared = (await readShared(tx, input.projectId, input.id))[0];
-        if (!shared) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        if (!shared || !PAPERS.includes(shared.kind)) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
         const language = input.language ?? shared.language;
         const source = await sharedSource(tx, input.projectId, shared);
         let doc;
@@ -346,6 +350,8 @@ export const outgoingRouter = router({
         // A percentage and an amount that disagree: both figures, and the project manager's choice if they made one.
         methodChoice: row.status === 'draft' ? await methodChoiceFor(tx, row, facts) : null,
         note: row.content.note,
+        /** What the project manager wrote of the day that released it. The client never reads it, and neither does anyone else it is given to. */
+        kept: row.trigger_note,
         /** The payment period, for a page that says what the due date waits for. */
         due: { days: row.content.due.days, unit: row.content.due.unit },
         actions: actionsFor(row, isManager),
@@ -443,7 +449,10 @@ export const outgoingRouter = router({
     ctx.run(async (tx) => {
       const row = await mustRead(tx, input.id);
       await requireProjectManager(tx, row.project_id);
-      return { version: (await tx.execute<{ v: number }>(sql`select app.reopen_outgoing(${row.id}, ${input.version}) as v`)).rows[0]!.v };
+      const version = (await tx.execute<{ v: number }>(sql`select app.reopen_outgoing(${row.id}, ${input.version}) as v`)).rows[0]!.v;
+      // One approved while a request still held what the project manager wrote of its day lets go of it now.
+      await tx.execute(sql`update outgoing set content = content #- '{event,note}' where id = ${row.id} and content->'event' ? 'note'`);
+      return { version };
     }),
   ),
 
@@ -484,7 +493,7 @@ export const outgoingRouter = router({
       }),
     ),
 
-  /** The client received the invoice: code computes the due date from it. Recorded once. */
+  /** The client received the invoice: code computes the due date from it. Recorded once; `correctDay` gives another day. */
   invoiceReceived: orgProcedure.input(rowInput.extend({ on: isoDate })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const row = await mustRead(tx, input.id);
@@ -498,7 +507,7 @@ export const outgoingRouter = router({
     }),
   ),
 
-  /** Paid on a date (a change request's outcomes come with gate 3b). Recorded once. */
+  /** Paid on a date (a change request's outcomes come with gate 3b). Recorded once; `correctDay` gives another day. */
   outcome: orgProcedure.input(rowInput.extend({ outcome: z.enum(OUTGOING_OUTCOMES), on: isoDate })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const row = await mustRead(tx, input.id);
@@ -510,6 +519,24 @@ export const outgoingRouter = router({
         await tx.execute<{ v: number }>(sql`select app.set_outgoing_outcome(${row.id}, ${input.version}, ${input.outcome}::outgoing_outcome, ${input.on}::date) as v`)
       ).rows[0]!.v;
       return { version };
+    }),
+  ),
+
+  /**
+   * Another day for the invoice or for the payment, or none where nothing had come after all. The request stays sent, and the
+   * audit log keeps both days. What was given since (a report, a closure pack) keeps what it said.
+   */
+  correctDay: orgProcedure.input(rowInput.extend({ which: z.enum(['invoice', 'paid']), on: isoDate.nullable() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const row = await mustRead(tx, input.id);
+      await requireProjectManager(tx, row.project_id);
+      if (input.on && input.on > (await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY))) throw bad('dateInFuture');
+      if (input.on && input.which === 'paid' && row.sent_on !== null && input.on < row.sent_on) throw bad('beforeSent');
+      const due = input.on && input.which === 'invoice' ? await dueFrom(tx, row, input.on) : null;
+      const version = (
+        await tx.execute<{ v: number }>(sql`select app.correct_payment_day(${row.id}, ${input.version}, ${input.which}, ${input.on}::date, ${due?.on ?? null}::date) as v`)
+      ).rows[0]!.v;
+      return { version, dueOn: due?.on ?? null };
     }),
   ),
 
@@ -558,7 +585,7 @@ export const paymentsRouter = router({
         if (input.on > (await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY))) throw bad('dateInFuture');
         const facts = await currentFacts(tx, input.projectId);
         const instalment = factById(facts, input.payFactId, ['payment_term']);
-        if (await instalmentClaimed(tx, input.projectId, instalment.link, null)) throw new TRPCError({ code: 'CONFLICT', message: 'instalmentClaimed' });
+        if (await instalmentClaim(tx, input.projectId, instalment.link, null)) throw new TRPCError({ code: 'CONFLICT', message: 'instalmentClaimed' });
         // The day the work starts isn't the day the agreement was signed: the contract's own day stands, and where it gives none a person says that the two are one.
         if (instalment.item.kind === 'payment_term' && paidOnSignature(instalment.item.fields.trigger)) {
           const { made, starts } = await agreementDaysOf(tx, input.projectId);

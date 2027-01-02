@@ -30,7 +30,7 @@ import {
   type ScheduleResult,
   type TaskStatus,
 } from '@almodeer/schedule';
-import type { DayOff } from './dayOff';
+import { fromOwnDay, type DayOff } from './dayOff';
 import { countedDeadline, deadlinesOf } from './deadlines';
 import { deliveredOf, isDelivered, type Delivered, type DeliveredTo } from './trouble';
 import { calendarDaysBetween } from './workCalendar';
@@ -109,6 +109,8 @@ export interface ScheduleEvidence {
   startsOn: string | null;
   /** The project's finish date: the contract's, which the key date carries. */
   finishesOn: string | null;
+  /** The milestone that is go-live, as the project says it. Left out where there is no project to say it. */
+  goLiveId?: string | null;
   calendar: { workingWeekdays: readonly number[]; holidays: readonly string[] };
   tasks: readonly ScheduleTaskEvidence[];
   links: readonly ScheduleLinkEvidence[];
@@ -156,7 +158,7 @@ export interface FinishForecast {
    */
   finish: string | null;
   /**
-   * Where the finish falls against the contract date: how far it is in calendar days (`days`), and the working
+   * Where the finish falls against the contract date (its own day, once `off` is told): how far it is in calendar days (`days`), and the working
    * days between the two, which are an amount of work and never said as how late it is. `after` with neither
    * when the pace is below 0.2.
    */
@@ -206,19 +208,22 @@ export function moveInputOf(evidence: ScheduleEvidence, today: string, calendar:
       deadline: countedDeadline(t),
       percentComplete: t.percentComplete,
       status: t.status,
+      doneOn: t.status === 'done' ? (t.finishedOn ?? null) : null,
     })),
     links: evidence.links.map((l) => ({ id: l.id, predecessorId: l.predecessorId, successorId: l.successorId, type: l.type, lag: { value: l.lag, unit: l.lagUnit } })),
   };
 }
 
-/** The key date: the last-planned milestone due on the project's finish date, as the plan picks it (UX-01). */
-export function keyTaskOf(evidence: Pick<ScheduleEvidence, 'tasks' | 'finishesOn'>, moved: Pick<MoveResult, 'after'>): ScheduleTaskEvidence | null {
+/** The key date: the milestone that the project says is go-live; without it, the last-planned of those due on the project's finish date (UX-01). */
+export function keyTaskOf(evidence: Pick<ScheduleEvidence, 'tasks' | 'finishesOn' | 'goLiveId'>, moved: Pick<MoveResult, 'after'>): (ScheduleTaskEvidence & { deadline: string }) | null {
   if (!evidence.finishesOn) return null;
   const byId = new Map(evidence.tasks.map((t) => [t.id, t]));
-  const key = moved.after.tasks
-    .filter((t) => !t.summary && t.milestone && byId.get(t.id)?.deadline === evidence.finishesOn)
-    .sort((a, b) => b.finish.localeCompare(a.finish))[0];
-  return key ? byId.get(key.id)! : null;
+  const milestones = moved.after.tasks.filter((t) => !t.summary && t.milestone);
+  const key =
+    milestones.find((t) => t.id === evidence.goLiveId) ?? milestones.filter((t) => byId.get(t.id)?.deadline === evidence.finishesOn).sort((a, b) => b.finish.localeCompare(a.finish))[0];
+  if (!key) return null;
+  const task = byId.get(key.id)!;
+  return { ...task, deadline: task.deadline ?? evidence.finishesOn };
 }
 
 /** The parts of a plan that say what leads to a milestone. */
@@ -431,6 +436,24 @@ export function finishedOf<F extends FinishForecast>(evidence: Pick<ScheduleEvid
   };
 }
 
+/**
+ * The forecast for whoever may read the clause of its contract date, where that date is a day off: the contract's own day goes with
+ * it, and what names the contract's date is counted from that day. The status rule reads the forecast before this, from the working
+ * day the work is due by.
+ */
+export function withOwnDay<F extends Pick<FinishForecast, 'contract' | 'against' | 'done'>>(forecast: F, off?: DayOff): F {
+  const { contract, against, done } = forecast;
+  if (!contract || !off) return forecast;
+  const count = (days: number) => fromOwnDay(days, contract.date, off);
+  const days = against?.days == null ? null : count(against.side === 'before' ? -against.days : against.days);
+  return {
+    ...forecast,
+    contract: { ...contract, off },
+    against: against && days !== null ? { ...against, side: days > 0 ? 'after' : days < 0 ? 'before' : 'on', days: Math.abs(days) } : against,
+    done: done && done.days !== null ? { ...done, days: count(done.days) } : done,
+  };
+}
+
 function forecastOn(evidence: ScheduleEvidence, today: string, calendar: Calendar, given?: MoveResult): FinishForecast {
   const moved = given ?? moveUnfinishedWork(moveInputOf(evidence, today, calendar));
   const baselineSavedOn = evidence.baseline?.savedOn ?? null;
@@ -455,7 +478,7 @@ function forecastOn(evidence: ScheduleEvidence, today: string, calendar: Calenda
 
   const key = keyTaskOf(evidence, moved);
   const earliest = key ? moved.after.tasks.find((t) => t.id === key.id)!.finish : moved.after.projectFinish;
-  const contract = key ? { date: key.deadline!, source: key.deadlineSource } : evidence.finishesOn ? { date: evidence.finishesOn, source: null } : null;
+  const contract = key ? { date: key.deadline, source: key.deadlineSource } : evidence.finishesOn ? { date: evidence.finishesOn, source: null } : null;
   if (key && isUnlinked(key.id, evidence, evidence)) return { ...empty, case: 'unlinked', key: { taskId: key.id, name: key.name }, contract, unlinked: unlinkedOf(evidence, openWorkEnds(moved.after)) };
   const base = { ...empty, key: key ? { taskId: key.id, name: key.name } : null, contract, earliest };
   const remaining = Math.max(0, calendar.workdaysBetween(today, earliest));

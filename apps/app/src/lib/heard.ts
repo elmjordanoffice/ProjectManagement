@@ -28,12 +28,20 @@ const watch = (changed: () => void) => {
 /** The same, for a page that says so. */
 export const useChangesGoing = (): boolean => useSyncExternalStore(watch, changesGoing, () => false);
 
+/** When one of them last got its answer. */
+let landedAt = -Infinity;
+/** What the server says of this tab's own changes comes within this of their answers. */
+const LATELY_MS = 3_000;
+/** Whether this tab changed something a moment ago. */
+export const sentLately = (): boolean => going > 0 || Date.now() - landedAt < LATELY_MS;
+
 function count(by: 1 | -1): void {
   going += by;
   watching.forEach((changed) => changed());
 }
 
 function landed(): void {
+  landedAt = Date.now();
   count(-1);
   if (going) return;
   quiet.forEach((tell) => tell());
@@ -74,6 +82,10 @@ export const lostAnswer = (error: unknown): void => void (error instanceof Error
 export const sentWith = (error: unknown): unknown => sentFor(error)?.input ?? null;
 /** Whether it was on its way when the line broke: without an answer nobody knows then whether it was saved. */
 export const hadLeft = (error: unknown): boolean => sentFor(error) !== undefined;
+/** What was pressed without a connection: nothing of it was saved, whatever the connection does since. */
+const unsent = new WeakSet<Error>();
+export const neverLeft = (error: unknown): void => void (error instanceof Error && unsent.add(error));
+export const stayedHere = (error: unknown): boolean => error instanceof Error && unsent.has(error);
 
 /** Hears every answer to a change on its way back. One that goes once more by itself hasn't ended yet. */
 export const heard = () =>
@@ -90,6 +102,7 @@ export const heard = () =>
       if (error && op.context.goesAgain) return;
       if (!error) wasKept();
       else if (left) sent.set(error, { input: op.input });
+      else neverLeft(error);
       hearers.forEach((hears) => hears(op.path, error));
     },
   });

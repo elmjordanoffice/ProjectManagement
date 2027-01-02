@@ -95,7 +95,7 @@ describe('search across all my projects', () => {
   it('shows a document sent and a register entry in their own sentences, never the keys, hashes and dates they are kept with', async () => {
     const machine = /[a-z]_[a-z]|[{}]|\d{4}-\d{2}-\d{2}|[0-9a-f]{16}/;
     const shown = new Set<string>();
-    for (const [who, typed] of [['hana', 'agreement signed'], ['hana', 'acceptance'], ['hana', 'arabic'], ['salma', 'agreement signed'], ['omar', 'acceptance'], ['layla', 'hosting']] as const) {
+    for (const [who, typed] of [['hana', 'fee signing'], ['hana', 'acceptance'], ['hana', 'arabic'], ['salma', 'fee signing'], ['omar', 'acceptance'], ['layla', 'hosting']] as const) {
       for (const h of await find(who, typed)) {
         if (h.hit.kind !== 'document' && h.hit.kind !== 'entry') continue;
         shown.add(h.hit.kind);
@@ -103,8 +103,8 @@ describe('search across all my projects', () => {
       }
     }
     expect([...shown].sort()).toEqual(['document', 'entry']);
-    const [payment] = (await find('hana', 'agreement signed')).filter((h) => h.hit.kind === 'document');
-    expect(payment!.hit).toMatchObject({ snippet: 'The agreement was signed.' });
+    const [payment] = (await find('hana', 'fee signing')).filter((h) => h.hit.kind === 'document');
+    expect(payment!.hit).toMatchObject({ title: '30% of the fee: Signing' });
   });
 
   it('says the project of the record an address names to whoever may read it, and to nobody else that there is one', async () => {
@@ -125,6 +125,13 @@ describe('search across all my projects', () => {
     const { tasks } = await s.api('layla').plan.get.query({ projectId: DEMO.project });
     expect([await at('layla', tasks[0]!.id), await at('salma', tasks[0]!.id)]).toEqual([DEMO.project, null]);
     expect(await at('layla', uuidv7())).toBeNull();
+  });
+
+  it('says it of a document that was sent to somebody, who reads it and not the table it is in', async () => {
+    const at = async (who: Who, id: string) => (await s.api(who).projects.whereIs.query({ id })).projectId;
+    const { reports } = await s.api('salma').reports.list.query({ projectId: s.qlr.project, view: 'sent' });
+    expect(reports.length).toBeGreaterThan(0);
+    for (const { id } of reports) expect([await at('hana', id), await at('salma', id), await at('rami', id)]).toEqual([s.qlr.project, s.qlr.project, null]);
   });
 
   describe('once Hana archives Qamar lab results app', () => {

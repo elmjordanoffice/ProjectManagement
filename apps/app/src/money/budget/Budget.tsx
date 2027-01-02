@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AwaitedPanel, Coming, useLook, useInFrame } from '../../kit';
 import { useLooked } from '../../lib/looked';
-import { NoPage } from '../../shell/NoPage';
+import { ManagersPage } from '../../shell/NoPage';
 import { useSession } from '../../state/session';
 import { useBudget, useManagesProject } from '../data';
 import { BudgetTable } from './BudgetTable';
@@ -25,7 +25,7 @@ export default function Budget() {
   const router = useRouter();
   const reading = useBudget();
   const looked = useLooked(line ?? null, seen && seen.page.lines.some(({ id }) => id === line), reading, true);
-  if (!manages) return <NoPage name={m.money.budget.title} back={{ words: m.nav.spaces.plan, href: '/plan' }} />;
+  if (!manages) return <ManagersPage name={m.money.budget.title} back={{ words: m.nav.spaces.plan, href: '/plan' }} />;
   if (!seen) return <Waiting failed={failed} onRetry={retry} />;
   const behind = { seen, acts, back: HOME };
   if (view === 'table' && seen.page.lines.length) return <BudgetTable {...behind} />;

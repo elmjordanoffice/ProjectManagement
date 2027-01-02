@@ -23,8 +23,8 @@ export type Later<P> = Draws<P> & {
 export function later<P extends { onClose: () => void; open?: boolean }>(
   name: string,
   code: () => Promise<Draws<P>>,
-  /** The frame it opens in, with its name and its way out. `failed`: it couldn't be had, which its name says too. */
-  Shape: Draws<{ onClose: () => void; failed: boolean; children: ReactNode }>,
+  /** The frame it opens in, with its name and its way out. `of`: what whoever opens it says. `failed`: it couldn't be had, which its name says too. */
+  Shape: Draws<{ of: P; onClose: () => void; failed: boolean; children: ReactNode }>,
   /** The address that opens it, where there is one: a new version is loaded there. */
   at?: (props: P) => string | undefined,
 ): Later<P> {
@@ -44,7 +44,7 @@ export function later<P extends { onClose: () => void; open?: boolean }>(
     }, []);
     if (typeof now === 'string' && !long) return null;
     return (
-      <Shape onClose={props.onClose} failed={typeof now !== 'string' && now.why !== 'gone'}>
+      <Shape of={props} onClose={props.onClose} failed={typeof now !== 'string' && now.why !== 'gone'}>
         {typeof now === 'string' ? <PartComing /> : <PartMissing lost={now} address={at?.(props)} onRetry={() => void parts.fetch(name)} />}
       </Shape>
     );

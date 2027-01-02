@@ -4,6 +4,7 @@ import { Brought } from '../drafts/Brought';
 import { DayRuler } from '../drawings/chain';
 import { Go, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
+import { refused } from '../lib/trpc';
 import { dayNumber, isoOf } from '../plan/scale';
 import { pastDates } from '../schedule/work';
 import { useWhy, WhyField } from './Offer';
@@ -40,7 +41,7 @@ export function useGiveDate(owner: Owner | null) {
       <View style={{ gap: 10 }}>
         {answer.error ? <NotSaved error={answer.error} /> : null}
         <Go wide onPress={save} waiting={answer.pending} notYet={on ? null : w.give.first} missing={() => goTo('day')}>
-          {answer.error ? w.question.again : on ? w.fill(w.give.save, { date: w.long(on) }) : w.give.saveNone}
+          {answer.error && !refused(answer.error) ? w.question.again : on ? w.fill(w.give.save, { date: w.long(on) }) : w.give.saveNone}
         </Go>
       </View>
     ),

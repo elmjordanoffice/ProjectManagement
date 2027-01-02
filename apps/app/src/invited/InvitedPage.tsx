@@ -57,15 +57,18 @@ function useAccept(invitation: Pending, userId: string) {
   );
 }
 
-/** One invitation. `leave` is the other thing to do about it, and `only` whether it is the one the page is about. */
-function Offer({ me, of, only, heading, leave }: { me: Me; of: Pending; only: boolean; heading?: ReactNode; leave: ReactNode }) {
+/** The server's words for an invitation that has ended, was withdrawn or was accepted by now. Accepting it again can't work. */
+const OVER: ReadonlySet<string | null> = new Set(['noLongerValid', 'notFound']);
+
+/** One invitation. `leave` is the other thing to do about it, and `only` whether it is the one the page is about. `onOver`: it can't be accepted any more, and goes from the page as that is read again. */
+function Offer({ me, of, only, heading, leave, onOver }: { me: Me; of: Pending; only: boolean; heading?: ReactNode; leave: ReactNode; onOver?: () => void }) {
   const w = useInvitedWords();
   const { layout } = useLook();
   const accept = useAccept(of, me.user.id);
   const why = accept.error ? errorCode(accept.error) : null;
   const project = of.projectName && of.projectRole ? { name: of.projectName, role: of.projectRole } : null;
   const Join = only ? Go : Second;
-  const join = () => accept.mutate({ id: of.id });
+  const join = () => accept.mutate({ id: of.id }, { onError: (error) => (OVER.has(errorCode(error)) ? onOver?.() : undefined) });
   return (
     <Pair
       says={
@@ -103,7 +106,7 @@ function Offer({ me, of, only, heading, leave }: { me: Me; of: Pending; only: bo
             </Join>
             {leave}
           </Ways>
-          {why === 'notAllowed' || why === 'notFound' ? (
+          {why === 'notAllowed' || OVER.has(why) ? (
             <View role="alert">
               {/* The database keeps a client's or a vendor's representative a guest of the organisation. */}
               <Words weight="500">{why === 'notAllowed' ? w.guestOf(of.invitedByName) : w.over}</Words>
@@ -137,6 +140,8 @@ export function Waiting({ me }: { me: Me }) {
   useTheirLook(me.user);
   const one = me.pending.length === 1 ? me.pending[0] : undefined;
   const says = useSays(!one ? 'several' : one.projectName ? 'open' : 'organisation', me.pending.length);
+  const w = useInvitedWords();
+  const [over, setOver] = useState(false);
   return (
     <Alone who={me.user.name}>
       {one ? null : (
@@ -144,8 +149,15 @@ export function Waiting({ me }: { me: Me }) {
           <LargeThing says={says} />
         </OnGround>
       )}
+      {over ? (
+        <OnGround>
+          <View role="alert">
+            <Words weight="500">{w.over}</Words>
+          </View>
+        </OnGround>
+      ) : null}
       {me.pending.map((invitation) => (
-        <Offer key={invitation.id} me={me} of={invitation} only={!!one} heading={one ? <LargeThing says={says} /> : undefined} leave={one ? <SignOut /> : null} />
+        <Offer key={invitation.id} onOver={() => setOver(true)} me={me} of={invitation} only={!!one} heading={one ? <LargeThing says={says} /> : undefined} leave={one ? <SignOut /> : null} />
       ))}
       {one ? null : (
         <OnGround>
@@ -174,10 +186,10 @@ function SignOut() {
 
 /**
  * A link that opens nothing for this account. Which of the reasons it is isn't said, because that would tell a stranger
- * something about somebody else's invitation. That theirs was withdrawn is said to whom it was sent (`withdrawn`), and an
- * address that the sign-in didn't confirm is the reader's own matter.
+ * something about somebody else's invitation. That theirs was withdrawn is said to whom it was sent, and so is that it ended while
+ * it stood open here (`over`), and an address that the sign-in didn't confirm is the reader's own matter.
  */
-export function Shut({ me, back, withdrawn = false }: { me: Me; /** Where another account comes back to. */ back: string; withdrawn?: boolean }) {
+export function Shut({ me, back, over = null }: { me: Me; /** Where another account comes back to. */ back: string; over?: 'withdrawn' | 'meanwhile' | null }) {
   useTheirLook(me.user);
   const { layout } = useLook();
   const w = useInvitedWords();
@@ -198,7 +210,7 @@ export function Shut({ me, back, withdrawn = false }: { me: Me; /** Where anothe
         says={
           <View style={{ gap: 16 }}>
             <LargeThing says={says} />
-            <Words style={{ maxWidth: 480 }}>{withdrawn ? w.withdrawn : me.user.emailVerified ? w.shut : w.unconfirmedAt(me.user.email)}</Words>
+            <Words style={{ maxWidth: 480 }}>{over ? { withdrawn: w.withdrawn, meanwhile: w.over }[over] : me.user.emailVerified ? w.shut : w.unconfirmedAt(me.user.email)}</Words>
           </View>
         }
         about={
@@ -221,7 +233,7 @@ export function Shut({ me, back, withdrawn = false }: { me: Me; /** Where anothe
         }
         acts={
           <Ways>
-            {withdrawn ? (
+            {over ? (
               <Second wide={layout === 'phone'} href="/">
                 {w.toApp}
               </Second>

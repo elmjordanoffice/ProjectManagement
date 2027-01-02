@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { rereadCommitments } from '../commitments/reread';
 import { useDrawn } from '../lib/instant/Provider';
+import { whyRefused } from '../lib/readErrorText';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useAgileNav } from '../shell/nav';
 import { useSession } from '../state/session';
@@ -144,5 +145,5 @@ export function sprintsErrorText(t: Pick<ReturnType<typeof useTheme>, 'm'>, erro
   if (code === 'CONFLICT') return own.changedElsewhere!;
   if (code === 'notAllowed' || code === 'FORBIDDEN') return t.m.common.notAllowed;
   if (code === 'NOT_FOUND' || code === 'notFound') return t.m.common.notFound;
-  return own.generic!;
+  return whyRefused(t.m, error) ?? own.generic!;
 }

@@ -8,7 +8,7 @@ import { readErrorText } from '../lib/readErrorText';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { Icon } from '../ui/Icon';
 import { ArrowDownIcon } from '../ui/icons';
-import { isWeb, web } from '../ui/web';
+import { isWeb, OFF_PAPER, web } from '../ui/web';
 import { Card } from './Card';
 import type { Channel, More } from './data';
 import { levels, opensAt, rowsOf, type Row } from './hold';
@@ -66,7 +66,7 @@ export interface StreamHandle {
 
 /** The messages, the oldest first, with what waits to be recorded level with the words it came from. */
 export function Stream({ channel, handle, head, cover, follow }: { channel: Channel; handle: { current: StreamHandle | null }; /** The page's own head, where there is no room to keep it in sight. */ head: ReactNode; /** How much of its top something stands over. */ cover: number; /** Told what scrolls. */ follow: Follow }) {
-  const { c, still } = useLook();
+  const { c, still, paper } = useLook();
   const { w, held, waiting, beside } = useTalk();
   const client = useTRPCClient();
   const trpc = useTRPC();
@@ -142,6 +142,8 @@ export function Stream({ channel, handle, head, cover, follow }: { channel: Chan
   const count = held.messages.reduce((n, m) => n + 1 + m.replies.shown.length, 0);
   const was = useRef({ count, first: held.messages[0]?.id, unsent: unsent.length });
   const settle = useCallback(() => {
+    // On paper every message stands there and nothing scrolls: the reader's place is the one they left on the screen.
+    if (paper) return;
     if (!begun.current) {
       const start = opensAt(held);
       const top = start === null ? null : topOf(start);
@@ -157,7 +159,7 @@ export function Stream({ channel, handle, head, cover, follow }: { channel: Chan
     if (failedAbove && y < OVER) return look();
     const top = on && topOf(on.id);
     if (on && top !== null) move(y + ahead() + top - on.top, false);
-  }, [held, topOf, ahead, move, box, cover, failedAbove, look]);
+  }, [held, topOf, ahead, move, box, cover, failedAbove, look, paper]);
   useLayoutEffect(() => {
     const before = was.current;
     was.current = { count, first: held.messages[0]?.id, unsent: unsent.length };
@@ -168,6 +170,7 @@ export function Stream({ channel, handle, head, cover, follow }: { channel: Chan
   });
 
   const read = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (paper) return;
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     if (isWeb) look();
     else at.current = { ...at.current, y: contentOffset.y, near: contentSize.height - contentOffset.y - layoutMeasurement.height < NEAR };
@@ -258,7 +261,7 @@ export function Stream({ channel, handle, head, cover, follow }: { channel: Chan
         </View>
       </ScrollView>
       {below ? (
-        <View pointerEvents="box-none" style={{ position: 'absolute', bottom: 16, start: 0, end: 0, alignItems: 'center' }}>
+        <View {...OFF_PAPER} pointerEvents="box-none" style={{ position: 'absolute', bottom: 16, start: 0, end: 0, alignItems: 'center' }}>
           <Target
             to={{ onPress: () => move(null, !still) }}
             gives

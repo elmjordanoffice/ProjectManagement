@@ -6,7 +6,6 @@
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { Redirect } from 'expo-router';
 import { WHAT_IF_LIMITS, type WhatIfChange, type WhatIfPlan, type WhatIfUnlinked } from '@almodeer/domain';
 import { planHomeWords, unlinkedDates, unlinkedWords, whatIfPageWords, type Locale } from '@almodeer/i18n';
 import { Offers } from '../drawings/slip';
@@ -17,13 +16,14 @@ import type { LoadingProps, MenuWay } from '../kit/parts/contract';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useManagesProject } from '../money/data';
-import { usePlan, usePlanLive } from '../plan/data';
+import { usePlan } from '../plan/data';
 import { WaitsAct } from '../plan/WaitsAct';
 import { useGoLiveWaits, type Waits } from '../plan/waits';
+import { ManagersPage } from '../shell/NoPage';
 import { useShut } from '../state/goOn';
 import { ArrowUUpLeftIcon, CopyIcon, DotsThreeIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '../ui/icons';
 import { web } from '../ui/web';
-import { ContractDates, Counts, Headline } from './Answer';
+import { Beside, Headline } from './Answer';
 import { partsOf, type Part } from './changes';
 import { useWhatIfDates, useWhatIfPlan, type WhatIfDates } from './data';
 import { Foot } from './Foot';
@@ -58,11 +58,10 @@ export default function WhatIfScreen({ view = 'one' }: { view?: Shown }) {
   const manages = useManagesProject();
   const dates = useWhatIfDates();
   const plan = useWhatIfPlan();
-  usePlanLive();
   const w = useMemo(() => whatIfPageWords(locale, dates.data?.today ?? '2027-01-01'), [locale, dates.data?.today]);
   // On a phone what is tried has the window to itself: its action stands in the tab bar's place.
   useInFrame({ name: w.name, back: { words: m.nav.plan, href: '/plan/schedule' }, alone: true });
-  if (!manages) return <Redirect href="/plan" />;
+  if (!manages) return <ManagersPage name={w.name} back={{ words: m.nav.spaces.plan, href: '/plan' }} />;
   if (dates.data && plan.data) return <Desk dates={dates.data} plan={plan.data.plan} view={view} />;
   const failed = dates.isError ? dates : plan.isError ? plan : null;
   return (
@@ -320,15 +319,12 @@ function One({ page, option, setOpen, replace }: OneProps) {
       {result ? (
         <>
           {rule}
-          <View style={{ gap: phone ? 14 : 10 }}>
-            <Counts page={page} />
-            {skipped ? (
-              <Words as="note" tone="mute">
-                {w.count(w.answer.skipped, skipped)}
-              </Words>
-            ) : null}
-          </View>
-          <ContractDates page={page} />
+          {skipped ? (
+            <Words as="note" tone="mute">
+              {w.count(w.answer.skipped, skipped)}
+            </Words>
+          ) : null}
+          <Beside page={page} />
           <Rest page={page} onLate={() => setOpen({ kind: 'late' })} onTasks={() => setOpen({ kind: 'tasks' })} onMoney={() => setOpen({ kind: 'money' })} />
           {phone && !moved ? (
             <Words as="note" tone="mute">

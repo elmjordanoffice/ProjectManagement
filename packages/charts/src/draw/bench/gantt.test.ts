@@ -69,6 +69,14 @@ describe('ganttMarks', () => {
     expect(lands.at(-1)).toMatchObject({ line: 'late' });
   });
 
+  it('knows the empty stretch between the piece and the day it is owed on, and of none where that day is past it', () => {
+    const stone = { kind: 'milestone', from: day('2027-04-04'), to: day('2027-04-04') } as const;
+    const ahead = ganttMarks(work({ ...stone, dues: [day('2027-08-31')] }), scale, 18, look);
+    expect(ahead.clear).toEqual([ahead.ends.to, ahead.to - 2]);
+    expect(ganttMarks(work({ ...stone, dues: [day('2027-03-20')] }), scale, 18, look).clear).toBeNull();
+    expect(ganttMarks(work(stone), scale, 18, look).clear).toBeNull();
+  });
+
   it('says of a milestone that it lands late by its own date too, and where the plan already has it late', () => {
     const lands = (more: Partial<GanttWork>) => ganttMarks(work({ kind: 'milestone', from: day('2027-04-25'), to: day('2027-04-25'), now: [day('2027-05-30'), day('2027-05-30')], ...more }), scale, 18, { ...look, reading: 'today' }).over.at(-1);
     expect(lands({})).toMatchObject({ line: 'ink' });
@@ -143,21 +151,26 @@ describe('ganttWords', () => {
   const room = { width: 672, keep: [134, 480], tall: false };
   const whole = { width: 200, narrow: 90, state: true };
   it('stands after the marks while it can', () => {
-    expect(ganttWords([whole], { from: 140, to: 190 }, room)).toMatchObject({ say: 0, x: 199, at: 'start', two: false });
+    expect(ganttWords([whole], { from: 140, to: 190, clear: null }, room)).toMatchObject({ say: 0, x: 199, at: 'start', two: false });
   });
   it('goes before the marks where it would cross a line', () => {
-    expect(ganttWords([whole], { from: 380, to: 420 }, room)).toMatchObject({ x: 371, at: 'end' });
+    expect(ganttWords([whole], { from: 380, to: 420, clear: null }, room)).toMatchObject({ x: 371, at: 'end' });
+  });
+  it('goes between the piece and the day it is owed on where neither end has room, and keeps clear of that day', () => {
+    const wide = { width: 660, keep: [134, 640], tall: false };
+    expect(ganttWords([whole], { from: 190, to: 630, clear: [204, 629] }, wide)).toMatchObject({ say: 0, x: 213, at: 'start', crosses: false });
+    expect(ganttWords([whole, { width: 40, narrow: 40, state: true }], { from: 190, to: 630, clear: [204, 410] }, wide)).toMatchObject({ say: 1, x: 181, at: 'end' });
   });
   it('says less before it crosses one', () => {
-    expect(ganttWords([whole, { width: 60, narrow: 40, state: true }], { from: 150, to: 400 }, room)).toMatchObject({ say: 1, x: 409 });
+    expect(ganttWords([whole, { width: 60, narrow: 40, state: true }], { from: 150, to: 400, clear: null }, room)).toMatchObject({ say: 1, x: 409 });
   });
   it('takes two lines in a tall row before it says less', () => {
-    expect(ganttWords([whole, { width: 60, narrow: 40, state: true }], { from: 150, to: 340 }, { ...room, tall: true })).toMatchObject({ say: 0, two: true });
+    expect(ganttWords([whole, { width: 60, narrow: 40, state: true }], { from: 150, to: 340, clear: null }, { ...room, tall: true })).toMatchObject({ say: 0, two: true });
   });
   it('never leaves out how a row stands, and leaves a name out', () => {
-    expect(ganttWords([{ ...whole, width: 660 }], { from: 200, to: 420 }, room)).toMatchObject({ say: 0, crosses: true });
-    expect(ganttWords([whole], { from: 140, to: 190 }, room)).toMatchObject({ crosses: false });
-    expect(ganttWords([{ width: 660, narrow: 660, state: false }], { from: 200, to: 420 }, room)).toBeNull();
+    expect(ganttWords([{ ...whole, width: 660 }], { from: 200, to: 420, clear: null }, room)).toMatchObject({ say: 0, crosses: true });
+    expect(ganttWords([whole], { from: 140, to: 190, clear: null }, room)).toMatchObject({ crosses: false });
+    expect(ganttWords([{ width: 660, narrow: 660, state: false }], { from: 200, to: 420, clear: null }, room)).toBeNull();
   });
 });
 
@@ -166,6 +179,15 @@ describe('ganttAxis', () => {
     const { names, lines } = ganttAxis(scale, from, day('2027-12-05'), false, () => 26);
     expect(names).toHaveLength(11);
     expect(lines).toHaveLength(11);
+  });
+  it('says the year where a month’s name comes again, and keeps room for it', () => {
+    const [start, until] = [day('2027-01-04'), day('2028-09-20')];
+    for (const width of [600, 900, 1400]) {
+      const { names } = ganttAxis(dayScale(start, until, 0, width), start, until, false, (_, year) => (year ? 54 : 26));
+      const turn = names.findIndex((n) => n.day >= day('2028-01-01'));
+      expect(names.map((n) => n.year)).toEqual(names.map((_, i) => i === turn));
+      for (const n of names) expect(n.room).toBeGreaterThanOrEqual(n.year ? 54 : 26);
+    }
   });
   it('marks each Sunday in weeks', () => {
     const near = dayScale(from, from + 60, 0, 60 * 13);

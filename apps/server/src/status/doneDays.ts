@@ -25,6 +25,12 @@ export async function doneDays(tx: Tx, projectId: string): Promise<ReadonlyMap<s
   return new Map(rows.map((r) => [r.id, r.on]));
 }
 
+/** Each task marked done, with the share of it that was done before, which it has again once it is taken up again (app.percent_before_done). */
+export async function sharesBeforeDone(tx: Tx, projectId: string): Promise<ReadonlyMap<string, number>> {
+  const { rows } = await tx.execute<{ id: string; share: number }>(sql`select t.id, app.percent_before_done(t.id) as share from plan_task t where t.project_id = ${projectId} and t.percent_complete = 100`);
+  return new Map(rows.map((r) => [r.id, r.share]));
+}
+
 /** The milestones their party has accepted, which count as done (`isMet`). Nothing for anyone who does not read the plan. */
 export async function acceptedMilestones(tx: Tx, projectId: string): Promise<ReadonlySet<string>> {
   const { rows } = await tx.execute<{ id: string }>(sql`select a.task_id as id from app.accepted_milestones(${projectId}) a`);

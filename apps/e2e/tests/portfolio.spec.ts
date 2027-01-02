@@ -190,7 +190,8 @@ test('PF3: Noura exports the portfolio as Excel in English and as PDF in Arabic'
   const excel = page.waitForEvent('download');
   await sheet.getByRole('button', { name: 'Download' }).click();
   expect((await excel).suggestedFilename()).toBe('Projects 2027-03-10 EN.xlsx');
-  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  // It stays open for the other file, which says which one it was.
+  await expect(sheet.getByRole('status')).toHaveText('Excel file downloaded');
   await sheet.getByRole('group', { name: 'Format' }).getByRole('button', { name: 'PDF', exact: true }).click();
   await sheet.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'Arabic', exact: true }).click();
   const pdf = page.waitForEvent('download');

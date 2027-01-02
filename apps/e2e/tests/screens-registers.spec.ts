@@ -2,7 +2,7 @@ import { ar, en, formatDate, riskPageWords, type Messages } from '@almodeer/i18n
 import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { asked, more } from './decision-pages';
 import { show, shownBy } from './plan-pages';
-import { CONTRACT_ISSUES, DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, mainNav, presetLook, setIssue, setLanguage, sheetWords, signInAs, trpc, zipEntry, pageIn, plansPageNames, plansPages, viewOf } from './helpers';
+import { CONTRACT_ISSUES, DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, mainNav, managersOnly, notShared, presetLook, setIssue, setLanguage, sheetWords, signInAs, trpc, zipEntry, pageIn, plansPageNames, plansPages, viewOf } from './helpers';
 
 /**
  * The register pages of Plan (docs/spaces-and-registers.md sections 3.3, 6, 12, 14, 16 and 18.3): every
@@ -183,6 +183,8 @@ test.beforeAll(async ({ browser }) => {
 
 /** Signs out whoever is signed in, then signs someone else in, reading in English. */
 async function switchTo(page: Page, who: keyof typeof USERS, path: string | null) {
+  // Off the app first: an open page loads itself again once somebody else is signed in, which would break off the way to the next one.
+  if (path !== null) await page.goto('about:blank');
   await page.context().clearCookies();
   await signInAs(page, USERS[who].email, null);
   await setLanguage(page.request, 'en');
@@ -497,7 +499,7 @@ test('R4: the risk’s owner records “Still likely” in one tap, and its revi
   // What was said stands in the question's place.
   await expect(main.getByText('Still likely, said today', { exact: true })).toBeVisible();
   await expect(answers).toHaveCount(0);
-  await expect(main.getByText('Last reviewed on 10 March 2027', { exact: true })).toBeVisible();
+  await expect(main.getByText('Last reviewed on 10 March', { exact: true })).toBeVisible();
 
   // Yousef owns the hosting risk. The contract's rules are the managers', but the next report's date
   // reaches every reader of the registers (app.next_report_date), so one tap records the review and
@@ -796,12 +798,13 @@ test('S2 and R11: each role is offered only the register pages and views that ho
     await expect(main.getByText('This isn’t here, or it isn’t shared with you.'), who).toBeVisible();
     await expect(main.getByRole('link', { name: 'Plan', exact: true }), who).toHaveAttribute('href', '/plan');
     await expect(main.getByRole('list'), who).toHaveCount(0);
-    for (const at of ['/plan/scope', '/plan/scope?view=benefits', '/plan/scope/benefits/import', '/plan/stakeholders']) {
+    for (const at of ['/plan/scope', '/plan/scope?view=benefits', '/plan/scope/changes/01a2309e-0000-7000-8000-00000000dead', '/plan/stakeholders', '/plan/stakeholders/table']) {
       await page.goto(at);
-      await expect(heading(page, 'Plan'), `${who} at ${at}`).toBeVisible();
+      await expect(notShared(page), `${who} at ${at}`).toBeVisible();
     }
-    await page.goto('/plan/stakeholders/table');
-    await expect(main.getByText('This isn’t here, or it isn’t shared with you.'), `${who} at the table`).toBeVisible();
+    // A page that only managers ever have says so, as it gives nothing away.
+    await page.goto('/plan/scope/benefits/import');
+    await expect(managersOnly(page), who).toBeVisible();
     expect(await entriesOf(page.request, 'raid'), who).toEqual([]);
   }
 });

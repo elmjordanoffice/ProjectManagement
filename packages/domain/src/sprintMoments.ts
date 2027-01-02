@@ -14,8 +14,13 @@ import type { CountUnit } from './agile/model';
 export const SPRINT_MOMENT_KINDS = ['planning', 'standup', 'review', 'retrospective', 'close', 'release'] as const;
 export type SprintMomentKind = (typeof SPRINT_MOMENT_KINDS)[number];
 
-/** How many working days before its date each moment's reminder starts; the stand-up and the close remind on the day. */
-export const MOMENT_REMIND_DAYS: Readonly<Record<SprintMomentKind, number>> = { planning: 2, standup: 0, review: 1, retrospective: 1, close: 0, release: 5 };
+/**
+ * How many working days before its date each moment's reminder starts. The stand-up, the review, the retrospective and the
+ * close remind on the day: none of them can be recorded before it, and nobody is asked for what can't be done yet.
+ */
+export const MOMENT_REMIND_DAYS: Readonly<Record<SprintMomentKind, number>> = { planning: 2, standup: 0, review: 0, retrospective: 0, close: 0, release: 5 };
+/** How many working days before a sprint's last day what is left of it is said, while it can still be moved or finished. */
+const LEFT_WARNS_DAYS = 1;
 
 /**
  * - upcoming: its reminder has not started;
@@ -65,6 +70,8 @@ export interface SprintMoment {
   on: string;
   remindFrom: string;
   state: MomentState;
+  /** On a sprint's planning: its plan is `made` once it has its goal and its work, and it is then `to_start` from its first day, once no other runs. */
+  plan: 'wanted' | 'made' | 'to_start' | null;
   /** The readiness check, where the moment has one: ready, or why not. */
   ready: { ready: boolean; unestimated: number } | null;
   warning: MomentWarning | null;
@@ -76,8 +83,8 @@ export interface SprintMoment {
 export interface MomentsInput {
   today: string;
   calendar: WorkCalendar;
-  /** The project's sprints, each with whether its review and retrospective are recorded. */
-  sprints: readonly (Pick<SprintRow, 'id' | 'number' | 'startsOn' | 'endsOn' | 'state'> & { reviewRecorded: boolean; retrospectiveRecorded: boolean })[];
+  /** The project's sprints, each with whether its review and retrospective are recorded, and whether it is planned: its goal is written and there is work in it. */
+  sprints: readonly (Pick<SprintRow, 'id' | 'number' | 'startsOn' | 'endsOn' | 'state'> & { reviewRecorded: boolean; retrospectiveRecorded: boolean; planned: boolean })[];
   /** The backlog's items not done and not in a sprint, in order, with their estimates, for planning's readiness. */
   backlog: readonly { estimateTenths: number | null }[];
   /** The last three closed sprints' average in whole tenths; null before three have closed. */
@@ -99,7 +106,8 @@ function stateOf(on: string, remindFrom: string, closed: boolean, today: string)
 /** The moments of the current and next sprints and of the releases not delivered, earliest first. */
 export function sprintMoments(input: MomentsInput): SprintMoment[] {
   const { today, calendar } = input;
-  const remind = (on: string, kind: SprintMomentKind) => (MOMENT_REMIND_DAYS[kind] === 0 ? on : addWorkingDays(calendar.isWorkday(on) ? on : calendar.previousWorkday(on), -MOMENT_REMIND_DAYS[kind], calendar));
+  const before = (on: string, days: number) => (days === 0 ? on : addWorkingDays(calendar.isWorkday(on) ? on : calendar.previousWorkday(on), -days, calendar));
+  const remind = (on: string, kind: SprintMomentKind) => before(on, MOMENT_REMIND_DAYS[kind]);
   const out: SprintMoment[] = [];
   const moment = (kind: SprintMomentKind, s: { id: string; number: number } | null, release: { id: string; number: number } | null, on: string, closed: boolean, extra: Partial<SprintMoment> = {}, key?: string) => {
     const remindFrom = remind(on, kind);
@@ -112,6 +120,7 @@ export function sprintMoments(input: MomentsInput): SprintMoment[] {
       on,
       remindFrom,
       state: stateOf(on, remindFrom, closed, today),
+      plan: null,
       ready: null,
       warning: null,
       prepared: PREPARED[kind],
@@ -129,7 +138,7 @@ export function sprintMoments(input: MomentsInput): SprintMoment[] {
     const ready = first ? { ready: first.filled && first.unestimated === 0, unestimated: first.unestimated } : null;
     const inWindow = remind(next.startsOn, 'planning') <= today;
     const warning: MomentWarning | null = first && first.unestimated > 0 && inWindow ? { key: 'planning_unestimated', number: next.number, on: next.startsOn, unestimated: first.unestimated, options: ['estimate', 'plan_without'] } : null;
-    moment('planning', next, null, next.startsOn, false, { ready, warning });
+    moment('planning', next, null, next.startsOn, false, { plan: !next.planned ? 'wanted' : !active && next.startsOn <= today ? 'to_start' : 'made', ready, warning });
   }
 
   if (active) {
@@ -138,7 +147,7 @@ export function sprintMoments(input: MomentsInput): SprintMoment[] {
       moment('standup', active, null, today, s !== null && s.asked > 0 && s.answered >= s.asked, {}, `sprint:${active.id}:standup:${today}`);
     }
     const left = input.activeLeft;
-    const reviewWarning: MomentWarning | null = left && left.left > 0 && remind(active.endsOn, 'review') <= today && today <= active.endsOn ? { key: 'review_left', number: active.number, on: active.endsOn, left: left.left, unit: left.unit, options: ['move_now', 'at_close'] } : null;
+    const reviewWarning: MomentWarning | null = left && left.left > 0 && before(active.endsOn, LEFT_WARNS_DAYS) <= today && today <= active.endsOn ? { key: 'review_left', number: active.number, on: active.endsOn, left: left.left, unit: left.unit, options: ['move_now', 'at_close'] } : null;
     moment('review', active, null, active.endsOn, active.reviewRecorded, { warning: reviewWarning });
     moment('retrospective', active, null, active.endsOn, active.retrospectiveRecorded);
     moment('close', active, null, active.endsOn, false);
@@ -173,6 +182,8 @@ export type SprintCard =
   | { kind: 'standup_summary'; asked: number; answered: number; stuck: number }
   /** `unestimated`: how many of the backlog's first items have no estimate, where any has none. */
   | { kind: 'plan_sprint'; number: number; on: string; unestimated?: number }
+  /** A planned sprint whose first day has come. */
+  | { kind: 'start_sprint'; number: number; on: string }
   /** `undone`: what is left of the sprint, where anything is. */
   | { kind: 'review_and_retrospective'; number: number; on: string; undone?: Undone }
   | { kind: 'close_sprint'; number: number }
@@ -194,7 +205,10 @@ export function sprintCards(
   if (standup && who.hasItemInSprint && !who.answeredToday) out.push({ kind: 'standup' });
   if (standup && who.teamLead) out.push({ kind: 'standup_summary', asked: counts.asked, answered: counts.answered, stuck: counts.stuck });
   if (who.runsSprints) {
-    for (const m of open('planning')) out.push({ kind: 'plan_sprint', number: m.number, on: m.on, ...(m.warning?.key === 'planning_unestimated' ? { unestimated: m.warning.unestimated } : {}) });
+    for (const m of open('planning')) {
+      if (m.plan === 'to_start') out.push({ kind: 'start_sprint', number: m.number, on: m.on });
+      if (m.plan === 'wanted') out.push({ kind: 'plan_sprint', number: m.number, on: m.on, ...(m.warning?.key === 'planning_unestimated' ? { unestimated: m.warning.unestimated } : {}) });
+    }
     const review = open('review').find((m) => m.state === 'window');
     if (review) out.push({ kind: 'review_and_retrospective', number: review.number, on: review.on, ...(review.warning?.key === 'review_left' ? { undone: { amount: review.warning.left, unit: review.warning.unit } } : {}) });
     for (const m of open('close')) out.push({ kind: 'close_sprint', number: m.number });
@@ -205,8 +219,9 @@ export function sprintCards(
 
 /** A day of the sprints or of a release, as "Coming up" has it. */
 export type SprintDay =
-  | { kind: 'sprint'; on: string; moment: 'review' | 'start'; number: number }
-  /** `milestoneId`: the milestone it delivers, where it delivers one. `undone`: what is left of it once its day is near, where anything is. */
+  /** `undone`, here and of a release: what is left of it once its day is near, where anything is. */
+  | { kind: 'sprint'; on: string; moment: 'review' | 'start'; number: number; undone?: Undone }
+  /** `milestoneId`: the milestone it delivers, where it delivers one. */
   | { kind: 'release'; on: string; number: number; name: string; milestoneId: string | null; undone?: Undone };
 
 /**

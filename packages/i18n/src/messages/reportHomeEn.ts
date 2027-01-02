@@ -19,6 +19,9 @@ export const reportHomeEn = {
   /** The dark tile while neither the first day nor the contract's date is known. */
   undated: 'Nothing is promised for a day yet',
   undatedNote: 'Once the contract’s date for go-live is confirmed, it is drawn here with the time that is left.',
+  /** The project was started with the contract's date, and nobody has confirmed it yet. */
+  written: '{date} is in the contract',
+  writtenNote: 'Once it is confirmed, the time that is left is drawn here.',
   write: 'Write a report',
   latest: 'Read the latest report',
   /** On the tile of the reports, whose number the page's line says: the day of the first. */
@@ -48,5 +51,6 @@ export const reportHomeEn = {
     plan: 'The budget, with what was spent, less what that work was worth in it. Costs are in up to {date}.',
     work: 'Each piece of work counts as what the budget gives it, for the share of it that is done.',
   },
-  foot: { schedule: 'Schedule', budget: 'Budget', communication: 'Communication plan' },
+  budget: 'Budget',
+  foot: { communication: 'Communication plan' },
 };

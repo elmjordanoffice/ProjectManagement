@@ -5,7 +5,6 @@ import { madeWords } from '@almodeer/i18n';
 import { useClosureCard, useClosureRefresh } from '../closure/data';
 import { useLook } from '../kit';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
-import { usePlanLive } from '../plan/data';
 import { useReadiness } from '../plans/data';
 import { managesRegisters } from '../registers/views';
 import { useProject } from '../screens/hooks';
@@ -28,7 +27,6 @@ export function useStages(): { seen: StagesSeen | null; acts: StagesActs; failed
   const did = useDid();
   const { locale } = useLook();
   const atPress = useGoOn();
-  usePlanLive();
   const projectId = at?.id ?? '';
   const refresh = () => cache.invalidateQueries(trpc.readiness.pathFilter());
   const move = async (stage: StagesSeen['stage'], rowVersion: number) => {

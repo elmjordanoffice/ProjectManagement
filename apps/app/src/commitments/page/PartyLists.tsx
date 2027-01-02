@@ -1,17 +1,20 @@
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { deliveredToYouText, doneText, interpolate, isolateName, type CommitmentPageWords, type WaitWords } from '@almodeer/i18n';
-import { FootLinks, Go, PageHead, Second, Tile, TilePage, TileStack, Unfolds, useLook, Words } from '../../kit';
+import { deliveredToYouText, doneText, interpolate, isolateName, partyDayWords, type CommitmentPageWords, type WaitWords } from '@almodeer/i18n';
+import { FootLinks, Go, Row as Line, PageHead, Rows, Second, Tile, TilePage, TileStack, Unfolds, useLook, Words } from '../../kit';
 import { joinList } from '../../plan/format';
 import type { OwnCommitment, PartyCommitment, PartyData } from '../data';
-import { heldUp, linkItem, linksBetween, mostUrgent, oweRows, partyDate, waitsForPieces, waitsOnItSentence, type RowLinks } from '../party';
+import { heldUp, linkItem, linksBetween, mostUrgent, oweRows, partyDate, waitForTeam, waitsForPieces, waitsOnItSentence, type RowLinks } from '../party';
+import type { PartyAsked } from './partyAsked';
 import { Opener } from './WaitParts';
 
 export interface PartyListsProps {
   w: CommitmentPageWords;
   t: WaitWords;
   data: PartyData;
+  /** What else the project team waits for from them, as their Today has it. */
+  asked: readonly PartyAsked[];
   /** What the reader has just said, by the piece's id: it stands in the button's place. */
   said: ReadonlyMap<string, string>;
   /** Asks how sure they are, or when a late one lands. */
@@ -28,17 +31,22 @@ const RELATIONS = ['owes', 'owed'] as const;
  * something, and what their side waits for. The team is never a name, and what we owe them is said with the day that was
  * promised, never as late.
  */
-export function PartyLists({ w, t, data, said, onSay, onExport, exportFailed, children }: PartyListsProps) {
-  const { m } = useLook();
+export function PartyLists({ w, t, data, asked, said, onSay, onExport, exportFailed, children }: PartyListsProps) {
+  const { locale, m } = useLook();
   const { commitments, myPersonId, links, today } = data;
   const linked = linksBetween(commitments, links);
   // The page's one action is on what is the reader's own and needs them first.
   const askable = oweRows(commitments).filter((c) => !c.kept && !c.delivered && !heldUp(c, today) && c.owners.some((o) => o.personId === myPersonId));
   const first = mostUrgent(askable, myPersonId);
   // What is late of theirs leads the page; while nothing is, the first press has the orange button where it stands.
-  const lead = first?.overdue ? first.taskId : null;
+  // What only they can answer comes before it, as it does on Today.
+  const late = first?.overdue ? first.taskId : null;
+  const [head] = asked;
+  const answer = head && (head.first || !late) ? head : null;
+  const lead = answer ? null : late;
+  const more = asked.filter((one) => one !== answer);
   const row = (c: PartyCommitment, i: number, { led = false, top = false } = {}) => (
-    <Row key={c.taskId} w={w} t={t} c={c} led={led} top={top} rule={i > 0} me={myPersonId} links={linked.get(c.taskId)} today={today} said={said.get(c.taskId) ?? null} ask={askable.some((a) => a.taskId === c.taskId) ? (led || (!lead && c.taskId === first?.taskId) ? 'go' : 'plain') : null} onSay={onSay} />
+    <Row key={c.taskId} w={w} t={t} c={c} led={led} top={top} rule={i > 0} me={myPersonId} links={linked.get(c.taskId)} today={today} said={said.get(c.taskId) ?? null} ask={askable.some((a) => a.taskId === c.taskId) ? (led || (!lead && !answer && c.taskId === first?.taskId) ? 'go' : 'plain') : null} onSay={onSay} />
   );
   const list = (relation: (typeof RELATIONS)[number]) => {
     const rows = commitments.filter((c) => c.relation === relation);
@@ -46,13 +54,30 @@ export function PartyLists({ w, t, data, said, onSay, onExport, exportFailed, ch
     const led = open.find((c) => c.taskId === lead);
     const under = open.filter((c) => c !== led);
     const kept = rows.filter((c) => c.kept);
-    const done = kept.length > 0 ? <Kept words={t.kept(kept.length)} bare={under.length === 0} rows={kept} row={(c) => row(c, 1)} /> : null;
-    const lines = under.length > 0 ? <View role="list" aria-label={t.side[relation]}>{under.map((c, i) => row(c, i, { top: !!led && i === 0 }))}</View> : null;
-    if (led)
+    const others = relation === 'owes' ? more : [];
+    const over = led || (relation === 'owes' ? answer : null);
+    // Where nothing is promised to them, what their own pieces wait for is still waited for.
+    const needed = relation === 'owed' && !open.length ? waitForTeam(commitments) : [];
+    const lines = needed.length ? (
+      <Rows label={t.side.owed}>
+        {needed.map((c) => (
+          <Line key={c.taskId} name={partyDayWords(locale, today).needs(c.needs)} note={<Words record>{c.name}</Words>} />
+        ))}
+      </Rows>
+    ) : others.length + under.length > 0 ? (
+      <View role="list" aria-label={t.side[relation]}>
+        {others.map((one, i) => (
+          <Asked key={one.key} of={one} top={!!over && i === 0} rule={i > 0} />
+        ))}
+        {under.map((c, i) => row(c, others.length + i, { top: !!over && others.length + i === 0 }))}
+      </View>
+    ) : null;
+    const done = kept.length > 0 ? <Kept words={t.kept(kept.length)} bare={!lines} rows={kept} row={(c) => row(c, 1)} /> : null;
+    if (over)
       return (
         <TileStack key={relation} size="half">
           <Tile name={t.side[relation]} tone="lead">
-            {row(led, 0, { led: true })}
+            {led ? row(led, 0, { led: true }) : answer ? <AskedFirst of={answer} /> : null}
           </Tile>
           {lines || done ? (
             <Tile>
@@ -90,6 +115,57 @@ export function PartyLists({ w, t, data, said, onSay, onExport, exportFailed, ch
     </>
   );
 }
+
+/** What only the reader can answer, on the dark tile, with the page's one action. */
+function AskedFirst({ of: { key, name, notes, act } }: { of: PartyAsked }) {
+  const { layout } = useLook();
+  const wide = layout === 'phone';
+  return (
+    <View style={{ marginTop: 10 }}>
+      <Words as="lead" weight="500" heading={3} balance>
+        {name}
+      </Words>
+      <AskedNotes of={notes} />
+      {act ? (
+        <View style={{ marginTop: 22, alignItems: wide ? undefined : 'flex-start' }}>
+          <Go arrow wide={wide} href={act.href} landing={`asked:${key}`} said={`${act.words}: ${name}`}>
+            {act.words}
+          </Go>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** The same as a row among the pieces. */
+function Asked({ of: { key, name, notes, act }, top, rule }: { of: PartyAsked; top: boolean; rule: boolean }) {
+  const { c } = useLook();
+  return (
+    <View role="listitem" style={{ paddingTop: top ? 2 : 16, paddingBottom: 16, borderTopWidth: rule ? 1 : 0, borderColor: c.hair }}>
+      <Words weight="600" heading={3} tight>
+        {name}
+      </Words>
+      <AskedNotes of={notes} />
+      {act ? (
+        <View style={{ marginTop: 12, alignItems: 'flex-start' }}>
+          <Second href={act.href} landing={`asked:${key}`} said={`${act.words}: ${name}`}>
+            {act.words}
+          </Second>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const AskedNotes = ({ of }: { of: PartyAsked['notes'] }) => (
+  <View style={{ marginTop: 2 }}>
+    {of.map((note) => (
+      <Words key={note.words} as="note" tone={note.late ? 'lateInk' : 'mute'} weight={note.late ? '600' : undefined} record={note.record}>
+        {note.words}
+      </Words>
+    ))}
+  </View>
+);
 
 /** What was done already, folded under what is open. */
 function Kept({ words, bare, rows, row }: { words: string; /** Nothing stands over it. */ bare: boolean; rows: readonly PartyCommitment[]; row: (c: PartyCommitment) => ReactNode }) {

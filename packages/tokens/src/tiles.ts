@@ -205,19 +205,24 @@ const SOFT = 180;
 /** Seven steps from whole to nothing, along the curve a blurred edge follows. */
 const FALL = [1, 0.98, 0.84, 0.5, 0.16, 0.02, 0] as const;
 
-/** That light as a `backgroundImage` the size of the window. */
-export function pageLight(appearance: Appearance, window: { width: number; height: number }, rtl: boolean): string | undefined {
-  if (appearance === 'dark') return undefined;
-  return pageLights
+/** `far` is a place so many points from the window's right or lower edge. */
+const lightOf = (rtl: boolean, far: (side: 'width' | 'height', by: number) => string) =>
+  pageLights
     .map(({ from, at, x, y, rx, ry, colour, strength }) => {
       const [r, g, b] = colour;
       const reach = [rx + SOFT, ry + SOFT] as const;
-      const middle = [(from === 'start') === rtl ? window.width - x : x, at === 'head' ? y : window.height - y] as const;
+      const middle = [(from === 'start') === rtl ? far('width', x) : `${x}px`, at === 'head' ? `${y}px` : far('height', y)] as const;
       const stops = FALL.map((part, i) => `rgba(${r},${g},${b},${Math.round(part * strength * 1000) / 1000}) ${percent((rx - SOFT + (i * SOFT) / 3) / reach[0])}`);
-      return `radial-gradient(${reach[0]}px ${reach[1]}px at ${middle[0]}px ${middle[1]}px, ${stops.join(', ')})`;
+      return `radial-gradient(${reach[0]}px ${reach[1]}px at ${middle[0]} ${middle[1]}, ${stops.join(', ')})`;
     })
     .join(', ');
-}
+
+/** That light as a `backgroundImage` the size of the window. */
+export const pageLight = (appearance: Appearance, window: { width: number; height: number }, rtl: boolean): string | undefined =>
+  appearance === 'dark' ? undefined : lightOf(rtl, (side, by) => `${window[side] - by}px`);
+
+/** The same for a page that is written before its window is known: the browser finds its far edges itself. */
+export const pageLightAnywhere = (rtl: boolean): string => lightOf(rtl, (_side, by) => `calc(100% - ${by}px)`);
 
 /* ---------------------------------------------------------------- sizes */
 
@@ -225,9 +230,8 @@ export interface TileSpace {
   /** A tile's corner, and that of a card in it. */
   radius: number;
   card: number;
-  /** Inside a tile, and inside the lead one. */
+  /** Inside a tile, whichever it is, so that words start at one place down a page and from page to page. */
   pad: number;
-  leadPad: number;
   /** Between tiles. */
   gap: number;
   /** From the bars and the window's edge to the tiles. */
@@ -235,8 +239,8 @@ export interface TileSpace {
 }
 
 export const tileSpace: Record<'wide' | 'phone', TileSpace> = {
-  wide: { radius: 28, card: 22, pad: 24, leadPad: 28, gap: 14, edge: 28 },
-  phone: { radius: 26, card: 22, pad: 20, leadPad: 20, gap: 10, edge: 12 },
+  wide: { radius: 28, card: 22, pad: 24, gap: 14, edge: 28 },
+  phone: { radius: 26, card: 22, pad: 20, gap: 10, edge: 12 },
 };
 
 export const spaceOf = (layout: LayoutClass): TileSpace => tileSpace[layout === 'phone' ? 'phone' : 'wide'];
@@ -250,6 +254,7 @@ export const tilePlace: Record<Frame, { start: number; end: number }> = {
   railed: { start: 124, end: 28 },
   tablet: { start: 116, end: 20 },
   phone: { start: 12, end: 12 },
+  paper: { start: 0, end: 0 },
 };
 
 /** A tile hardly stands off its ground; a stack's front card stands off the ones behind it. In dark a lighter grey does both. */
@@ -274,30 +279,15 @@ export const placeEdge: Record<Appearance, string | undefined> = { light: undefi
 /** The round at the end of the orange action, the one mark on it beside its words. */
 export const actionArrow = { ground: 'rgba(27,13,5,0.92)', mark: '#FFFFFF' } as const;
 
-/** The widest a page of tiles gets on most desktops. Past it the tiles would stand so far apart that their order is lost. */
-export const TILES_MOST = 1120;
+/** The widest a page of tiles gets: the whole of a window of 1920. Past it the tiles would stand so far apart that their order is lost. */
+export const TILES_MOST = 1600;
 
-/** From this window on, a page of tiles gets what the window has more, up to its `GROWS`. */
-const GROWS_FROM = 1680;
-/** Wider than that, what a row says at its two ends no longer reads as one. */
-const GROWS = 160;
-const grown = (window: number): number => Math.min(GROWS, Math.max(0, window - GROWS_FROM));
+/** The widest a line of words is read with ease, at the letters' own size. In a wider tile a row goes to the tile's edge and its words end here. */
+export const LINE_MOST = 720;
 
-/** The widest a page of tiles gets in a window: 1280 in a wide one. */
-export const tilesMost = (window: number): number => TILES_MOST + grown(window);
-
-/** What a window with room for it leaves before and after what fills it, besides the room of its bars. */
-export const TILES_ASIDE = 8;
-
-/**
- * How far into its room a page of tiles starts in a wide window: where a page starts that fills it, so that going from one to the
- * other moves nothing. Null in any other, where it stands in the middle.
- */
-export function tilesFrom(window: number, room: number): number | null {
-  if (window <= GROWS_FROM) return null;
-  const middle = (room - (window - GROWS_FROM) - TILES_MOST) / 2;
-  return middle + ((TILES_ASIDE - middle) * grown(window)) / GROWS;
-}
+/** What a window with room for it leaves before and after what fills it, besides the room of its bars; and from how much room it has any. */
+const ASIDE = { most: 8, from: 1120 } as const;
+export const tilesAside = (room: number): number => Math.min(ASIDE.most, Math.max(0, (room - ASIDE.from) / 2));
 
 /** How a page's tiles stand, by the width their content really gets: twelve columns, six, or the two of a phone. */
 export type TileColumns = 12 | 6 | 2;

@@ -120,7 +120,8 @@ describe('the letters a browser gets', () => {
   });
 
   it('are asked for by what they hold, and not by a letter neither face has', () => {
-    for (const { to } of plex) expect([...drawnBy(to)].filter((c) => !within(letters.IBMPlexSansArabic)(c))).toEqual([]);
+    // A number is drawn by Inter on an Arabic page too, in a sentence as in a figure, so the Arabic face isn't asked for one.
+    for (const { to } of plex) expect(String.fromCodePoint(...[...drawnBy(to)].filter((c) => !within(letters.IBMPlexSansArabic)(c)))).toBe('%,0123456789');
     for (const other of ['Ж', 'α', 'א', '日', '😀']) for (const ranges of Object.values(letters)) expect(within(ranges)(other.codePointAt(0)!), other).toBe(false);
   });
 
