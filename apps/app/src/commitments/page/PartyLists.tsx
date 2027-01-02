@@ -1,11 +1,11 @@
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { deliveredToYouText, doneText, interpolate, isolateName, type CommitmentPageWords, type WaitWords } from '@almodeer/i18n';
-import { FootLinks, Go, PageHead, Second, Tile, TilePage, TileStack, Unfolds, useLook, Words } from '../../kit';
+import { deliveredToYouText, doneText, interpolate, isolateName, partyDayWords, type CommitmentPageWords, type WaitWords } from '@almodeer/i18n';
+import { FootLinks, Go, Row as Line, PageHead, Rows, Second, Tile, TilePage, TileStack, Unfolds, useLook, Words } from '../../kit';
 import { joinList } from '../../plan/format';
 import type { OwnCommitment, PartyCommitment, PartyData } from '../data';
-import { heldUp, linkItem, linksBetween, mostUrgent, oweRows, partyDate, waitsForPieces, waitsOnItSentence, type RowLinks } from '../party';
+import { heldUp, linkItem, linksBetween, mostUrgent, oweRows, partyDate, waitForTeam, waitsForPieces, waitsOnItSentence, type RowLinks } from '../party';
 import type { PartyAsked } from './partyAsked';
 import { Opener } from './WaitParts';
 
@@ -32,7 +32,7 @@ const RELATIONS = ['owes', 'owed'] as const;
  * promised, never as late.
  */
 export function PartyLists({ w, t, data, asked, said, onSay, onExport, exportFailed, children }: PartyListsProps) {
-  const { m } = useLook();
+  const { locale, m } = useLook();
   const { commitments, myPersonId, links, today } = data;
   const linked = linksBetween(commitments, links);
   // The page's one action is on what is the reader's own and needs them first.
@@ -56,15 +56,22 @@ export function PartyLists({ w, t, data, asked, said, onSay, onExport, exportFai
     const kept = rows.filter((c) => c.kept);
     const others = relation === 'owes' ? more : [];
     const over = led || (relation === 'owes' ? answer : null);
-    const lines =
-      others.length + under.length > 0 ? (
-        <View role="list" aria-label={t.side[relation]}>
-          {others.map((one, i) => (
-            <Asked key={one.key} of={one} top={!!over && i === 0} rule={i > 0} />
-          ))}
-          {under.map((c, i) => row(c, others.length + i, { top: !!over && others.length + i === 0 }))}
-        </View>
-      ) : null;
+    // Where nothing is promised to them, what their own pieces wait for is still waited for.
+    const needed = relation === 'owed' && !open.length ? waitForTeam(commitments) : [];
+    const lines = needed.length ? (
+      <Rows label={t.side.owed}>
+        {needed.map((c) => (
+          <Line key={c.taskId} name={partyDayWords(locale, today).needs(c.needs)} note={<Words record>{c.name}</Words>} />
+        ))}
+      </Rows>
+    ) : others.length + under.length > 0 ? (
+      <View role="list" aria-label={t.side[relation]}>
+        {others.map((one, i) => (
+          <Asked key={one.key} of={one} top={!!over && i === 0} rule={i > 0} />
+        ))}
+        {under.map((c, i) => row(c, others.length + i, { top: !!over && others.length + i === 0 }))}
+      </View>
+    ) : null;
     const done = kept.length > 0 ? <Kept words={t.kept(kept.length)} bare={!lines} rows={kept} row={(c) => row(c, 1)} /> : null;
     if (over)
       return (

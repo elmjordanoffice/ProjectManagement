@@ -95,7 +95,7 @@ function Ways({ name, ways }: Pick<FootLinksProps, 'name' | 'ways'>) {
   const { c, layout, rtl } = useLook();
   const phone = layout === 'phone';
   return (
-    <View {...(name ? { role: 'group' as const, 'aria-label': name } : null)} style={{ maxWidth: '100%', flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', columnGap: 22 }}>
+    <View {...OFF_PAPER} {...(name ? { role: 'group' as const, 'aria-label': name } : null)} style={{ maxWidth: '100%', flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', columnGap: 22 }}>
       {name ? (
         <View style={{ minHeight: phone ? undefined : 44, justifyContent: 'center' }}>
           <Words as="note" weight="600" hidden>
@@ -104,7 +104,7 @@ function Ways({ name, ways }: Pick<FootLinksProps, 'name' | 'ways'>) {
         </View>
       ) : null}
       {ways.map(({ words, said, icon: _, ...to }) => (
-        <Target {...OFF_PAPER} key={words} to={to as Press} aria-label={said} style={{ minHeight: 44, maxWidth: '100%', justifyContent: 'center', alignSelf: 'flex-start', borderRadius: corners.full }}>
+        <Target key={words} to={to as Press} aria-label={said} style={{ minHeight: 44, maxWidth: '100%', justifyContent: 'center', alignSelf: 'flex-start', borderRadius: corners.full }}>
           {({ hovered }) => (
             // Under them the line that every link has: what is said below in the same colour can't be pressed.
             <Words as="note" weight="500" tone={hovered ? 'ink' : 'mute'} style={[{ textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: rtl ? '7px' : '5px' })]}>
