@@ -2,7 +2,7 @@ import type { ComponentRef, ReactNode, Ref } from 'react';
 import type { ScrollView, ViewStyle } from 'react-native';
 import type { TileSize, TileTone } from '@almodeer/tokens';
 import type { Day, Did, Person, Press, Span, Way } from '../hand';
-import type { ActProps, DoneProps } from '../parts/contract';
+import type { DoneProps } from '../parts/contract';
 
 /** The parts of a page of tiles (docs/design-system.md section 15). Every word comes from the page, already in the reader's language. */
 
@@ -39,14 +39,24 @@ export interface PageHeadProps {
   end?: ReactNode;
 }
 
+/** How a page begins: `lead`, with its dark tile and one beside it; `home`, with a dark one across it; `plain`, with one quiet tile. */
+export type Shape = 'lead' | 'home' | 'plain';
+
+/** A tile whose content has still to come. `dark`: it is the page's lead tile, which is dark before anything stands in it. */
+export interface ComingTile {
+  size: TileSize;
+  height: number;
+  dark?: true;
+}
+
 /** `Coming`: the page while what it shows is on its way, or couldn't come. */
 export interface ComingProps {
   title: string;
   back?: ReactNode;
   /** Under the title: the way to the page's other views, which is there whether this one comes or not. */
   views?: ReactNode;
-  /** The tiles it will have, where they aren't one large with one beside it and two under them. */
-  tiles?: readonly { size: TileSize; height: number }[];
+  /** The tiles it will have, where they aren't a dark one with one beside it and two under them. */
+  tiles?: Shape | readonly ComingTile[];
   /** What went wrong. */
   failed: unknown;
   onRetry: () => void;
@@ -109,7 +119,8 @@ export interface LateRow {
   who: Person;
   /** The thing's own name, as it was typed. */
   name: string;
-  days: number;
+  /** A tick is drawn for each. Left out, the words say it alone. */
+  days?: number;
   /** "24 days late". Nothing where it isn't late, or is done. */
   late?: string;
   /** Under its name in the place of whose it is, where that is known: "60% done". */
@@ -129,8 +140,6 @@ export interface LeadFootProps {
   behind?: { people?: readonly Person[]; more?: number; words: string | readonly string[]; /** The line is itself the way to all of them. Its words are heard after the line's own: "See what waits". */ open?: Way };
   /** What was done, each on a line of its own over what else there is to press, so that its words can grow and move nothing. */
   done?: DoneProps | readonly DoneProps[] | null;
-  /** Whoever the action doesn't reach, in a line of its own after what it did, and what can still be done about them. */
-  apart?: { note: string; act?: ActProps & { waiting?: boolean } };
 }
 
 /** The tile's foot as it is drawn otherwise once something was done (`Settles.web.tsx`). */
@@ -238,11 +247,11 @@ export interface AnswerPillsProps {
 }
 
 /** What a stone, or a part of a bar, says of what it stands for. */
-export type PartState = 'done' | 'late' | 'risk' | 'due';
+export type PartState = 'done' | 'late' | 'risk' | 'due' | 'none';
 
 /** `CountStones`: a stone for each thing, by how it stands, and a key. */
 export interface CountStonesProps {
-  /** In the order they are drawn. `words` puts the state in the key: "4 done". What is still to come needs none. */
+  /** In the order they are drawn. `words` puts the state in the key: "4 done". */
   parts: readonly { is: PartState; count: number; words?: string }[];
   /** The whole of it in one sentence. */
   said: string;
@@ -270,8 +279,8 @@ export interface TrackBarsProps {
 /** `PinGrid`: days on a grid of months, the late ones hatched. It takes the tile's foot, from edge to edge. */
 export interface PinGridProps {
   today: Day;
-  /** "31 Aug, contract". One late pin at the most. */
-  pins: readonly { id: string; on: Day; words: string; late?: boolean }[];
+  /** "31 Aug, contract". One late pin at the most. `likely` is a day that is worked out and not promised: in outline, unless it is late. */
+  pins: readonly { id: string; on: Day; words: string; late?: boolean; likely?: boolean }[];
   /** From the day that was promised to the day it lands. */
   late?: Span | null;
   said: string;
@@ -314,7 +323,11 @@ export interface CountListProps {
 
 /** `FootLinks`: the quiet ways on at a page's foot. */
 export interface FootLinksProps {
+  /** What they have in common, before them. */
+  name?: string;
   ways: readonly Way[];
+  /** Ways of another kind, at the line's other end where `ways` has any. */
+  end?: readonly Way[];
   /** One quiet line under them: when the page's numbers were worked out. */
   note?: string | null;
 }

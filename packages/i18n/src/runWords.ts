@@ -5,7 +5,7 @@
 import { askDateWords } from './askDateWords';
 import { secondCount } from './counts';
 import { soBy, type OffDay } from './dayOff';
-import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
+import { formatDate, formatNumber, formatTime, interpolate, pluralise, type Locale, type Plural } from './format';
 import { firstName, joinList, personName } from './names';
 
 const plural = (p: Plural): Plural => p;
@@ -124,7 +124,7 @@ export function runWords(locale: Locale, today: string) {
     day,
     daysIn,
     updatedAt: (at: Date) => {
-      const time = new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit' }).format(at);
+      const time = formatTime(locale, at);
       const now = new Date();
       return at.toDateString() === now.toDateString() ? interpolate(w.updated.today, { time }) : interpolate(w.updated.on, { time, date: formatDate(locale, at, 'short', 'local') });
     },

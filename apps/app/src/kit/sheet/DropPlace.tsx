@@ -21,15 +21,14 @@ export interface DropPlaceProps {
   onPress: () => void;
   /** A file was let go on it. Only a browser has this. */
   onDrop: (file: File) => void;
-  /** What stands in it in place of its words: a page the size of a file. */
+  /** What stands in it in place of its words. */
   children?: (over: boolean) => ReactNode;
   high?: number;
-  width?: number;
   landing?: string;
 }
 
 /** The place a file is added: it is pressed to choose one, and where there is a pointer a file can be let go on it. */
-export function DropPlace({ words, let: over, kinds, onPress, onDrop, children, high = 148, width, landing }: DropPlaceProps) {
+export function DropPlace({ words, let: over, kinds, onPress, onDrop, children, high = 148, landing }: DropPlaceProps) {
   const { c } = useLook();
   const [held, setHeld] = useState(false);
   const place = usePlace<TargetNode>(landing);
@@ -66,13 +65,12 @@ export function DropPlace({ words, let: over, kinds, onPress, onDrop, children, 
       to={{ onPress }}
       style={({ hovered }) => ({
         minHeight: high,
-        width,
-        alignSelf: width ? 'flex-start' : 'stretch',
+        alignSelf: 'stretch',
         alignItems: 'center',
         justifyContent: 'center',
         gap: 8,
         padding: 16,
-        borderRadius: children ? 4 : corners.choice,
+        borderRadius: corners.choice,
         borderWidth: 1.5,
         borderStyle: held ? 'solid' : 'dashed',
         borderColor: held || hovered ? c.ink : c.control,

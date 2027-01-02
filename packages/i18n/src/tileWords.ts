@@ -7,11 +7,14 @@ const en = {
   ask: 'Ask Deputy',
   /** A card behind the front one of a stack, as a screen reader hears it. */
   bringForward: 'Show it first: {words}',
+  /** The two bars of each task that moves: where the plan has it, and where it goes. */
+  planned: 'In the plan now',
+  moved: 'Once moved',
 };
 
 const words: Record<Locale, typeof en> = {
   en,
-  ar: { today: 'اليوم', ask: 'سؤال النائب', bringForward: 'عرضه أولًا: {words}' },
+  ar: { today: 'اليوم', ask: 'سؤال النائب', bringForward: 'عرضه أولًا: {words}', planned: 'في الخطة الآن', moved: 'بعد النقل' },
 };
 
 export const tileWords = (locale: Locale): typeof en => words[locale];

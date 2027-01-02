@@ -66,9 +66,9 @@ describe('who stands where', () => {
 
   it('names whose weeks hold more than their days, in the page’s own order', () => {
     const week = (assignedDays: number) => ({ assignedDays, capacityDays: 5, taskIds: [] });
-    const load = { weeks: [{ start: '2027-03-07' }, { start: '2027-03-14' }], people: [{ personId: 'dana', cells: [week(8), week(3)] }, { personId: 'yousef', cells: [week(6), week(9)] }, { personId: 'lina', cells: [week(5), week(0)] }] } as unknown as Parameters<typeof tooMuch>[1];
+    const load = { people: [{ personId: 'dana', cells: [week(8), week(3)] }, { personId: 'yousef', cells: [week(6), week(9)] }, { personId: 'lina', cells: [week(5), week(0)] }] } as unknown as Parameters<typeof tooMuch>[1];
     const all = [party('internal', [person('dana'), person('yousef', 'team'), person('lina')]), party('client', [person('salma')])];
-    expect(tooMuch(all, load).map(({ person: p, over }) => [p.id, over.most, over.on])).toEqual([['yousef', 9, '2027-03-14'], ['dana', 8, '2027-03-07']]);
+    expect(tooMuch(all, load).map(({ person: p, over }) => [p.id, over.most])).toEqual([['yousef', 9], ['dana', 8]]);
     expect(tooMuch(all, null)).toEqual([]);
   });
 
@@ -80,16 +80,15 @@ describe('who stands where', () => {
 });
 
 describe('a person’s weeks', () => {
-  const starts = ['2027-03-07', '2027-03-14', '2027-03-21', '2027-03-28'];
   const weeks = (days: number[], line = 5) => days.map((d) => ({ days: d, line }));
 
-  it('says in how many weeks there is more than days for, and the first of those with the most', () => {
-    expect(overOf(weeks([5, 9, 10, 10]), starts)).toEqual({ weeks: 3, days: 5, most: 10, on: '2027-03-21' });
-    expect(overOf(weeks([5, 0, 2, 5]), starts)).toBeNull();
+  it('says in how many weeks there is more than days for, and the most there is in one', () => {
+    expect(overOf(weeks([5, 9, 10, 10]))).toEqual({ weeks: 3, days: 5, most: 10 });
+    expect(overOf(weeks([5, 0, 2, 5]))).toBeNull();
   });
 
   it('gives no number of days where the weeks have different ones', () => {
-    expect(overOf([{ days: 6, line: 5 }, { days: 4, line: 3 }], starts)?.days).toBeNull();
+    expect(overOf([{ days: 6, line: 5 }, { days: 4, line: 3 }])?.days).toBeNull();
     expect(daysIn([{ workdays: 5 }, { workdays: 5 }])).toBe(5);
     expect(daysIn([{ workdays: 5 }, { workdays: 4 }])).toBeNull();
   });

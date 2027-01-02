@@ -7,6 +7,8 @@ import { ORGANISATION_HOME, organisationLeadsTo } from '../organisation/pages';
 const OVER = 1000;
 /** One that leads somewhere else is over when that page is there. A slow phone can take seconds to draw it; one that has not come by then won't. */
 const GIVEN_UP = 15_000;
+/** A page that has its code opens without its first answers once a press has waited for them this long. Until then the page before it stays. */
+export const WITHOUT = 300;
 /** The app leads a person on from an address that is only a way to another (`leadsOn`). Where it can't, because that part of it didn't come, a press leads on after this long. */
 const LED = 5000;
 
@@ -88,8 +90,9 @@ export class Fetched {
    * Leaves for a page once its code is there, or can't be reached. Until then the person is on the page the press was made on,
    * and the router with them: a page that is opened without its code is a blank. The last press is the one that counts.
    * One made while the app opens leaves when the person's first page is there, which would otherwise open over where it led.
+   * `answers`: what the page asks first, where some of it has still to come. It is waited for as well, for a moment and no longer.
    */
-  go(page: string | null, leave: (ready: boolean) => void): void {
+  go(page: string | null, leave: (ready: boolean) => void, answers?: Promise<unknown> | null): void {
     if (page === null) {
       this.stay();
       return leave(false);
@@ -111,7 +114,8 @@ export class Fetched {
       setTimeout(() => this.going === mine && this.stay(), page === this.open ? OVER : GIVEN_UP);
       leave(this.there(page));
     };
-    if (mine.waits) void this.fetch(page).then(now);
+    const first = answers ? Promise.race([answers, new Promise((over) => setTimeout(over, WITHOUT))]) : null;
+    if (mine.waits || first) void Promise.all([this.fetch(page), first]).then(now);
     else now();
   }
 

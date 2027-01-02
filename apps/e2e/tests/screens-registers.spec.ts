@@ -497,7 +497,7 @@ test('R4: the risk’s owner records “Still likely” in one tap, and its revi
   // What was said stands in the question's place.
   await expect(main.getByText('Still likely, said today', { exact: true })).toBeVisible();
   await expect(answers).toHaveCount(0);
-  await expect(main.getByText('Last reviewed on 10 March 2027', { exact: true })).toBeVisible();
+  await expect(main.getByText('Last reviewed on 10 March', { exact: true })).toBeVisible();
 
   // Yousef owns the hosting risk. The contract's rules are the managers', but the next report's date
   // reaches every reader of the registers (app.next_report_date), so one tap records the review and

@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { firstName, names } from '@almodeer/i18n';
 import { Face } from '../drawings';
-import { Acts, Brief, Go, Heading, LargeThing, Loading, NotLoaded, Row, Rows, Second, useInFrame, useLook, Words } from '../kit';
+import { Acts, Brief, Go, LargeThing, Loading, NotLoaded, Row, Rows, Second, useInFrame, useLook, Words } from '../kit';
 import { usePersonSheet } from '../people/PersonSheet';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { managesOrganisation } from '@almodeer/domain';
@@ -77,6 +77,7 @@ function Loaded({ read, missing, view }: { read: TeamRead; missing: TeamMissed; 
   const next = shut.find((x) => invitationOf(x, read.invitations) === null && invitable(x, owns)) ?? null;
   const Bring = view === 'team' && crew.people < 2 ? Go : Second;
   const views = <PeopleViews shown={view} end={invites ? <Bring onPress={() => setBeside(someone)}>{edits ? w.adding.title : w.inviteSomeone}</Bring> : undefined} />;
+  // The large line says the one or the other, and the first tile is about what it says. What a week holds is beside the person's own weeks too.
   const led = crew.people > 1 && (waits.shut > 0 || waits.over > 0);
   return (
     <>
@@ -88,36 +89,29 @@ function Loaded({ read, missing, view }: { read: TeamRead; missing: TeamMissed; 
           views={views}
           first={
             led ? (
-              <View style={{ gap: 24 }}>
-                {shut.length ? (
-                  <View style={{ gap: 14 }}>
-                    <Words style={{ maxWidth: 640 }}>{names(locale, shut.map((x) => firstName(x.name)))}</Words>
-                    {next ? (
-                      <Acts>
-                        <Go onPress={() => setBeside({ what: 'invite', of: next, again: expiredOf(next, read.expired, read.invitations) ?? undefined })}>{w.inviteOf(firstName(next.name))}</Go>
-                      </Acts>
-                    ) : null}
-                  </View>
-                ) : null}
-                {over.length ? (
-                  <View>
-                    {/* The headline says it where nobody waits to be let in. */}
-                    {shut.length ? <Heading size="name">{w.many}</Heading> : null}
-                    <Rows label={w.many}>
-                      {over.map(({ person, over: how }) => (
-                        <Row key={person.id} face={<Face {...faceOf(person, 'internal', read.me)} size="small" />} name={person.name} note={w.overOf(how)} open={{ onPress: () => people.open(person.id) }} />
-                      ))}
-                    </Rows>
-                  </View>
-                ) : null}
-              </View>
+              shut.length ? (
+                <View style={{ gap: 14 }}>
+                  <Words style={{ maxWidth: 640 }}>{names(locale, shut.map((x) => firstName(x.name)))}</Words>
+                  {next ? (
+                    <Acts>
+                      <Go onPress={() => setBeside({ what: 'invite', of: next, again: expiredOf(next, read.expired, read.invitations) ?? undefined })}>{w.inviteOf(firstName(next.name))}</Go>
+                    </Acts>
+                  ) : null}
+                </View>
+              ) : (
+                <Rows label={w.many}>
+                  {over.map(({ person, over: how }) => (
+                    <Row key={person.id} face={<Face {...faceOf(person, 'internal', read.me)} size="small" />} name={person.name} note={w.overOf(how)} open={{ onPress: () => people.open(person.id) }} />
+                  ))}
+                </Rows>
+              )
             ) : null
           }
         >
           <Crew
             read={read}
             missing={missing}
-            told={new Set(led ? over.map(({ person }) => person.id) : [])}
+            told={new Set(led && !shut.length ? over.map(({ person }) => person.id) : [])}
             w={w}
             acts={{
               person: people.open,

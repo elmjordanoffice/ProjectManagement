@@ -310,12 +310,12 @@ export const headlines = {
   report: {
     /** The status is At risk or Off track. */
     sees: form<Trouble>(
-      ({ status }) => ['The sponsor sees', STATUS[status].en],
+      ({ status }) => ['The sponsor sees', `“${STATUS[status].en}”`],
       ({ status }) => ['يرى الراعي المشروع', STATUS[status].seen],
       stoneAt(1),
     ),
     /** The status is On track. */
-    track: fixed(['The sponsor sees', 'On track'], ['يرى الراعي المشروع', 'في المسار الصحيح']),
+    track: fixed(['The sponsor sees', '“On track”'], ['يرى الراعي المشروع', 'في المسار الصحيح']),
     /** On track, and nothing has changed since the last report. */
     sent: fixed(['The sponsor has', 'the latest report'], ['وصل آخر تقرير', 'إلى الراعي']),
     /** No report has gone out. */
@@ -509,7 +509,7 @@ export const headlines = {
       ({ n }) => [counted(n, ['طلب واحد', 'طلبان', 'طلبات', 'طلبًا', 'طلب']), 'بانتظار ردك'],
     ),
     /** Every request has its answer. */
-    clear: fixed(['Every request', 'has its answer'], ['لكل طلب', 'رد مسجّل']),
+    clear: fixed(['No request', 'is waiting'], ['لا طلب', 'بانتظار الرد']),
     /** Nothing asked for yet. */
     none: fixed(['No change', 'asked for yet'], ['لم يُطلب', 'أي تغيير بعد']),
   },
@@ -870,7 +870,7 @@ export const headlines = {
       ({ n, of }) => [areasOf(n, of), 'في المسار الصحيح'],
     ),
     /** Nothing that is recorded needs attention, and most areas have measures with nothing recorded. */
-    soFar: fixed(['What is recorded', 'is on track'], ['المسجّل حتى الآن', 'في المسار الصحيح']),
+    soFar: fixed(['On track', 'so far'], ['في المسار الصحيح', 'حتى الآن']),
     /** Most areas have too little recorded. */
     early: fixed(['Too little recorded', 'to judge yet'], ['المسجّل حتى الآن', 'لا يكفي للحكم']),
   },
@@ -981,7 +981,7 @@ export const headlines = {
       ({ n, more }) => [`حان موعد ${counted(n, ['رد واحد', 'ردّين', 'ردود', 'ردًا', 'رد'])}،`, `${more > 2 ? `و${secondCount('ar', more)} ${pick(more, ['', '', 'أخرى', 'غيرها'])}` : pick(more, ['وآخر', 'واثنين آخرين', '', ''])} لاحقًا`],
     ),
     /** Everything expected by now has been heard. */
-    clear: fixed(['No word', 'is overdue'], ['لا خبر متأخر', 'اليوم']),
+    clear: fixed(['No answer', 'is late'], ['لا رد', 'متأخر']),
     /** Nothing is expected yet. */
     none: form<{ on: string }>(
       ({ on: day }, on) => ['The first word is', `expected ${on(day)}`],

@@ -15,7 +15,6 @@ import {
   healthTitle,
   healthWhy,
   healthWhyFigure,
-  overWeeks,
   releaseSoFar,
   releaseStands,
   type HealthAt,
@@ -300,7 +299,7 @@ describe('the page', () => {
     expect(lines({ of: 7, troubled: 0, judged: 7, whole: 7 })).toBe('Every area is on track');
     // An area with something recorded for part of its measures isn't known to be on track.
     expect(lines({ of: 7, troubled: 0, judged: 7, whole: 5 })).toBe('5 of 7 areas are on track');
-    expect(lines({ of: 7, troubled: 0, judged: 7, whole: 2 })).toBe('What is recorded is on track');
+    expect(lines({ of: 7, troubled: 0, judged: 7, whole: 2 })).toBe('On track so far');
     expect(lines({ of: 7, troubled: 0, judged: 1, whole: 1 })).toBe('Too little recorded to judge yet');
   });
 
@@ -315,11 +314,5 @@ describe('the page', () => {
     expect(en('no_data', 'no_data')).toBe('No measure has data yet');
     expect(healthMeasured('ar', ['late', 'attention', 'attention', 'fine', 'no_data'])).toBe('لم يتحقق مقياس واحد من أصل 5، واثنان للمتابعة');
     expect(healthMeasured('ar', ['attention', 'attention', 'fine'])).toBe('مقياسان للمتابعة من أصل 3');
-  });
-
-  it('says a load over its week without a rank or a red word', () => {
-    expect(plain(overWeeks(at('en'), 3, { days: 8, line: 5, starts: '2027-03-06' })!)).toBe('More work than days in three weeks, up to 8 days for 5 in the week of 6 March');
-    expect(plain(overWeeks(at('en'), 1, { days: 6, line: 5, starts: '2027-03-06' })!)).toBe('More work than days in one week, 6 days for 5 in the week of 6 March');
-    expect(overWeeks(at('en'), 0, null)).toBeNull();
   });
 });

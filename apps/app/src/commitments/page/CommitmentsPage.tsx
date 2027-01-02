@@ -33,7 +33,7 @@ import { askedOf } from './partyAsked';
 import { useAskedForDate } from './useAsks';
 import { useMoves } from './useMoves';
 import { calendarOf, lastDay } from './useSayWhen';
-import { piecesOf, SHOWN, type Pieces, type Shown } from './view';
+import { listsOf, piecesOf, SHOWN, type Pieces, type Shown } from './view';
 
 const HERE = '/run/commitments';
 const ALL = `${HERE}?view=list`;
@@ -202,10 +202,8 @@ function Lists({ data, plan, pieces, asked }: LoadedProps & { pieces: Pieces; as
   const task = useTaskSheet();
   const person = usePersonSheet();
   const { move, panels } = useMoves({ w, t, data, pieces, plan });
-  const { me, cast } = pieces;
-  // A sponsor owes nothing and waits for the whole of it, so theirs are the project manager's lists.
-  const own = me && (projectRole !== 'sponsor' || cast.includes(me)) ? me : (data.managerPersonId ?? cast[0] ?? me);
-  const who = asked ?? own ?? '';
+  const { me } = pieces;
+  const { own, who, cast } = listsOf(pieces, { sponsor: projectRole === 'sponsor', managerPersonId: data.managerPersonId, asked });
   const waits = useMemo(() => waitsOf(data, pieces, plan.links, who), [data, pieces, plan.links, who]);
   return (
     <TwoLists

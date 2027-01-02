@@ -5,7 +5,7 @@
 import { conversationRefusal, type SaidPlace } from './conversationWords';
 import { conversationRecordRefusal, fromChannelLine, type RecordKindWord } from './conversationRecordWords';
 import { dayWords } from './dayWords';
-import { formatNumber, interpolate, intlTag, pluralise, type Locale } from './format';
+import { formatNumber, formatTime, interpolate, intlTag, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { talkAr } from './messages/talkAr';
@@ -57,9 +57,8 @@ export function talkWords(locale: Locale, today: string, timeZone: string) {
   const w: typeof talkEn = locale === 'ar' ? talkAr : talkEn;
   const { conversation, conversationRecords } = locale === 'ar' ? ar : en;
   const { date, day, comma } = dayWords(locale, today);
-  const clock = new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone });
   const nameOf = (name: string | null) => personName(locale, name ?? conversation.message.formerPerson);
-  const time = (at: string) => clock.format(new Date(at));
+  const time = (at: string) => formatTime(locale, at, timeZone);
   return {
     ...w,
     conversation,

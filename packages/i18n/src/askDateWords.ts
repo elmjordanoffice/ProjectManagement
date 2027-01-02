@@ -21,7 +21,6 @@ const WORDS = {
     unreached: '{names} can’t be reached in the app, so ask in person.',
     elsewhere: '{names} works for another company, so ask in person or by email.',
     inPerson: 'I’ve asked in person',
-    aside: 'Ask in person',
   },
   ar: {
     one: 'سؤال {names} عن موعد الإنجاز',
@@ -37,7 +36,6 @@ const WORDS = {
     unreached: 'لا يصل السؤال من هنا إلى {names}، فيكون مباشرة.',
     elsewhere: 'يعمل {names} في جهة أخرى، فيكون السؤال مباشرة أو بالبريد.',
     inPerson: 'طُرح السؤال مباشرة',
-    aside: 'السؤال مباشرة',
   },
 } as const;
 
@@ -66,7 +64,5 @@ export function askDateWords(locale: Locale) {
     /** Who the app can't ask; `elsewhere` where they work for another company. */
     unreached: (people: readonly string[], elsewhere = false) => interpolate(elsewhere ? w.elsewhere : w.unreached, { names: called(people) }),
     inPerson: w.inPerson,
-    /** Beside whoever the button leaves out, because the app can't reach them. */
-    aside: w.aside,
   };
 }

@@ -17,7 +17,7 @@ export function useToCheck(): { id: string; count: number; words: string; /** Sa
   return { id: 'toCheck', count: asked.length, words: waits, foot, href: itemHref(first.id) };
 }
 
-/** The same at the foot of a page that has no list of what can wait. */
+/** The same where what can wait is a link, as at the foot of a page that has no list of it. */
 export function useToCheckWay(): Way | null {
   const asked = useToCheck();
   return asked && { words: asked.foot, href: asked.href };

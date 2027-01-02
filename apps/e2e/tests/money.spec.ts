@@ -410,7 +410,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   await expect(stands(page, 'It is in the contract')).toBeVisible();
 
   await page.goto('/plan/scope?view=changes');
-  await expect(heading(page, 'Every request has its answer')).toBeVisible();
+  await expect(heading(page, 'No request is waiting')).toBeVisible();
   const list = page.getByRole('list', { name: 'What was asked for' });
   for (const [text, ...line] of [
     [TRAINING, 'CR1', 'Signed'],

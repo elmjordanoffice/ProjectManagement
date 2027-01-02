@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Text, TextInput, View } from 'react-native';
-import { partsWords, type Locale } from '@almodeer/i18n';
+import { interpolate, isolateName, partsWords, type Locale } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Face } from '../../drawings/marks';
 import { DeputyStone } from '../../ui/DeputyStone';
@@ -19,7 +19,7 @@ import { useTell } from './tell';
 const TWICE = 600;
 
 /**
- * A drafted message: to whom, and every word of it open to change, in the contract's language. The person sends it from
+ * A drafted message: its title says to whom, and every word of it is open to change, in the contract's language. The person sends it from
  * their own email and then says so here; the ways to open it again and to copy it stay, for the window that was closed
  * by mistake.
  */
@@ -42,9 +42,9 @@ export function MessagePanel({ open, onClose, back, to, address, subject, body, 
     <Panel
       open={open}
       onClose={onClose}
-      title={w.title}
-      // Deputy's mark is on what it drafted, and only for whoever has a Deputy.
-      {...(back ? { back } : onSent && deputy ? { mark: <DeputyStone size={22} /> } : null)}
+      title={interpolate(w.to, { name: isolateName(locale, to.name) })}
+      // Deputy's mark is on what it drafted, and only for whoever has a Deputy; on words of one's own is the face they go to.
+      {...(back ? { back } : { mark: onSent && deputy ? <DeputyStone size={22} /> : <Face initials={to.initials} side={to.side} photo={to.photo} size="small" /> })}
       foot={
         <>
           {byHand}
@@ -59,27 +59,16 @@ export function MessagePanel({ open, onClose, back, to, address, subject, body, 
         </>
       }
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-        <Face initials={to.initials} side={to.side} photo={to.photo} size="small" />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Words as="note" tone="mute">
-            {w.to}
+      {address ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+          <Words as="note" tone="mute" record="whole" style={{ flex: 1, minWidth: 0 }}>
+            {address}
           </Words>
-          <Words as="note" weight="600" record="whole">
-            {to.name}
-          </Words>
-          {address ? (
-            <Words as="note" tone="mute" record="whole">
-              {address}
-            </Words>
-          ) : null}
-        </View>
-        {address ? (
           <Act small onPress={() => void copy(address, w.addressCopied)}>
             {w.address}
           </Act>
-        ) : null}
-      </View>
+        </View>
+      ) : null}
       <Letter subject={subject} body={body} language={language} onChange={onChange} labels={{ subject: w.subject, body: w.body }} />
       {children ? <View style={{ marginTop: 18, gap: 20 }}>{children}</View> : null}
     </Panel>

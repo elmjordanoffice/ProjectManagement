@@ -8,7 +8,7 @@
  */
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ProjectRole } from '@almodeer/domain';
-import { formatDate, formatNumber, frameWords, interpolate, isolate, keptOf } from '@almodeer/i18n';
+import { formatNumber, frameWords, interpolate, isolate, keptOf, slipDay } from '@almodeer/i18n';
 import { DeputyDid, useLook, type Deed } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { useProject } from '../screens/hooks';
@@ -99,7 +99,7 @@ export function DeputyLog({ onOpen }: { onOpen?: () => void }) {
     };
   };
   // The project's days, which the server gives as calendar dates, newest first.
-  const days = logDays(actions).map(({ on, did }) => ({ day: on === today ? frameWords(locale).today : formatDate(locale, on, 'medium'), did: did.map(row) }));
+  const days = logDays(actions).map(({ on, did }) => ({ day: on === today ? frameWords(locale).today : slipDay({ locale, today: today ?? on }, on, true), did: did.map(row) }));
   const status = log.isPending
     ? { words: m.common.loading }
     : log.isError

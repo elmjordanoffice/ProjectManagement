@@ -185,9 +185,9 @@ function Today({ long = false, done = false }: { long?: boolean; done?: boolean 
             { is: 'done', count: 4, words: say('4 done', '4 مكتملة') },
             { is: 'late', count: 5, words: say('5 late', '5 متأخرة') },
             { is: 'risk', count: 3, words: say('3 at risk', '3 معرّضة للخطر') },
-            { is: 'due', count: 16 },
+            { is: 'due', count: 16, words: say('16 to come', '16 قادمة') },
           ]}
-          said={say('28 commitments: 4 done, 5 late, 3 at risk, 16 not due yet', '28 التزامًا: 4 مكتملة، 5 متأخرة، 3 معرّضة للخطر، 16 لم يحن موعدها')}
+          said={say('28 commitments: 4 done, 5 late, 3 at risk, 16 to come', '28 التزامًا: 4 مكتملة، 5 متأخرة، 3 معرّضة للخطر، 16 قادمة')}
           none={say('No commitment is recorded yet.', 'لا التزام مسجّل بعد.')}
         />
       </Tile>

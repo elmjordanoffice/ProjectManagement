@@ -124,9 +124,9 @@ export function lateWork(rows: readonly Pick<Row, 'counts'>[]): Late {
 
 /** A stone for each commitment, the worst first. */
 export const stonesOf = ({ late, risk, done, onTime, unlinked }: Late): { is: 'late' | 'risk' | 'done' | 'due'; count: number }[] => [
+  { is: 'done', count: done },
   { is: 'late', count: late },
   { is: 'risk', count: risk },
-  { is: 'done', count: done },
   { is: 'due', count: onTime + unlinked },
 ];
 

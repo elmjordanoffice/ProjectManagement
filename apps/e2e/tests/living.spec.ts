@@ -689,7 +689,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await page.goto('/plan/contract?view=dates');
   await expectPage(page, 'Contract');
   const list = await datesList(page);
-  await expect(datesOf(list, 'Passed and not marked')).toHaveCount(0);
+  await expect(datesOf(list, 'Past, and not marked as done')).toHaveCount(0);
   await expect(dateRow(list, 'Earlier', 'waiting for the client')).toContainText(M2);
   await expect(dateRow(list, 'When something happens', `Review of ${M2}`)).toContainText('24 Mar');
   const review = await openDate(page, 'When something happens', `Review of ${M2}`);

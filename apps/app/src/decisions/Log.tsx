@@ -133,7 +133,7 @@ function Decided({ group, log, w }: { group: Group; log: DecisionLog; w: Decisio
   };
   return (
     <View>
-      <Heading size="title">{w.groups[group.id]}</Heading>
+      <Heading>{w.groups[group.id]}</Heading>
       <Rows label={w.groups[group.id]}>
         {dated.map((d) => (
           <DatedRow key={d.id} when={{ on: dayOf(d)! }} today={log.today} {...row(d)} end={d.status === 'open' && d.late ? <LateBy d={d} log={log} w={w} /> : null} face={holder(d)} />

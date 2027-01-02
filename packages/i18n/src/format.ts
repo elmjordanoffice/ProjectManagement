@@ -205,6 +205,9 @@ const DATE_STYLES: Record<'full' | 'long' | 'medium' | 'short' | 'month' | 'dayM
 
 const storedDates = onceEach((locale: Locale) => onceEach((style: keyof typeof DATE_STYLES) => new Intl.DateTimeFormat(intlTag(locale), { ...DATE_STYLES[style], timeZone: 'UTC' })));
 
+/** "21:40": a time of day, in 24 hours in both languages; the person's own clock, or the zone that is named. */
+export const formatTime = (locale: Locale, at: Date | string, timeZone?: string): string => new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(new Date(at));
+
 /**
  * Dates are calendar dates, shown as stored, so they are formatted in UTC. `local` uses the
  * person's own clock instead, for "now" moments such as Today's date line.

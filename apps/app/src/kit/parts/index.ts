@@ -23,7 +23,7 @@ export { Listed, ListPanel, Panel } from './Panel';
 export { PickField } from './PickField';
 export { Pill, Pills } from './Pills';
 export { Question } from './Question';
-export { CountRow, DatedRow, Facts, Lines, Locked, Row, Rows, StonesKey } from './Rows';
+export { CountRow, DatedRow, FactOf, Facts, Lines, Locked, Row, Rows, StonesKey } from './Rows';
 export { Showing } from './Showing';
 export { QuietWay, Quote, SourceCard, SourceLink, Sources, SourceSpot, useSourceLine } from './Source';
 export { ChangedMeanwhile, Empty, Loading, NoConnection, Nothing, NotLoaded, NotSaved, NotShared } from './States';

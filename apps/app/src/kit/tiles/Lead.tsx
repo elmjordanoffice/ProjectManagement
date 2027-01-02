@@ -11,7 +11,7 @@ import { domProps, isWeb } from '../../ui/web';
 import { FaceRow } from '../FaceRow';
 import { heardAs } from '../Heard';
 import { useLook } from '../look';
-import { Act, Acts, Done } from '../parts/Buttons';
+import { Done } from '../parts/Buttons';
 import { Facts } from '../parts/Rows';
 import type { Press } from '../hand';
 import { Target } from '../Target';
@@ -83,7 +83,8 @@ function useShort(): boolean {
 
 /**
  * The one or two late things a lead tile is about: who has it, what it is, and how late, a tick for each day. On a phone
- * the days stand after the person's name, and their number says what the ticks did.
+ * the days stand after the person's name, and their number says what the ticks did. Where the tile beside it is taller, they
+ * share out the room that leaves, so that none of it stands empty in the middle of the dark.
  */
 export function LateRows({ rows }: { rows: readonly LateRow[] }) {
   const { layout, scale } = useLook();
@@ -91,9 +92,9 @@ export function LateRows({ rows }: { rows: readonly LateRow[] }) {
   const short = useShort();
   const wide = width / scale >= 480;
   return (
-    <View role="list" style={{ marginTop: short ? 2 : layout === 'phone' ? 8 : 14 }}>
+    <View role="list" style={{ marginTop: short ? 2 : layout === 'phone' ? 8 : 14, flexGrow: 1 }}>
       {rows.map((row) => (
-        <View key={row.id} role="listitem">
+        <View key={row.id} role="listitem" style={{ flexGrow: 1, justifyContent: 'center' }}>
           <Late row={row} wide={wide} />
         </View>
       ))}
@@ -139,7 +140,7 @@ function Late({ row: { id, who, name, days, late, note, since, asked, open }, wi
           {wide ? null : said}
         </View>
       </View>
-      {wide && late ? <DayTicks of={id} days={days} /> : null}
+      {wide && late && days ? <DayTicks of={id} days={days} /> : null}
       {wide ? said : null}
     </>
   );
@@ -179,7 +180,7 @@ export function BeginTile({ words, children }: { words: string; children?: React
 }
 
 /** The lead tile's action, whole and early: on a phone it stands before the line of who waits, or the tab bar would cover it. */
-export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
+export function LeadFoot({ children, done, behind }: LeadFootProps) {
   const { c, layout, rtl, still } = useLook();
   const phone = layout === 'phone';
   const short = useShort();
@@ -192,18 +193,8 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
           <Done {...one} />
         </View>
       ))}
-      {apart ? (
-        <View {...settles('part')}>
-          <Acts>
-            <Words as="note" tone="mute">
-              {apart.note}
-            </Words>
-            {apart.act ? <Act small {...apart.act} leaves /> : null}
-          </Acts>
-        </View>
-      ) : null}
       {rest.length ? (
-        <View {...settles('each')} style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, did.length || apart ? { marginTop: 8 } : null]}>
+        <View {...settles('each')} style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 8 }, did.length ? { marginTop: 8 } : null]}>
           {children}
         </View>
       ) : null}
@@ -215,7 +206,7 @@ export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
     </View>
   ) : null;
   return (
-    <Settles when={[...did.flatMap((one) => [one.words, one.undo && 'undo']), apart?.note, apart?.act && 'act', rest.length].join('|')} still={still} colour={c.accent} rtl={rtl} style={{ marginTop: 'auto', paddingTop: short ? 8 : phone ? 14 : behind ? 8 : 22, gap: phone ? 16 : 22 }}>
+    <Settles when={[...did.flatMap((one) => [one.words, one.undo && 'undo']), rest.length].join('|')} still={still} colour={c.accent} rtl={rtl} style={{ marginTop: 'auto', paddingTop: short ? 8 : phone ? 14 : behind ? 8 : 22, gap: phone ? 16 : 22 }}>
       {phone ? acts : null}
       {who}
       {phone ? null : acts}

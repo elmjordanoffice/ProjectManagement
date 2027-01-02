@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { allDayWords, dayWords, headlines } from '@almodeer/i18n';
-import { GroupHeading, PageHead, Tile, TilePage, useLook, useInFrame } from '../../kit';
+import { PageHead, Tile, TilePage, useLook, useInFrame } from '../../kit';
 import { useAsk } from '../../shell/useAsk';
 import { useDid } from '../../state/history';
 import { useSession } from '../../state/session';
@@ -56,7 +56,6 @@ function TheDay({ of, today }: { of: ReturnType<typeof useAllDay>; today: string
         ? headlines.all.first(words, { n: of.projects.length })
         : headlines.all.clear(words);
   const yours = all.projectsOf(of.projects.length);
-  const news = new Set(of.digests.filter((d) => d.since).map((d) => d.project.id));
   const date = say.day(today);
   const uncounted = all.lostOf(lost).join('\n');
   const phone = layout === 'phone';
@@ -75,13 +74,12 @@ function TheDay({ of, today }: { of: ReturnType<typeof useAllDay>; today: string
       >
         {first ? <FirstTile of={first} size={beside ? 'lead' : 'full'} /> : null}
         <OthersTile of={others} size={beside ? 'beside' : 'full'} {...list} />
-        {first ? <GroupHeading>{yours}</GroupHeading> : null}
-        <Tile size="full" name={first ? say.tiles.goLive : yours} under={phone && lost.length ? uncounted : undefined}>
-          <Ends of={of.projects} today={today} label={yours} noteOf={(id) => (news.has(id) ? all.changes : null)} lostOf={(id) => (of.lost.some((p) => p.id === id) ? () => of.again(id) : null)} />
+        <Tile size="full" name={yours} under={phone && lost.length ? uncounted : undefined}>
+          <Ends of={of.projects} today={today} label={yours} uncounted lostOf={(id) => (of.lost.some((p) => p.id === id) ? () => of.again(id) : null)} />
         </Tile>
         <Rest of={of} today={today} at={at} matters={visit.shown} open={setOver} />
       </TilePage>
-      <OverTheList over={over} visitOf={(id) => mine.get(id)!} onClose={shut} />
+      <OverTheList over={over} visitOf={(id) => mine.get(id)!} onOpen={setOver} onClose={shut} />
     </TodaySources>
   );
 }

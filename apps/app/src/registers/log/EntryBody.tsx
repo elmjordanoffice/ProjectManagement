@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { ENTRY_STATUSES_3B, type RaidKind } from '@almodeer/domain';
-import { deliveredText, formatDate, headlines, interpolate, sourceLabel, type RiskPageWords } from '@almodeer/i18n';
+import { deliveredText, headlines, interpolate, slipDay, sourceLabel, type RiskPageWords } from '@almodeer/i18n';
 import { DayRuler, Face, RatingPick, RatingSquare, type Grade, type RatingSoFar } from '../../drawings';
 import { Brought } from '../../drafts/Brought';
 import { useDraft } from '../../drafts/useDraft';
@@ -319,11 +319,12 @@ export function Record({ page, e, detail, w }: Of & { detail: EntryDetail | unde
   const quotes = detail?.quotes ?? [];
   const sources = sourcesOf(e, page.log);
   const feminine = e.kind === 'issue' || e.kind === 'dependency';
+  const day = (on: string) => slipDay({ locale, today: page.log.today }, on);
   const facts = [
-    interpolate(feminine ? p.raisedOnFeminine : p.raisedOn, { date: formatDate(locale, e.raisedOn, 'long') }),
-    e.lastReviewedOn ? interpolate(w.record.reviewed, { date: formatDate(locale, e.lastReviewedOn, 'long') }) : null,
-    e.closedOn && e.open === false ? interpolate(w.record.closed, { date: formatDate(locale, e.closedOn, 'long') }) : null,
-    detail?.checkin ? interpolate(w.record.checkin, { name: w.person(detail.checkin.person ?? ''), date: formatDate(locale, detail.checkin.checkedOn, 'long') }) : null,
+    interpolate(feminine ? p.raisedOnFeminine : p.raisedOn, { date: day(e.raisedOn) }),
+    e.lastReviewedOn ? interpolate(w.record.reviewed, { date: day(e.lastReviewedOn) }) : null,
+    e.closedOn && e.open === false ? interpolate(w.record.closed, { date: day(e.closedOn) }) : null,
+    detail?.checkin ? interpolate(w.record.checkin, { name: w.person(detail.checkin.person ?? ''), date: day(detail.checkin.checkedOn) }) : null,
     page.manages && e.sharing === 'external_safe' ? w.record.external : null,
   ].filter((x): x is string => !!x);
   return (

@@ -8,6 +8,8 @@ export const contractPageEn = {
   terms: 'Terms and dates',
   checked: plural({ one: '1 fact read and checked', other: '{count} facts read and checked' }),
   read: 'Read the contract',
+  /** Where there is no contract, here and in Documents. It holds with Deputy and without it. */
+  none: 'Start with the contract. The project’s dates, money and promises come from it, and you confirm each one.',
   add: 'Add the contract',
   check: plural({ one: 'Check 1 fact', other: 'Check {count} facts' }),
   reading: 'Deputy is reading the contract. Its facts come here for you to check.',
@@ -27,7 +29,7 @@ export const contractPageEn = {
     nextBare: 'The next is {date}.',
     allPassed: 'All of them have passed.',
     copied: 'Copied from the text as it stands.',
-    title: 'The dates it writes',
+    title: 'The dates in it',
     passed: 'Passed',
     showAll: 'Show all {count}',
     also: 'also in {clause}',
@@ -201,7 +203,9 @@ export const contractPageEn = {
     each: { day: '{rate} {base} for each day after {date}', week: '{rate} {base} for each week after {date}', month: '{rate} {base} for each month after {date}', occurrence: '{rate} {base} each time it happens' },
     eachUndated: { day: '{rate} {base} for each day of delay', week: '{rate} {base} for each week of delay', month: '{rate} {base} for each month of delay', occurrence: '{rate} {base} each time it happens' },
     ofFee: 'of the fee',
-    upTo: ', up to {cap}',
+    /** The comma stands with the clause before it. */
+    join: ',',
+    upTo: ' up to {cap}',
     sums: { day: 'That is {each} a day', week: 'That is {each} a week', month: 'That is {each} a month', occurrence: 'That is {each} each time' },
     most: ', and at most {most}.',
     noSum: 'No sum is given before the fee is confirmed.',

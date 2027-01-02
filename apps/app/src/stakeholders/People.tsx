@@ -63,7 +63,7 @@ export function People({ read, w, open, onPlace, onAdd, onExport }: Of & { onPla
   // One column for whoever only reads it, and once everybody has a place.
   if (!read.edits || !waiting.length)
     return (
-      <View style={{ gap: 20, maxWidth: 820 }}>
+      <View style={{ gap: 20 }}>
         {read.people.length ? <Dealt read={read} w={w} open={open} rows={[...placed, ...waiting, ...reader]} title={read.edits ? w.deal : w.people} /> : <NoPlaces w={w} />}
         {ways}
       </View>

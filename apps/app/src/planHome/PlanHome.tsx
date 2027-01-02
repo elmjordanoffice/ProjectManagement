@@ -11,7 +11,7 @@ import { movedText, planHomeWords, type PlanHomeWords } from '@almodeer/i18n';
 import { usePartyCommitments } from '../commitments/data';
 import { methodOf } from '../health/compose';
 import { Method } from '../health/Finish';
-import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useInFrame, type Way } from '../kit';
+import { Coming, useLook, useInFrame, type Way } from '../kit';
 import { SLOW, useWaited } from '../kit/longWait';
 import { useDatesView } from '../living/data';
 import { guestPlanSentence, ownedPlanSentence, teamPlanSentence } from '../overview/answers';
@@ -62,13 +62,8 @@ function Home(of: OfPlan) {
 }
 
 /** The page before it is there, and the way to ask again where it couldn't come. */
-function Waiting({ failed, retry }: { failed?: unknown; retry?: () => void }) {
-  const { m } = useLook();
-  return (
-    <TilePage head={<PageHead title={m.nav.spaces.plan} />}>
-      <Tile size="full">{failed && retry ? <NotLoaded error={failed} onRetry={retry} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'button' }, { kind: 'drawing', height: 340 }]} />}</Tile>
-    </TilePage>
-  );
+function Waiting({ failed, retry = () => {} }: { failed?: unknown; retry?: () => void }) {
+  return <Coming title={useLook().m.nav.spaces.plan} tiles="home" failed={failed} onRetry={retry} />;
 }
 
 /**

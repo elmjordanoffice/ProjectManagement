@@ -616,7 +616,7 @@ A matter is one thing that needs this person. It is counted once, however many r
 
 | State | What shows |
 |---|---|
-| Loading | After 300 ms, blocks in `fill` the size of what is coming, breathing between 60% and 100% every 1.2 s. What the last visit held shows at once, and only what changed fades in |
+| Loading | After 300 ms, blocks in `fill` the size of what is coming, breathing between 60% and 100% every 1.2 s. From one page to another the one before stays for those 300 ms, and then the next one's own shape stands there, its dark tile dark. A task opens under its own name, which whatever led to it has said. What the last visit held shows at once, and only what changed fades in |
 | Didn't load | In the place of that part only: "This didn't load", what to do, "Try again". Ink, not red |
 | No connection | One line at the top of the page: "You're offline. Pages you've already opened stay readable." |
 | Not saved | Beside the button that was pressed: "It wasn't saved." and why, and "Try again." only where trying again can work. What was typed or chosen stays |

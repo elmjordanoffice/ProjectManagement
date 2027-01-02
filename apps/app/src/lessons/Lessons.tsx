@@ -30,6 +30,7 @@ export function Lessons({ views }: { views: Views }) {
 
 function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
   const { locale, m, layout } = useLook();
+  const phone = layout === 'phone';
   const router = useRouter();
   const tell = useTell();
   const { entry } = useLocalSearchParams<{ entry?: string }>();
@@ -56,15 +57,15 @@ function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
       <Framed
         view="lessons"
         views={views}
-        end={edits && some ? layout === 'phone' ? <Tool icon={PlusIcon} label={w.add} onPress={add} /> : <Go onPress={add}>{w.add}</Go> : null}
+        end={edits && some ? phone ? <Tool icon={PlusIcon} label={w.add} onPress={add} /> : <Go onPress={add}>{w.add}</Go> : null}
         // None is written down any more in an archived project, so what it says of having none is all there is.
         bands={archived && !some ? null : (
           <Band>
             {some ? null : <Nothing words={edits ? w.empty : w.emptyReader} {...(edits ? { start: { words: w.add, onPress: add } } : null)} />}
-            <View style={{ gap: 40, maxWidth: 820 }}>
+            <View style={{ gap: 40 }}>
               {waiting.length ? (
                 <View>
-                  <Heading size="title">{w.toConfirm}</Heading>
+                  <Heading>{w.toConfirm}</Heading>
                   <Rows label={w.toConfirm}>
                     {waiting.map((e) => (
                       <DatedRow
@@ -73,7 +74,7 @@ function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
                         today={today}
                         name={own(locale, e.title)}
                         whole
-                        note={noteOf(e, w, m, locale)}
+                        note={noteOf(e, w, m, locale, phone)}
                         open={{ onPress: () => open(e.id) }}
                         acts={
                           <>
@@ -92,10 +93,10 @@ function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
               ) : null}
               {lessons.length ? (
                 <View>
-                  <Heading size="title">{w.written}</Heading>
+                  <Heading>{w.written}</Heading>
                   <Rows label={w.written}>
                     {lessons.map((e) => (
-                      <DatedRow key={e.id} when={{ on: e.raisedOn }} today={today} name={own(locale, e.title)} whole note={noteOf(e, w, m, locale)} open={{ onPress: () => open(e.id) }} caret />
+                      <DatedRow key={e.id} when={{ on: e.raisedOn }} today={today} name={own(locale, e.title)} whole note={noteOf(e, w, m, locale, phone)} end={phone ? undefined : costOfLesson(e, locale)} open={{ onPress: () => open(e.id) }} caret />
                     ))}
                   </Rows>
                   <View style={{ marginTop: 28 }}>
@@ -122,13 +123,15 @@ function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
   );
 }
 
-/** What to do next time, then what it cost and who may learn from it. */
-function noteOf(e: Entry, w: LessonPageWords, m: Messages, locale: Locale): ReactNode {
+const costOfLesson = (e: Entry, locale: Locale) => costLines(locale, costOf(e))?.amount;
+
+/** What to do next time and who may learn from it. What it cost stands at the row's end, and on a phone here. */
+function noteOf(e: Entry, w: LessonPageWords, m: Messages, locale: Locale, phone: boolean): ReactNode {
   const next = written(e, 'nextTime') || written(e, 'learned');
   const facts =
     e.state === 'draft'
       ? [e.origin === 'deputy' ? w.from.deputy : w.from.other]
-      : [costLines(locale, costOf(e))?.amount, e.status === 'applied' ? m.registerPages.statuses.lesson.applied : null, m.knowledge.scope[e.scope === 'organisation' ? 'shared' : 'kept']];
+      : [phone ? costOfLesson(e, locale) : null, e.status === 'applied' ? m.registerPages.statuses.lesson.applied : null, m.knowledge.scope[e.scope === 'organisation' ? 'shared' : 'kept']];
   return (
     <Lines
       of={[

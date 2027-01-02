@@ -51,5 +51,6 @@ export const reportHomeEn = {
     plan: 'The budget, with what was spent, less what that work was worth in it. Costs are in up to {date}.',
     work: 'Each piece of work counts as what the budget gives it, for the share of it that is done.',
   },
-  foot: { schedule: 'Schedule', budget: 'Budget', communication: 'Communication plan' },
+  budget: 'Budget',
+  foot: { communication: 'Communication plan' },
 };

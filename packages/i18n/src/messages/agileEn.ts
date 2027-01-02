@@ -204,10 +204,6 @@ export const agileEn = {
     cards: {
       chooseApproach: 'Choose how the work will run.',
       standup: 'Your stand-up for today.',
-      planSprint: 'Plan Sprint {number}, which starts on {date}.',
-      startSprint: 'Start Sprint {number}, planned from {date}.',
-      reviewAndRetrospective: 'Sprint {number} ends on {date}: record its review and retrospective.',
-      closeSprint: 'Close Sprint {number}.',
     },
     /** What may still be changed before the moment comes: beside its card, or beside a release's date. */
     warnings: {

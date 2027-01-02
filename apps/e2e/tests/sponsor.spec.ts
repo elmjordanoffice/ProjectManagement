@@ -384,7 +384,7 @@ test('C10: a sponsor of several projects opens on all of them, worst first, Qama
 test('C11: Report and Project health: the status Omar sees, the stage and the way to Stages, the areas with their reasons, the forecast and the budget; the empty project says what is missing; the trend for the managers only', async ({ browser }) => {
   test.setTimeout(180_000);
   const layla = await open(browser, 'layla', '/report', { project: DEMO.project });
-  await expect(heading(layla, /^The sponsor sees\s+At risk$/)).toBeVisible();
+  await expect(heading(layla, /^The sponsor sees\s+“At risk”$/)).toBeVisible();
   await expect(layla.getByRole('main')).toContainText(/Omar Saleh has seen this since\s+8\s+March\./);
   // All seven areas are on it, a line each.
   await expect(areasTile(layla).getByRole('listitem')).toHaveCount(7);
