@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { corners, growthOf } from '@almodeer/tokens';
 import { formatDateSpan, interpolate, partsWords, pluralise, settingsPageWords } from '@almodeer/i18n';
 import { Act, DayField, Target, Unfolds, useLook, usePage, Words } from '../../kit';
-import { edge } from '../../kit/edge';
+import { edge, OWN_INKS } from '../../kit/edge';
 import { pressedIn } from '../../kit/parts/Buttons';
 import { Gauge, useWidths } from '../../kit/parts/Gauge';
 import { parseDay } from '../../lib/dates';
@@ -130,7 +130,7 @@ function Weekdays({ calendar, planned, one }: OfWeek) {
                 justifyContent: 'center',
                 borderRadius: corners.field,
                 backgroundColor: on ? c.ink : hovered ? c.hover : 'transparent',
-                ...(on ? null : edge(c.control)),
+                ...(on ? OWN_INKS : edge(c.control)),
               })}
             >
               <Words as={as} weight="600" tone={on ? 'paper' : 'mute'} piece>

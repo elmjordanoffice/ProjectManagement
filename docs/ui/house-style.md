@@ -145,6 +145,7 @@ Light: ink on the action 5.53, under a pointer 4.85; initials on our faces 13.28
 - **Blue** is only today's line, its word, and the focus ring. A link is ink with an underline.
 - **Orange** is only the one action and the mark of where you are. It is never in a drawing. Deputy's stone keeps the brand's `#FF5F1A` in both appearances; its edge runs `#FFB23F`, `#FF5F1A`, `#F2386B` along the reading direction.
 - **More contrast asked for** (`prefers-contrast: more`, Increase Contrast): `mute` becomes `#3A3A3C` light and `#D1D1D6` dark, `hair` becomes `control`, glass becomes `raised`, and the focus ring is 3.
+- **The system's own colours** (`forced-colors: active`, Windows' contrast themes): every ground and shadow of ours is gone, so whatever had a shape by one has a line (`lined` in `kit/edge.ts`): buttons, tiles, fields, and, thicker, the place you are in. A ground that is itself what is read, a bar, a day that is chosen, a box that is ticked, keeps our ink (`OWN_INKS`). The page is light or dark as the system is, whatever was chosen in Almodeer, and the lead tile is a plain one, so the drawings' inks are read on what is really behind them.
 - In React Native a drawing takes its colours as props from the theme. A drawing never holds a colour of its own.
 
 ## 6. Marks and drawings
