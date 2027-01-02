@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Matter } from '@almodeer/domain';
-import { handOf, inHand, inOrder, inTurn, type Hand } from './order';
+import { handOf, inHand, inOrder, inTurn, placesOf, type Hand } from './order';
 
 const TODAY = '2027-03-10';
 const one = (kind: Matter['kind'], key: string, on: string | null = null, state: Matter['state'] = 'open') => ({ kind, key, on, state, parts: [key] }) as unknown as Matter;
@@ -85,5 +85,33 @@ describe('the thing in hand', () => {
     it('comes a second time when it is asked for a second time', () => {
       expect(drawn([{ waits: ['b', 'c'], asked: { key: 'c' } }, { waits: ['b'], asked: null }, { waits: ['b', 'c'], asked: { key: 'c' } }])).toEqual(['c', 'b', 'c']);
     });
+  });
+});
+
+describe('the place beside what is in hand', () => {
+  const low = (key: string) => ({ key, short: true });
+  const high = (key: string) => ({ key, short: false });
+  const told = (hand: { short: boolean } | null, next: readonly { key: string; short: boolean }[]) => {
+    const { beside, under } = placesOf(hand, next);
+    return `${keys(beside)} | ${keys(under)}`;
+  };
+
+  it('has the first that is as high, and the others stand under both in their order', () => {
+    expect(told(high('h'), [high('a'), low('b'), high('c')])).toBe('a | b c');
+    expect(told(high('h'), [low('a'), high('b'), low('c')])).toBe('b | a c');
+    expect(told(low('h'), [high('a'), low('b'), high('c')])).toBe('b | a c');
+  });
+
+  it('is shared by the first two where both take little room, and never beside something as low', () => {
+    expect(told(high('h'), [low('a'), low('b'), high('c')])).toBe('a b | c');
+    expect(told(high('h'), [low('a'), low('b')])).toBe('a b | ');
+    expect(told(low('h'), [low('a'), low('b'), high('c')])).toBe('a | b c');
+  });
+
+  it('has the first one where none is as high, and nothing where nothing else waits', () => {
+    expect(told(high('h'), [low('a')])).toBe('a | ');
+    expect(told(low('h'), [high('a'), high('b')])).toBe('a | b');
+    expect(told(high('h'), [])).toBe(' | ');
+    expect(told(null, [])).toBe(' | ');
   });
 });

@@ -876,7 +876,7 @@ A page is as wide as its window allows, to 1600, which fills a window of 1920. I
 | `small` | 3 | 3 | two to a row, one once letters are 1.3 times their size |
 | `full` | 12 | 6 | a row |
 
-They stand in the order they are read, and a row that isn't full is filled by the tiles in it, so there is never a hole. Tiles in a row share a height. A tile is 28 round, 24 inside, whichever it is, and 14 from the next; on a phone 26, 20 and 10. A card inside one is 22 round.
+They stand in the order they are read, and a row that isn't full is filled by the tiles in it, so there is never a hole. Tiles in a row share a height. On Today the first thing that is as high as the one in hand stands beside it, or the first two that take little room, one over the other; the rest stand under both, in their order. A tile is 28 round, 24 inside, whichever it is, and 14 from the next; on a phone 26, 20 and 10. A card inside one is 22 round.
 
 ### 15.5 Letters and numerals
 
