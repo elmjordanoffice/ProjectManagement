@@ -6,7 +6,7 @@
  */
 import { sql } from '@almodeer/db';
 import { FIXTURE_MODEL } from '@almodeer/ai';
-import { blockedChains, CONFIDENCE_LEVELS, whatMattersNow } from '@almodeer/domain';
+import { blockedChains, CONFIDENCE_LEVELS, whatMattersNow, isoDay } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated } from '../access';
@@ -102,7 +102,7 @@ export const commitmentsRouter = router({
         projectId: z.uuid(),
         taskId: z.uuid(),
         personId: z.uuid(),
-        expectedOn: z.iso.date(),
+        expectedOn: isoDay,
         percent: z.number().int().min(0).max(100).nullable().optional(),
         note: z.string().trim().max(500).nullable().optional(),
         /** The progress draft this confirms, as a check-in does. */

@@ -178,6 +178,8 @@ describe('a change of the contract’s date both sides agreed to', () => {
     expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version - 1)))).message).toBe('changedElsewhere');
     expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version, { finishesOn: SEEDED.finishesOn })))).message).toBe('sameDate');
     expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version, { finishesOn: '2027-01-01' })))).message).toBe('finishBeforeStart');
+    // A year typed wrong is refused: every page that counts from the date would fail after it.
+    for (const finishesOn of ['9999-12-31', '2270-08-31', '0000-01-01', '2027-02-30']) expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version, { finishesOn })))).code).toBe('BAD_REQUEST');
     expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version, { agreedBy: { personId: P } })))).message).toBe('personNotFound');
     expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version, { said: '  ' })))).code).toBe('BAD_REQUEST');
     expect(await details('layla')).toMatchObject({ finishesOn: SEEDED.finishesOn, agreedFinish: null, version });

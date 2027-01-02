@@ -34,12 +34,12 @@ import { contractDatesOf } from './status';
 import { isDelivered } from './trouble';
 import { dueOf as dueDateOf } from './trouble';
 import { addCalendarDays } from './workCalendar';
+import { isoDay as isoDate } from './contract';
 
 /** At most this many scenarios are kept per project, and this many compared (E95). */
 export const WHAT_IF_LIMITS = { kept: 10, compared: 3, changes: 20, nameLength: 80 } as const;
 
 const id = z.uuid();
-const isoDate = z.iso.date();
 const workingDays = z.number().int();
 
 /**

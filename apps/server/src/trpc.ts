@@ -186,6 +186,10 @@ export function fromDatabase(error: unknown): TRPCError | null {
     case '23514':
     case '23503':
     case '23502':
+    // A day or a number that the database has no room for.
+    case '22003':
+    case '22007':
+    case '22008':
       return new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
     case '23505':
       return new TRPCError({ code: 'CONFLICT', message: 'duplicate' });

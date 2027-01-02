@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { ARCHIVE_EXTENSIONS, MAX_BYTES, type ArchiveFormat } from '@almodeer/documents';
 import { readApart } from '../apart';
-import { ARCHIVE_FILE_KINDS, FILE_LIFECYCLES_SET, MAX_DESCRIPTION, FileTagsSchema } from '@almodeer/domain';
+import { ARCHIVE_FILE_KINDS, FILE_LIFECYCLES_SET, MAX_DESCRIPTION, FileTagsSchema, isoDay } from '@almodeer/domain';
 import type { Env } from '../env';
 import type { FileStore, Outgoing } from '../files';
 import { give } from '../given';
@@ -63,7 +63,7 @@ const jsonList = <T extends z.ZodType>(item: T) =>
 const addForm = z.object({
   kind: z.enum(ARCHIVE_FILE_KINDS).optional(),
   title: z.string().trim().min(1).max(200).optional(),
-  datedOn: z.iso.date().optional(),
+  datedOn: isoDay.optional(),
   lifecycle: z.enum(FILE_LIFECYCLES_SET).optional(),
   description: z.string().trim().max(MAX_DESCRIPTION).optional(),
   tags: jsonList(z.string()).pipe(FileTagsSchema),

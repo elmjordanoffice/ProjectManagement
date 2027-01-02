@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CalendarRow } from '@almodeer/domain';
 import { planId } from '../../../packages/db/seed/plan';
-import { message } from './helpers';
+import { code, message } from './helpers';
 import { confirmContract, confirmJ1Rules, fact, instalment, P, readAndConfirm, startLiving, stopLiving, type J1, type Living, type Who } from './living-setup';
 
 let l: Living;
@@ -202,6 +202,11 @@ describe('the calendar, week by week', () => {
     expect(ruleRows(await view(), rules['B.3']).find((r) => r.on === '2027-04-30')).toMatchObject({ state: 'passed' });
     // Only a date the rule gives can be marked.
     await expect(l.api('layla').dates.mark.mutate({ ruleId: rules['B.3'], occursOn: '2027-04-29', status: 'done' })).rejects.toSatisfy((e) => message(e) === 'invalid');
+    // A day that no calendar has is refused before anything is asked of the records.
+    for (const occursOn of ['0000-01-01', '9999-12-31', '2027-02-30']) {
+      await expect(l.api('layla').dates.mark.mutate({ ruleId: rules['B.3'], occursOn, status: 'done' })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+      await expect(l.api('layla').dates.unmark.mutate({ ruleId: rules['B.3'], occursOn })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    }
   });
 });
 

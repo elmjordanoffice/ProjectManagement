@@ -18,7 +18,7 @@
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { sql, type Tx } from '@almodeer/db';
-import { REVIEW_LIMITS, inSprint, latestAnswers, reviewFigures, sprintCount, statesBefore } from '@almodeer/domain';
+import { REVIEW_LIMITS, inSprint, latestAnswers, reviewFigures, sprintCount, statesBefore, isoDay } from '@almodeer/domain';
 import { orgProcedure, router } from '../trpc';
 import { recordRequest } from '../decisions/requests';
 import { caller, heldOnFits, notAllowed, projectDay, sprintByNumber, type SprintRow } from '../ceremonies/shared';
@@ -128,7 +128,7 @@ export const sprintReviewRouter = router({
 
   /** Records or changes a sprint's review: held on (by default its last day), who took part and what comes next. */
   save: orgProcedure
-    .input(projectInput.extend({ sprintId: z.uuid(), heldOn: z.iso.date(), people: z.array(z.uuid()).max(100), nextLine: z.string().trim().max(REVIEW_LIMITS.next).nullable(), version: z.number().int().nullable() }))
+    .input(projectInput.extend({ sprintId: z.uuid(), heldOn: isoDay, people: z.array(z.uuid()).max(100), nextLine: z.string().trim().max(REVIEW_LIMITS.next).nullable(), version: z.number().int().nullable() }))
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         const { today } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);

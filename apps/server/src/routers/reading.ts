@@ -21,6 +21,7 @@ import {
   type QuestionStatus,
   type ReviewStatus,
   type Severity,
+  isoDay,
 } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -136,7 +137,7 @@ export const readingRouter = router({
 
   /** Keeps a date the contract writes as a fact of the project, checked by whoever keeps it, or says that it is none of the project's. */
   keepDate: orgProcedure
-    .input(z.object({ projectId: z.uuid(), passageId: z.uuid(), on: z.iso.date(), as: z.enum(KEEP_AS), name: z.string().trim().max(300), owedBy: z.enum(SIDES).optional() }))
+    .input(z.object({ projectId: z.uuid(), passageId: z.uuid(), on: isoDay, as: z.enum(KEEP_AS), name: z.string().trim().max(300), owedBy: z.enum(SIDES).optional() }))
     .mutation(async ({ ctx, input }) => {
       const words = await ctx.run((tx) => managersWords(tx, input.projectId));
       const written = await datesOf(words);

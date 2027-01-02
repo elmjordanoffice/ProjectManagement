@@ -6,6 +6,7 @@
  * written, and nothing is written that the plan would refuse if typed in by hand.
  */
 import { isoFromSerial, looksLikeMspdi, readMspdi, readXlsx, type MspdiProject, type ReadCell, type ReadSheet, type ReadValue } from '@almodeer/documents';
+import { isIsoDate, isoDay as isoDate } from '@almodeer/domain';
 import { messages } from '@almodeer/i18n';
 import { wouldCreateCycle, type Calendar, type ConstraintType, type LinkType } from '@almodeer/schedule';
 import { z } from 'zod';
@@ -20,7 +21,6 @@ const PREVIEW_ROWS = 12;
 const LINK_TYPES = ['FS', 'SS', 'FF', 'SF'] as const;
 const CONSTRAINTS = ['ASAP', 'ALAP', 'SNET', 'SNLT', 'FNET', 'FNLT', 'MSO', 'MFO'] as const;
 
-const isoDate = z.iso.date();
 const count = z.number().int().min(0);
 
 export const importPlanSchema = z.object({
@@ -180,17 +180,20 @@ export function peopleIn(value: ReadValue): { name: string; allocation: number }
 
 const MONTHS = /jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec/i;
 
+/** A file may hold a day that no calendar has, or one in the year 9999 for "no end". It counts as no day, and the rest of the plan is read. */
+const sound = (day: string | null): string | null => (day !== null && isIsoDate(day) ? day : null);
+
 /** A date from a cell: a date cell, an ISO date, or a written date with an English month name. Numbers like 2/1/27 are left alone: day and month could be either way round. */
 export function cellDate(value: ReadValue): string | null {
   if (value === null || typeof value === 'boolean') return null;
-  if (typeof value === 'object') return value.date;
+  if (typeof value === 'object') return sound(value.date);
   if (typeof value === 'number') return value > 20000 && value < 80000 ? isoFromSerial(value) : null;
   const text = toAscii(value).trim();
   const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  if (iso) return sound(`${iso[1]}-${iso[2]}-${iso[3]}`);
   if (!MONTHS.test(text)) return null;
   const parsed = Date.parse(`${text.replace(/^[a-z]{3,9},?\s+(?=\d)/i, '')} UTC`);
-  return Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : null;
+  return Number.isFinite(parsed) ? sound(new Date(parsed).toISOString().slice(0, 10)) : null;
 }
 
 const MSPDI_LINK_TYPES: Record<number, LinkType> = { 0: 'FF', 1: 'FS', 2: 'SF', 3: 'SS' };
@@ -216,10 +219,10 @@ function draftFromProject(project: MspdiProject): DraftTask[] {
       days: t.durationMinutes === null ? null : t.durationMinutes / minutesPerDay,
       milestone: t.milestone,
       manual: t.manual,
-      start: t.start,
-      finish: t.finish,
-      constraint: { type, date: type === 'ASAP' || type === 'ALAP' ? null : t.constraintDate },
-      deadline: t.deadline,
+      start: sound(t.start),
+      finish: sound(t.finish),
+      constraint: { type, date: type === 'ASAP' || type === 'ALAP' ? null : sound(t.constraintDate) },
+      deadline: sound(t.deadline),
       percent: t.percentComplete,
       notes: t.notes,
       people: people.get(t.uid) ?? [],
