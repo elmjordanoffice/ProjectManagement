@@ -23,6 +23,8 @@ export const outgoingPageEn = {
     gone: { title: 'This is no longer a confirmed fact', body: 'Confirm it again before you approve the request.', go: 'See the facts' },
     renamed: { title: 'The milestone has another name now', body: 'The plan calls it “{name}”.', go: 'Use that name' },
     two: { title: 'The contract gives two sums', body: 'Which one does the request ask for?', percentage: '{percent} of the fee', amount: 'The sum in the clause', waits: '{name} chooses', waitsAnyone: 'The project manager chooses', uses: 'Asks for {sum}' },
+    /** Over what the project manager wrote of the day a payment was released. */
+    kept: 'Only the managers read this',
     add: 'Add a note',
     own: { change: 'Change it', out: 'Take it out' },
     field: 'A note to the client',

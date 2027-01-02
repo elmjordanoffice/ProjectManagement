@@ -15,6 +15,7 @@ import {
   approachOf,
   itemTitle,
   orgRoleForProjectInvite,
+  unnumbered,
   type BuiltInTemplate,
   type DeliveryApproach,
   type ProjectRole,
@@ -25,7 +26,7 @@ import { z } from 'zod';
 import { requireManager } from '../access';
 import { clauseOf, currentFacts } from '../living/load';
 import { fault, log } from '../logger';
-import { forgetKept, hasKept, keptContract, openKeptContract, sayDate } from '../newProject/files';
+import { forgetKept, hasKept, keptFiles, keptSays, openKept, sayDate } from '../newProject/files';
 import { POSITION_GAP, todayIn } from '../plan/snapshot';
 import { dateAnswer, requireAsked } from '../reading/openDates';
 import { queueReading } from '../reading/shared';
@@ -85,15 +86,21 @@ async function sidesOf(tx: Tx, projectId: string): Promise<{ ourPartyId: string;
 
 /**
  * A milestone of the contract as the Schedule would hold it: its name, date and clause, from a
- * confirmed fact. Offered on a project made through the New project page, whose Schedule starts from
+ * confirmed fact; and a delivery with a day of its own, where no milestone of the contract is it. Offered on a project made through the New project page, whose Schedule starts from
  * the contract; a project made before step 3f keeps its Schedule exactly as it is (decision E42).
  */
 async function contractMilestones(tx: Tx, projectId: string) {
   const made = (await tx.execute<{ made: boolean }>(sql`select created_by is not null as made from project where id = ${projectId}`)).rows[0]?.made === true;
-  const facts = made ? (await currentFacts(tx, projectId)).filter((f) => f.item.kind === 'milestone') : [];
-  const tasks = (
-    await tx.execute<{ name: string; deadline: string | null; source: string | null }>(sql`select name, deadline::text, deadline_source as source from plan_task where project_id = ${projectId} and duration = 0`)
+  const all = made ? await currentFacts(tx, projectId) : [];
+  const milestones = all.filter((f) => f.item.kind === 'milestone');
+  const work = (
+    await tx.execute<{ name: string; deadline: string | null; source: string | null; lasts: boolean }>(sql`select name, deadline::text, deadline_source as source, duration > 0 as lasts from plan_task where project_id = ${projectId}`)
   ).rows;
+  const tasks = work.filter((t) => !t.lasts);
+  // A delivery that stands there as work, or whose day or name is a milestone's, is there already.
+  const names = new Set([...milestones.map((f) => itemTitle(f.item)), ...work.filter((t) => t.lasts).map((t) => t.name)].map(unnumbered));
+  const days = new Set(milestones.map((f) => f.date));
+  const facts = [...milestones, ...all.filter((f) => f.item.kind === 'deliverable' && f.date && !days.has(f.date) && !names.has(unnumbered(itemTitle(f.item))))];
   const client = (
     await tx.execute<{ id: string; name: string }>(sql`select id, name from party where project_id = ${projectId} and kind = 'client' order by created_at limit 1`)
   ).rows[0];
@@ -157,24 +164,28 @@ export const newProjectRouter = router({
   ),
 
   /** The contract the person chose for their next project here, with its dates and what it says of the project. Null while there is none. */
-  kept: orgProcedure.query(({ ctx }) => ctx.run(openKeptContract)),
+  kept: orgProcedure.query(async ({ ctx }) => keptSays(await ctx.run(openKept))),
 
   /** Deletes an annex of it, or with null all of it and its stored files. Returns what is left. */
-  forget: orgProcedure.input(z.object({ file: z.uuid().nullable() })).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => {
-      await forgetKept(tx, input.file);
-      return keptContract(tx);
-    }),
+  forget: orgProcedure.input(z.object({ file: z.uuid().nullable() })).mutation(async ({ ctx, input }) =>
+    keptSays(
+      await ctx.run(async (tx) => {
+        await forgetKept(tx, input.file);
+        return keptFiles(tx);
+      }),
+    ),
   ),
 
   /** Says what a date is that it leaves open: "05/06/2027" is 5 June or 6 May. Returns what the contract says then. */
-  sayDate: orgProcedure.input(dateAnswer).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => {
-      requireAsked((await keptContract(tx))?.open ?? [], input);
-      await sayDate(tx, input);
-      return keptContract(tx);
-    }),
-  ),
+  sayDate: orgProcedure.input(dateAnswer).mutation(async ({ ctx, input }) => {
+    requireAsked((await keptSays(await ctx.run(keptFiles)))?.open ?? [], input);
+    return keptSays(
+      await ctx.run(async (tx) => {
+        await sayDate(tx, input);
+        return keptFiles(tx);
+      }),
+    );
+  }),
 
   /**
    * Creates the project (section 4.2): app.create_project in one transaction with the contract that

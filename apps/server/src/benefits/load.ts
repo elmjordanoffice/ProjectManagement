@@ -77,11 +77,15 @@ export interface BenefitReading {
 
 const vf = (v: { for: string; value: string } | null) => (v ? { for: v.for, value: v.value } : null);
 
-/** The project's milestones by id, with the key date's (go-live), as the caller reads the Schedule. */
+/** The milestone that is the project's go-live, as the caller reads the Schedule. */
+export async function goLiveOf(tx: Tx, projectId: string): Promise<string | null> {
+  return (await tx.execute<{ id: string | null }>(sql`select app.benefit_start_milestone(${projectId}) as id`)).rows[0]?.id ?? null;
+}
+
+/** The project's milestones by id, with go-live's, as the caller reads the Schedule. */
 async function milestones(tx: Tx, projectId: string): Promise<{ names: Map<string, string>; key: string | null }> {
   const rows = (await tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where project_id = ${projectId} and duration = 0 and kind = 'task'`)).rows;
-  const key = (await tx.execute<{ id: string | null }>(sql`select app.benefit_start_milestone(${projectId}) as id`)).rows[0]?.id ?? null;
-  return { names: new Map(rows.map((r) => [r.id, r.name])), key };
+  return { names: new Map(rows.map((r) => [r.id, r.name])), key: await goLiveOf(tx, projectId) };
 }
 
 /** Each confirmed benefit of the project the caller reads, worked out on the project's today. */

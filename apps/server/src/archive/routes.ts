@@ -9,7 +9,8 @@ import { Hono, type Context as HonoContext } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
-import { ARCHIVE_EXTENSIONS, classifyArchiveFile, MAX_BYTES, type ArchiveFormat } from '@almodeer/documents';
+import { ARCHIVE_EXTENSIONS, MAX_BYTES, type ArchiveFormat } from '@almodeer/documents';
+import { readApart } from '../apart';
 import { ARCHIVE_FILE_KINDS, FILE_LIFECYCLES_SET, MAX_DESCRIPTION, FileTagsSchema } from '@almodeer/domain';
 import type { Env } from '../env';
 import type { FileStore } from '../files';
@@ -154,7 +155,7 @@ export function archiveRoutes({ env, db, files, session, orgHeader }: Deps) {
       const f = form.data;
       if (!f.supersedes && !f.signedCopyOf && (!f.kind || !f.lifecycle)) return refuse(c, 400, 'invalid');
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const kind = await classifyArchiveFile(bytes);
+      const kind = await readApart('archived', bytes);
       if (!kind.ok) return refuse(c, kind.refused === 'too_large' ? 413 : 415, kind.refused);
       // A scan or an image is found by its description alone (section 5.2), so one is needed before it is stored.
       if ((kind.textState === 'scan' || kind.textState === 'image') && !f.description) return refuse(c, 400, 'description_needed', { textState: kind.textState });

@@ -251,6 +251,7 @@ export const request = (number: number, words: string, more: Partial<ChangeItem>
   status: 'assessing',
   decision: null,
   document: null,
+  parts: null,
   version: 1,
   ...more,
 });

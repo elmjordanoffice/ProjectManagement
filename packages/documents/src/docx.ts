@@ -6,10 +6,11 @@
  * Word does: from the list a paragraph or its style belongs to, the level, the level's format and
  * the running counters. Tracked deletions are left out; tracked insertions are kept.
  */
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8 } from 'fflate';
 import { XMLParser } from 'fast-xml-parser';
 import type { Paragraph, Refusal } from './types';
 import { MAX_PAGES } from './types';
+import { MAX_WORD_TEXT, openPackage } from './openPackage';
 import { cleanText } from './text';
 
 type Node = Record<string, unknown> & { ':@'?: Record<string, string> };
@@ -209,7 +210,7 @@ const SKIP = new Set(['w:del', 'w:moveFrom', 'w:instrText', 'w:delText', 'w:draw
 export function readDocx(bytes: Uint8Array): { paragraphs: Paragraph[]; pageCount: number } | Refusal {
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(bytes, { filter: (f) => /^(word\/(document|numbering|styles)\.xml|docProps\/app\.xml|EncryptionInfo)$/.test(f.name) });
+    files = openPackage(bytes, (name) => /^(word\/(document|numbering|styles)\.xml|docProps\/app\.xml|EncryptionInfo)$/.test(name), MAX_WORD_TEXT);
   } catch {
     return { refused: 'unreadable' };
   }
@@ -358,7 +359,7 @@ export function readDocx(bytes: Uint8Array): { paragraphs: Paragraph[]; pageCoun
   };
   block(kids(body));
 
-  const pageCount = Math.max(declaredPages, page, ...paragraphs.map((p) => p.pageEnd));
+  const pageCount = Math.max(declaredPages, page);
   if (pageCount > MAX_PAGES) return { refused: 'too_many_pages' };
   if (paragraphs.length === 0) return { refused: 'empty' };
   return { paragraphs, pageCount };

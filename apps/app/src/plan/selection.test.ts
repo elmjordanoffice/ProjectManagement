@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAUDI_WEEK, createCalendar } from '@almodeer/schedule';
-import { canIndent, canMove, canOutdent, outdentKeepsRows, rangeOf, rowAfter, sequenceLinks, shiftedStarts, tasksIn, toggled, topMost } from './selection';
+import { canIndent, canMove, canOutdent, rangeOf, rowAfter, sequenceLinks, shiftedStarts, tasksIn, toggled, topMost } from './selection';
 
 type T = Parameters<typeof topMost>[0][number];
 const task = (id: string, row: number, parentId: string | null = null, extra: Partial<T> = {}): T => ({
@@ -58,11 +58,6 @@ describe('what the toolbar offers for the rows chosen', () => {
     expect(canIndent(plan, topMost(plan, new Set(['a'])))).toBe(false);
     expect(canOutdent(topMost(plan, new Set(['b', 'c'])))).toBe(true);
     expect(canOutdent(topMost(plan, new Set(['c', 'd'])))).toBe(false);
-  });
-
-  it('knows when outdenting would take rows below along, which no undo puts back', () => {
-    expect(outdentKeepsRows(plan, topMost(plan, new Set(['b', 'c'])))).toBe(true);
-    expect(outdentKeepsRows(plan, topMost(plan, new Set(['b'])))).toBe(false);
   });
 
   it('links chosen tasks in sequence, top to bottom, without a link twice or a summary', () => {

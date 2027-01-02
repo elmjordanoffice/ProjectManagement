@@ -20,6 +20,9 @@ const NO_ANSWER = /failed to fetch|load failed|networkerror|network request fail
 /** The one word the server names a refusal with. */
 const NAMED = /^[a-z][a-zA-Z]+$/;
 
+/** What the server calls more than it takes in at once (apps/server/src/requestSize.ts). */
+const TOO_LARGE = 'tooLarge';
+
 /** The word it gives a fault of its own (apps/server/src/trpc.ts). */
 const OURS = 'internal';
 
@@ -70,6 +73,7 @@ export function readErrorText(t: Words, error: unknown): ReadError {
  * one whose answer was lost on the way may have been kept, so the person is asked to look.
  */
 export function saveErrorText(t: Words, error: unknown): string {
+  if (errorCode(error) === TOO_LARGE) return t.m.common.saveTooLarge;
   switch (faultOf(error)) {
     case 'notFound':
       return t.m.common.notFound;

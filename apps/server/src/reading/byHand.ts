@@ -12,6 +12,7 @@ import { fieldsAreValid, ITEM_FIELDS, parseItem, type AnyItem, type ContractItem
 import { TRPCError } from '@trpc/server';
 import { expectUpdated } from '../access';
 import { addCheck } from '../living/checks';
+import { keepItsDay, letItsDayGo } from '../living/itsDay';
 import { factLinkOf, keptKey } from '../living/load';
 import { exactQuote, passageOf } from '../living/quotes';
 import { carrying, shownRun } from './shared';
@@ -107,7 +108,7 @@ export interface Added {
  * Adds a fact. A deliverable may come with how it is accepted: that is a test of its own, which its first check carries, so the three
  * are there together or not at all.
  */
-export async function addFact(tx: Tx, orgId: string, input: { projectId: string; kind: ContractItemKind; fields: unknown; clause: Clause | null; acceptedWhen: string | null }): Promise<Added> {
+export async function addFact(tx: Tx, orgId: string, input: { projectId: string; kind: ContractItemKind; fields: unknown; clause: Clause | null; acceptedWhen: string | null }, today: string): Promise<Added> {
   const { projectId, clause, acceptedWhen } = input;
   // Two people adding the same thing at once: the second waits here, and then finds it.
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${projectId} || ':reading', 0))`);
@@ -115,6 +116,7 @@ export async function addFact(tx: Tx, orgId: string, input: { projectId: string;
   // What was read and confirmed is changed where it stands, and what somebody added a moment ago isn't added again.
   if (await thereAlready(tx, projectId, item)) throw new TRPCError({ code: 'CONFLICT', message: 'factThere' });
   const fact = await insertFact(tx, orgId, projectId, item, clause);
+  if (item.kind === 'deliverable' && item.fields.dueDate) await keepItsDay(tx, projectId, { fact, owedBy: 'supplier', today });
   const facts = [{ id: fact.id, version: 1 }];
   if (item.kind !== 'deliverable' || !acceptedWhen) return { facts, check: null };
   const test = typedItem('acceptance_criterion', { deliverable: item.fields.title, criterion: acceptedWhen, measurable: true });
@@ -125,15 +127,18 @@ export async function addFact(tx: Tx, orgId: string, input: { projectId: string;
   return { facts: general ? facts : [...facts, { id: criterion.id, version: 1 }], check };
 }
 
-/** The days to pay, typed with the contract's other terms (routers/contract.ts): a payment term like any other. There is one, which says the days given last. */
-export async function addPayTerm(tx: Tx, orgId: string, projectId: string, days: number): Promise<FactLink> {
+/**
+ * The days to pay, typed with the contract's other terms (routers/contract.ts) or taken from the sentence that gives them: a payment
+ * term like any other. There is one, which says the days given last, and quotes the sentence they were taken from.
+ */
+export async function addPayTerm(tx: Tx, orgId: string, projectId: string, days: number, from: Clause | null = null): Promise<FactLink> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${projectId} || ':reading', 0))`);
   const typed = (language: Locale) => typedItem('payment_term', { trigger: messages(language).contractSetup.typedTerm, amount: null, currency: null, percentage: null, daysToPay: days });
   // It is named in the language of whoever typed it first, and is the same term to whoever types the next days in another.
   const there = (await typedFacts(tx, projectId)).find((t) => LOCALES.some((language) => compare(typed(language), t.item) !== 'other'));
   if (!there) {
     const language = (await tx.execute<{ locale: Locale }>(sql`select locale from app_user where id = app.user_id()`)).rows[0]?.locale ?? 'en';
-    return insertFact(tx, orgId, projectId, typed(language), null);
+    return insertFact(tx, orgId, projectId, typed(language), from);
   }
   const item = typedItem('payment_term', { ...there.item.fields, daysToPay: days });
   const row = (
@@ -143,6 +148,8 @@ export async function addPayTerm(tx: Tx, orgId: string, projectId: string, days:
           where id = ${there.id} and fields is distinct from ${JSON.stringify(item.fields)}::jsonb returning extracted_fields as first`,
     )
   ).rows[0];
+  // Its clause is the one these days stand in, or none once they are somebody's own.
+  if (from || row) await changeClauses(tx, orgId, projectId, there.id, from ? [from] : []);
   const first = row?.first ?? (await tx.execute<{ first: unknown }>(sql`select coalesce(extracted_fields, fields) as first from contract_item where id = ${there.id}`)).rows[0]!.first;
   return factLinkOf(there.id, item, itemKey(parseItem('payment_term', first)));
 }
@@ -165,6 +172,7 @@ export async function takeBack(tx: Tx, { projectId, facts, check, reason }: Adde
                                                                version = version + 1, updated_at = now()
                                                              where id = ${id} and version = ${version} and origin = 'manual' returning version`)).rows;
     await expectUpdated(tx, rows, 'contract_item', id);
+    await letItsDayGo(tx, projectId, id);
   }
 }
 

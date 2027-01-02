@@ -228,7 +228,7 @@ describe('the post, said', () => {
     const none = { plan: null, pace: null, unlinked: true };
     const [, , says, also] = read('en', { ...time, lands: none });
     expect([says, also, read('ar', { ...time, lands: none })[2]]).toEqual(['no work leads to go-live yet', '', 'لا عمل يوصل إلى التشغيل بعد']);
-    expect([slipNoDay('en', none), slipNoDay('en', { unlinked: false }), slipFixed('en', none), slipFixed('en', {})]).toEqual([slipEn.unlinked, slipEn.tooEarly, slipEn.fixedUnlinked, slipEn.fixed]);
+    expect([slipNoDay('en', none), slipNoDay('en', { unlinked: false }), slipFixed('en', none), slipFixed('en', none, none), slipFixed('en', none, {}), slipFixed('en', {})]).toEqual([slipEn.unlinked, slipEn.tooEarly, slipEn.fixedUnlinked, slipEn.fixedUnlinked, slipEn.cutOff, slipEn.fixed]);
   });
 
   it('counts riyals as Arabic does, and keeps the percent sign on the figure’s right', () => {

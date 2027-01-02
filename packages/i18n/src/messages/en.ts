@@ -743,6 +743,8 @@ export const en = {
     approved: 'Approved by {name} on {date}',
     sent: 'Sent on {date}',
     milestone: 'Milestone',
+    /** What a payment is called that no delivery releases. */
+    shareOf: '{percent} of the fee: {releases}',
     event: 'What happened',
     eventOn: 'On {date}',
     acceptedInApp: 'Accepted on {date} in Almodeer by {name}',
@@ -952,7 +954,7 @@ export const en = {
     feeNone: 'None of these is the fee',
     vatNotStated: 'The contract doesn’t say',
     vatBasis: { excluded: 'Excluding VAT', included: 'Including VAT' },
-    noPayment: 'No confirmed payment term gives days to pay.',
+    noPayment: 'No sentence of the contract was read that gives the days to pay. Check it before you write them.',
     paymentNone: 'None of these',
     typedTerm: 'Paid after the client receives the invoice',
   },
@@ -998,6 +1000,8 @@ export const en = {
     },
     happenedOn: 'It happened on',
     note: 'What happened',
+    /** Under it: who reads it. */
+    noteFor: 'For the managers. The client doesn’t read it.',
     noteNeeded: 'Say what happened.',
     prepare: 'Prepare',
     prepared: 'The payment request is composed.',

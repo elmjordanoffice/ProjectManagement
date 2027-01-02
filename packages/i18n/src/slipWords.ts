@@ -40,8 +40,8 @@ export interface SlipLands {
 /** Why there is no day for go-live: no work leads to it yet, or it is too early to say. */
 export const slipNoDay = (locale: Locale, lands: Pick<SlipLands, 'unlinked'> | null): string => slipWords(locale)[lands?.unlinked ? 'unlinked' : 'tooEarly'];
 
-/** What is said of go-live beside a change that leaves it where it is: that it doesn’t move, or that no work leads to it yet. */
-export const slipFixed = (locale: Locale, lands: Pick<SlipLands, 'unlinked'>): string => slipWords(locale)[lands.unlinked ? 'fixedUnlinked' : 'fixed'];
+/** What is said of go-live beside a change that gives it no other day: that it doesn’t move, that no work leads to it yet, or that none would under the change. */
+export const slipFixed = (locale: Locale, lands: Pick<SlipLands, 'unlinked'>, was?: Pick<SlipLands, 'unlinked'>): string => slipWords(locale)[!lands.unlinked ? 'fixed' : was && !was.unlinked ? 'cutOff' : 'fixedUnlinked'];
 
 export type SlipBasis = 'due' | 'plan' | 'pace';
 

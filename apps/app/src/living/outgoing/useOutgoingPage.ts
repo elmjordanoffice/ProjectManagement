@@ -83,7 +83,7 @@ export function useSteps(page: ManagerPage) {
     invoice: useMutation({ mutationFn: (on: string) => client.outgoing.invoiceReceived.mutate({ ...at, on }), onSuccess: refresh, meta: { saysWhy: true } }),
     paid: useMutation({ mutationFn: (on: string) => client.outgoing.outcome.mutate({ ...at, outcome: 'paid', on }), onSuccess: refresh, meta: { saysWhy: true } }),
     /** Another day for one of the two, or none: it hadn't come after all. */
-    correct: useMutation({ mutationFn: (of: { which: RecordedDay; on: string | null }) => client.outgoing.correctDay.mutate({ ...at, ...of }), onSuccess: refresh, meta: { saysWhy: true } }),
+    correct: useChangeOf({ mutationFn: (of: { which: RecordedDay; on: string | null }) => client.outgoing.correctDay.mutate({ ...at, ...of }), onSuccess: refresh, meta: { saysWhy: true } }, (of) => of.which),
     /** Its words, to copy. */
     text: useMutation({ mutationFn: async (language: Locale) => (await client.outgoing.text.mutate({ id: page.id, language })).text, meta: { saysWhy: true } }),
     link: (of: { format: 'docx' | 'pdf'; language: Locale }) => client.outgoing.exportLink.mutate({ id: page.id, ...of }),

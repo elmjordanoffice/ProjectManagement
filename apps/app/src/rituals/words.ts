@@ -10,6 +10,8 @@ export function sprintCardAction(m: Messages, card: SprintCard): { label: string
       return [];
     case 'standup_summary':
       return [{ label: m.rituals.today.openStandup, href: '/run/sprint?view=standup' }];
+    case 'start_sprint':
+      return [{ label: m.rituals.today.openSprint, href: '/run/sprint/next' }];
     case 'plan_sprint':
     case 'close_sprint':
       return [{ label: m.rituals.today.openSprint, href: '/run/sprint' }];

@@ -207,6 +207,9 @@ export function numbersOutsideDates(text: string): Set<string> {
   return numbersIn(out);
 }
 
+/** The numbers a text gives on their own, without those in its dates and those in a clause's or a milestone's name ("M4", "clause 8.2"). */
+export const numbersGiven = (text: string): Set<string> => numbersOutsideDates(text.replace(/(?<![\p{L}\p{N}])(?:\p{Lu}-?\d+(?:\.\d+)*|(?:clauses?|sections?|annex|البند|بند|المادة|الفقرة)\s+[\d٠-٩]+(?:[.-][\d٠-٩]+)*)/giu, ' '));
+
 /**
  * Whether an ISO date appears in any of the texts. A date before 1900 never does: it is a Hijri date
  * put where a Gregorian one belongs, whether or not the text marks it as Hijri.
@@ -246,11 +249,12 @@ const LOOKS_LIKE_A_DATE = [
 ];
 /**
  * A month of a year that something is due in, with no day: "by the end of June 2027", «قبل نهاية شهر يونيو من عام 2027». Only after the
- * words that make it a limit, because a month alone is mostly the name of a report or of a price list.
+ * words that make it a limit, because a month alone is mostly the name of a report or of a price list. Only so many words may stand between:
+ * without an end to them, a paragraph that says nothing but "end" is read through again from each of its words.
  */
 const MONTH_WITH_NO_DAY = [
-  new RegExp(`(?<!\\p{L})(?:by|before|during|no later than|not later than|end)(?:\\s+(?:the|end|of|month))*\\s+${ANY_MONTH}\\.?,?\\s+(?:of\\s+)?${YEAR}`, 'giu'),
-  new RegExp(`(?<!\\p{L})[وف]?(?:ب?نهاية|قبل|خلال|أقصاه|أقصاها)(?:\\s+(?:نهاية|شهر))*\\s+${ANY_MONTH}(?:\\s+(?:من|عام|سنة))*\\s+${YEAR}`, 'gu'),
+  new RegExp(`(?<!\\p{L})(?:by|before|during|no later than|not later than|end)(?:\\s+(?:the|end|of|month)){0,8}\\s+${ANY_MONTH}\\.?,?\\s+(?:of\\s+)?${YEAR}`, 'giu'),
+  new RegExp(`(?<!\\p{L})[وف]?(?:ب?نهاية|قبل|خلال|أقصاه|أقصاها)(?:\\s+(?:نهاية|شهر)){0,8}\\s+${ANY_MONTH}(?:\\s+(?:من|عام|سنة)){0,4}\\s+${YEAR}`, 'gu'),
 ];
 /** Where in those words the time itself begins: "end of June 2027", or "June 2027". */
 const ITS_TIME = new RegExp(`(?<!\\p{L})(?:end\\s|[وف]?ب?نهاية\\s)|${ANY_MONTH}`, 'iu');

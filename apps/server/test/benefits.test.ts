@@ -62,6 +62,16 @@ describe('how it is measured (gate item 13)', () => {
     );
   });
 
+  it('names the project’s go-live among its milestones, and not the first that has a day', async () => {
+    const goLive = (await p.api('hana').plan.get.query({ projectId: P() })).tasks.find((t) => t.name === 'Go-live')!.id;
+    const { id, version } = await p.api('hana').plan.addTask.mutate({ projectId: P(), name: 'Design approved', milestone: true, deadline: '2026-08-13', afterTaskId: p.qlr.tasks.design });
+    const seen = await p.api('hana').benefits.get.query({ id: ids.benefits.B1 });
+    expect(seen.milestones.map((m) => m.name)).toEqual(['Design approved', 'Go-live']);
+    expect(seen.goLiveId).toBe(goLive);
+    expect((await p.api('omar').benefits.get.query({ id: ids.benefits.B1 })).goLiveId).toBeNull();
+    await p.api('hana').plan.deleteTasks.mutate({ projectId: P(), tasks: [{ taskId: id, version }] });
+  });
+
   it('Hana changes where the values come from, which then reads the day and her name; Yousef and Omar are refused', async () => {
     const b1 = await p.api('hana').benefits.get.query({ id: ids.benefits.B1 });
     await p.api('hana').benefits.setMeasure.mutate({ id: ids.benefits.B1, version: b1.benefit.version, change: { valuesFrom: 'Qamar’s call centre dashboard' } });

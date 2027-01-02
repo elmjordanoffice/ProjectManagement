@@ -122,7 +122,7 @@ export function DatesList({ view, waits, kept, shares, readOnly, onRow, onShare,
 }
 
 /** One date: what is known of it, and what can be done with it. */
-export function DatePanel({ row, waits, view, clauses, proofs, readOnly, onEdit, onClose }: { row: CalendarRowView; /** Its milestone while no work leads to it. */ waits?: Waits; view: DatesView; clauses: FactClauses; /** Where the contract itself writes its day, or both of them. */ proofs: ReturnType<typeof provenBy>; readOnly: boolean; onEdit: () => void; onClose: () => void }) {
+export function DatePanel({ row, waits, view, clauses, proofs, readOnly, onEdit, onClose }: { row: CalendarRowView; /** Its milestone while no work leads to it. */ waits?: Waits; view: DatesView; clauses: FactClauses; /** Where the contract itself writes its day, or both of them. */ proofs: ReturnType<typeof provenBy>; readOnly: boolean; onEdit: () => void; onClose: (taken?: boolean) => void }) {
   const { m, locale } = useLook();
   const words = contractPageWords(locale);
   const w = words.day;
@@ -256,7 +256,7 @@ export function DatePanel({ row, waits, view, clauses, proofs, readOnly, onEdit,
 }
 
 /** One share of the fee: what releases it, what became of it, and the request for it where no delivery makes one. */
-export function SharePanel({ share, view, clauses, readOnly, onPrepare, onClose }: { share: ContractShare; view: DatesView; clauses: FactClauses; readOnly: boolean; onPrepare: () => void; onClose: () => void }) {
+export function SharePanel({ share, view, clauses, readOnly, onPrepare, onClose }: { share: ContractShare; view: DatesView; clauses: FactClauses; readOnly: boolean; onPrepare: () => void; onClose: (taken?: boolean) => void }) {
   const { m, locale } = useLook();
   const words = contractPageWords(locale);
   const w = words.day;

@@ -190,7 +190,7 @@ export const scheduleAr: typeof scheduleEn = {
     note: 'أقرب موعد',
     after: { zero: 'أقرب موعد لبدئها', one: 'بعد أقرب موعد بيوم واحد', two: 'بعد أقرب موعد بيومين', few: 'بعد أقرب موعد بـ{count} أيام', many: 'بعد أقرب موعد بـ{count} يومًا', other: 'بعد أقرب موعد بـ{count} يوم' },
     first: 'أقرب موعد لبدئها',
-    off: 'يوم عطلة، ويبدأ العمل في {date}',
+    off: 'يبدأ العمل في {date}',
     sooner: 'ما تنتظره يؤخرها إلى {date}',
     finishes: 'تنتهي',
     from: 'من',

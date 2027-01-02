@@ -149,7 +149,7 @@ function Managed({ page, ...shown }: { page: ManagerPage } & Shown) {
       </Paper>
       {open === 'name' ? <Rename page={page} steps={steps} onClose={shut} /> : null}
       {open === 'cancel' ? <Cancel page={page} steps={steps} onClose={shut} /> : null}
-      {open === 'invoice' || open === 'paid' ? <CorrectDay which={open} page={page} steps={steps} onClose={shut} /> : null}
+      {open === 'invoice' || open === 'paid' ? <CorrectDay key={open} which={open} page={page} steps={steps} onClose={shut} /> : null}
       {talk.panel}
       <ExportPanel
         open={open === 'download'}
@@ -245,9 +245,9 @@ function CorrectDay({ which, page, steps: { correct, why }, onClose }: { which: 
       within={{ today: page.today, from }}
       early={from ? interpolate(w.due.early, { date: date(from) }) : ''}
       was={was}
-      saving={correct.isPending}
-      error={correct.error}
-      why={why(correct.error)}
+      saving={correct.of(which).isPending}
+      error={correct.of(which).error}
+      why={why(correct.of(which).error)}
       onClose={onClose}
       onSave={save}
     />

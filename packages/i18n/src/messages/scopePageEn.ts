@@ -345,5 +345,21 @@ export const scopePageEn = {
     cancelBody: 'It stays in the documents as cancelled. The request keeps its answer, and its change request can be written again.',
     cancelled: 'The change request is cancelled',
     composed: 'The change request is written again',
+    /** What is left to do in the project once it is signed. */
+    carry: {
+      title: 'What it changes here',
+      note: 'Signing it changed nothing in the project by itself.',
+      part: { dates: 'The contract’s date', fee: 'The fee', work: 'The work' },
+      act: { dates: 'Record the new date', fee: 'Change the fee', work: 'Add the work to the plan' },
+      done: 'Mark as done',
+      aside: 'Set aside',
+      isDone: 'Done {day}',
+      isAside: 'Set aside {day}',
+      back: 'Take it back',
+      waits: 'The project manager does it.',
+      /** Over the form that it is done in, and the words both sides agreed to under it. */
+      from: '{label}, signed {day}',
+      open: 'Open the request',
+    },
   },
 };

@@ -45,7 +45,7 @@ const unassigned = (pieces: Piece[], today = TODAY) => ({ today, unassigned: wit
 function sources(over: Partial<ManagerSources> = {}): ManagerSources {
   return {
     pm: true, today: TODAY, factsToCheck: 0, reading: 'first', commitments: [], people: new Map([['yousef', { name: 'Yousef', side: 'internal', account: true }], ['dana', { name: 'Dana', side: 'internal', account: false }], ['faris', { name: 'Faris', side: 'vendor', account: true }]]), asked: new Map(), slips: [],
-    questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], unassigned: [], pastContract: [], unlinked: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [], ...over,
+    questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], requests: [], toCarry: [], decisions: [], entries: [], unassigned: [], pastContract: [], unlinked: [], replan: null, sprint: null, due: [], accepted: [], lookBacks: [], ...over,
   };
 }
 
@@ -214,8 +214,16 @@ describe('managerMatters', () => {
 
   it('joins a slip already being decided with the work its owner says will miss', () => {
     const willMiss = [said('build', 'yousef', { confidence: 'will_miss' })];
-    const list = managerMatters(sources({ commitments: commitments([task('build', '2027-05-01')], [], willMiss), slips: [{ id: 'slip', taskId: 'build' }] }));
-    expect(list).toMatchObject([{ kind: 'will_miss', key: 'will_miss:build', state: 'open', on: '2027-05-01', decisionId: 'slip' }]);
+    const list = managerMatters(sources({ commitments: commitments([task('build', '2027-05-01')], [], willMiss), slips: [{ id: 'slip', taskId: 'build', raisedOn: TODAY, open: true }] }));
+    expect(list).toMatchObject([{ kind: 'will_miss', key: 'will_miss:build', state: 'open', on: '2027-05-01', said: { name: 'Yousef', on: TODAY }, decisionId: 'slip' }]);
+  });
+
+  it('asks no more about work that will miss once a decision has answered it, until its owner says so again', () => {
+    const list = (saidOn: string, slips: { raisedOn: string; open: boolean }[]) =>
+      managerMatters(sources({ commitments: commitments([task('build', '2027-05-01')], [], [said('build', 'yousef', { confidence: 'will_miss', checkedOn: saidOn })]), slips: slips.map((s, i) => ({ id: `slip${i}`, taskId: 'build', ...s })) })).map((m) => (m.kind === 'will_miss' ? m.decisionId : m.kind));
+    expect(list('2027-03-08', [{ raisedOn: '2027-03-08', open: false }])).toEqual([]);
+    expect(list(TODAY, [{ raisedOn: '2027-03-08', open: false }])).toEqual([null]);
+    expect(list(TODAY, [{ raisedOn: TODAY, open: false }, { raisedOn: TODAY, open: true }])).toEqual(['slip1']);
   });
 
   it('puts the facts to check before what rests on them: no question is asked from facts nobody has checked', () => {

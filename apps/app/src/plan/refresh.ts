@@ -33,6 +33,7 @@ const readFromPlan = (trpc: ReturnType<typeof useTRPC>): readonly QueryFilters[]
   trpc.deputy.actions.pathFilter(),
   // The registers announce their changes on the same channel: their checks and the drafts waiting move with them.
   trpc.registers.pathFilter(),
+  trpc.changes.pathFilter(),
   trpc.gaps.pathFilter(),
   trpc.drafting.pathFilter(),
   // The status, its note and comments, and the sponsor's home: the rule runs again on every change (docs/reports-and-sponsor.md section 9.5).

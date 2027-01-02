@@ -415,7 +415,7 @@ describe('editing the plan', () => {
     }
     const [gather, hold, publish] = ids as [string, string, string];
     const holdTask = (await plan(api)).tasks.find((t) => t.id === hold)!;
-    await api.plan.outdent.mutate({ taskId: hold, version: holdTask.version });
+    const out = await api.plan.outdent.mutate({ taskId: hold, version: holdTask.version });
     let p = await plan(api);
     const find = (id: string) => p.tasks.find((t) => t.id === id)!;
     expect(find(gather).parentId).toBe(phase.id);
@@ -423,6 +423,14 @@ describe('editing the plan', () => {
     expect(find(publish).parentId).toBe(hold);
     // The rows keep their order on screen.
     expect([find(phase.id).row, find(gather).row, find(hold).row, find(publish).row]).toEqual([35, 36, 37, 38]);
+
+    // Undoing it gives the rows that went along back to the phase, after it, in the order they had.
+    expect(out.below).toEqual([publish]);
+    const undone = await api.plan.indent.mutate({ taskId: hold, version: out.version, below: out.below });
+    p = await plan(api);
+    expect([gather, hold, publish].map((id) => [find(id).parentId, find(id).row])).toEqual([[phase.id, 36], [phase.id, 37], [phase.id, 38]]);
+    await api.plan.outdent.mutate({ taskId: hold, version: undone.version });
+    p = await plan(api);
 
     // Linking a task to its own summary task makes no sense: indenting removes such a link.
     await api.plan.addLink.mutate({ predecessorId: gather, successorId: publish });
@@ -432,7 +440,7 @@ describe('editing the plan', () => {
     expect(find(hold).summary).toBe(false);
     const again = find(hold);
     const result = await api.plan.indent.mutate({ taskId: hold, version: again.version });
-    expect(result.removedLinks).toBe(0);
+    expect(result.removed).toEqual([]);
     p = await plan(api);
     expect(find(hold).parentId).toBe(phase.id);
 
@@ -447,13 +455,21 @@ describe('editing the plan', () => {
     const api = await as('layla');
     const phase = await api.plan.addTask.mutate({ projectId: DEMO.project, name: 'Close-out checks' });
     const first = await api.plan.addTask.mutate({ projectId: DEMO.project, name: 'Check the archive', afterTaskId: phase.id });
-    await api.plan.addLink.mutate({ predecessorId: phase.id, successorId: first.id });
+    await api.plan.addLink.mutate({ predecessorId: phase.id, successorId: first.id, lag: 2 });
     const firstTask = (await plan(api)).tasks.find((t) => t.id === first.id)!;
     const result = await api.plan.indent.mutate({ taskId: first.id, version: firstTask.version });
-    expect(result.removedLinks).toBe(1);
-    const p = await plan(api);
+    const taken = { predecessorId: phase.id, successorId: first.id, type: 'FS', lag: 2, lagUnit: 'd' } as const;
+    expect(result.removed).toEqual([taken]);
+    let p = await plan(api);
     expect(p.links.some((l) => l.successorId === first.id)).toBe(false);
     expect(p.issues).toEqual([]);
+    // Undoing it puts the row and the link back, and it can be done again.
+    const back = await api.plan.outdent.mutate({ taskId: first.id, version: result.version, links: result.removed });
+    p = await plan(api);
+    expect(p.tasks.find((t) => t.id === first.id)!.parentId).toBeNull();
+    expect(p.links.find((l) => l.successorId === first.id)).toMatchObject(taken);
+    expect((await api.plan.indent.mutate({ taskId: first.id, version: back.version })).removed).toEqual([taken]);
+    p = await plan(api);
     await api.plan.deleteTasks.mutate({ projectId: DEMO.project, tasks: [{ taskId: phase.id, version: p.tasks.find((t) => t.id === phase.id)!.version }] });
     expect((await plan(api)).tasks).toHaveLength(34);
   });
@@ -657,6 +673,12 @@ describe('progress, comments and history', () => {
     expect(await refusal(yousef.tasks.updateProgress.mutate({ taskId: sdd.id, version: sdd.version, percent: 10 }))).toEqual({ code: 'CONFLICT', message: 'changedElsewhere' });
     // The review now waits only on the UX work.
     expect((await taskIn(yousef, 'review')).waitingOn).toEqual([planId('ux')]);
+    // Marked done by mistake and set back, it has the 60% it had, and a page knows as much before it asks.
+    const done = await taskIn(yousef, 'sdd');
+    expect(done.shareBefore).toBe(60);
+    const back = await yousef.tasks.updateProgress.mutate({ taskId: sdd.id, version: done.version, status: 'in_progress' });
+    expect(await taskIn(yousef, 'sdd')).toMatchObject({ status: 'in_progress', percentComplete: 60 });
+    await yousef.tasks.updateProgress.mutate({ taskId: sdd.id, version: back.version, status: 'done' });
   });
 
   it('anyone who sees the plan comments; only the author deletes', async () => {

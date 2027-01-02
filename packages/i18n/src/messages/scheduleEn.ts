@@ -178,7 +178,7 @@ export const scheduleEn = {
     note: 'at the earliest',
     after: p('{count} day after the earliest start', '{count} days after the earliest start'),
     first: 'The earliest it can start',
-    off: 'A day off. Work starts on {date}',
+    off: 'Work starts on {date}',
     sooner: 'What it waits for holds it to {date}',
     finishes: 'It finishes',
     from: 'from',

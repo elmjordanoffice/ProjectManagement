@@ -3,6 +3,7 @@
  * from the confirmed fee, the instalment's payment term and the payment period. Deputy has no part
  * in it: every figure is a quote, a sum or a date counted on the project's calendar.
  */
+import { foldText, WORD_END, WORD_START } from './textFold';
 import { offsetsIn } from './timing';
 import { addCalendarDays, addWorkingDays, type WorkCalendar } from './workCalendar';
 
@@ -145,6 +146,40 @@ export function dueUnitFromQuote(quote: string, days: number | null = null): 'ca
   if (conflict || offsets.length !== 1 || !offset) return null;
   if (offset.unit !== 'calendar_days' && offset.unit !== 'working_days') return null;
   return days === null || offset.n === days ? offset.unit : null;
+}
+
+const PAYS = new RegExp(`${WORD_START}(?:pays?|paid|payable|payments?(?! (?:certificate|claim|request|application))|settles?|settled|settlement|[وفبل]{0,2}(?:ال)?(?:[يت]دفع|[يت]سدد|[يت]صرف|تسديد|سداد|دفع|صرف|[يت]ستحق|مستحقه?))${WORD_END}`, 'u');
+const INVOICED = new RegExp(`${WORD_START}(?:invoices?|instal?lments?|payment (?:certificates?|claims?|requests?|applications?)|[وفبلك]{0,2}(?:ال|ل)?(?:فاتوره|فواتير|دفعه|دفعات|قسط|اقساط|مستخلص|مستخلصات))${WORD_END}`, 'u');
+/** What follows when nobody pays, or when something else is owed: its days are not the days to pay. */
+const NOT_PAYING = new RegExp(
+  `${WORD_START}(?:damages|penalt(?:y|ies)|interest|fines?|refund(?:s|ed)?|repay|repaid|unpaid|overdue|late|suspend|terminat(?:e|ion)|fail(?:s|ure)?|not (?:been |be )?paid|disputes?|[وفبل]{0,2}(?:ال)?(?:غرام[اه]ت?|تعويض(?:ات)?|تاخ[يرا]+|فائده|استرداد|فسخ|تعليق|انهاء|لم|اعتراض))${WORD_END}`,
+  'u',
+);
+
+export interface PayPeriodMention {
+  days: number;
+  unit: 'calendar_days' | 'working_days';
+  /** Where its sentence stands in the text. */
+  start: number;
+  end: number;
+}
+
+/**
+ * Every sentence that says within how many days an invoice is paid: "The Client shall pay each instalment within thirty (30) days of
+ * receiving the invoice." One that counts two periods, or whose words and digits disagree, is left to whoever reads the contract.
+ */
+export function payPeriodMentions(text: string): PayPeriodMention[] {
+  const ends = [...text.matchAll(/[.!?؟;؛]["”»)]?(?=\s|$)|\n+/g)].map((m) => m.index + m[0].length);
+  return [...new Set([...ends, text.length])].flatMap((end, i, all) => {
+    const before = i ? all[i - 1]! : 0;
+    const start = before + (text.slice(before, end).length - text.slice(before, end).trimStart().length);
+    const said = foldText(text.slice(start, end)).text;
+    if (!PAYS.test(said) || !INVOICED.test(said) || NOT_PAYING.test(said)) return [];
+    const { offsets, conflict } = offsetsIn(text.slice(start, end));
+    const [offset] = offsets;
+    if (conflict || offsets.length !== 1 || !offset || offset.direction !== 'after' || (offset.unit !== 'calendar_days' && offset.unit !== 'working_days')) return [];
+    return [{ days: offset.n, unit: offset.unit, start, end }];
+  });
 }
 
 /**

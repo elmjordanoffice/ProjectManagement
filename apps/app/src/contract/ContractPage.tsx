@@ -2,8 +2,9 @@
  * Contract (docs/ui/pages/roles.md section 17): the points it leaves open, each settled in its place; its dates and the fee
  * they release; and the promises that still need a date. A brief, for the project manager and the co-manager.
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { DueRule } from '@almodeer/domain';
 import { contractPageWords, factsPageWords, firstName, headlines, interpolate, isolateName, partsWords, penaltyWords, pluralise, questionLetter, questionWords, slipDue } from '@almodeer/i18n';
 import { Terms, type OnDate } from '../drawings';
@@ -62,6 +63,15 @@ export default function ContractPage() {
   const turn = useTurn(through, setThrough);
   const written = useWritten(!!data?.contractId);
   const adding = useAddByHand(data?.deliverables ?? []);
+  // A signed change that gives another fee opens the terms on it, whether the contract was read or not.
+  const router = useRouter();
+  const { change } = useLocalSearchParams<{ change?: string }>();
+  const [signed, setSigned] = useState<string | null>(null);
+  useEffect(() => {
+    if (!change) return;
+    router.setParams({ change: undefined });
+    setSigned(change);
+  }, [change, router]);
   if (!manages) return <Brief name={name} waiting top={<NotShared back={{ words: m.nav.spaces.plan, href: '/plan' }} />} />;
   const views = <ContractViews shown="terms" />;
   if (failed) return <Brief name={name} views={views} waiting top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
@@ -79,6 +89,7 @@ export default function ContractPage() {
       {adding.panel}
       {/* It stands over either page: the first date that is kept already turns one into the other. */}
       {through && days.length ? <KeepDates days={days} today={data.dates.today} onClose={() => turn(false)} /> : null}
+      {signed && data.setup.canConfirm ? <SetupPanel key={signed} setup={data.setup} noFile={!data.contractId} change={signed} onClose={() => setSigned(null)} /> : null}
     </ClauseSources>
   );
 }
@@ -253,14 +264,14 @@ function IfLate({ data, clauses }: { data: ContractData; clauses: FactClauses })
   const { locale } = useLook();
   const { wide } = usePage();
   const w = contractPageWords(locale).late;
-  const { project } = useSession();
+  const goLive = usePlan().data?.keyDate?.taskId ?? null;
   const { today } = data.dates;
   const rows = rowsOf(data.dates);
   const costs = data.view.penalties.flatMap((p) => {
     const row = p.taskId ? rows.find((r) => milestoneOf(r)?.id === p.taskId) : undefined;
     const on = row?.occurrence?.on ?? null;
     const said = penaltyWords(locale, today, p, on);
-    return said ? [{ p, said, goLive: on !== null && on === project?.finishesOn }] : [];
+    return said ? [{ p, said, goLive: p.taskId !== null && p.taskId === goLive }] : [];
   });
   if (!costs.length) return null;
   return (
@@ -422,7 +433,7 @@ function ReadContract({ name, data, clauses, checked, written, adding, onThrough
   const row = open?.is === 'date' ? rows.concat(check).find((r) => rowKey(r) === open.key) : undefined;
   const share = open?.is === 'share' || open?.is === 'event' ? view.shares.find((s) => s.id === open.id) : undefined;
   const promise = open?.is === 'promise' ? undated.promises.find((p) => p.id === open.id) : undefined;
-  const fromList = (is: 'dates' | 'undated', back: boolean) => () => turn(back ? { is } : null);
+  const fromList = (is: 'dates' | 'undated', back: boolean) => (taken?: boolean) => turn(back && !taken ? { is } : null);
   const documentIdOf = (passageId: string) => {
     for (const s of view.shares) {
       const clause = clauses(s.id);
@@ -573,7 +584,7 @@ function ReadContract({ name, data, clauses, checked, written, adding, onThrough
       ) : null}
       {open?.is === 'rule' ? <FactRulePanel key={open.ruleId ?? open.factId} factId={open.factId} label={open.label} ruleId={open.ruleId} version={open.version} {...(open.ruleId ? ruleNow(open.ruleId) : {})} onClose={shut} /> : null}
       {open?.is === 'edit' ? <EditRulePanel key={open.rule.id} rule={ruleNow(open.rule.id).existing ?? open.rule} version={ruleNow(open.rule.id).version ?? open.version} onClose={shut} /> : null}
-      {open?.is === 'setup' ? <SetupPanel setup={setup} noFile={!contractId} onClose={shut} /> : null}
+      {open?.is === 'setup' ? <SetupPanel setup={setup} noFile={!contractId} change={null} onClose={shut} /> : null}
       {open?.is === 'clause' ? <FromClausePanel onClose={shut} /> : null}
     </Brief>
   );

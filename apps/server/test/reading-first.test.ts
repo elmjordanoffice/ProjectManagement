@@ -101,6 +101,15 @@ describe('a contract nobody has read', () => {
     expect(await audited()).toEqual(['contract_item.add', 'contract_item.add', 'contract_item.add']);
   });
 
+  it('has each date that was kept among the contract’s dates, with nothing left to ask of it', async () => {
+    const page = await api().contractPage.view.query(P);
+    expect(page.undated).toEqual([]);
+    const on = Object.values((await api().dates.view.query(P)).groups)
+      .flat()
+      .map((r) => [r.label, r.occurrence?.on]);
+    expect(on).toEqual(expect.arrayContaining([['Release for user acceptance testing', '2027-06-15'], ['Have the production environment ready', '2027-05-15']]));
+  });
+
   it('keeps a date once, under a name, and only one that the contract writes', async () => {
     const { days } = await api().reading.written.query(P);
     const kept = days.find((d) => d.on === '2027-06-15')!.places[0]!.passageId;

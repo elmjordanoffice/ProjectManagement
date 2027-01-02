@@ -380,6 +380,23 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   await answer.getByRole('button', { name: 'Record the client’s answer', exact: true }).click();
   await expect(stands(page, 'Signed on 10 March')).toBeVisible();
 
+  // Signing it changes nothing by itself: the page has what is left, each with what does it, until it is done or set aside.
+  const left = page.getByRole('list', { name: 'What it changes here' });
+  await expect(left.getByRole('listitem')).toHaveText([/^The contract’s date/, /^The feeSAR\s96,000\.00, excluding VAT\./, /^The work/]);
+  await left.getByRole('link', { name: 'Add the work to the plan', exact: true }).click();
+  const added = page.getByRole('dialog', { name: 'Add a task' });
+  await expect(added.getByText('Twenty more Client staff trained as trainers, in a second round.')).toBeVisible();
+  await added.getByRole('link', { name: 'Open the request', exact: true }).click();
+  for (const [part, how, said] of [
+    ['The contract’s date', 'Set aside', 'Set aside 10 March'],
+    ['The fee', 'Mark as done', 'Done 10 March'],
+    ['The work', 'Mark as done', 'Done 10 March'],
+  ] as const) {
+    await left.getByRole('button', { name: `More: ${part}` }).click();
+    await page.getByRole('menuitem', { name: how }).click();
+    await expect(left.getByRole('listitem').filter({ hasText: part })).toContainText(said);
+  }
+
   // The pharmacy request reads as unclear and is logged as "Ask the client first"; the renewals request reads as in scope.
   for (const [text, reading, option, reason] of [
     [PHARMACY, 'Deputy reads this as unclear', /^Ask the client first/, 'Annex A is not among the documents; Qamar confirms which interfaces it lists.'],

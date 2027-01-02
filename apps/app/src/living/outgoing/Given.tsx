@@ -345,11 +345,11 @@ function TakeBack({ which, steps: { correct, why }, onDid }: Pick<GivenProps, 's
   return (
     <View style={{ marginTop: 6 }}>
       <Acts>
-        <Act small waiting={correct.isPending} onPress={undo}>
+        <Act small waiting={correct.of(which).isPending} onPress={undo}>
           {partsWords(locale).undo}
         </Act>
       </Acts>
-      {correct.error ? <NotSaved error={correct.error} why={why(correct.error)} /> : null}
+      {correct.of(which).error ? <NotSaved error={correct.of(which).error} why={why(correct.of(which).error)} /> : null}
     </View>
   );
 }

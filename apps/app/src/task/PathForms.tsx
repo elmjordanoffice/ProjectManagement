@@ -247,7 +247,7 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
     );
   return {
     title: titles[at],
-    over: at === 'deliver' && confirming ? <ConfirmRule factId={confirming.factId} label={confirming.label} onClose={() => setConfirming(null)} /> : null,
+    over: at === 'deliver' && confirming ? <ConfirmRule key={confirming.factId} factId={confirming.factId} label={confirming.label} onClose={() => setConfirming(null)} /> : null,
     foot: (
       <View style={{ gap: 10 }}>
         {save.error ? <NotSaved {...why(save.error)} /> : null}

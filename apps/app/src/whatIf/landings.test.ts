@@ -74,4 +74,18 @@ describe('what to try first', () => {
     const { ideas } = ideasOf('en', whatIfPageWords('en', scenarios.today), { ...scenarios, dependencies: [], assumptions: [], schedule: apart });
     expect(ideas.map(({ kind }) => kind)).toEqual(['overlap', 'duration', 'daysOff']);
   });
+
+  it('asks of no change that would leave go-live with no work before it, and says that of one that somebody keeps', () => {
+    const { schedule } = scenarios;
+    const { key } = ideasOf('en', whatIfPageWords('en', scenarios.today), scenarios).asIs;
+    const last = schedule.tasks.find((t) => t.name === 'Build appointment booking')!;
+    const one = { ...schedule, tasks: schedule.tasks.filter((t) => t.id === key.taskId || t.id === last.id).map((t) => ({ ...t, parentId: null })), links: [{ ...schedule.links[0]!, predecessorId: last.id, successorId: key.taskId!, type: 'FS' as const, lag: 0 }] };
+    const plan = { ...scenarios, dependencies: [], assumptions: [], duties: [], schedule: one };
+    const { asIs, ideas } = ideasOf('en', whatIfPageWords('en', scenarios.today), plan);
+    expect(asIs.key.unlinked).toBeUndefined();
+    expect(ideas.map(({ kind }) => kind)).toEqual(['overlap', 'duration', 'daysOff']);
+    const change: WhatIfChange[] = [{ kind: 'defer', taskId: last.id }];
+    const kept = changeDates(plan, change, workOutScenario(plan, change, 'plan', workOutPlanAsIs(plan), { chances: false }));
+    expect(landsIn(kept)[key.taskId!]).toEqual({ plan: null, pace: null, unlinked: true });
+  });
 });

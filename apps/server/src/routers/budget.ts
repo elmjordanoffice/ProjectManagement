@@ -24,7 +24,8 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
-import { financeBytes, financeFileInput, readFinanceSheet, type FinanceFile } from '../budget/import';
+import { readApart } from '../apart';
+import { financeBytes, financeFileInput, type FinanceFile } from '../budget/import';
 import { loadBudget } from '../budget/load';
 import { todayOf } from '../living/load';
 import { projectDaySql } from '../plan/clock';
@@ -46,7 +47,7 @@ const importInput = projectInput.extend({ file: financeFileInput, mapping: mappi
 
 /** The finance file's rows read through the mapping and matched to the project's lines. */
 async function readImport(tx: Tx, ctx: { files: Parameters<typeof financeBytes>[0]; orgId: string; today: string }, projectId: string, file: FinanceFile, mapping: CostMapping) {
-  const sheet = readFinanceSheet(await financeBytes(ctx.files, ctx.orgId, file));
+  const sheet = await readApart('finance', await financeBytes(ctx.files, ctx.orgId, file));
   if (!sheet.ok) throw new TRPCError({ code: 'BAD_REQUEST', message: sheet.error });
   if (!mappingComplete(mapping, sheet.headings.length)) throw new TRPCError({ code: 'BAD_REQUEST', message: 'mapping' });
   const budget = await loadBudget(tx, projectId, ctx.today);

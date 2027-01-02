@@ -20,11 +20,11 @@ interface Option {
   /** Nothing for the plan as it is. */
   change: Change | null;
   name: string;
-  /** The change leaves go-live's days as they are. */
+  /** It gives go-live no other day: the change leaves it where it is, or no work leads to it. */
   stays: boolean;
   /** What it moves where go-live stays, for a line of its own: with what that rests on, unless nothing rests on anything else. */
   moves: SlipBit[] | null;
-  /** What is said of go-live where it stays. */
+  /** What is said of go-live then. */
   fixed: string;
   /** What a screen reader hears of it. */
   said: string;
@@ -46,13 +46,13 @@ export function useOptions({ today, milestones, lands, changes }: Pick<ChangesPr
     const bases = (['plan', 'pace'] as const).filter((basis) => all.some((change) => landingOf(change?.lands ?? lands, goLive)[basis]));
     const options = all.map((change): Option => {
       const gives = landingOf(change?.lands ?? lands, goLive);
-      const stays = !!change && leavesGoLive(milestones, lands, change);
+      const stays = change ? leavesGoLive(milestones, lands, change) : !!gives.unlinked;
       const cell = (basis: Basis) => (gives[basis] ? slipChanged(at, due, change ? was[basis] : null, gives[basis]) : null);
       const told = slipTold(at, due, change ? was : null, gives);
       const rests = (brief: boolean) => (bases.includes('pace') ? `${w.comma}${slipBasis(locale, ['plan'], brief)}` : '');
       const moves = change?.moves ? [`${interpolate(w.changes.movesSaid, change.moves)}${rests(false)}`] : [];
       const name = change?.words ?? w.changes.asItIs;
-      const fixed = slipFixed(locale, gives);
+      const fixed = slipFixed(locale, gives, change ? was : undefined);
       return {
         id: change?.id ?? null,
         change,

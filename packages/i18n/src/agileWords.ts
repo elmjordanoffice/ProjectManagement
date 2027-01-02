@@ -396,6 +396,7 @@ export type SprintCardForWords =
   | { kind: 'standup' }
   | { kind: 'standup_summary'; asked: number; answered: number; stuck: number }
   | { kind: 'plan_sprint'; number: number; on: string; unestimated?: number }
+  | { kind: 'start_sprint'; number: number; on: string }
   | { kind: 'review_and_retrospective'; number: number; on: string; undone?: UndoneForWords }
   | { kind: 'close_sprint'; number: number }
   | { kind: 'items_to_accept'; count: number };
@@ -413,6 +414,8 @@ export function sprintCardText(locale: Locale, card: SprintCardForWords): string
     }
     case 'plan_sprint':
       return interpolate(c.planSprint, { number: number(locale, card.number), date: longDate(locale, card.on) });
+    case 'start_sprint':
+      return interpolate(c.startSprint, { number: number(locale, card.number), date: longDate(locale, card.on) });
     case 'review_and_retrospective':
       return interpolate(c.reviewAndRetrospective, { number: number(locale, card.number), date: longDate(locale, card.on) });
     case 'close_sprint':

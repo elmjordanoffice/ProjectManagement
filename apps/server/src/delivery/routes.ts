@@ -26,6 +26,7 @@ import { verifyReportLink } from '../exports/links';
 import type { PdfRenderer } from '../exports/render';
 import { REPORT_MEDIA_TYPES, renderReport } from '../exports/report';
 import type { ReportAudience } from '../exports/reportFields';
+import { readApart } from '../apart';
 import { checkLogo, checkTemplate, fillReportTemplate, logoProblemWords, MAX_LOGO_BYTES, templateBranding, templateProblemWords } from '../exports/reportTemplates';
 import { todayOf } from '../living/load';
 import { todayIn } from '../plan/snapshot';
@@ -232,7 +233,7 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
     if (replaces !== null && !UUID.test(replaces)) return refuse(c, 400, 'invalid');
     const chosen = body.language === 'ar' ? 'ar' : 'en';
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const check = checkTemplate(bytes);
+    const check = checkTemplate(bytes, await readApart('template', bytes));
     if (!check.ok) {
       log('info', 'template.refused', { problems: check.problems.map((p) => p.kind).join(',') });
       return refuse(c, 422, 'refused', { reasons: { en: check.problems.map((p) => templateProblemWords(p, 'en')), ar: check.problems.map((p) => templateProblemWords(p, 'ar')) } });
