@@ -1,7 +1,7 @@
 import { ar, en, newProjectPageWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, USERS, drawn, expectAccessible, expectDemo, heading, mainNav, presetLook, projectButton, signInAs, trpc, expectPage, spareOnToday } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, expectDemo, heading, mainNav, presetLook, projectButton, signInAs, trpc, expectPage, openSpace, spareOnToday } from './helpers';
 import { told, undoBeside } from './plan-pages';
 import { choose, confirmMilestones, makeProject, onProject, suggested, RIMAL_CONTRACT_PATH, WADI_CONTRACT_PATH } from './new-projects';
 
@@ -10,8 +10,8 @@ import { choose, confirmMilestones, makeProject, onProject, suggested, RIMAL_CON
  * database with the demo seed. Deputy answers from the HAND-WRITTEN fixtures of
  * fixtures/wadi-ghaim-reading.ts; none of it is model output.
  * - F1: Layla Haddad starts Wadi Ghaim refill app from the project's menu, with the contract, whose dates
- *   stand there before anything is filled in and which fills the details in; the project opens on its
- *   Contract with the same dates and what can follow; Today then asks how the work will run, with Deputy's Mixed in two sentences whose clauses open their passages; Layla chooses Mixed and
+ *   stand there before anything is filled in and which fills the details in; the project opens on Today,
+ *   which says once how long it runs, and its Contract has the same dates and what can follow; Today then asks how the work will run, with Deputy's Mixed in two sentences whose clauses open their passages; Layla chooses Mixed and
  *   Backlog appears. On a 390-wide phone the page keeps its main action at its foot, and what is written
  *   is there again after leaving it. Left while it is still being made, it goes on without changing the
  *   project that is open, and is said wherever the person is.
@@ -138,12 +138,11 @@ test('F1: Layla starts Wadi Ghaim refill app from its contract, whose dates come
   const runs = page.getByRole('heading', { name: /^Your project runs from\s3\sJanuary to\s29\sJuly$/ });
   await expect(runs).toBeVisible();
   await expect(page.getByText(/has started$/)).toHaveCount(0);
-  const space = (name: string) => page.getByRole('navigation').getByRole('link', { name, exact: true });
-  await space('Plan').click();
+  await openSpace(page, 'Plan');
   // Plan has the same day, and says what makes it one to plan from.
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(/^29\sJuly is in the contract$/);
   await expect(page.getByRole('main').getByText('No confirmed date in the contract is coming up.')).toHaveCount(0);
-  await space('Today').click();
+  await openSpace(page, 'Today');
   await expectPage(page, 'Today');
   await expect(runs).toHaveCount(0);
   await page.goto('/plan/contract');

@@ -320,7 +320,7 @@ test('a project that is still being made when another organisation is opened bel
   await page.getByRole('button', { name: 'Open the project' }).click();
   await expect(projectButton(page, 'Pharmacy kiosks')).toBeVisible();
   await expect(page).toHaveURL(/\/today$/);
-  await expect(heading(page, /^Your project runs from\s3\sJanuary to\s29\sJuly$/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: /^Your project runs from\s3\sJanuary to\s29\sJuly$/ })).toBeVisible({ timeout: 30_000 });
   await expect(started).toBeHidden({ timeout: 15_000 });
 
   // One without, which opens from where it is said.
