@@ -356,7 +356,7 @@ The design is `docs/reports-and-sponsor.md`.
   - `communication_item` gains its report kind and template (an active report template of its organisation). Its rule is the one whose `communication_item_id` names it, read through that link rather than stored on both rows.
   - The worker gains the sweep and `app.report_rules_to_sweep()`. The job queue gains `prepare_report`, `draft_report` and `custom_report_query`.
   - `assistant_action`'s base task check gains `custom_report_query`. `assistant_action_3b` is replaced by `assistant_action_3c`, which also admits `draft_report` (about the report's document) and `custom_report_query` (about the project, its own id).
-  - `outgoing` also gains a unique key on the rule and date it was prepared for, whatever its status, so a date a manager cancelled is not prepared again.
+  - `outgoing` also gains a unique key on the rule and date it was prepared for, among those that aren't cancelled (migration 0237). A date whose report a manager cancelled is not prepared again by itself: the preparing looks for a cancelled one as well.
 
 ### 3.9.1 What step 3c's database built differently, and why
 

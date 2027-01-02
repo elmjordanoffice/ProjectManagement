@@ -118,7 +118,7 @@ export async function prepareNow(tx: Tx, userId: string, pinnedToday: string | u
     if (there.status === 'draft') await upToDate(tx, userId, pinnedToday, ai, there.id, await todayOf(tx, day.projectId, pinnedToday));
     return { id: there.id };
   }
-  const id = await makeForDay(tx, rule, day.on, !there, userId, pinnedToday, ai);
+  const id = await makeForDay(tx, rule, day.on, userId, pinnedToday, ai);
   if (!id) throw refused('noClientParty');
   return { id };
 }

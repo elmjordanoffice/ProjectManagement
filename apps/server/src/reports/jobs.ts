@@ -143,8 +143,8 @@ export async function answerDays(tx: Tx, report: Pick<Given, 'project_id' | 'occ
   }
 }
 
-/** What a report is made with that a rule owes on a day. A day has one report of its own, so where that was put away the next is none of the rule's. */
-export const ofRule = (rule: RuleRow, on: string, own: boolean): NewReport['rule'] => ({ id: own ? rule.id : null, on, communicationItemId: rule.communication_item_id, templateId: rule.template_id });
+/** What a report is made with that a rule owes on a day. */
+export const ofRule = (rule: RuleRow, on: string): NewReport['rule'] => ({ id: rule.id, on, communicationItemId: rule.communication_item_id, templateId: rule.template_id });
 
 /** Whoever makes a report for a day of a rule waits here for another who does, and then finds theirs. */
 export const oneForADay = (tx: Tx, ruleId: string, on: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(concat_ws(':', ${ruleId}::text, 'report-day', ${on}::text), 0))`);
@@ -153,7 +153,7 @@ export const oneForADay = (tx: Tx, ruleId: string, on: string) => tx.execute(sql
  * Makes the report that a rule owes on a day, as the caller, and, when Deputy is set up, queues its words. Null where the rule names
  * no company for a client's report, or the caller can't read the plan.
  */
-export async function makeForDay(tx: Tx, rule: RuleRow, on: string, own: boolean, userId: string, today: string | undefined, ai: AiSetup): Promise<string | null> {
+export async function makeForDay(tx: Tx, rule: RuleRow, on: string, userId: string, today: string | undefined, ai: AiSetup): Promise<string | null> {
   const what = scheduledReport(rule);
   if (what.audience === 'client' && !what.partyId) return null;
   const created = await createReport(tx, userId, today, {
@@ -163,7 +163,7 @@ export async function makeForDay(tx: Tx, rule: RuleRow, on: string, own: boolean
     language: rule.language ?? rule.item_language ?? 'en',
     partyId: what.partyId,
     milestoneTaskId: null,
-    rule: ofRule(rule, on, own),
+    rule: ofRule(rule, on),
   });
   if (created && ai.available) await queueDraftWords(tx, created.id);
   return created?.id ?? null;
@@ -172,7 +172,7 @@ export async function makeForDay(tx: Tx, rule: RuleRow, on: string, own: boolean
 /** Prepares a day of a rule, unless it has its report. Returns the report's id, or null when nothing was prepared. */
 async function prepareRuleDate(tx: Tx, rule: RuleRow, on: string, userId: string, today: string | undefined, ai: AiSetup): Promise<string | null> {
   await oneForADay(tx, rule.id, on);
-  return (await reportOfDay(tx, rule, on)) ? null : makeForDay(tx, rule, on, true, userId, today, ai);
+  return (await reportOfDay(tx, rule, on)) ? null : makeForDay(tx, rule, on, userId, today, ai);
 }
 
 export async function runPrepareReport(db: Db, ai: AiSetup, job: ClaimedJob, today: string | undefined): Promise<JobOutcome> {

@@ -383,6 +383,7 @@ describe('a report made by hand (section 12.9)', { timeout: 120_000 }, () => {
       const { id } = await press(AWAY);
       expect(id).not.toBe(first.id);
       expect((await waiting()).find((r) => r.id === id)).toMatchObject({ ruleId: set, occursOn: AWAY, period: { to: AWAY } });
+      expect(await rule()).toMatchObject({ nextReportId: id, nextPutAway: false });
       expect(await press(AWAY)).toEqual({ id });
       await send(id, '2027-07-19');
       expect(await rule()).toMatchObject({ next: '2027-08-05' });

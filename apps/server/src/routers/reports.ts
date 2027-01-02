@@ -313,7 +313,7 @@ export const reportsRouter = router({
           party: s.asked.partyId ? (parties.get(s.asked.partyId) ?? null) : null,
           next,
           nextReportId: next ? (own.find((r) => r.occursOn === next)?.id ?? null) : null,
-          nextPutAway: next !== null && putAway.has(day(s.id, next)),
+          nextPutAway: next !== null && putAway.has(day(s.id, next)) && !prepared.has(day(s.id, next)),
           late,
           skipped: !s.still_manages,
         };
@@ -412,6 +412,8 @@ export const reportsRouter = router({
           partyId = input.partyId && clients.includes(input.partyId) ? input.partyId : owedTo && clients.includes(owedTo) ? owedTo : (clients[0] ?? null);
           if (!partyId) throw bad('noClientParty');
         }
+        // Where the day has one of its own by then, as from a second window, this one is made by hand.
+        const there = rule && input.owed ? await reportOfDay(tx, rule, input.owed.on) : null;
         const created = await createReport(tx, ctx.userId, ctx.config.ALMODEER_TODAY, {
           projectId: input.projectId,
           kind: input.kind,
@@ -419,7 +421,7 @@ export const reportsRouter = router({
           language: input.language,
           partyId,
           milestoneTaskId: milestone,
-          rule: rule && input.owed ? ofRule(rule, input.owed.on, !(await reportOfDay(tx, rule, input.owed.on))) : null,
+          rule: rule && input.owed && (there === null || there.status === 'cancelled') ? ofRule(rule, input.owed.on) : null,
         });
         if (!created) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
         // Deputy words it when it is set up; every report works without.
