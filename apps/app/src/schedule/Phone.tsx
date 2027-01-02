@@ -17,6 +17,7 @@ import { rowState, washOf, washOver, type Wash } from '../plan/todayState';
 import { sprintLabel } from '../sprints/words';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
+import { Measured } from '../ui/Measured';
 import { CaretDownIcon, CaretRightIcon, DotsThreeIcon } from '../ui/icons';
 import { domProps, isWeb, web } from '../ui/web';
 import { mark } from './mark';
@@ -202,7 +203,7 @@ export function ByDate(p: PhoneProps) {
     return { late: w.phone.late, toStart: w.phone.toStart, waiting: w.state.waiting, progress: w.phone.progress }[section.id as 'late'] ?? '';
   };
   return (
-    <View onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
+    <Measured onSize={(size) => setWide(size.width)}>
       {wide
         ? sections.map((section, i) => {
             const past = section.id === 'done';
@@ -258,7 +259,7 @@ export function ByDate(p: PhoneProps) {
             );
           })
         : null}
-    </View>
+    </Measured>
   );
 }
 
@@ -400,7 +401,7 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
     else groups.push({ phase: null, rows: [row] });
   }
   return (
-    <View onLayout={(e) => setWide(e.nativeEvent.layout.width)}>
+    <Measured onSize={(size) => setWide(size.width)}>
       {/* The sprints are a list of days in words, so the days drawn begin after them. */}
       {lane?.sprints.length ? <SprintRows lane={lane} w={w} /> : null}
       <View style={{ paddingTop: 4, paddingBottom: 6 }}>
@@ -421,7 +422,7 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
             </View>
           ))
         : null}
-    </View>
+    </Measured>
   );
 }
 

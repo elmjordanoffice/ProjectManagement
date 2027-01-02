@@ -12,6 +12,7 @@ import { Words } from '../kit/Words';
 import type { PlanSnapshot } from '../plan/data';
 import { dayNumber, isoOf } from '../plan/scale';
 import { washOver } from '../plan/todayState';
+import { Measured } from '../ui/Measured';
 import { isWeb, web } from '../ui/web';
 import { stepsFrom, withPhases } from './carry';
 import { DateBubble, type Told } from './DateBubble';
@@ -381,7 +382,8 @@ export function Timeline(p: TimelineProps) {
   const sprints = p.lane ? <SprintLane lane={p.lane} ground={ground} pane={pane} height={lane} w={w} quiet={reading === 'today'} /> : null;
 
   return (
-    <View onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={{ flex: 1, minHeight: 0, direction: dir }}>
+    // Its width is known before it is seen, so the days are drawn once, on their own scale.
+    <Measured onSize={(size) => setRoom(size.width)} style={{ flex: 1, minHeight: 0, direction: dir }}>
       <Heard>{p.sentence}</Heard>
       <Surface
         ref={surface}
@@ -411,7 +413,7 @@ export function Timeline(p: TimelineProps) {
       />
       <HandStyle raised={c.raised} still={still} />
       {isWeb && pulling?.told ? <DateBubble key={pulling.told.id} told={pulling.told} faces={faces} bubble={hand.bubble} /> : null}
-    </View>
+    </Measured>
   );
 }
 

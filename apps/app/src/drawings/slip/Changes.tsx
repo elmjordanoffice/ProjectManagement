@@ -9,6 +9,7 @@ import { choiceRing, ChoiceRing } from '../../kit/parts/Choosing';
 import { moveTo } from '../../kit/parts/keys';
 import { Target, type TargetNode } from '../../kit/Target';
 import { Words } from '../../kit/Words';
+import { Measured } from '../../ui/Measured';
 import { isWeb } from '../../ui/web';
 import type { Change, ChangesProps } from './contract';
 import { goLiveIn, landingOf, leavesGoLive } from './facts';
@@ -111,13 +112,13 @@ export function Changes(props: ChangesProps) {
   });
   const Form = form >= 2 ? Columns : Rows;
   return (
-    <View onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
+    <Measured onSize={(size) => setWidth(Math.floor(size.width))}>
       {width > 0 ? (
         <View role="radiogroup" aria-label={props.label ?? w.label} {...(isWeb ? ({ onKeyDown: keys } as object) : null)}>
           <Form options={options} bases={bases} at={at} radio={radio} ends={form === 1} under={under} />
         </View>
       ) : null}
-    </View>
+    </Measured>
   );
 }
 
