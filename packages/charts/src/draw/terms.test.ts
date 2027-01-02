@@ -69,7 +69,7 @@ describe('the terms of a contract', () => {
   });
 
   it('draws a date met on another day where it was met, and the contract’s own mark, open, on its day', () => {
-    const facts = (metOn: string | null) => ({ today: day('2027-03-10'), dates: [{ on: day('2026-09-30'), or: null, met: true, metOn: metOn && day(metOn) }], shares: [] });
+    const facts = (metOn: string | null) => ({ today: day('2027-03-10'), dates: [{ on: day('2026-09-30'), or: null, met: true, metOn: metOn === null ? null : day(metOn) }], shares: [] });
     const marks = (metOn: string | null) => terms(facts(metOn), room(1088)).over.slice(1, -1);
     const [own] = terms({ ...facts(null), dates: [{ on: day('2026-09-30'), or: null, met: false }] }, room(1088)).over.slice(1, -1);
     expect(marks(null)).toHaveLength(1);

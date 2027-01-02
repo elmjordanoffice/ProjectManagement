@@ -524,11 +524,7 @@ test('J1: the project manager confirms About the contract and every date the con
   await setIssue(page.request, CONTRACT_ISSUES.release, 'resolved', 'The client confirmed 15 June 2027 by email.');
   await setIssue(page.request, CONTRACT_ISSUES.rhythms, 'resolved', 'The client confirmed these are two reports: one to the client, one to the steering committee.');
   await page.reload();
-  // Nothing waits for an answer, so the page leads with the promises that somebody has still to date: as many as its own list says.
-  const { toSet } = await trpc<{ toSet: number }>(page.request, 'dates.view', { projectId: DEMO.project }, 'query');
-  expect(toSet).toBeGreaterThan(1);
-  await expect(heading(page, `${toSet} dates to set in the contract`)).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: `${toSet} promises need a date` })).toBeVisible();
+  await expect(heading(page, 'Nothing is open in the contract')).toBeVisible();
   const settled = page.getByRole('list', { name: 'Settled points' });
   await expect(settled.getByRole('listitem').filter({ hasText: CONTRACT_ISSUES.release })).toContainText('The client confirmed 15 June 2027 by email.');
   await expect(await release()).toHaveCount(1);
@@ -638,9 +634,9 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   const form = panelOf(page, 'When was it delivered?');
   await form.getByRole('textbox', { name: 'The day' }).fill('2027-03-10');
   await expect(form.getByRole('radio', { name: /^Review each deliverable/, checked: true })).toBeVisible();
-  // Every payment term is listed with its clause, and nothing is picked for the manager.
+  // Every share of the fee is listed with its clause, and the one whose words name this milestone is chosen already.
   const instalments = form.getByRole('radiogroup', { name: 'The payment it releases' });
-  await expect(instalments.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(instalments.getByRole('radio', { checked: true })).toHaveAccessibleName(/^Acceptance of the solution design document\b/);
   // One that the contract ties to another milestone says which, and the one of this milestone says nothing.
   const another = form.getByText(/^The contract ties this payment to another milestone, Go-\u2060?live\. Check that this delivery releases it\.$/);
   await instalments.getByRole('radio', { name: /^Go-\u2060?live\b/ }).click();

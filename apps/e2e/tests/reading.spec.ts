@@ -148,7 +148,7 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await page.reload();
   await page.getByRole('button', { name: '1 settled', exact: true }).click();
   const kept = page.getByRole('list', { name: 'Settled points' }).getByRole('listitem');
-  await expect(kept).toContainText(/Two dates for the testing release.*15 June 2027.*Layla Haddad, 10\s+March/);
+  await expect(kept).toContainText(/Two dates for the testing release.*15\sJune\s2027.*Layla Haddad, 10\sMarch/);
   await expect(kept.getByRole('button', { name: 'Change: Two dates for the testing release' })).toBeVisible();
   // The Schedule keeps the one. The other is put back for the journeys that follow, where the client hasn't said.
   const settled = await taskNow();
