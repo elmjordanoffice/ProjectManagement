@@ -55,7 +55,7 @@ describe('what a change does', () => {
 
   it('says the rest of it in short sentences, or nothing', () => {
     expect(plain(en.does({ missed: -3, back: 5, moved: 1, deferred: [] }))).toBe('3 fewer contract dates are missed. 5 commitments are back on their dates. 1 task gets other dates.');
-    expect(plain(en.does({ missed: 0, back: 0, moved: 0, deferred: ['Build secure messaging'] }))).toBe('Build secure messaging needs a change request.');
+    expect(plain(en.does({ missed: 0, back: 0, moved: 0, deferred: ['Build secure messaging'] }))).toBe('Moving Build secure messaging to after go-live needs a change request.');
     expect(plain(ar.does({ missed: 1, back: 2, moved: 12, deferred: [] }))).toBe('يزيد ما يفوت من مواعيد العقد بموعد واحد. يعود التزامان إلى موعديهما. تتغيّر مواعيد 12 مهمة.');
     expect(en.does({ missed: 0, back: 0, moved: 0, deferred: [] })).toBeNull();
   });
