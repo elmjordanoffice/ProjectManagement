@@ -33,13 +33,12 @@ const Ctx = createContext<TaskSheetControls | null>(null);
 
 export function TaskSheetProvider({ children }: { children: ReactNode }) {
   const [opened, setOpened] = useState<{ taskId: string; projectId: string | null; part?: TaskPart; onAnswered?: OnAnswered } | null>(null);
+  // Each stays the same whatever is open, so that what opens a task by itself, as an address does, opens it once.
+  const open = useCallback<TaskSheetControls['open']>((taskId, projectId, part, onAnswered) => setOpened({ taskId, projectId: projectId ?? null, part, onAnswered }), []);
   const close = useCallback(() => setOpened(null), []);
-  const controls = useMemo<TaskSheetControls>(
-    () => ({ open: (taskId, projectId, part, onAnswered) => setOpened({ taskId, projectId: projectId ?? null, part, onAnswered }), close, openId: opened?.taskId ?? null }),
-    [opened, close],
-  );
+  const controls = useMemo<TaskSheetControls>(() => ({ open, close, openId: opened?.taskId ?? null }), [open, close, opened]);
   useGoesWithProject(close);
-  useAddressed(controls.open);
+  useAddressed(open);
   // A task of another project is left out: an address opens one in the project that is open.
   useEffect(() => setOverPage(opened && !opened.projectId ? opened.taskId : null), [opened]);
   const panel = opened ? <TaskPanel taskId={opened.taskId} part={opened.part} onAnswered={opened.onAnswered} onSee={(taskId) => setOpened({ taskId, projectId: opened.projectId })} onClose={controls.close} /> : null;
@@ -87,7 +86,9 @@ function ElsewhereTask({ projectId, controls, children }: { projectId: string; c
   const { projects } = useSession();
   const project = projects.find((p) => p.id === projectId) ?? null;
   useGoesWith(project, controls.close);
-  const inner = useMemo<TaskSheetControls>(() => ({ ...controls, open: (taskId, other, part, onAnswered) => controls.open(taskId, other ?? projectId, part, onAnswered) }), [controls, projectId]);
+  const { open: opens } = controls;
+  const open = useCallback<TaskSheetControls['open']>((taskId, other, part, onAnswered) => opens(taskId, other ?? projectId, part, onAnswered), [opens, projectId]);
+  const inner = useMemo<TaskSheetControls>(() => ({ ...controls, open }), [controls, open]);
   if (!project) return null;
   return (
     <InProject projectId={projectId}>
