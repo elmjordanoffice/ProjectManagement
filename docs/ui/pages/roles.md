@@ -255,9 +255,9 @@ The rows are ordered by how much each holds up, never by days, so the drawing is
 
 **Moved or merged.** The grid of 11 people by 5 deliverables with letters is the full table; the page asks the question the letters answer. Invitations are a button in a person's own row. Work over five days is never red, and there is no total and no order by load. Moving work is in Run, Tasks, Workload.
 
-**States.** `roles`. `invited`: "Invited" with *Undo* in the row. A person's name opens their sheet, as today. Someone who isn't a manager sees the names and roles, without the weeks and the invitations.
+**States.** `roles`. `invited`: "Invited" with *Undo* in the row. A person's name opens their sheet, as today. An invitation that ran out unused says so for thirty days, "The link expired on 31 December", with *Make a new one*, which begins with its address, its part and its side. Someone who isn't a manager sees the names and roles, without the weeks and the invitations.
 
-**Fed by** `projects.people`, `tasks.workload` (assignedDays, capacityDays), `invitations.list`, `invitations.create`, `invitations.revoke`, `matrix.state`, `matrix.setLetter`, `registerPages.deliverables`, `registerPages.exportLink`.
+**Fed by** `projects.people`, `tasks.workload` (assignedDays, capacityDays), `invitations.list`, `invitations.expired`, `invitations.create`, `invitations.revoke`, `matrix.state`, `matrix.setLetter`, `registerPages.deliverables`, `registerPages.exportLink`.
 
 ## 10. A party
 

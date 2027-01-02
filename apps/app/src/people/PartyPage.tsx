@@ -7,7 +7,7 @@
  * isn't shared with them. Who may read a document, what was last heard and the message are the managers'.
  */
 import { useMemo, useState, type ReactNode } from 'react';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { CallBrief } from '@almodeer/domain';
@@ -18,6 +18,7 @@ import { Face, Sides, type SidesPiece } from '../drawings';
 import { Act, Acts, Awaited, BackTo, Band, Brief, Col, Cols, Heading, LargeThing, ListPanel, Loading, MessageButton, Nothing, NotLoaded, NotShared, Row, Rows, Second, useInFrame, useLook, Words } from '../kit';
 import { useLooked } from '../lib/looked';
 import { useTRPC } from '../lib/trpc';
+import { WriteTo } from '../matters/WriteTo';
 import { usePlan, usePlanLive, useSeesPlan } from '../plan/data';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useDocuments, usePeople, useProject, useReadableContract } from '../screens/hooks';
@@ -29,8 +30,8 @@ import { useAbout, Way } from '../team/Crew';
 import { InvitationGone } from '../team/InvitationGone';
 import { InvitationPanel } from '../team/InvitationPanel';
 import { InvitePanel } from '../team/InvitePanel';
-import { faceOf, mailTo, sideWords, useTeam, useTeamWords, type TeamMissed, type TeamRead } from '../team/useTeam';
-import { inOrder, speaksFor, type Member, type Party } from '../team/view';
+import { faceOf, sideWords, useTeam, useTeamWords, type TeamMissed, type TeamRead } from '../team/useTeam';
+import { inOrder, speaksFor, type Expired, type Member, type Party } from '../team/view';
 import { openOf } from '../today/call/useCall';
 import { useClientLetter } from '../today/letter';
 import { answeredBefore, clausesOf, forLetter, questionKeyOf } from '../today/manager/asking';
@@ -95,7 +96,7 @@ function Theirs() {
   return <Shown party={party} read={read} missing={missing.invitations} w={w} from={project.data.startsOn ?? null} heard={heard} call={call.data ?? null} owed={{ data: owed.data, tasks: plan.data.tasks }} />;
 }
 
-type Beside = { what: 'list' | 'letter' | 'add' | 'rename' } | { what: 'invite'; of: Member } | { what: 'invitation'; id: string };
+type Beside = { what: 'list' | 'letter' | 'add' | 'rename' } | { what: 'invite'; of: Member | null; again?: Expired | undefined } | { what: 'invitation'; id: string };
 
 interface ShownProps {
   party: Party;
@@ -162,7 +163,7 @@ function Shown({ party, read, missing, w, from, heard, call, owed: { data, tasks
                 missing={missing}
                 w={w}
                 tw={tw}
-                onInvite={(of) => setBeside({ what: 'invite', of })}
+                onInvite={(of, again) => setBeside({ what: 'invite', of, again })}
                 onInvitation={(id) => setBeside({ what: 'invitation', id })}
                 {...(read.edits ? { onAdd: () => setBeside({ what: 'add' }) } : null)}
                 {...(renames ? { onRename: () => setBeside({ what: 'rename' }) } : null)}
@@ -177,7 +178,7 @@ function Shown({ party, read, missing, w, from, heard, call, owed: { data, tasks
         </Band>
       </Framed>
       <ListPanel open={beside?.what === 'list'} onClose={close} title={party.name} groups={listed(pieces, w, (due) => slipDue({ locale, today }, due, true), task.open)} />
-      {beside?.what === 'invite' ? <InvitePanel key={beside.of?.id ?? 'new'} parties={read.parties} start={beside.of} adds={read.edits} w={tw} onClose={close} onMade={(id) => setBeside({ what: 'invitation', id })} /> : null}
+      {beside?.what === 'invite' ? <InvitePanel key={beside.of?.id ?? 'new'} parties={read.parties} start={beside.of} again={beside.again} adds={read.edits} w={tw} onClose={close} onMade={(id) => setBeside({ what: 'invitation', id })} /> : null}
       {beside?.what === 'add' ? <AddPanel key={party.id} parties={read.parties} from={party} w={tw} onClose={close} onAdded={({ invitationId: id }) => (id ? setBeside({ what: 'invitation', id }) : close())} /> : null}
       {beside?.what === 'rename' ? <RenamePanel key={party.id} party={party} w={tw} onClose={close} /> : null}
       {beside?.what === 'invitation' ? <InvitationPanel key={beside.id} id={beside.id} read={read} w={tw} onClose={close} /> : null}
@@ -202,6 +203,7 @@ function listed(pieces: readonly SidesPiece[], w: PartyPageWords, dueOf: (due: S
 /** What the manager does from here: write to them, prepare the talk, and read the drawing as a list. */
 function Ways({ party, manages, edits, call, w, open, onLetter, onClose, onList }: { party: Party; manages: boolean; edits: boolean; call: CallBrief | null; w: PartyPageWords; open: boolean; onLetter: () => void; onClose: () => void; onList?: () => void }) {
   const { layout, locale } = useLook();
+  const { me } = useSession();
   const phone = layout === 'phone';
   const client = party.kind === 'client';
   const spoken = speaksFor(party);
@@ -221,9 +223,13 @@ function Ways({ party, manages, edits, call, w, open, onLetter, onClose, onList 
   const message = edits && call?.questions.length ? (
     <Asking call={call} name={name} wide={phone} open={open} onOpen={onLetter} onClose={onClose} />
   ) : manages && spoken?.email ? (
-    <Second wide={phone} onPress={() => void Linking.openURL(mailTo(spoken.email!))}>
-      {name}
-    </Second>
+    <WriteTo to={faceOf(spoken, party.kind, me.user.email)} email={spoken.email}>
+      {(write) => (
+        <Second wide={phone} onPress={write}>
+          {name}
+        </Second>
+      )}
+    </WriteTo>
   ) : null;
   return (
     <View style={{ marginTop: phone || !onList ? 0 : 28, ...(phone ? { gap: 10 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 12 }) }}>
@@ -275,7 +281,7 @@ function Asking({ call, name, wide, open, onOpen, onClose }: { call: CallBrief; 
 
 interface PeopleProps extends Pick<ShownProps, 'party' | 'read' | 'missing' | 'w'> {
   tw: TeamPageWords;
-  onInvite: (of: Member) => void;
+  onInvite: (of: Member | null, again?: Expired) => void;
   onInvitation: (id: string) => void;
   /** For whoever changes who is on the project. */
   onAdd?: () => void;

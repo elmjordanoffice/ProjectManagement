@@ -1,21 +1,23 @@
 import type { ReactNode } from 'react';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 import { managesOrganisation } from '@almodeer/domain';
 import type { TeamPageWords } from '@almodeer/i18n';
 import { Face } from '../drawings';
 import { Act, AtEnd, Band, Facts, Lines, NotLoaded, Row, Rows, useLook, usePage, Words } from '../kit';
+import { WriteTo } from '../matters/WriteTo';
 import { ORG_PAGE_HREF } from '../organisation/pages';
 import { rolesOf } from '../people/roleLine';
 import { useSession } from '../state/session';
 import { weeksOf } from '../tasks/weeks';
-import { faceOf, mailTo, peopleOn, sideWords, type TeamMissed, type TeamRead } from './useTeam';
-import { inOrder, invitationOf, stillOn, strangers, type Invitation, type Member, type Party } from './view';
+import { faceOf, peopleOn, sideWords, type TeamMissed, type TeamRead } from './useTeam';
+import { expiredOf, inOrder, invitationOf, stillOn, strangers, type Expired, type Invitation, type Member, type Party } from './view';
 import { NothingPlanned, Weeks, WeeksHead } from './Weeks';
 
 export interface CrewActs {
   /** Opens somebody's own facts. */
   person: (id: string) => void;
-  invite: (person: Member) => void;
+  /** `again`: the one that ran out unused, whose address, part and side the new one begins with. */
+  invite: (person: Member | null, again?: Expired) => void;
   invitation: (of: Invitation) => void;
   /** Puts a company's name right. */
   rename: (party: Party) => void;
@@ -41,7 +43,8 @@ export function useAbout(read: TeamRead, w: TeamPageWords) {
   return (person: Member, part: string | null = null): ReactNode => {
     const roles = rolesOf(m, person);
     const sent = invitationOf(person, read.invitations);
-    const none = person.onProject ? w.noAccount : m.registerPages.notOnProject;
+    const late = expiredOf(person, read.expired, read.invitations);
+    const none = late ? w.expiredOn(dayOf(late.expiresAt)) : person.onProject ? w.noAccount : m.registerPages.notOnProject;
     const shut = person.hasAccount || sent === undefined || (read.guest && person.onProject) ? null : sent ? stateOf(sent, w) : none;
     return <Lines of={[roles.length ? <Facts key="roles" of={roles} /> : null, part, ...(sent ? [shut] : (guestSays(person, owns, w) ?? [shut]))]} />;
   };
@@ -76,18 +79,24 @@ export function Way({ of, read, w, acts }: Pick<CrewProps, 'read' | 'w'> & { act
       </Words>
     );
   const sent = invitationOf(of, read.invitations);
+  const late = expiredOf(of, read.expired, read.invitations);
   if (of.guestOnOurs && of.hasAccount && owns) return <Make of={of} w={w} />;
   if (read.invites && !of.hasAccount && sent !== undefined && (sent || invitable(of, owns)))
     return (
-      <Act small landing={`person:${of.id}`} said={sent ? w.openOfOf(of.name) : w.inviteOf(of.name)} onPress={() => (sent ? acts.invitation(sent) : acts.invite(of))}>
-        {sent ? w.link.open : w.invite}
+      <Act small landing={`person:${of.id}`} said={sent ? w.openOfOf(of.name) : late ? w.anewOfOf(of.name) : w.inviteOf(of.name)} onPress={() => (sent ? acts.invitation(sent) : acts.invite(of, late ?? undefined))}>
+        {sent ? w.link.open : late ? w.link.anew : w.invite}
       </Act>
     );
   const { email } = of;
-  return email ? (
-    <Act small said={w.messageToOf(of.name)} onPress={() => void Linking.openURL(mailTo(email))}>
-      {w.message}
-    </Act>
+  const party = read.parties.find((p) => p.people.some((one) => one.id === of.id));
+  return email && party ? (
+    <WriteTo to={faceOf(of, party.kind, read.me)} email={email}>
+      {(write) => (
+        <Act small said={w.messageToOf(of.name)} onPress={write}>
+          {w.message}
+        </Act>
+      )}
+    </WriteTo>
   ) : null;
 }
 
@@ -97,6 +106,7 @@ export function Crew(props: CrewProps) {
   const others = read.parties.filter((p) => p.kind !== 'internal');
   const ours = read.parties.filter((p) => p.kind === 'internal');
   const unnamed = strangers(read.invitations ?? [], read.parties);
+  const late = strangers(read.expired, read.parties);
   return (
     <>
       {ours.map((party) => (
@@ -104,9 +114,9 @@ export function Crew(props: CrewProps) {
           <Ours party={party} {...props} />
         </Band>
       ))}
-      {unnamed.length || missing.invitations ? (
+      {unnamed.length || late.length || missing.invitations ? (
         <Band>
-          <Unnamed of={unnamed} missing={missing.invitations} w={props.w} acts={props.acts} />
+          <Unnamed of={unnamed} late={late} missing={missing.invitations} w={props.w} acts={props.acts} />
         </Band>
       ) : null}
       {others.map((party, i) => (
@@ -265,7 +275,7 @@ const WeeksGone = ({ of, w }: { of: NonNullable<TeamMissed['weeks']>; w: TeamPag
 );
 
 /** Invitations to people the project doesn't name yet. They stand here until somebody opens one. */
-function Unnamed({ of, missing, w, acts }: Pick<CrewProps, 'w' | 'acts'> & { of: readonly Invitation[]; missing: TeamMissed['invitations'] }) {
+function Unnamed({ of, late, missing, w, acts }: Pick<CrewProps, 'w' | 'acts'> & { of: readonly Invitation[]; /** Those that ran out unused. */ late: readonly Expired[]; missing: TeamMissed['invitations'] }) {
   const { m } = useLook();
   return (
     <View style={{ maxWidth: 820 }}>
@@ -282,6 +292,18 @@ function Unnamed({ of, missing, w, acts }: Pick<CrewProps, 'w' | 'acts'> & { of:
               note={<Facts of={[m.projectRoles[one.projectRole], one.partyName ? <Words key="party" record>{one.partyName}</Words> : null, stateOf(one, w)]} />}
               open={{ onPress: () => acts.invitation(one) }}
               landing={`invitation:${one.id}`}
+            />
+          ))}
+          {late.map((one) => (
+            <Row
+              key={one.id}
+              name={one.email}
+              note={<Facts of={[m.projectRoles[one.projectRole], one.partyName ? <Words key="party" record>{one.partyName}</Words> : null, w.expiredOn(dayOf(one.expiresAt))]} />}
+              end={
+                <Act small said={w.anewOfOf(one.email)} landing={`invitation:${one.id}`} onPress={() => acts.invite(null, one)}>
+                  {w.link.anew}
+                </Act>
+              }
             />
           ))}
         </Rows>

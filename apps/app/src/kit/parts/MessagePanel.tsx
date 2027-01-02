@@ -6,6 +6,7 @@ import { Face } from '../../drawings/marks';
 import { DeputyStone } from '../../ui/DeputyStone';
 import { domProps, isWeb, web } from '../../ui/web';
 import { edge } from '../edge';
+import { useAskDeputy } from '../frame/asking';
 import { useLook } from '../look';
 import { Words } from '../Words';
 import { Act, Acts, Go } from './Buttons';
@@ -22,26 +23,28 @@ const TWICE = 600;
  * their own email and then says so here; the ways to open it again and to copy it stay, for the window that was closed
  * by mistake.
  */
-export function MessagePanel({ open, onClose, to, subject, body, language, onChange, mailed, onMail, onSent, children }: MessagePanelProps) {
+export function MessagePanel({ open, onClose, back, to, address, subject, body, language, onChange, mailed = false, onMail, onSent, children }: MessagePanelProps) {
   const { locale } = useLook();
+  const deputy = useAskDeputy();
   const w = partsWords(locale).message;
   const tell = useTell();
   const { copy, byHand } = useCopy();
   const since = useRef(0);
   const mail = () => {
     since.current = Date.now();
-    tell(w.noteSent);
+    if (onSent) tell(w.noteSent);
     onMail();
   };
   const sent = () => {
-    if (Date.now() - since.current > TWICE) onSent();
+    if (Date.now() - since.current > TWICE) onSent?.();
   };
   return (
     <Panel
       open={open}
       onClose={onClose}
       title={w.title}
-      mark={<DeputyStone size={22} />}
+      // Deputy's mark is on what it drafted, and only for whoever has a Deputy.
+      {...(back ? { back } : onSent && deputy ? { mark: <DeputyStone size={22} /> } : null)}
       foot={
         <>
           {byHand}
@@ -65,7 +68,17 @@ export function MessagePanel({ open, onClose, to, subject, body, language, onCha
           <Words as="note" weight="600" record="whole">
             {to.name}
           </Words>
+          {address ? (
+            <Words as="note" tone="mute" record="whole">
+              {address}
+            </Words>
+          ) : null}
         </View>
+        {address ? (
+          <Act small onPress={() => void copy(address, w.addressCopied)}>
+            {w.address}
+          </Act>
+        ) : null}
       </View>
       <Letter subject={subject} body={body} language={language} onChange={onChange} labels={{ subject: w.subject, body: w.body }} />
       {children ? <View style={{ marginTop: 18, gap: 20 }}>{children}</View> : null}

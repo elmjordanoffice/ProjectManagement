@@ -229,6 +229,9 @@ const words = {
       open: 'Invitation',
       openOf: 'Invitation for {name}',
       gone: 'This invitation is no longer open.',
+      expired: 'The link expired on {date}',
+      anew: 'Make a new one',
+      anewOf: 'Make a new link for {name}',
     },
   },
   ar: {
@@ -444,6 +447,9 @@ const words = {
       open: 'الدعوة',
       openOf: 'رابط دعوة {name}',
       gone: 'لم تعد هذه الدعوة قائمة.',
+      expired: 'انتهت مدة الرابط في {date}',
+      anew: 'إنشاء رابط جديد',
+      anewOf: 'إنشاء رابط جديد: {name}',
     },
   },
 } as const satisfies Record<Locale, unknown>;
@@ -525,6 +531,9 @@ export function teamPageWords(locale: Locale, today: string) {
       role === 'client_rep' || role === 'vendor_rep' ? (party ? interpolate(w.asking.sees[role], { party: isolateName(locale, party) }) : w.asking.sees[`${role}Any`]) : w.asking.sees[role],
     untilOf: (on: string) => interpolate(w.link.until, { date: day(on) }),
     invitedOf: (on: string, now: string) => (on === now ? w.link.today : interpolate(w.link.on, { date: day(on) })),
+    /** Of an invitation that nobody used in time. */
+    expiredOn: (on: string) => interpolate(w.link.expired, { date: day(on) }),
+    anewOfOf: (name: string) => interpolate(w.link.anewOf, { name: isolateName(locale, name) }),
     openOfOf: (name: string) => interpolate(w.link.openOf, { name: isolateName(locale, name) }),
     mailOf: (of: { from: string; project: string; link: string; until: string }) => ({
       subject: interpolate(w.link.subject, { project: of.project }),

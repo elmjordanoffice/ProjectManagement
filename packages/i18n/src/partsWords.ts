@@ -7,7 +7,7 @@ import { bothDays } from './bothDays';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { isolateName, personName } from './names';
+import { firstName, isolateName, personName } from './names';
 
 const plural = (p: Plural): Plural => p;
 
@@ -27,6 +27,11 @@ const words = {
       copy: 'Copy',
       copied: 'Copied',
       note: 'Almodeer sends nothing. The message goes from your own email.',
+      /** What a message of the reader's own begins and ends with. */
+      dear: 'Dear {name},',
+      ends: 'Kind regards,',
+      address: 'Copy the address',
+      addressCopied: 'Address copied',
       noteSent: 'Send it there, then say so here.',
     },
     needs: plural({ one: '1 thing needs you', other: '{count} things need you' }),
@@ -93,6 +98,10 @@ const words = {
       copy: 'نسخ',
       copied: 'نُسخت الرسالة',
       note: 'لا يرسل التطبيق شيئًا، وتُرسل الرسالة من بريدك.',
+      dear: 'تحية طيبة {name}،',
+      ends: 'مع التحية،',
+      address: 'نسخ العنوان',
+      addressCopied: 'نُسخ العنوان',
       noteSent: 'تُرسل من بريدك، ثم يُؤكَّد إرسالها هنا.',
     },
     needs: plural({
@@ -187,6 +196,12 @@ export function partsWords(locale: Locale) {
     /** Whose value stands against yours. */
     theirs: (name: string | null) => (name ? interpolate(w.changed.theirs, { name: personName(locale, name) }) : w.changed.someone),
   };
+}
+
+/** A message of somebody's own before they write it: what it is about, whom it greets and who sends it. */
+export function ownLetter(locale: Locale, { about, to, from }: { about: string; to: string; from: string }): { subject: string; body: string } {
+  const w = words[locale].message;
+  return { subject: about, body: [interpolate(w.dear, { name: firstName(to) }), '', `${w.ends}\n${from}`].join('\n\n') };
 }
 
 /**

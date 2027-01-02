@@ -302,6 +302,27 @@ describe('inviting a guest, end to end', () => {
     expect(await sent()).toEqual(first);
   });
 
+  it('one that ran out unused is told to whoever can make it anew, and not to anybody else, until a new one is made', async () => {
+    const api = client(await signIn(DEMO.users.layla.email));
+    const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+    await owner.connect();
+    try {
+      const expired = async (of = api) => (await of.invitations.expired.query({ projectId: DEMO.project })).map((i) => ({ email: i.email, role: i.projectRole, party: i.partyId }));
+      expect(await expired()).toEqual([]);
+      await owner.query("update invitation set expires_at = now() - interval '1 day', created_at = now() - interval '8 days' where id = $1", [invitationId]);
+      expect(await expired()).toEqual([{ email, role: 'client_rep', party: DEMO.partyClient }]);
+      expect((await api.invitations.list.query({ projectId: DEMO.project })).map((i) => i.email)).not.toContain(email);
+      for (const who of ['yousef', 'salma'] as const) expect(await expired(client(await signIn(DEMO.users[who].email)))).toEqual([]);
+      await owner.query("update invitation set expires_at = now() - interval '31 days' where id = $1", [invitationId]);
+      expect(await expired()).toEqual([]);
+      invitationId = (await api.invitations.create.mutate({ email, orgRole: 'guest', projectId: DEMO.project, projectRole: 'client_rep', partyId: DEMO.partyClient })).id;
+      await owner.query("update invitation set expires_at = now() - interval '1 day' where email = $1 and id <> $2", [email, invitationId]);
+      expect(await expired()).toEqual([]);
+    } finally {
+      await owner.end();
+    }
+  });
+
   it('the invited person signs in, accepts, and sees only what a client representative sees', async () => {
     const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
     await owner.connect();

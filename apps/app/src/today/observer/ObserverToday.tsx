@@ -4,6 +4,7 @@ import { deliveryWords, headlines, portfolioPageWords, slipWords } from '@almode
 import type { TileSize } from '@almodeer/tokens';
 import { FigureLine, PageHead, PinGrid, Second, Tile, TilePage, useLook, useInFrame, Words, type PageHeadProps } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
+import { WriteTo } from '../../matters/WriteTo';
 import { goLiveHere, lateWork } from '../../portfolio/compose';
 import { usePortfolioProject, type PortfolioProject } from '../../portfolio/data';
 import { lateSaid } from '../../portfolio/Needs';
@@ -13,10 +14,11 @@ import { HowWeKnow } from '../../status/HowWeKnow';
 import type { StatusView } from '../../status/data';
 import { DayProvider, useDayPage } from '../day';
 import { useDay, type Day } from '../dayData';
+import { faceOf } from '../faces';
 import { Morning } from '../morning/Morning';
 import { Panels } from '../Panels';
 import { FootWays, NoDay, useOutWays, useSinceWay } from '../Parts';
-import { Around, writeTo } from '../party/Around';
+import { Around } from '../party/Around';
 import { managerOf } from '../party/party';
 import { usePartyWords } from '../party/usePartyDay';
 import { spoken } from '../says';
@@ -83,7 +85,11 @@ function TheDay({ reads, folio }: { reads: Followed; /** What the portfolio says
   const contract = useContract(reads, !status || status.shown === 'finished');
   const stands = goLive || contract ? 'half' : 'full';
   const manager = managerOf(reads.people.data?.parties ?? []);
-  const ask = manager?.email ? <Second onPress={() => writeTo(manager)}>{words.messageTo(manager.name)}</Second> : null;
+  const ask = manager?.email ? (
+    <WriteTo to={faceOf({ name: manager.name, side: 'internal' }, me)} email={manager.email}>
+      {(write) => <Second onPress={write}>{words.messageTo(manager.name)}</Second>}
+    </WriteTo>
+  ) : null;
   const told = folio ? (lateSaid(locale, lateWork([folio.row])) ?? portfolioPageWords(locale).open.late.none) : undefined;
   const date = say.day(today);
   const head = { on: today, line: layout === 'phone' ? date : say.under(say.greet(new Date().getHours(), me), date), onAsk: useAsk() };
