@@ -175,7 +175,7 @@ function useOriginal(document: PaperDocument) {
   const w = contractPaperWords(locale).menu;
   const [lost, setLost] = useState<unknown>(null);
   // The link can still be refused, and on the web that is known only once the file is fetched.
-  const ask = useMutation(trpc.projects.fileLink.mutationOptions({ meta: asksForFile, onMutate: () => setLost(null), onSuccess: (link) => openFileLink(link.path).catch(setLost), onError: setLost }));
+  const ask = useMutation(trpc.projects.fileLink.mutationOptions({ meta: asksForFile, onMutate: () => setLost(null), onSuccess: (link) => openFileLink(link.path).catch(setLost), onError: (error) => setLost(error) }));
   const open = () => ask.mutate({ documentId: document.id });
   return { lost, open, ways: document.hasFile ? [{ words: document.word ? w.word : w.pdf, onPress: open }] : [] };
 }
