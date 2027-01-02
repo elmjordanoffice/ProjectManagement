@@ -1,6 +1,6 @@
 /** The checks of a page that has one thing in hand: what is answered leaves, all else stays to be read, and the next one takes its place. */
 import type { Locator, Page } from '@playwright/test';
-import { crossing, type Box, type Goes } from '../../app/src/today/hand/ways.ts';
+import { routes, type Box, type Goes } from '../../app/src/today/hand/ways.ts';
 import { boxes, comesAway, places } from './boxes.ts';
 import { hold, nothingLeft, pick, settle, step, type Check, type Lang } from './held.ts';
 
@@ -15,6 +15,7 @@ const now = (page: Page) =>
     const { left: x, top: y, width, height } = document.querySelector('#main [data-testid="tile-lead"]')?.getBoundingClientRect() ?? new DOMRect();
     return {
       says: document.querySelector('#main [data-testid="tile-lead"] [role="heading"]')?.textContent ?? null,
+      hand: kept.find((node) => node.dataset.as === 'hand')?.dataset.kept ?? null,
       others: kept.flatMap((node) => (node.dataset.as === 'hand' || !seen(node) ? [] : [{ id: `${node.dataset.as} ${node.dataset.kept}`, strong: Number(getComputedStyle(seen(node)!).opacity), box: placed(seen(node)!) }])),
       at: { x, y, width, height },
       moves: document.getAnimations().some((one) => !coloured(one) && !!(one.effect as KeyframeEffect | null)?.target?.closest('#main [data-kept], #main [data-flight]')),
@@ -43,6 +44,7 @@ async function reads(page: Page, { x, y, width, height }: Now['at']): Promise<nu
 }
 
 const main = (page: Page) => page.locator('#main');
+const named = (tile: Locator, words: RegExp) => tile.getByRole('button', { name: words }).or(tile.getByRole('radio', { name: words })).first();
 /** The first thing of the morning is late work, and its orange button asks both of those who have it. */
 const go = (page: Page) => main(page).getByTestId('tile-lead').locator('[data-go]');
 const undo = (page: Page, lang: Lang) => main(page).getByRole('button', { name: new RegExp(pick(lang, '^Undo', '^تراجع')) }).first();
@@ -60,6 +62,37 @@ const atRest = (page: Page) =>
     () => true,
     () => false,
   );
+
+/** In how many points of the page under its heading a whole tile is seen that isn't the dark one. */
+const around = (page: Page) =>
+  page.evaluate(() => {
+    const main = document.querySelector('#main')!;
+    const lead = main.querySelector('[data-testid="tile-lead"]');
+    const seen = (node: Element | null): number => (!node || node === main ? 1 : Number(getComputedStyle(node).opacity) * seen(node.parentElement));
+    const isGround = (node: Element) => {
+      const { backgroundColor, borderTopLeftRadius, clipPath } = getComputedStyle(node);
+      const { width, height } = node.getBoundingClientRect();
+      return clipPath === 'none' && /^rgb\(/.test(backgroundColor) && parseFloat(borderTopLeftRadius) >= 16 && width > 140 && height > 64 && seen(node) > 0.5;
+    };
+    const can = document.head.appendChild(document.createElement('style'));
+    can.textContent = '* { pointer-events: auto !important; }';
+    const inert = [...document.querySelectorAll<HTMLElement>('[inert]')];
+    for (const one of inert) one.inert = false;
+    const { left, right } = main.getBoundingClientRect();
+    const top = (lead?.getBoundingClientRect().top ?? 0) + 20;
+    let points = 0;
+    for (let x = left + 20; x < right; x += 40) {
+      for (let y = top; y < innerHeight; y += 40) {
+        const ground = document.elementsFromPoint(x, y).find((node) => main.contains(node) && isGround(node));
+        // The dark place is that of what is in hand, and of what was answered there and still lies under it.
+        const of = ground?.closest<HTMLElement>('[data-kept]');
+        if (ground && (of ? of.dataset.as !== 'hand' : !/^rgb\((\d|[1-3]\d), /.test(getComputedStyle(ground).backgroundColor))) points += 1;
+      }
+    }
+    for (const one of inert) one.inert = true;
+    can.remove();
+    return points;
+  });
 
 /** Within this many frames all of it is over: 350 thousandths of a second. */
 const LAST = 21;
@@ -95,12 +128,15 @@ async function foldsWhole(page: Page, press: () => Promise<void>): Promise<strin
   return comesAway([...frames, await places(page)]);
 }
 
-/** The tiles that would have to go through another, or over what is in hand, to get where they stand now. They come up there instead. */
+/** The tiles that have no way to where they stand now but through another, or over what is in hand. They come up there instead. */
 function crossed(was: Now, last: Now): Set<string> {
   const tiles = (one: Now) => one.others.filter(({ id }) => id.startsWith('tile '));
   const before = new Map(tiles(was).map(({ id, box }) => [id, box]));
   const place = ({ at: { x, y, width, height } }: Now): Box => ({ l: x, t: y, r: x + width, b: y + height });
-  return crossing(new Map(tiles(last).map(({ id, box }): [string, Goes] => [id, [before.get(id) ?? box, box]])), [place(was), place(last)]);
+  const back = tiles(last).find(({ id }) => id === `tile ${was.hand}`);
+  const go = new Map(tiles(last).map(({ id, box }): [string, Goes] => [id, [before.get(id) ?? box, box]]));
+  const have = routes(go, back ? [[place(last), place(last)], [place(was), back.box]] : [[place(was), place(last)]]);
+  return new Set([...go.keys()].filter((id) => !have.has(id)));
 }
 
 async function goesOn(page: Page, was: Now): Promise<string | null> {
@@ -108,6 +144,7 @@ async function goesOn(page: Page, was: Now): Promise<string | null> {
   const faint = new Map<string, string>();
   const first = await now(page);
   const seen: number[] = [];
+  const stand: number[] = [];
   if (!first.moves) return 'nothing moves';
   for (let frame = 0; frame <= LAST; frame += 1) {
     const { says, others, at } = await now(page);
@@ -116,6 +153,7 @@ async function goesOn(page: Page, was: Now): Promise<string | null> {
     const wrong = await boxes(page);
     if (wrong) return `frame ${frame}: ${wrong}`;
     if (frame % 3 === 0) seen.push(await reads(page, at));
+    stand.push(await around(page));
     await step(page);
   }
   await step(page);
@@ -124,6 +162,9 @@ async function goesOn(page: Page, was: Now): Promise<string | null> {
   const may = crossed(was, last);
   const fades = [...faint].find(([id]) => !may.has(id));
   if (fades) return fades[1];
+  const bare = Math.min(...stand);
+  // On a phone the next thing is a line of a list, and grows over what little of the page is in view.
+  if (page.viewportSize()!.width >= 700 && bare < Math.min(stand[0]!, await around(page)) * 0.3) return `frame ${stand.indexOf(bare)}: all but nothing stands round what is in hand`;
   const least = Math.min(...seen);
   // Against what was there or what has come, whichever is less to read: the bars of a drawing are as light as words, and many more points.
   return least < Math.min(seen[0]!, await reads(page, last.at)) * 0.2 ? `frame ${seen.indexOf(least) * 3}: there is all but nothing to read in the place of what is in hand` : null;
@@ -153,6 +194,62 @@ const takenBack: Check['run'] = async (page, lang) => {
   const again = await now(page);
   return again.says !== was.says ? 'it isn’t in hand again' : again.others.map(({ id }) => id).join() !== was.others.map(({ id }) => id).join() ? 'the others don’t stand as they did' : null;
 };
+
+/** What stands beside the thing in hand is put off and taken back: the thing in hand stays, and all that goes to another place has to get round it. */
+const putOff: Check['run'] = async (page, lang) => {
+  await ready(page);
+  const was = await now(page);
+  await hold(page);
+  await named(main(page), new RegExp(pick(lang, '^Not this week$', '^ليس هذا الأسبوع$'))).click();
+  await undo(page, lang).waitFor();
+  await page.waitForTimeout(150);
+  const wrong = await goesOn(page, was);
+  if (wrong) return `put off, ${wrong}`;
+  await settle(page);
+  const next = await now(page);
+  await undo(page, lang).click();
+  await begun(page, next);
+  const back = await goesOn(page, next);
+  return back && `taken back, ${back}`;
+};
+
+/**
+ * By the real clock: in no frame is any of it moved by the browser alone, which goes on while the page is busy, so that words
+ * would leave the tile that the page draws.
+ */
+const oneClock =
+  (press: (page: Page, lang: Lang) => Locator): Check['run'] =>
+  async (page, lang) => {
+    await ready(page);
+    const it = press(page, lang);
+    await it.scrollIntoViewIfNeeded();
+    await it.evaluate((button) => {
+      button.addEventListener(
+        'click',
+        () => {
+          const seen = { frames: 0, over: false, wrong: null as string | null };
+          Object.assign(window, { seen });
+          // The page goes on once the server has the answer.
+          let began = performance.now() + 3000;
+          const looks = () => {
+            const all = document.getAnimations().filter((one) => !(one instanceof CSSTransition || one instanceof CSSAnimation) && !!(one.effect as KeyframeEffect).target?.closest('#main'));
+            const alone = all.find(({ playState }) => playState === 'running');
+            if (all.length && !seen.frames) began = performance.now();
+            if (all.length) seen.frames += 1;
+            if (alone && !seen.wrong) seen.wrong = `“${((alone.effect as KeyframeEffect).target!.textContent ?? '').slice(0, 40)}” goes by itself after ${Math.round(performance.now() - began)} ms`;
+            if (performance.now() - began < 700) requestAnimationFrame(looks);
+            else seen.over = true;
+          };
+          requestAnimationFrame(looks);
+        },
+        { capture: true, once: true },
+      );
+    });
+    await it.click();
+    await page.waitForFunction(() => (window as unknown as { seen: { over: boolean } }).seen.over);
+    const seen = await page.evaluate(() => (window as unknown as { seen: { frames: number; wrong: string | null } }).seen);
+    return seen.wrong ?? (seen.frames < 3 ? 'nothing moves' : null);
+  };
 
 /** By the real clock: the page's own shield is what is asked. The next thing's orange button, which opens a panel, stands where the first one did. */
 const twice: Check['run'] = async (page) => {
@@ -284,7 +381,6 @@ interface Turn {
   why?: string;
   sends: (tile: Locator, lang: Lang) => Locator;
 }
-const named = (tile: Locator, words: RegExp) => tile.getByRole('button', { name: words }).or(tile.getByRole('radio', { name: words })).first();
 
 /** A morning from its first thing to its last, each answered by its own buttons: what comes is the one whose turn it is, as soon as the one before has left. */
 const inTurn = (turns: readonly Turn[], last: string): Check['run'] => async (page, lang) => {
@@ -373,6 +469,10 @@ export const hands: Check[] = [
   { ...phone, name: 'morning: what is answered leaves, and the next one takes its place, on a phone', run: answered },
   { ...wide, name: 'morning: what is taken back comes into hand again', run: takenBack },
   { ...phone, name: 'morning: what is taken back comes into hand again, on a phone', run: takenBack },
+  { story: 'p1-today/asidesBehind', width: 1440, name: 'morning: what stands beside the thing in hand is put off, and what moves up goes round it', run: putOff },
+  { story: 'p1-today/asidesBehind', width: 1100, name: 'morning: what stands under the thing in hand is put off, and what moves up uncovers the next', run: putOff },
+  { ...wide, name: 'morning: a tile and its words are moved by one clock', run: oneClock((page) => go(page)) },
+  { story: 'p4-facts/some', width: 1440, name: 'a fold and its words are moved by one clock', run: oneClock((page, lang) => main(page).locator(`[aria-expanded]:has-text("${pick(lang, 'confirmed', 'مؤكدة')}")`).first()) },
   { ...wide, name: 'morning: a double press answers one thing', run: twice },
   { ...phone, touch: true, name: 'morning: a double press answers one thing, on a phone', run: twice },
   { ...wide, name: 'morning: a press on something else is taken the moment the page has gone on', run: elsewhere },
