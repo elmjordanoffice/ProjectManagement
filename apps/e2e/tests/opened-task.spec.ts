@@ -154,9 +154,16 @@ for (const { on, size } of VIEWS) {
       plan.now();
       await page.goto(`/plan/schedule?task=${id}`);
       await expect(opened(page)).toContainText(USERS.yousef.name);
-      await takeAway(page.request);
-      await expect(deleted(page)).toContainText(TASK);
-      await expect(deleted(page).getByRole('button', { name: w.deleted.back })).toBeVisible();
+      // Hana deletes it: what the reader changed themselves, in another window, a page may hear of later (lib/catchUp.ts).
+      const hana = await (await browser.newContext()).newPage();
+      await signInAs(hana, USERS.hana.email, null);
+      await takeAway(hana.request);
+      await leave(hana);
+      // A page that has just read rests for as long as ten seconds before it reads again.
+      await expect(deleted(page)).toContainText(TASK, { timeout: 20_000 });
+      await expect(deleted(page)).toContainText(USERS.hana.name);
+      // Only she can bring it back.
+      await expect(deleted(page).getByRole('button', { name: w.deleted.back })).toHaveCount(0);
       await expect(opened(page)).toHaveCount(0);
 
       await page.goto(`/plan/schedule?task=${await add(page.request)}`);
@@ -187,6 +194,8 @@ test('a link to a task that was deleted says what it was to who works in the pla
     }
     await page.goto(`/run/tasks?task=${id}`);
     await expect(deleted(page, its)).toContainText(TASK);
+    // It was the reader's own doing.
+    await expect(deleted(page, its).getByRole('button', { name: its.deleted.back })).toBeVisible();
     await expect(said(page, its.gone)).toHaveCount(0);
     for (const [reader, link] of [
       [page, `/run/tasks?task=${NEVER}`],
