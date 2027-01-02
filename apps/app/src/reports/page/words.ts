@@ -5,7 +5,7 @@ import type { ReportListRow, ReportsList } from '../data';
 import { lateOnes, type Lead, type ReportDay, type Reports } from './compose';
 import { reportPage } from './hrefs';
 
-type Named = Pick<ReportListRow, 'title' | 'kind' | 'occursOn'> & { period: { to: string } };
+type Named = Pick<ReportListRow, 'title' | 'kind' | 'date'>;
 
 /**
  * A report's name in the reader's language. The name it got by itself holds its kind and its date, which a list says beside it,
@@ -13,12 +13,10 @@ type Named = Pick<ReportListRow, 'title' | 'kind' | 'occursOn'> & { period: { to
  */
 export function reportNamed(locale: Locale, of: Named): { name: string; typed: boolean } {
   const kind = reportKindName(locale, of.kind);
-  // One made by hand holds the day it was made on, which isn't the day it answers.
-  const days = [of.period.to, ...(of.occursOn ? [of.occursOn] : [])];
   for (const l of ['en', 'ar'] as const) {
     const { titles } = (l === 'ar' ? ar : en).reports;
     const own = reportKindName(l, of.kind);
-    if (days.some((date) => of.title === interpolate(titles.dated, { kind: own, date: formatDate(l, date, 'long') })) || of.title === interpolate(titles.closure, { kind: own })) return { name: kind, typed: false };
+    if (of.title === interpolate(titles.dated, { kind: own, date: formatDate(l, of.date, 'long') }) || of.title === interpolate(titles.closure, { kind: own })) return { name: kind, typed: false };
     const about = interpolate(titles.milestone, { kind: own, name: '' });
     if (of.kind === 'milestone_closure' && of.title.startsWith(about)) return { name: interpolate((locale === 'ar' ? ar : en).reports.titles.milestone, { kind, name: isolateName(locale, of.title.slice(about.length)) }), typed: false };
   }

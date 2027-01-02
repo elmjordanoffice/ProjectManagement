@@ -1181,6 +1181,37 @@ describe('one press makes the report from today’s facts (section 12.3), and wh
     // Nobody else's change is written over.
     await expect(l.api('hana').reports.setUp.mutate({ id, version: 1, language: 'en' })).rejects.toSatisfy((e) => code(e) === 'CONFLICT');
     expect((await get(id)).papers.map((p) => p.language)).toEqual(['ar']);
+    // Ended today again, on a later day, it is that day's report and goes on with its facts, still from the day chosen.
+    l.setToday('2027-03-12');
+    try {
+      await setUp({ period: { from: '2027-02-01', to: '2027-03-12' } });
+      expect(await get(id)).toMatchObject({ date: '2027-03-12', title: expect.stringMatching(/12 مارس 2027/) });
+      l.setToday('2027-03-13');
+      await now();
+      expect(await get(id)).toMatchObject({ date: '2027-03-13', period: { from: '2027-02-01', to: '2027-03-13' } });
+    } finally {
+      l.setToday('2027-03-10');
+    }
+  });
+
+  it('keeps the days that a month’s report told of since it was made, until one is given, and takes a later first day from whoever sets it', async () => {
+    const pack = () => l.api('hana').reports.now.mutate({ projectId: P, kind: 'steering_pack', language: 'en' });
+    for (const r of (await l.owner.query<{ id: string; version: number }>(`select o.id, o.version from outgoing o join report r on r.outgoing_id = o.id where o.project_id = $1 and r.kind = 'steering_pack' and o.status in ('draft', 'approved')`, [P])).rows) await l.api('layla').reports.cancel.mutate({ id: r.id, version: r.version });
+    const { id } = await pack();
+    expect((await get(id)).period).toEqual({ from: '2027-03-01', to: '2027-03-10' });
+    l.setToday('2027-04-02');
+    try {
+      // March isn't lost as April begins.
+      await pack();
+      expect((await get(id)).period).toEqual({ from: '2027-03-01', to: '2027-04-02' });
+      // The day on which a new one would begin is a choice here.
+      await l.api('hana').reports.setUp.mutate({ id, version: (await get(id)).version, period: { from: '2027-04-01', to: '2027-04-02' } });
+      l.setToday('2027-04-05');
+      await pack();
+      expect((await get(id)).period).toEqual({ from: '2027-04-01', to: '2027-04-05' });
+    } finally {
+      l.setToday('2027-03-10');
+    }
   });
 
   it('names what has changed since it was approved, takes it over in one press, and asks for the approval anew', async () => {
@@ -1212,6 +1243,20 @@ describe('one press makes the report from today’s facts (section 12.3), and wh
     await approve(id);
     expect((await since())!.facts).toEqual([]);
     await mark('not_started');
+    // What is done on a later day, which the paper doesn't tell of yet, is done, and not gone from it.
+    await l.api('layla').reports.takeOver.mutate({ id, version: (await get(id)).version });
+    await approve(id);
+    l.setToday('2027-03-12');
+    try {
+      expect((await since())!.facts).toEqual([]);
+      await mark('done');
+      expect((await since())!.facts.filter((f) => f.id === `dates:${task}`)).toEqual([{ id: `dates:${task}`, how: 'changed', name: 'Integration complete', was: null, now: expect.stringMatching(/^Done/) }]);
+      await l.api('layla').reports.takeOver.mutate({ id, version: (await get(id)).version });
+      expect(await get(id)).toMatchObject({ title: 'Client progress report, 12 March 2027', period: { to: '2027-03-12' } });
+      await mark('not_started');
+    } finally {
+      l.setToday('2027-03-10');
+    }
   });
 
   it('runs for each client from the last one that they were given, whatever another client got meanwhile', async () => {

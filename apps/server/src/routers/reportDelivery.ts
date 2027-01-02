@@ -26,6 +26,7 @@ import { todayIn } from '../plan/snapshot';
 import { orgProcedure, router } from '../trpc';
 import { givenReport, signGivenReport } from '../delivery/routes';
 import { answerDays } from '../reports/jobs';
+import { goOnFrom } from '../reports/now';
 import { mustReadReport, OPEN_WORK, ROLE_HERE, readTemplates, reportApproved, reportTitles, requireReportApproved, templateServesAudience } from '../delivery/load';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
@@ -287,6 +288,7 @@ export const reportDeliveryRouter = router({
           )
         ).rows[0]!.v;
         await answerDays(tx, row, ctx.userId, ctx.config.ALMODEER_TODAY);
+        await goOnFrom(tx, ctx.userId, ctx.config.ALMODEER_TODAY, ctx.ai(), row);
         return { version };
       }),
     ),

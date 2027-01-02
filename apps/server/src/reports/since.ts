@@ -14,7 +14,7 @@ import { titleIn } from './frozen';
 import { layoutReport } from './layout';
 import { factsOnPaper, papersOf } from './onPaper';
 import { loadSources } from './sources';
-import { composedOver, customIdsOf, keepingEdits, readFigures, type ReportRow } from './store';
+import { composedOver, customIdsOf, endsOn, keepingEdits, readFigures, type ReportRow } from './store';
 
 /** One fact that is not what the paper says any more. `was` and `now` are null where there is nothing to say in a few words. */
 export interface ChangedFact {
@@ -103,11 +103,13 @@ export async function readSince(tx: Tx, userId: string, pinnedToday: string | un
   const sources = await loadSources(tx, report.project_id, userId, pinnedToday, null, customIdsOf(c));
   if (!sources) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
   const figures = await readFigures(tx, report.id);
-  const over = (as: typeof sources): ReportContent => {
-    const { content, specs } = composedOver(as, { ...report, content: c });
+  const over = (as: typeof sources, period: ReportContent['period']): ReportContent => {
+    const { content, specs } = composedOver(as, { ...report, content: { ...c, period } });
     return { ...content, figures: keepingEdits(figures, specs) };
   };
-  const [now, then] = [over(sources), over({ ...sources, today: composedDay(c) })];
+  // Brought up to date it would tell of the days since as well, so what was done in them is done, and not gone from the paper.
+  const { to } = endsOn(report, sources.today);
+  const [now, then] = [over(sources, to > c.period.to ? { ...c.period, to } : c.period), over({ ...sources, today: composedDay(c) }, c.period)];
   const years = [...new Set([composedDay(c), sources.today].map((d) => d.slice(0, 4)))];
   const as = (language: Locale) => {
     const laid = (of: ReportContent) => layoutReport(of, { locale: language, title: titleIn(of, report.title, language) });

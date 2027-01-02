@@ -155,6 +155,8 @@ export interface ComposeRequest {
   kind: ReportKind;
   audience: ReportAudience;
   period: { from: string; to: string };
+  /** The day from which it says what changed: that on which its period begins, and for the sponsor's one page, which is of a day, the one after the last that was given. */
+  since: string;
   /** The client party a client report is addressed to. */
   partyId: string | null;
   /** For a milestone report, the milestone; null for the closure report. */
@@ -203,22 +205,29 @@ export function defaultBlocks(kind: ReportKind, audience: ReportAudience, milest
     .map((b) => b.key);
 }
 
-/** The period a report covers (section 12.2), from its date and the previous report of its rule or kind. */
-export function periodFor(kind: ReportKind, date: string, previous: string | null, projectStart: string | null): { from: string; to: string } {
-  const start = projectStart && projectStart <= date ? projectStart : date;
+/** The earlier of two days. */
+export const earlierOf = (a: string, b: string): string => (a < b ? a : b);
+
+/**
+ * The day on which a report's period begins by itself, when it ends on `to` (section 12.2): the day after the last one of its kind
+ * that the same readers were given ends, so that nothing falls between two reports and nothing is told twice. `given`: that day, or
+ * null until they were given one, when each kind has a beginning of its own. One made on the very day that the last one ends is of
+ * that day alone. A milestone's report and the closure report hold all that is known of theirs, whenever it was, so they run from the project's start.
+ */
+export function beginsOn(kind: ReportKind, to: string, given: string | null, projectStart: string | null): string {
+  const start = projectStart ? earlierOf(projectStart, to) : to;
+  if (kind === 'milestone_closure') return start;
+  if (given !== null) return earlierOf(addCalendarDays(given, 1), to);
   switch (kind) {
     case 'weekly_status':
-      return { from: addCalendarDays(date, -6), to: date };
+      return addCalendarDays(to, -6);
     case 'monthly':
-      return { from: `${date.slice(0, 8)}01`, to: date };
     case 'steering_pack':
-      return { from: previous && previous < date ? addCalendarDays(previous, 1) : `${date.slice(0, 8)}01`, to: date };
+      return `${to.slice(0, 8)}01`;
     case 'client_progress':
-      return { from: previous && previous < date ? addCalendarDays(previous, 1) : start, to: date };
+      return start;
     case 'sponsor_summary':
-      return { from: date, to: date };
-    case 'milestone_closure':
-      return { from: start, to: date };
+      return to;
   }
 }
 
@@ -745,9 +754,9 @@ function sponsorNeedRows(s: ReportSources, f: Figures): ContentRow[] {
     });
 }
 
-/** What changed since the period began: milestones done, decisions made and documents sent. */
+/** What changed since the last report: milestones done, decisions made and documents sent. What comes after the period's end is the next one's to say. */
 function changedRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
-  const since = { from: req.period.from, to: s.today };
+  const since = { from: req.since, to: req.period.to };
   const milestones = milestonesOf(s)
     .filter((m) => m.dates.done)
     .flatMap((m) => {
@@ -1096,7 +1105,7 @@ export function composeReport(s: ReportSources, req: ComposeRequest): Compositio
         blocks.push({ key, rows: sponsorNeedRows(s, f) });
         break;
       case 'changed_since':
-        blocks.push({ key, since: req.period.from, rows: changedRows(s, req, f) });
+        blocks.push({ key, since: req.since, rows: changedRows(s, req, f) });
         break;
       case 'follow_ups':
         blocks.push({ key, rows: followUpRows(s, req, f) });

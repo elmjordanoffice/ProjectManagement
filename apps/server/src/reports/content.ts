@@ -378,7 +378,12 @@ export interface ReportContent {
   reportKind: ReportKind;
   audience: ReportAudience;
   language: 'en' | 'ar' | 'both';
+  /** From the day after the last one that its readers were given, to the day its facts are of and never past its own (section 12.2). */
   period: { from: string; to: string };
+  /** Somebody chose the day on which its period begins, so it stays there when the draft is brought up to date. */
+  startChosen?: boolean;
+  /** The day from which the sponsor's one page says what changed; any other report says it from the day on which its period begins. */
+  since?: string;
   /** The report's date: the rule's date that scheduled it, or the day it was composed. */
   date: string;
   /** The project's day its figures were last composed on: the day its words and its drawings speak from, whenever it is read. Absent on a report from before it was kept (`composedDay`). */
@@ -434,6 +439,8 @@ export const ReportContentSchema = z.object({
   audience: z.enum(['client', 'sponsor', 'team']),
   language: z.enum(['en', 'ar', 'both']),
   period: z.object({ from: z.string(), to: z.string() }),
+  startChosen: z.boolean().optional(),
+  since: z.string().optional(),
   date: z.string(),
   composedOn: z.string().optional(),
   milestoneTaskId: z.string().nullable(),
