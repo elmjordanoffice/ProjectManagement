@@ -338,7 +338,12 @@ const colleague = ({ name, story, writes, saves, ends }: { name: string; story: 
     return ends(page, lang);
   },
 });
-const stands = async (page: Page, words: string) => ((await page.getByText(words).first().isVisible().catch(() => false)) ? null : `"${words}" doesn’t stand on the page`);
+/** The refusal goes at the second press, and what was saved stands on the page once the answer has come and the record is read again. */
+const stands = (page: Page, words: string) =>
+  page.getByText(words).first().waitFor({ timeout: 5000 }).then(
+    () => null,
+    () => `"${words}" doesn’t stand on the page`,
+  );
 const goalOf = (page: Page, lang: Lang) => page.getByRole('textbox', { name: pick(lang, 'The goal of Sprint 5', 'هدف الدورة 5') });
 
 const meantime: Check[] = [
