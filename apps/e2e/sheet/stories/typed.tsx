@@ -82,22 +82,20 @@ function deliveredAgain(): Answers {
 const CHANGED = 'Hana agreed to it for the pilot clinic only.';
 /**
  * The channel, in which a message is removed or changed while its card is being recorded: the server says so to the press.
- * Of one that was removed it says so to the next question too, and no more after that, so that what the panel still holds
- * can be seen; one that was changed is read with its new words.
+ * Of one that was removed it says so to every question after it, as often as the app asks, until a check puts it back
+ * (`restored`) to see what the panel still holds; one that was changed is read with its new words.
  */
 function meanwhile(what: 'removed' | 'changed'): Answers {
   const said = talk.layla as unknown as Answers & { 'conversation.page': Out['conversation']['page']; prefill: Record<string, Out['conversationRecords']['prefill']> };
   const page = said['conversation.page'];
   let [removed, changed] = [false, false];
+  addEventListener('restored', () => (removed = false));
   return {
     ...(layla as unknown as Answers),
     ...said,
     'conversation.page': { ...page, messages: page.messages.map((m) => ({ ...m, files: [] })) },
     'conversationRecords.prefill': ({ proposalId, kind }: { proposalId: string; kind: string }) => {
-      if (removed) {
-        removed = false;
-        return new Refused('messageRemoved', 400);
-      }
+      if (removed) return new Refused('messageRemoved', 400);
       const now = said.prefill[`${proposalId} ${kind}`]!;
       return changed ? { ...now, message: { ...now.message, words: CHANGED, records: [], people: [] }, messageMark: 'after' } : { ...now, messageMark: 'before' };
     },
