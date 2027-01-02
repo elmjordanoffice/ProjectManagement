@@ -6,10 +6,10 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, readdir, readFile, readlink, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ObjectStandIn } from '../test/objectStandIn';
 import { copyFiles } from './fileStore';
-import { FileGone, LocalEncryptedStore, sha256, StorageError, type ServerFileStore } from './files';
+import { FileGone, LocalEncryptedStore, Sealer, sha256, StorageError, type ServerFileStore } from './files';
 import { ObjectStore } from './objectStore';
 import { credentialsFrom, S3, sign, type Credentials } from './s3';
 
@@ -291,6 +291,17 @@ describe('moving files', () => {
     expect(done.unreadable.sort()).toEqual([bad.key, foreign.key].sort());
     expect(await all(to)).toEqual([good.key]);
   });
+});
+
+it('gives back what a file took on its way to object storage as soon as the store has it', async () => {
+  const sealing = vi.spyOn(Sealer.prototype, 'seal');
+  const store = new ObjectStore(s3(), KEY, 'large/');
+  const large = randomBytes(3 * 1024 * 1024);
+  const { key } = await store.put(ORG, large);
+  const sealed = sealing.mock.results[0]!.value as Buffer;
+  sealing.mockRestore();
+  expect(sealed.byteLength).toBe(0);
+  expect(Buffer.from(await store.get(key)).equals(large)).toBe(true);
 });
 
 describe('removing from object storage', () => {

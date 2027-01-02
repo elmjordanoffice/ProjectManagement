@@ -10,7 +10,7 @@
 import { randomBytes } from 'node:crypto';
 import { uuidv7 } from '@almodeer/domain';
 import { FileGone, isFileKey, keyParts, Sealer, sha256, StorageError, type Outgoing, type ServerFileStore, type Stored } from './files';
-import { inTheRoom, MB } from './memory';
+import { inTheRoom, letGo, MB } from './memory';
 import { S3Error, type Listed, type S3 } from './s3';
 
 /** The time in a UUID version 7, in milliseconds. */
@@ -60,7 +60,12 @@ export class ObjectStore implements ServerFileStore {
     const hash = sha256(bytes);
     const key = `${orgId}/${hash}`;
     const name = `${this.folder(key)}${uuidv7()}.bin`;
-    const send = () => this.s3.put(name, this.sealer.seal(key, bytes));
+    const send = async () => {
+      const sealed = this.sealer.seal(key, bytes);
+      await this.s3.put(name, sealed);
+      // The store has answered that it holds all of it.
+      letGo(sealed);
+    };
     // The store asks for a file's size and hash first, so a large one is at hand once more until it is there.
     await (bytes.byteLength > MB ? inTheRoom('storing', orgId, bytes.byteLength / MB, WAIT_MS, send) : send());
     // The new copy is whole and in its place. One that can't be tidied away now goes with the file, or at the next put.

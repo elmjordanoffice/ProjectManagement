@@ -22,6 +22,8 @@ export const READING = {
   /** What the thread may hold of its own, and what the server may grow by meanwhile, which counts the files unpacked too. */
   heapMb: between(160, ROOM / 3, 768),
   growsMb: between(256, ROOM / 2, 1536),
+  /** What a thread takes beside the file it reads, which it has a copy of. */
+  takesMb: 120,
   /** And what the server may hold altogether, wherever it began: a little less than what its host ends it for. */
   mostMb: Math.round(ROOM * 0.9),
 };
@@ -67,19 +69,18 @@ type Said<K extends keyof Readers> = { answer: Answer<K>; grew: number } | { fai
 const oneAtATime = inTurns(1);
 /** Whether the kept thread is reading. */
 let reading = false;
-/** What a thread takes beside the file it reads, which it has a copy of. */
-const THREAD_MB = 120;
 const WAIT_MS = 2 * 60_000;
 
 /** Reads a file with one of the readers. One that had to be stopped is answered as one that can't be read. Throws Busy where the server had no room for it. */
 export function readApart<K extends keyof Readers>(reader: K, ...given: Parameters<Readers[K]>): Promise<Answer<K> | (typeof UNREAD)[K]> {
   const [file] = given;
-  const read = () => oneAtATime(() => readNow(reader, given));
+  const takes = READING.takesMb + (file instanceof Uint8Array ? file.byteLength / MB : 0);
+  const read = () => oneAtATime(() => readNow(reader, given, takes));
   // Words take little, and are often read with a connection to the database at hand.
-  return file instanceof Uint8Array ? inTheRoom('reading', 'reading', THREAD_MB + file.byteLength / MB, WAIT_MS, read) : read();
+  return file instanceof Uint8Array ? inTheRoom('reading', 'reading', takes, WAIT_MS, read) : read();
 }
 
-const turnForKept = <T>(waitMs: number, work: () => Promise<T>): Promise<T> => inTheRoom('reading', 'reading', THREAD_MB + 2 * (MAX_BYTES / MB), waitMs, work);
+const turnForKept = <T>(waitMs: number, work: () => Promise<T>): Promise<T> => inTheRoom('reading', 'reading', READING.takesMb + 2 * (MAX_BYTES / MB), waitMs, work);
 
 /** As `ctx.run`, for work that reads a kept file on its way. Its turn comes first and its connection to the database after it, or whoever waits for a turn would hold one. */
 export const runReading = <T>(ctx: { run: <R>(work: (tx: Tx) => Promise<R>) => Promise<R> }, work: (tx: Tx) => Promise<T>): Promise<T> => turnForKept(WAIT_MS, () => ctx.run(work));
@@ -95,7 +96,7 @@ export const readKept = <K extends 'document' | 'archived'>(reader: K, files: Fi
     }
   });
 
-async function readNow<K extends keyof Readers>(reader: K, given: Parameters<Readers[K]>): Promise<Answer<K> | (typeof UNREAD)[K]> {
+async function readNow<K extends keyof Readers>(reader: K, given: Parameters<Readers[K]>, takes: number): Promise<Answer<K> | (typeof UNREAD)[K]> {
   reading = true;
   const began = performance.now();
   const held = process.memoryUsage.rss();
@@ -116,7 +117,7 @@ async function readNow<K extends keyof Readers>(reader: K, given: Parameters<Rea
         const holds = process.memoryUsage.rss();
         const grew = (holds - held) / MB;
         const full = holds > READING.mostMb * MB;
-        const over = performance.now() - began > READING.ms ? 'time' : grew > READING.growsMb || (full && grew > READING.growsMb / 2) ? 'memory' : full ? 'busy' : null;
+        const over = performance.now() - began > READING.ms ? 'time' : grew > READING.growsMb || (full && grew > takes) ? 'memory' : full ? 'busy' : null;
         if (over) done({ failed: { error: 'Stopped', code: over } });
       }, LOOK_MS);
       // The thread's own copy of a file, which it gives to whoever reads it.
@@ -128,7 +129,7 @@ async function readNow<K extends keyof Readers>(reader: K, given: Parameters<Rea
       return said.answer;
     }
     log('warn', 'file.not_read', { reader, size: given[0] instanceof Uint8Array ? given[0].byteLength : undefined, ms: Math.round(performance.now() - began), ...said.failed });
-    // The file is not to blame where other work filled the server: whoever sent it may try again.
+    // A file that took no more than its turn has room for isn't to blame for a full server: whoever sent it may try again.
     if (said.failed.code === 'busy') throw new Busy();
     return UNREAD[reader];
   } finally {
