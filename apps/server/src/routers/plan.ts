@@ -16,6 +16,7 @@ import { addTask, addTaskLink, dropLinksToAncestors, linkGraph, putBackLinks, re
 import { busyDuring } from '../plan/workload';
 import { planMoveUnfinished } from '../plan/catchUp';
 import { keepMoves, relinking, type Changing, type DateFields } from '../plan/movedWith';
+import { sharesBeforeDone } from '../status/doneDays';
 import { calendarOf, computePlan, POSITION_GAP, readPlan, todayIn, type PlanSnapshot } from '../plan/snapshot';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -198,7 +199,11 @@ async function setAssignees(
 export const planRouter = router({
   /** The whole plan, scheduled, with what the person may do with it. */
   get: orgProcedure.input(projectInput).query(({ ctx, input }) =>
-    ctx.run((tx) => loadSnapshot(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY)),
+    ctx.run(async (tx) => {
+      const plan = await loadSnapshot(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
+      const before = await sharesBeforeDone(tx, input.projectId);
+      return { ...plan, tasks: plan.tasks.map((t) => (before.has(t.id) ? { ...t, shareBefore: before.get(t.id)! } : t)) };
+    }),
   ),
 
   /**

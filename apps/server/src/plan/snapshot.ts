@@ -339,6 +339,8 @@ export interface PlanTaskView {
    */
   unlinked: boolean;
   percentComplete: number;
+  /** On a task marked done, in the plan as it is read (`plan.get`): the share of it that was done before, which it has again once it is taken up again. */
+  shareBefore?: number;
   status: TaskStatus;
   /** On a milestone its party has accepted that nobody has marked done yet: what the plan itself says of it, which marking it done changes. Null for any other row. */
   recorded: { status: TaskStatus; percent: number } | null;

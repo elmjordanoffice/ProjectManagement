@@ -43,9 +43,27 @@ it('the app draws every press as the database saves it', async () => {
     };
     for (const now of NOW)
       for (const set of SETS) {
+        await save(null, 25);
         const was = await save(null, now);
         const saved = await save(set.status ?? null, set.percent ?? null);
-        expect(inStep(was.percent, set), `${now} then ${JSON.stringify(set)}`).toEqual(saved);
+        expect(inStep(was.percent, set, 25), `${now} then ${JSON.stringify(set)}`).toEqual(saved);
       }
+  });
+});
+
+it('work marked done by mistake has the share it had before once it is taken up again', async () => {
+  await app.as(U.layla.id, DEMO.org, async (q) => {
+    const task = planId('review');
+    const press = async (status: string) => {
+      const version = (await q('select version from plan_task where id = $1', [task]))[0]!.version;
+      await q('select app.update_task_progress($1, $2, $3::task_status, null)', [task, version, status]);
+      return Number((await q('select percent_complete from plan_task where id = $1', [task]))[0]!.percent_complete);
+    };
+    await q('select app.update_task_progress($1, (select version from plan_task where id = $1), null, 40::smallint)', [task]);
+    expect([await press('done'), await press('in_progress')]).toEqual([100, 40]);
+    // Done twice by mistake: still what it had before either.
+    expect([await press('done'), await press('in_progress')]).toEqual([100, 40]);
+    // Nothing was done of it, so it is only under way, as work that is started is.
+    expect([await press('not_started'), await press('done'), await press('in_progress')]).toEqual([0, 100, 1]);
   });
 });

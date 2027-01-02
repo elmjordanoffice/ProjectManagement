@@ -17,8 +17,9 @@ export interface ProgressInput {
  * does to the rows after it, to its phase and to every count is the server's to work out, and comes with its answer.
  */
 export function withProgress(task: PlanTask, input: ProgressInput, today: string): PlanTask {
-  const { status, percent } = inStep(recordedProgress(task).percent, input);
-  const drawn = { ...task, status, percentComplete: percent, recorded: null };
+  const now = recordedProgress(task).percent;
+  const { status, percent } = inStep(now, input, task.shareBefore);
+  const drawn = { ...task, status, percentComplete: percent, recorded: null, ...(now < 100 && percent === 100 ? { shareBefore: now } : null) };
   if (status === 'done') return { ...drawn, progress: 'done', doneOn: task.status === 'done' ? task.doneOn : today, late: false, behind: false, waiting: false, ready: false, delivered: null };
   const late = isLate({ status, due: task.due }, today);
   const progress = task.progress === 'late' || task.progress === 'behind' ? task.progress : percent === 0 ? 'not_started' : 'on_track';

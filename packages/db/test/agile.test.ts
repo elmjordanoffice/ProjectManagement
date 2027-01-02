@@ -863,7 +863,8 @@ describe('sprints and the board (sections 7 and 9)', () => {
       const col = async (preset: string) => (await q('select id from board_column where project_id = $1 and preset = $2', [WG.project, preset]))[0]!.id as string;
       const move = async (task: string, preset: string) => (await q('select * from app.move_item($1, $2, $3)', [task, await col(preset), await version(q, 'plan_task', task)]))[0]!;
       expect(await move(I.bug, 'in_review')).toMatchObject({ in_column: 2, item_limit: 3 });
-      expect((await q('select status, percent_complete from plan_task where id = $1', [I.bug]))[0]).toEqual({ status: 'in_progress', percent_complete: 99 });
+      // It went to done in one step, so nothing of it was ever said to be done before.
+      expect((await q('select status, percent_complete from plan_task where id = $1', [I.bug]))[0]).toEqual({ status: 'in_progress', percent_complete: 1 });
       await expect(move(I.branch, 'in_review')).rejects.toThrow(/their own items/);
       await actAs(q, U.yousef.id);
       expect(await move(I.branch, 'in_review')).toMatchObject({ in_column: 3, item_limit: 3 });

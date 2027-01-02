@@ -673,6 +673,12 @@ describe('progress, comments and history', () => {
     expect(await refusal(yousef.tasks.updateProgress.mutate({ taskId: sdd.id, version: sdd.version, percent: 10 }))).toEqual({ code: 'CONFLICT', message: 'changedElsewhere' });
     // The review now waits only on the UX work.
     expect((await taskIn(yousef, 'review')).waitingOn).toEqual([planId('ux')]);
+    // Marked done by mistake and set back, it has the 60% it had, and a page knows as much before it asks.
+    const done = await taskIn(yousef, 'sdd');
+    expect(done.shareBefore).toBe(60);
+    const back = await yousef.tasks.updateProgress.mutate({ taskId: sdd.id, version: done.version, status: 'in_progress' });
+    expect(await taskIn(yousef, 'sdd')).toMatchObject({ status: 'in_progress', percentComplete: 60 });
+    await yousef.tasks.updateProgress.mutate({ taskId: sdd.id, version: back.version, status: 'done' });
   });
 
   it('anyone who sees the plan comments; only the author deletes', async () => {
