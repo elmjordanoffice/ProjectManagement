@@ -61,15 +61,38 @@ describe('the guard against a double press', () => {
     expect(press(BUTTON)).toEqual(['pointerdown', 'click']);
   });
 
-  it('holds back a press that began before the page went on, and never a key', () => {
+  /** What the pointer is on: a button, and the thing that it belongs to. */
+  const button = (of: string) => {
+    const on = { isConnected: true, textContent: 'Undo', getAttribute: () => null, matches: () => false, thing: of, closest: (what: string) => (what === '[inert]' ? null : what.includes('[data-said]') ? { dataset: { said: on.thing } } : on) };
+    Object.assign(page, { closest: () => on });
+    return on;
+  };
+  const meanwhile = (happens: () => void) => {
     down(BUTTON);
     now += 20;
+    happens();
     shield.goes();
     reached = [];
     now += 20;
     up(BUTTON);
-    expect(reached).toEqual([]);
+    return reached;
+  };
+
+  it('holds back a press that began before the page went on, where what it went down on isn’t there any more, and never a key', () => {
+    expect(meanwhile(() => undefined)).toEqual([]);
     up({ x: 0, y: 0 }, 0);
     expect(reached).toEqual(['click']);
+  });
+
+  it('lets a press through that began before the page went on, where what it went down on stands there still, as the way back does', () => {
+    button('the delivery');
+    expect(meanwhile(() => undefined)).toEqual(['click']);
+  });
+
+  it('holds it back where the same button is for another thing now, or has gone', () => {
+    const undo = button('the delivery');
+    expect(meanwhile(() => (undo.thing = 'the risk'))).toEqual([]);
+    now += 1000;
+    expect(meanwhile(() => (undo.isConnected = false))).toEqual([]);
   });
 });

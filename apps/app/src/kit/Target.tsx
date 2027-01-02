@@ -10,6 +10,7 @@ import { InPanel } from './inPanel';
 import { useLook } from './look';
 import { gone } from './parts/landing';
 import { pressed } from './pressed';
+import './pressLands';
 import { useNow } from './useNow';
 import { both, useNear } from './ways';
 import { countedAs, whenOf, whereOf } from './where';
