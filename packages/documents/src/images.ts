@@ -21,6 +21,11 @@ export function imageInfo(bytes: Uint8Array): ImageInfo | null {
     while (at + 9 < bytes.length) {
       if (bytes[at] !== 0xff) return null;
       const marker = bytes[at + 1]!;
+      // A marker may have any number of these before it.
+      if (marker === 0xff) {
+        at += 1;
+        continue;
+      }
       if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
         at += 2;
         continue;

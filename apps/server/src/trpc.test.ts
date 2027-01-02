@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { fromDatabase } from './trpc';
+import { describe, expect, it, vi } from 'vitest';
+import { Busy } from './line';
+import { fromDatabase, publicProcedure, router, type Context } from './trpc';
 
 const pg = (code: string, message = 'x') => Object.assign(new Error(message), { code });
 
@@ -20,4 +21,12 @@ describe('database refusals in words the app explains', () => {
     }
     expect(fromDatabase(pg('22023', 'some text from a row'))).toMatchObject({ code: 'BAD_REQUEST', message: 'noLongerValid' });
   });
+});
+
+it('says that the server is busy where it has no room for a file just now, and logs no fault of ours', async () => {
+  const said = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const asked = router({ read: publicProcedure.query(() => Promise.reject(new Busy())) }).createCaller({} as Context);
+  await expect(asked.read()).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE', message: 'busy' });
+  expect(said).not.toHaveBeenCalled();
+  said.mockRestore();
 });

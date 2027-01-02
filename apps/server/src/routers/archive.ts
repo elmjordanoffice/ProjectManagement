@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { sql, type Tx } from '@almodeer/db';
-import { readApart } from '../apart';
+import { readKept, runReading } from '../apart';
 import {
   ARCHIVE_CHECKS,
   ARCHIVE_FILE_KINDS,
@@ -391,11 +391,11 @@ export const archiveRouter = router({
    * the sheet asks for one before it is kept. Read from the bytes, as keeping it reads them; the managers only.
    */
   taskFileKind: orgProcedure.input(z.object({ attachmentId: z.uuid() })).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+    runReading(ctx, async (tx) => {
       const a = (await tx.execute<{ project_id: string; file_key: string }>(sql`select project_id, file_key from task_attachment where id = ${input.attachmentId}`)).rows[0];
       if (!a) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       await requireManager(tx, a.project_id);
-      const sniffed = await readApart('archived', await ctx.files.get(a.file_key));
+      const sniffed = await readKept('archived', ctx.files, a.file_key);
       return { textState: sniffed.ok ? sniffed.textState : ('none' as const) };
     }),
   ),
@@ -416,7 +416,7 @@ export const archiveRouter = router({
       }),
     )
     .mutation(({ ctx, input }) =>
-      ctx.run(async (tx) => {
+      runReading(ctx, async (tx) => {
         const a = (
           await tx.execute<{ project_id: string; file_key: string; sha256: string; file_name: string; file_size: number }>(
             sql`select project_id, file_key, sha256, file_name, file_size from task_attachment where id = ${input.attachmentId}`,
@@ -425,7 +425,7 @@ export const archiveRouter = router({
         if (!a) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
         await requireManager(tx, a.project_id);
         // What the bytes are, never what the name says: a file named .pdf that is no PDF never reaches the PDF reader or the preview.
-        const sniffed = await readApart('archived', await ctx.files.get(a.file_key));
+        const sniffed = await readKept('archived', ctx.files, a.file_key);
         const contentType = sniffed.ok ? sniffed.contentType : null;
         const textState = sniffed.ok ? sniffed.textState : 'none';
         if ((textState === 'image' || textState === 'scan') && !input.description) throw new TRPCError({ code: 'BAD_REQUEST', message: 'descriptionNeeded' });

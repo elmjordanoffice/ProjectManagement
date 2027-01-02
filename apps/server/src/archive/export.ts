@@ -18,8 +18,9 @@ import { exportLanguages, groupKindOf, type ReportLanguage, type Stage } from '@
 import { formatDate, interpolate, messages, type Locale } from '@almodeer/i18n';
 import { hasMessages, sentFiles } from '../conversation/archive';
 import type { FileStore } from '../files';
-import { renderHtml, type ExportDoc, type PdfRenderer } from '../exports/render';
+import { PAPER_MB, renderHtml, type ExportDoc, type PdfRenderer } from '../exports/render';
 import { signLink as signExportScope, signReportLink } from '../exports/links';
+import { between, HEAVY_MB, IN_ITS_TIME_MS, inTheRoom, MB } from '../memory';
 import { signExportLink } from '../plans/export';
 import { REGISTER_EXPORTS, registerExportPath } from '../registers/exportNames';
 import { signLink } from '../transfer/links';
@@ -50,10 +51,20 @@ const UNSAFE = /[\\/:*?"<>|\u0000-\u001f]+/g;
 const safe = (name: string) => name.replace(UNSAFE, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'file';
 
 /**
- * The largest export built, counting the files it packs: it is built in memory, so a larger one is refused
- * with `tooLarge`, and the manager is told to export less or ask for help.
+ * The largest export built, counting the files it packs: it is built in memory, where every file is at hand twice, so a
+ * larger one than the server has room for is refused with `tooLarge`, and the manager is told to export less or ask for help.
  */
-export const MAX_EXPORT_BYTES = 1024 * 1024 * 1024;
+export const MAX_EXPORT_BYTES = between(80, HEAVY_MB * 0.4, 1024) * MB;
+
+/** Builds a package in its turn, by the room its files take. */
+export function inPackageTurn<T>(who: string, files: Iterable<{ file_size: string | number | null }>, build: () => Promise<T>): Promise<T> {
+  let bytes = 0;
+  for (const f of files) bytes += Number(f.file_size ?? 0);
+  return inTheRoom('package', who, PAPER_MB + (2 * bytes) / MB, IN_ITS_TIME_MS, build);
+}
+
+/** One ZIP of all of them, as they are: every kind of file that is kept is packed small already, and packing it again keeps everybody waiting. */
+export const zipOf = (files: Record<string, Uint8Array>): Uint8Array => zipSync(files, { level: 0 });
 
 export class ExportTooLarge extends Error {
   constructor() {
@@ -86,18 +97,9 @@ export function zipPath(folder: string, file: string, used: Set<string>): string
   return path;
 }
 
-export async function buildArchiveExport(
-  db: Db,
-  files: FileStore,
-  pdf: PdfRenderer,
-  fetchExport: ExportFetch,
-  secret: string,
-  job: ClaimedJob,
-  pinned: string | undefined,
-  maxBytes = MAX_EXPORT_BYTES,
-): Promise<{ zip: Uint8Array; items: number } | null> {
-  const grant = { userId: job.requested_by, orgId: job.org_id };
-  const loaded = await withContext(db, grant, async (tx) => {
+/** What the export is made of, or null for one that is no longer waited for. */
+function load(db: Db, job: ClaimedJob, pinned: string | undefined) {
+  return withContext(db, { userId: job.requested_by, orgId: job.org_id }, async (tx) => {
     const ex = (
       await tx.execute<{ project_id: string; language: Language; state: string }>(sql`select project_id, language, state from archive_export where id = ${job.subject_id}`)
     ).rows[0];
@@ -122,7 +124,34 @@ export async function buildArchiveExport(
     );
     return { ex, project, rows, stored, reportsIn, talked: await hasMessages(tx, ex.project_id) };
   });
+}
+
+export async function buildArchiveExport(
+  db: Db,
+  files: FileStore,
+  pdf: PdfRenderer,
+  fetchExport: ExportFetch,
+  secret: string,
+  job: ClaimedJob,
+  pinned: string | undefined,
+  maxBytes = MAX_EXPORT_BYTES,
+): Promise<{ zip: Uint8Array; items: number } | null> {
+  const grant = { userId: job.requested_by, orgId: job.org_id };
+  const loaded = await load(db, job, pinned);
   if (!loaded) return null;
+  return inPackageTurn(job.requested_by, loaded.stored.values(), () => build(loaded, files, pdf, fetchExport, secret, grant, pinned, maxBytes));
+}
+
+async function build(
+  loaded: NonNullable<Awaited<ReturnType<typeof load>>>,
+  files: FileStore,
+  pdf: PdfRenderer,
+  fetchExport: ExportFetch,
+  secret: string,
+  grant: { userId: string; orgId: string },
+  pinned: string | undefined,
+  maxBytes: number,
+): Promise<{ zip: Uint8Array; items: number }> {
   const { ex, project, rows, stored, reportsIn, talked } = loaded;
   // The export's date, in the project's own day.
   const { today } = clockIn(project.time_zone, pinned);
@@ -247,5 +276,5 @@ export async function buildArchiveExport(
   const indexPdf = new Uint8Array(await pdf.render(renderHtml(doc)));
   count(indexPdf);
   zip['Index.pdf'] = indexPdf;
-  return { zip: zipSync(zip, { level: 6 }), items: index.length };
+  return { zip: zipOf(zip), items: index.length };
 }

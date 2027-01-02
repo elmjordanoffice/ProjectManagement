@@ -2,6 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
 import { fileNameFrom } from './disposition';
 import { request } from './request.native';
+import { onceThereIsRoom } from './room';
 
 /** What was opened stays here while it is being read, in the folder that is no part of a backup and that the system may empty. */
 const folder = new Directory(Paths.cache, 'opened');
@@ -31,7 +32,10 @@ export function forgetOpened(): void {
  * or failed link is reported by throwing.
  */
 export async function openFileLink(path: string): Promise<void> {
-  const answer = await request(path);
+  const answer = await onceThereIsRoom(
+    () => request(path),
+    (given) => given.status,
+  );
   if (!answer.ok) throw new Error(`download failed with status ${answer.status}`);
   const bytes = new Uint8Array(await answer.arrayBuffer());
   forgetOpened();

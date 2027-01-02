@@ -7,13 +7,13 @@
  * for anyone else. Nothing of what it holds is logged.
  */
 import { Hono, type Context as HonoContext } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { MAX_JIRA_BYTES } from '@almodeer/documents';
 import { readApart } from '../apart';
 import { sql, withContext, type Db } from '@almodeer/db';
 import type { Env } from '../env';
 import { sha256, type FileStore } from '../files';
 import { log } from '../logger';
+import { receive } from '../received';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -39,7 +39,6 @@ export function jiraRoutes({ env, db, files, session, orgHeader }: Deps) {
       if (origin && !allowedOrigins.has(origin)) return refuse(c, 403, 'not_allowed');
       await next();
     },
-    bodyLimit({ maxSize: MAX_JIRA_BYTES + 1024 * 1024, onError: (c) => refuse(c, 413, 'too_large') }),
     async (c) => {
       const who = await session(c.req.raw.headers);
       if (!who) return refuse(c, 401, 'sign_in_required');
@@ -51,11 +50,10 @@ export function jiraRoutes({ env, db, files, session, orgHeader }: Deps) {
         return row?.ok ?? false;
       });
       if (!may) return refuse(c, 403, 'not_allowed');
-      const body = await c.req.parseBody();
-      const file = body.file;
-      if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
+      const { file } = await receive(c, who.userId, MAX_JIRA_BYTES);
+      if (!file || file.size === 0) return refuse(c, 400, 'no_file');
       if (file.size > MAX_JIRA_BYTES) return refuse(c, 413, 'too_large');
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = file.bytes;
       const read = await readApart('jira', bytes);
       if (!read.ok) {
         if (read.reason === 'tooLarge') return refuse(c, 413, 'too_large');

@@ -24,7 +24,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
-import { readApart } from '../apart';
+import { readApart, runReading } from '../apart';
 import { financeBytes, financeFileInput, type FinanceFile } from '../budget/import';
 import { loadBudget } from '../budget/load';
 import { todayOf } from '../living/load';
@@ -92,7 +92,7 @@ export const budgetRouter = router({
    * Says when the same file was imported before. Nothing is written.
    */
   importPreview: orgProcedure.input(importInput).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+    runReading(ctx, async (tx) => {
       await requireManager(tx, input.projectId);
       const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const { sheet, rows } = await readImport(tx, { files: ctx.files, orgId: ctx.orgId, today }, input.projectId, input.file, input.mapping);
@@ -117,7 +117,7 @@ export const budgetRouter = router({
    * left out. Keeps the count of rows read and rows kept.
    */
   importApply: orgProcedure.input(importInput.extend({ choices: z.record(z.string().regex(/^\d{1,5}$/), choiceInput) })).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+    runReading(ctx, async (tx) => {
       await requireManager(tx, input.projectId);
       const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const { budget, rows } = await readImport(tx, { files: ctx.files, orgId: ctx.orgId, today }, input.projectId, input.file, input.mapping);

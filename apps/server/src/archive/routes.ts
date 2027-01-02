@@ -6,15 +6,16 @@
  * check and checked again when it is used (docs/architecture.md section 8).
  */
 import { Hono, type Context as HonoContext } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { ARCHIVE_EXTENSIONS, MAX_BYTES, type ArchiveFormat } from '@almodeer/documents';
 import { readApart } from '../apart';
 import { ARCHIVE_FILE_KINDS, FILE_LIFECYCLES_SET, MAX_DESCRIPTION, FileTagsSchema } from '@almodeer/domain';
 import type { Env } from '../env';
-import type { FileStore } from '../files';
+import type { FileStore, Outgoing } from '../files';
+import { give } from '../given';
 import { log } from '../logger';
+import { receive } from '../received';
 import { signLink, verifyLink } from '../transfer/links';
 import { fromDatabase } from '../trpc';
 
@@ -129,7 +130,6 @@ export function archiveRoutes({ env, db, files, session, orgHeader }: Deps) {
       if (origin && !allowedOrigins.has(origin)) return refuse(c, 403, 'not_allowed');
       await next();
     },
-    bodyLimit({ maxSize: MAX_BYTES + 1024 * 1024, onError: (c) => refuse(c, 413, 'too_large') }),
     async (c) => {
       const who = await session(c.req.raw.headers);
       if (!who) return refuse(c, 401, 'sign_in_required');
@@ -146,15 +146,14 @@ export function archiveRoutes({ env, db, files, session, orgHeader }: Deps) {
       if (allowed === 'no') return refuse(c, 403, 'not_allowed');
       if (allowed === 'archived') return refuse(c, 403, 'project_archived');
 
-      const body = await c.req.parseBody();
-      const file = body.file;
-      if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
+      const { said: body, file } = await receive(c, who.userId, MAX_BYTES);
+      if (!file || file.size === 0) return refuse(c, 400, 'no_file');
       if (file.size > MAX_BYTES) return refuse(c, 413, 'too_large');
       const form = addForm.safeParse(Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'file')));
       if (!form.success) return refuse(c, 400, 'invalid');
       const f = form.data;
       if (!f.supersedes && !f.signedCopyOf && (!f.kind || !f.lifecycle)) return refuse(c, 400, 'invalid');
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = file.bytes;
       const kind = await readApart('archived', bytes);
       if (!kind.ok) return refuse(c, kind.refused === 'too_large' ? 413 : 415, kind.refused);
       // A scan or an image is found by its description alone (section 5.2), so one is needed before it is stored.
@@ -229,8 +228,8 @@ export function archiveRoutes({ env, db, files, session, orgHeader }: Deps) {
       return rows.rows[0] ?? null;
     });
   };
-  const send = (c: HonoContext, bytes: Uint8Array, type: string, name: string | null) =>
-    c.body(Buffer.from(bytes), 200, {
+  const send = (c: HonoContext, file: Uint8Array | Outgoing, type: string, name: string | null) =>
+    give(c, file, {
       'content-type': type,
       ...(name ? { 'content-disposition': `attachment; filename="file"; filename*=UTF-8''${encodeURIComponent(name)}` } : { 'content-disposition': 'inline' }),
       'x-content-type-options': 'nosniff',
@@ -242,9 +241,9 @@ export function archiveRoutes({ env, db, files, session, orgHeader }: Deps) {
     const id = c.req.param('id');
     const doc = await readable(c, id, archivePaths.file(id));
     if (!doc?.file_key) return refuse(c, 404, 'not_found');
-    const bytes = await files.get(doc.file_key);
+    const file = await files.read(doc.file_key);
     const ext = doc.content_type ? Object.entries(ARCHIVE_EXTENSIONS).find(([f]) => MEDIA[f as ArchiveFormat] === doc.content_type)?.[1] : null;
-    return send(c, bytes, 'application/octet-stream', doc.file_name ?? `${doc.title}${ext ? `.${ext}` : ''}`);
+    return send(c, file, 'application/octet-stream', doc.file_name ?? `${doc.title}${ext ? `.${ext}` : ''}`);
   });
 
   // A picture shown in the page: a PNG or JPEG as it was added.
@@ -252,7 +251,7 @@ export function archiveRoutes({ env, db, files, session, orgHeader }: Deps) {
     const id = c.req.param('id');
     const doc = await readable(c, id, archivePaths.view(id));
     if (!doc?.file_key || (doc.content_type !== 'image/png' && doc.content_type !== 'image/jpeg')) return refuse(c, 404, 'not_found');
-    return send(c, await files.get(doc.file_key), doc.content_type, null);
+    return send(c, await files.read(doc.file_key), doc.content_type, null);
   });
 
   // One page of a PDF, drawn once by the worker as a picture.
@@ -281,11 +280,14 @@ export function archiveRoutes({ env, db, files, session, orgHeader }: Deps) {
     if (!link) return refuse(c, 403, 'link_expired');
     const found = await withContext(db, link.grant, async (tx) => (await tx.execute<{ file_key: string }>(sql`select file_key from task_attachment where id = ${id}`)).rows[0]);
     if (!found) return refuse(c, 404, 'not_found');
-    const bytes = await files.get(found.file_key);
-    const png = bytes[0] === 0x89 && bytes[1] === 0x50;
-    const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
-    if (!png && !jpeg) return refuse(c, 404, 'not_found');
-    return send(c, bytes, png ? 'image/png' : 'image/jpeg', null);
+    const file = await files.read(found.file_key);
+    const png = file.start[0] === 0x89 && file.start[1] === 0x50;
+    const jpeg = file.start[0] === 0xff && file.start[1] === 0xd8;
+    if (!png && !jpeg) {
+      await file.body.cancel();
+      return refuse(c, 404, 'not_found');
+    }
+    return send(c, file, png ? 'image/png' : 'image/jpeg', null);
   });
 
   // The archive's export, for the manager who asked for it, while it is kept.
@@ -303,7 +305,7 @@ export function archiveRoutes({ env, db, files, session, orgHeader }: Deps) {
       ).rows[0],
     );
     if (!found) return refuse(c, 404, 'not_found');
-    return send(c, await files.get(found.file_key), 'application/zip', `${found.code} archive (${found.language}).zip`);
+    return send(c, await files.read(found.file_key), 'application/zip', `${found.code} archive (${found.language}).zip`);
   });
 
   return routes;
