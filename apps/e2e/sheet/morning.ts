@@ -18,7 +18,7 @@ interface Passing {
   /** It can be pressed, or found. */
   reached: boolean;
 }
-const INTO = { desktop: '#main [aria-keyshortcuts~="Meta+J"]', phone: '[role="navigation"] > *' } as const;
+const INTO = { desktop: '#main :has(> [data-stone="home"])', phone: '[role="navigation"] > *' } as const;
 type On = keyof typeof INTO;
 
 const passing = (page: Page, on: On): Promise<Passing> =>
