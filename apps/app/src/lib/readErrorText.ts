@@ -6,7 +6,7 @@
  */
 import { onlineManager } from '@tanstack/react-query';
 import type { Messages } from '@almodeer/i18n';
-import { hadLeft } from './heard';
+import { hadLeft, stayedHere } from './heard';
 import { PartLost } from './part';
 import { errorCode } from './trpc';
 
@@ -66,7 +66,7 @@ export function readErrorText(t: Words, error: unknown): ReadError {
 }
 
 /**
- * Why a save failed, where a page has no words of its own for it. A save made offline never left the device;
+ * Why a save failed, where a page has no words of its own for it. A save made offline never left the device, also once it is online again;
  * one whose answer was lost on the way may have been kept, so the person is asked to look.
  */
 export function saveErrorText(t: Words, error: unknown): string {
@@ -76,7 +76,8 @@ export function saveErrorText(t: Words, error: unknown): string {
     case 'notAllowed':
       return t.m.common.notAllowed;
     case 'unreachable':
-      return hadLeft(error) || onlineManager.isOnline() ? t.m.common.saveUnanswered : t.m.common.saveOffline;
+      if (!hadLeft(error) && !onlineManager.isOnline()) return t.m.common.saveOffline;
+      return stayedHere(error) ? t.m.common.saveStayed : t.m.common.saveUnanswered;
     default:
       return t.m.plan.errors.generic;
   }

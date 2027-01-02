@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { goes, lostAnswer, wasKept } from './heard';
+import { goes, lostAnswer, neverLeft, wasKept } from './heard';
 import { postForm } from './postForm';
 import { orgHeaders } from './trpc';
 
@@ -18,7 +18,7 @@ export async function sendForm<Answer>(path: string, form: FormData, { org, sign
     if (ok && !body) throw new TypeError('Failed to fetch');
     return { ok, body: (body ?? {}) as Partial<Answer> & { error?: string } };
   } catch (error) {
-    if (online) lostAnswer(error);
+    (online ? lostAnswer : neverLeft)(error);
     throw error;
   } finally {
     landed();

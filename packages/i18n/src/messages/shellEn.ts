@@ -18,8 +18,10 @@ export const shellEn = {
     /** Only when the server could not be reached: `readErrorText` chooses between these two. */
     errorBody: 'Check your connection and try again.',
     errorOurs: 'Something went wrong on our side.',
-    offline: 'You’re offline. Pages you’ve already opened stay readable. Changes can’t be saved until you’re back online.',
+    offline: 'You’re offline. Pages you’ve already opened stay readable, and an answer about a task is kept and goes later. Nothing else can be saved until you’re back online.',
     saveOffline: 'You’re offline. Nothing was saved.',
+    /** The same press, once the connection is back. */
+    saveStayed: 'You were offline, so nothing was saved. Try again now.',
     saveUnanswered: 'No answer came back. Check your connection, then look whether this was saved.',
     notAllowed: 'Your role doesn’t allow this.',
     notFound: 'This isn’t here, or it isn’t shared with you.',
