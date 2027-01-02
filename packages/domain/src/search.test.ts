@@ -124,4 +124,11 @@ describe('what a result shows of a record', () => {
     expect(phrasesOf(content)).toEqual(['The agreement was signed.', 'قُبل التسليم.']);
     expect(phrasesOf(null)).toEqual([]);
   });
+
+  it('goes through a word without an end once, not again from each of its letters', () => {
+    const spent = process.cpuUsage();
+    expect(phrasesOf({ note: 'a'.repeat(100_000) })).toEqual([]);
+    expect(phrasesOf({ note: `${'a'.repeat(100_000)} ends` })).toHaveLength(1);
+    expect(process.cpuUsage(spent).user / 1_000_000).toBeLessThan(5);
+  });
 });

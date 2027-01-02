@@ -9,9 +9,15 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DEMO } from '@almodeer/db';
 import { ORG_HEADER } from '../src/app';
+import { lookThrough, NotLookedThrough } from '../src/apart';
 import type { ContractSays } from '../src/newProject/contract';
 import { baseEnv, signIn } from './helpers';
 import { DEPUTY_OFF, deputyOn, refusal, startHarness, WADI_CONTRACT, WADI_GHAIM, type Harness, type Who } from './new-project-setup';
+
+vi.mock('../src/apart', async (given) => {
+  const real = await given<typeof import('../src/apart')>();
+  return { ...real, lookThrough: vi.fn(real.lookThrough) };
+});
 
 let h: Harness;
 const cookies = new Map<string, string>();
@@ -94,6 +100,13 @@ describe('sending the contract', () => {
       expect([name, answer.status, await answer.json()]).toEqual([name, status, { error }]);
     }
     expect(await h.api('layla').newProject.kept.query()).toBeNull();
+    expect(await count('new_project_file where org_id = $1', [DEMO.org])).toBe(0);
+  });
+
+  it('says so of one whose words had to be left, and keeps nothing of it', async () => {
+    vi.mocked(lookThrough).mockRejectedValueOnce(new NotLookedThrough('contract'));
+    const answer = await send('layla');
+    expect([answer.status, await answer.json()]).toEqual([422, { error: 'unreadable' }]);
     expect(await count('new_project_file where org_id = $1', [DEMO.org])).toBe(0);
   });
 

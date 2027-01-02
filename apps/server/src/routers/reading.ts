@@ -3,7 +3,7 @@
  * findings to resolve, and questions to answer. Only the project's manager and co-manager reach
  * any of it; row-level security enforces that, and these procedures say so clearly first.
  */
-import { sql } from '@almodeer/db';
+import { sql, type Tx } from '@almodeer/db';
 import { canonicalJson } from '@almodeer/ai';
 import {
   CONTRACT_ITEM_KINDS,
@@ -26,13 +26,14 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { expectUpdated, requireManager } from '../access';
+import { lookThrough } from '../apart';
 import { todayOf } from '../living/load';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { answerQuestion, requireLatestReading, setFinding } from '../reading/answer';
 import { addFact, changeClauses, giveBack, LONGEST_FIELD, takeBack, takeIn, typedItem, type Stood } from '../reading/byHand';
 import { citationsFor, latestRun, queueReading, shownRun } from '../reading/shared';
 import { answerDate, dateAnswer, factsInFigures, requireAsked } from '../reading/openDates';
-import { keepDate, KEEP_AS, writtenIn } from '../reading/written';
+import { keepDate, KEEP_AS, wordsOf, type DatesWritten, type ProjectWords } from '../reading/written';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
@@ -49,6 +50,14 @@ const reviewInput = z.discriminatedUnion('action', [
   z.object({ action: z.literal('reject'), itemId: z.uuid(), version: z.number().int(), reason: z.enum(REVIEW_REJECTION_REASONS), note: z.string().trim().max(2000).optional() }),
   z.object({ action: z.literal('reopen'), itemId: z.uuid(), version: z.number().int() }),
 ]);
+
+async function managersWords(tx: Tx, projectId: string): Promise<ProjectWords> {
+  await requireManager(tx, projectId);
+  return wordsOf(tx, projectId);
+}
+
+/** The dates that these words write. Asked once the database has given them: a long contract takes a while, and nobody else waits for it. */
+const datesOf = (words: ProjectWords): Promise<DatesWritten> => lookThrough('dates', words.passages.reduce((sum, p) => sum + p.text.length, 0), words);
 
 export const readingRouter = router({
   /** What the Sources and review screens need to show where the reading stands. */
@@ -110,32 +119,31 @@ export const readingRouter = router({
   ),
 
   /** The dates that the contract and its annexes write, each with its own sentence and clause: there as soon as the files' words are, with or without Deputy. */
-  written: orgProcedure.input(projectInput).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
-      await requireManager(tx, input.projectId);
-      return writtenIn(tx, input.projectId);
-    }),
-  ),
+  written: orgProcedure.input(projectInput).query(async ({ ctx, input }) => datesOf(await ctx.run((tx) => managersWords(tx, input.projectId)))),
 
   /** Says what a date is that the contract leaves open: "05/06/2027" is 5 June or 6 May, and one answer settles all that are written so. */
-  sayDate: orgProcedure.input(projectInput.extend({ answer: dateAnswer, was: z.string().nullable() })).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => {
-      await requireManager(tx, input.projectId);
-      requireAsked((await writtenIn(tx, input.projectId)).open, input.answer);
-      await answerDate(tx, input.projectId, input.answer, input.was);
-      return writtenIn(tx, input.projectId);
-    }),
-  ),
+  sayDate: orgProcedure.input(projectInput.extend({ answer: dateAnswer, was: z.string().nullable() })).mutation(async ({ ctx, input }) => {
+    requireAsked((await datesOf(await ctx.run((tx) => managersWords(tx, input.projectId)))).open, input.answer);
+    return datesOf(
+      await ctx.run(async (tx) => {
+        await requireManager(tx, input.projectId);
+        await answerDate(tx, input.projectId, input.answer, input.was);
+        return wordsOf(tx, input.projectId);
+      }),
+    );
+  }),
 
   /** Keeps a date the contract writes as a fact of the project, checked by whoever keeps it, or says that it is none of the project's. */
   keepDate: orgProcedure
     .input(z.object({ projectId: z.uuid(), passageId: z.uuid(), on: z.iso.date(), as: z.enum(KEEP_AS), name: z.string().trim().max(300), owedBy: z.enum(SIDES).optional() }))
-    .mutation(({ ctx, input }) =>
-      ctx.run(async (tx) => {
+    .mutation(async ({ ctx, input }) => {
+      const words = await ctx.run((tx) => managersWords(tx, input.projectId));
+      const written = await datesOf(words);
+      return ctx.run(async (tx) => {
         await requireManager(tx, input.projectId);
-        return keepDate(tx, ctx.orgId, input, await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY));
-      }),
-    ),
+        return keepDate(tx, ctx.orgId, words, written, input, await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY));
+      });
+    }),
 
   /** Asks Deputy to read every parsed document of the project, answers included. */
   start: orgProcedure.input(projectInput).mutation(({ ctx, input }) =>

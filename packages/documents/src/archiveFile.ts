@@ -6,7 +6,8 @@
  *   stored and previewed, never read, and need a description.
  * - Excel and PowerPoint are stored and found by title, description and tags; their words are not read.
  */
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8 } from 'fflate';
+import { contentTypes } from './openPackage';
 import { readPdf } from './pdf';
 import { MAX_BYTES } from './types';
 
@@ -31,8 +32,7 @@ export type ArchiveFile = { ok: true; format: ArchiveFormat; contentType: string
 /** An Office file's kind from its package's content types. */
 function officeKind(bytes: Uint8Array): 'docx' | 'xlsx' | 'pptx' | null {
   try {
-    const parts = unzipSync(bytes, { filter: (f) => f.name === '[Content_Types].xml' });
-    const types = parts['[Content_Types].xml'];
+    const types = contentTypes(bytes);
     if (!types) return null;
     const xml = strFromU8(types);
     if (xml.includes('wordprocessingml.document.main')) return 'docx';

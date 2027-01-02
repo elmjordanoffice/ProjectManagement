@@ -249,11 +249,12 @@ const LOOKS_LIKE_A_DATE = [
 ];
 /**
  * A month of a year that something is due in, with no day: "by the end of June 2027", «قبل نهاية شهر يونيو من عام 2027». Only after the
- * words that make it a limit, because a month alone is mostly the name of a report or of a price list.
+ * words that make it a limit, because a month alone is mostly the name of a report or of a price list. Only so many words may stand between:
+ * without an end to them, a paragraph that says nothing but "end" is read through again from each of its words.
  */
 const MONTH_WITH_NO_DAY = [
-  new RegExp(`(?<!\\p{L})(?:by|before|during|no later than|not later than|end)(?:\\s+(?:the|end|of|month))*\\s+${ANY_MONTH}\\.?,?\\s+(?:of\\s+)?${YEAR}`, 'giu'),
-  new RegExp(`(?<!\\p{L})[وف]?(?:ب?نهاية|قبل|خلال|أقصاه|أقصاها)(?:\\s+(?:نهاية|شهر))*\\s+${ANY_MONTH}(?:\\s+(?:من|عام|سنة))*\\s+${YEAR}`, 'gu'),
+  new RegExp(`(?<!\\p{L})(?:by|before|during|no later than|not later than|end)(?:\\s+(?:the|end|of|month)){0,8}\\s+${ANY_MONTH}\\.?,?\\s+(?:of\\s+)?${YEAR}`, 'giu'),
+  new RegExp(`(?<!\\p{L})[وف]?(?:ب?نهاية|قبل|خلال|أقصاه|أقصاها)(?:\\s+(?:نهاية|شهر)){0,8}\\s+${ANY_MONTH}(?:\\s+(?:من|عام|سنة)){0,4}\\s+${YEAR}`, 'gu'),
 ];
 /** Where in those words the time itself begins: "end of June 2027", or "June 2027". */
 const ITS_TIME = new RegExp(`(?<!\\p{L})(?:end\\s|[وف]?ب?نهاية\\s)|${ANY_MONTH}`, 'iu');

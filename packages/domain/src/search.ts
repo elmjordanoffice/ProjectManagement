@@ -204,7 +204,7 @@ export function entryWords(entry: { kind: RegisterKind; description: string | nu
 }
 
 /** Two words side by side: what a sentence or a phrase has, and a key, a hash, an id, a currency or a date does not. */
-const TWO_WORDS = /\p{L}{2,}[\p{P}]?\s+\p{L}{2,}/u;
+const TWO_WORDS = /\p{L}{2}[\p{P}]?\s+\p{L}{2}/u;
 
 /** The sentences and phrases in what a document holds, in its order, leaving out the keys and terms it keeps beside them. */
 export function phrasesOf(content: unknown): string[] {

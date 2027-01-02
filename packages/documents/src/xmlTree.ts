@@ -56,7 +56,7 @@ const NAME = /[^\s/>=]+/y;
 
 function readAttrs(xml: string, from: number, to: number): Record<string, string> {
   const attrs: Record<string, string> = {};
-  const re = /([^\s=]+)\s*=\s*("([^"]*)"|'([^']*)')/g;
+  const re = /(?<![^\s="'])([^\s="']+)\s*=\s*("([^"]*)"|'([^']*)')/g;
   const body = xml.slice(from, to);
   for (const m of body.matchAll(re)) attrs[m[1]!] = decodeXml(m[3] ?? m[4] ?? '');
   return attrs;

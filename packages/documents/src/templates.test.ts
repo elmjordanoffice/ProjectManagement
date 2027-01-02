@@ -268,3 +268,13 @@ describe('the XML reader', () => {
     expect(() => parseXml('<a><b></a>')).toThrow();
   });
 });
+
+it('a tag without an end is gone through once, by its attributes and by its spaces', () => {
+  const spent = process.cpuUsage();
+  const tag = (inside: string) => parseXml(`<w:p ${inside} w:a = "1" w:b='2'/>`).attrs;
+  expect(tag('x'.repeat(100_000))).toEqual({ 'w:a': '1', 'w:b': '2' });
+  expect(tag(' '.repeat(100_000))).toEqual({ 'w:a': '1', 'w:b': '2' });
+  const filled = word(`<w:p w:rsidR="1"${' '.repeat(100_000)}/>${para(run('{{report.title}}'))}`);
+  expect(strFromU8(unzipSync(fillTemplate(filled, { 'report.title': text('Qamar') }, { continued }))['word/document.xml']!)).toContain('Qamar');
+  expect(process.cpuUsage(spent).user / 1_000_000).toBeLessThan(5);
+});

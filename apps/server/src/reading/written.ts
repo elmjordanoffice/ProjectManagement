@@ -4,6 +4,7 @@
  * with its own sentence and clause, copied as it is. Nothing here says what a date is for: a person says that when they
  * keep it (keepDate), and then it is a fact like any other.
  */
+import { isDeepStrictEqual } from 'node:util';
 import { sql, type Tx } from '@almodeer/db';
 import type { DayOrder, OpenBecause } from '@almodeer/documents';
 import type { AnyItem, ItemFields, Side } from '@almodeer/domain';
@@ -74,27 +75,37 @@ const passagesOf = async (tx: Tx, projectId: string): Promise<PassageRow[]> =>
     )
   ).rows;
 
-/** The days someone already kept or left out, by the passage they stand in. */
-async function saidOf(tx: Tx, projectId: string, orders: ReadonlyMap<string, DayOrder | null>, days: DatesSaid['days']): Promise<Map<string, 'kept' | 'left'>> {
-  const rows = (
-    await tx.execute<{ day: string | null; rule: string | null; passage_id: string; document_id: string; left: boolean }>(
+/** A day someone already kept or left out, or the contract's own words for it, with the passage it stands in. */
+interface SaidRow extends Record<string, unknown> {
+  day: string | null;
+  rule: string | null;
+  passage_id: string;
+  document_id: string;
+  left: boolean;
+}
+
+const saidOf = async (tx: Tx, projectId: string): Promise<SaidRow[]> =>
+  (
+    await tx.execute<SaidRow>(
       sql`select coalesce(ci.fields->>'date', ci.fields->>'dueDate') as day, ci.fields->>'dueRule' as rule, c.passage_id, p.document_id, ci.review_status = 'rejected' as left
           from contract_item ci join citation c on c.subject_type = 'contract_item' and c.subject_id = ci.id join passage p on p.id = c.passage_id
           where ci.project_id = ${projectId} and ci.origin = 'manual'`,
     )
   ).rows;
-  // A promise keeps its day in the contract's own words.
-  return new Map(rows.map((r) => [`${r.day ?? (r.rule ? (datesSaid(r.rule, orders.get(r.document_id) ?? null, days)[0]?.on ?? '') : '')} ${r.passage_id}`, r.left ? 'left' : 'kept']));
-}
+
+/** The same by the day and its passage. A promise keeps its day in the contract's own words. */
+const byDay = (rows: readonly SaidRow[], orders: ReadonlyMap<string, DayOrder | null>, days: DatesSaid['days']): Map<string, 'kept' | 'left'> =>
+  new Map(rows.map((r) => [`${r.day ?? (r.rule ? (datesSaid(r.rule, orders.get(r.document_id) ?? null, days)[0]?.on ?? '') : '')} ${r.passage_id}`, r.left ? 'left' : 'kept']));
 
 /** A passage as its dates are looked for in it. */
 export type DatedPassage = Pick<PassageRow, 'id' | 'document_id' | 'title' | 'language' | 'clause_ref' | 'text'>;
 
 /**
  * Every date these passages write, by its day; those in the Hijri calendar; and those that the contract leaves open, with `answers`,
- * what somebody said of them. `said` is what was said of a day, by the day and its passage.
+ * what somebody said of them. `said` is what was said of a day.
  */
-export function datesIn(passages: readonly DatedPassage[], answers: DatesSaid = NOTHING_SAID, said: ReadonlyMap<string, 'kept' | 'left'> = new Map()): DatesWritten {
+export function datesIn(passages: readonly DatedPassage[], answers: DatesSaid = NOTHING_SAID, saidOfDays: readonly SaidRow[] = []): DatesWritten {
+  const said = saidOfDays.length ? byDay(saidOfDays, ordersAmong(passages, answers.order), answers.days) : new Map<string, 'kept' | 'left'>();
   const days = new Map<string, WrittenDay>();
   const hijri: WrittenPlace[] = [];
   const open = new Map<string, OpenDate>();
@@ -131,11 +142,17 @@ export function datesIn(passages: readonly DatedPassage[], answers: DatesSaid = 
   return { days: [...days.values()].sort((a, b) => (a.on < b.on ? -1 : 1)), hijri, open: [...open.values()] };
 }
 
-export const writtenIn = async (tx: Tx, projectId: string): Promise<DatesWritten> => {
-  const passages = await passagesOf(tx, projectId);
-  const answers = await answersOf(tx, projectId);
-  return datesIn(passages, answers, await saidOf(tx, projectId, ordersAmong(passages, answers.order), answers.days));
-};
+/** What `datesIn` needs of a project: all the words of its contract and annexes, and what was said of their dates. */
+export interface ProjectWords {
+  passages: PassageRow[];
+  answers: DatesSaid;
+  said: SaidRow[];
+}
+export const wordsOf = async (tx: Tx, projectId: string): Promise<ProjectWords> => ({
+  passages: await passagesOf(tx, projectId),
+  answers: await answersOf(tx, projectId),
+  said: await saidOf(tx, projectId),
+});
 
 /** What a date can be kept as: a milestone, a delivery, something one side owes by then, or none of the project's. */
 export const KEEP_AS = ['milestone', 'delivery', 'owed', 'none'] as const;
@@ -143,23 +160,25 @@ export type KeepAs = (typeof KEEP_AS)[number];
 
 /**
  * Keeps one date as a fact that its reader has checked, or records that it is none of the project's. The quote is taken
- * from the stored words, never from what was sent. A day that was already answered is refused, so nothing is kept twice.
+ * from the stored words, never from what was sent: `written` is what those of `read` write. A day that was already answered is
+ * refused, also where that was done since they were read, so nothing is kept twice.
  */
-export async function keepDate(tx: Tx, orgId: string, input: { projectId: string; passageId: string; on: string; as: KeepAs; name: string; owedBy?: Side | undefined }, today: string): Promise<{ id: string }> {
+export async function keepDate(tx: Tx, orgId: string, read: ProjectWords, written: DatesWritten, input: { projectId: string; passageId: string; on: string; as: KeepAs; name: string; owedBy?: Side | undefined }, today: string): Promise<{ id: string }> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${input.projectId} || ':reading', 0))`);
-  const day = (await writtenIn(tx, input.projectId)).days.find((d) => d.on === input.on);
+  const day = written.days.find((d) => d.on === input.on);
   const place = day?.places.find((p) => p.passageId === input.passageId);
   if (!day || !place) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-  if (day.said) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+  const words = (p: WrittenPlace) => p.sentence.slice(...p.day);
+  const since = (await saidOf(tx, input.projectId)).some((s) => day.places.some((p) => p.passageId === s.passage_id && (s.day === day.on || s.rule === words(p))));
+  if (day.said || since || !isDeepStrictEqual(await answersOf(tx, input.projectId), read.answers)) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
   const { as, on, name } = input;
   if (as !== 'none' && !name) throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalidFields' });
   if (as === 'owed' && !input.owedBy) throw new TRPCError({ code: 'BAD_REQUEST', message: 'invalidFields' });
-  const written = place.sentence.slice(...place.day);
   const [kind, fields] =
     as === 'delivery'
       ? (['deliverable', { title: name, description: null, dueDate: on, dueRule: null } satisfies ItemFields<'deliverable'>] as const)
       : as === 'owed'
-        ? (['obligation', { owedBy: input.owedBy!, kind: 'other', description: name, dueRule: written, recurrence: null, noticeDays: null } satisfies ItemFields<'obligation'>] as const)
+        ? (['obligation', { owedBy: input.owedBy!, kind: 'other', description: name, dueRule: words(place), recurrence: null, noticeDays: null } satisfies ItemFields<'obligation'>] as const)
         : (['milestone', { title: name || place.sentence, date: on, dateRule: null } satisfies ItemFields<'milestone'>] as const);
   const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
   await tx.execute(sql`insert into contract_item (id, org_id, project_id, kind, ordinal, fields, origin, review_status, rejection_reason, reviewed_by, reviewed_at)

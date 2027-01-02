@@ -5,6 +5,8 @@ import { HTTPException } from 'hono/http-exception';
 import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
 import { trpcServer } from '@hono/trpc-server';
+import { TRPC_ERROR_CODES_BY_KEY } from '@trpc/server/rpc';
+import superjson from 'superjson';
 import path from 'node:path';
 import type pg from 'pg';
 import { createDb, DEMO, sql, withContext } from '@almodeer/db';
@@ -17,6 +19,7 @@ import type { ServerFileStore } from './files';
 import { fileStoreFrom } from './fileStore';
 import { fault, log } from './logger';
 import { Health, healthRoutes } from './health';
+import { limitFor, REQUEST_LIMITS, requestLimit } from './requestSize';
 import { appRouter } from './router';
 import { fileRoutes } from './uploads';
 import { archiveRoutes } from './archive/routes';
@@ -133,6 +136,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   };
   const userOf = async (headers: Headers) => (await auth.api.getSession({ headers }))?.user.id ?? null;
   const asksAgain = new SignedIn(userOf);
+  app.use('/api/auth/*', requestLimit(() => REQUEST_LIMITS.anybody, (c) => c.json({ code: 'TOO_LARGE', message: 'tooLarge' }, 413)));
   app.on(['GET', 'POST'], '/api/auth/*', async (c) => {
     const answer = await auth.handler(fromItsAddress(c)).catch((error: unknown) => {
       // Someone on their way back from the provider is looking at this address, so they are led to the page that says it.
@@ -214,6 +218,13 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     });
   });
 
+  app.use(
+    '/trpc/*',
+    requestLimit(
+      async (c) => ((await userOf(c.req.raw.headers)) ? limitFor(c.req.path) : REQUEST_LIMITS.anybody),
+      (c) => c.json({ error: superjson.serialize({ message: 'tooLarge', code: TRPC_ERROR_CODES_BY_KEY.PAYLOAD_TOO_LARGE, data: { code: 'PAYLOAD_TOO_LARGE', httpStatus: 413 } }) }, 413),
+    ),
+  );
   // Every open browser asks what is newer in a channel at the moment something changes there. They take
   // turns from the first step, finding who asks included, so that a page opened meanwhile waits behind eight
   // of them and not behind all, and two of the ten database connections are always left to everyone else.
