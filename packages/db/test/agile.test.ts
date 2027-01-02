@@ -1504,11 +1504,12 @@ describe('writes that meet (sections 6.2 and 7.3)', () => {
         await held;
       });
       await didAdd;
-      const second = app.commitAs(U.layla.id, DEMO.org, add);
+      // Heard from the start, since it can be refused before the first has said that it is in.
+      const refused = expect(app.commitAs(U.layla.id, DEMO.org, add)).rejects.toThrow(/duplicate person/);
       await new Promise((r) => setTimeout(r, 300));
       release();
       await first;
-      await expect(second).rejects.toThrow(/duplicate person/);
+      await refused;
       expect((await owner.query('select count(*)::int as n from person where project_id = $1 and email = $2', [WG.project, email])).rows[0].n).toBe(1);
     } finally {
       await other.close();
