@@ -8,6 +8,8 @@ export const contractPageEn = {
   terms: 'Terms and dates',
   checked: plural({ one: '1 fact read and checked', other: '{count} facts read and checked' }),
   read: 'Read the contract',
+  /** Where there is no contract, here and in Documents. It holds with Deputy and without it. */
+  none: 'Start with the contract. The project’s dates, money and promises come from it, and you confirm each one.',
   add: 'Add the contract',
   check: plural({ one: 'Check 1 fact', other: 'Check {count} facts' }),
   reading: 'Deputy is reading the contract. Its facts come here for you to check.',

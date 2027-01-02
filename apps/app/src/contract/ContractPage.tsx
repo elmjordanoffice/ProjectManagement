@@ -130,7 +130,7 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
   // Deputy is at work only once it has begun: until then the file's words are being taken out of it.
   const step = run && isReading(state) ? stepWords(locale, state) : null;
   const said: Record<typeof stage, readonly (string | null)[]> = {
-    none: [],
+    none: [w.none],
     unread: [alone ? (dated ? w.written.alone : m.reading.notConfigured) : w.notRead],
     reading: [step ?? (dated ? null : w.reading), step ? w.written.leave : null],
     failed: [unwritten(state) ? null : w.readFailed, why],
@@ -181,24 +181,22 @@ function NotReadYet({ name, stage, data, clauses, written, lost, adding, onThrou
       {adding.said}
     </View>
   );
-  // Words that would stand alone under the name are what the page says.
+  // Words that would stand alone under the name are what the page says. What can be done is in the first tile either way.
   const alongside = !!says && !!lines;
+  const ways = readOnly ? !!read : !!(first || byHand || read);
   return (
     <Brief
       name={name}
       views={<ContractViews shown="terms" />}
-      top={
-        <>
-          <LargeThing says={says ?? { lines: [lines] }} line={says && dated && written ? nextWords(locale, today, written) : undefined} live />
-          {alongside ? null : <View style={{ marginTop: layout === 'phone' ? 14 : 18 }}>{does}</View>}
-        </>
-      }
+      top={<LargeThing says={says ?? { lines: [lines] }} line={says && dated && written ? nextWords(locale, today, written) : undefined} live />}
       first={
-        alongside ? (
+        alongside || ways ? (
           <>
-            <View aria-live="polite" style={{ marginBottom: 14, maxWidth: 640 }}>
-              <Words>{lines}</Words>
-            </View>
+            {alongside ? (
+              <View aria-live="polite" style={{ marginBottom: 14, maxWidth: 640 }}>
+                <Words>{lines}</Words>
+              </View>
+            ) : null}
             {does}
           </>
         ) : null
