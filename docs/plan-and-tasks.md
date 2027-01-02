@@ -197,7 +197,7 @@ The plan never moves work by itself. Until the manager does this, work planned b
 
 A preview comes first: the new forecast for the key date and the plan's end, the deadlines missed after the move (marked "Already missed" when the plan showed the miss before), and every task with new dates. Nothing changes until "Move N tasks" is pressed. The move is one change, refused if the plan changed since the preview, and one Undo puts every moved task back. Only the manager and co-manager are offered it, and the server refuses everyone else.
 
-The Overview asks the manager and co-manager once a week while unfinished work sits before today: "8 unfinished tasks are still planned before today, so the plan assumes they catch up", with where the key date would land, "Review the move", and "Not this week", which hides the prompt on that device until the next Sunday. The demo plan keeps its dates; the move happens only when someone applies it.
+The Overview asks the manager and co-manager once a week while unfinished work sits before today: "8 unfinished tasks are still planned before today, so the plan assumes they catch up", with where the key date would land, "Review the move", and "Not this week", which hides the prompt on that device until the next Sunday. It asks only while some of that work would move: a milestone that was done on another day than planned gives what follows it other days, which the Schedule shows from today, and no one is asked for that alone. The demo plan keeps its dates; the move happens only when someone applies it.
 
 ### 3.6 Exporting and importing
 

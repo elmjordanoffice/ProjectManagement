@@ -769,10 +769,10 @@ test('an offer to move work that comes with no work is asked for once more, and 
     async (route) => {
       const response = await route.fetch();
       const procedures = decodeURIComponent(new URL(route.request().url()).pathname).split('/trpc/')[1]!.split(',');
-      const body = (await response.json()) as { result?: { data: { json: { updates?: unknown[]; matters?: { kind: string }[] } } } }[];
+      const body = (await response.json()) as { result?: { data: { json: { offered?: boolean; updates?: unknown[]; matters?: { kind: string }[] } } } }[];
       for (const [i, one] of body.entries()) {
         const answer = one.result?.data.json;
-        if (procedures[i] === 'plan.moveUnfinishedPreview' && answer && without-- > 0) answer.updates = [];
+        if (procedures[i] === 'plan.moveUnfinishedPreview' && answer && without-- > 0) Object.assign(answer, { offered: false, updates: [] });
         if (procedures[i] === 'matters.list' && answer?.matters && !needed) answer.matters = answer.matters.filter((matter) => matter.kind !== 'replan');
       }
       await route.fulfill({ response, json: body });
