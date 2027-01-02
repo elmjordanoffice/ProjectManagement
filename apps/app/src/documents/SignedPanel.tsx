@@ -48,7 +48,7 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
       setRefused(null);
       const r = await uploadArchiveFile(project!.id, file!, { tags: [], roles, parties: readers, description: description.trim() || `${w.page.signed}: ${name}`, signedCopyOf: id });
       if (r.ok) {
-        form.letGo();
+        form.done();
         return true;
       }
       const words = r.unanswered ? saveErrorText({ m }, r.unanswered) : whyNotTaken(m, m.archive.add.errors, r.error, r.refused);

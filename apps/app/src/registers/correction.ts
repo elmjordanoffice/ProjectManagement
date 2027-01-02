@@ -41,6 +41,9 @@ export function letGo<D extends object>(held: Held<D>, key: keyof D): Held<D> {
   return { ...held, mine: others(held.mine), from: others(held.from), seen: others(held.seen) };
 }
 
+/** `part` is saved over this version. Until the record has been read again it stands as the person wrote it. */
+export const sends = <D extends object>(held: Held<D>, part: Partial<D>, version: number): Held<D> => ({ ...held, sent: { part, over: version } });
+
 /** `part` is saved, and the record read again: what still says so is let go, and what was typed since stands over the record as it is now. */
 export function saved<D extends object>({ mine }: Held<D>, part: Partial<D>, version: number, now: D): Held<D> {
   const rest = pick(mine, (k) => !(k in part) || !same(mine[k], part[k]));

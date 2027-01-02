@@ -253,13 +253,13 @@ function MoreWays({ of, asked, said }: { of: CardOf; asked: AskedQuestion; said:
           onRecord={(words, fromClient, sent) => answered.answer(asked, { words, fromClient, sent })}
         />
       ) : null}
-      {open === 'aside' ? <Aside asked={asked} onClose={shut} onDone={() => void refresh()} /> : null}
+      {open === 'aside' ? <Aside asked={asked} onClose={shut} onDone={refresh} /> : null}
     </>
   );
 }
 
 /** Setting a point aside says why, because every page stops asking it. */
-function Aside({ asked, onClose, onDone }: { asked: AskedQuestion; onClose: () => void; onDone: () => void }) {
+function Aside({ asked, onClose, onDone }: { asked: AskedQuestion; onClose: () => void; onDone: () => Promise<unknown> }) {
   const { locale } = useLook();
   const w = contractPaperWords(locale).point;
   const trpc = useTRPC();
@@ -267,14 +267,20 @@ function Aside({ asked, onClose, onDone }: { asked: AskedQuestion; onClose: () =
   const [why, setWhy] = useState('');
   const setFinding = useMutation(trpc.reading.setFinding.mutationOptions());
   const setQuestion = useMutation(trpc.reading.setQuestion.mutationOptions());
+  const [busy, setBusy] = useState(false);
   const save = async () => {
     const own = ofThisPress();
     const { question, findings } = asked.of;
-    for (const f of findings) await own.sends(() => setFinding.mutateAsync({ findingId: f.id, version: f.version, status: 'dismissed', note: why.trim() }));
-    if (question) await own.sends(() => setQuestion.mutateAsync({ questionId: question.id, version: question.version, status: 'dismissed' }));
-    tell(w.asideDone);
-    onClose();
-    onDone();
+    setBusy(true);
+    try {
+      for (const f of findings) await own.sends(() => setFinding.mutateAsync({ findingId: f.id, version: f.version, status: 'dismissed', note: why.trim() }));
+      if (question) await own.sends(() => setQuestion.mutateAsync({ questionId: question.id, version: question.version, status: 'dismissed' }));
+      await onDone();
+      tell(w.asideDone);
+      onClose();
+    } finally {
+      setBusy(false);
+    }
   };
   const error = setFinding.error ?? setQuestion.error;
   return (
@@ -287,7 +293,7 @@ function Aside({ asked, onClose, onDone }: { asked: AskedQuestion; onClose: () =
         <>
           {error ? <NotSaved error={error} /> : null}
           <Acts>
-            <Go waiting={setFinding.isPending || setQuestion.isPending} onPress={() => void save().catch(() => undefined)}>
+            <Go waiting={busy} onPress={() => void save().catch(() => undefined)}>
               {w.asideDo}
             </Go>
           </Acts>

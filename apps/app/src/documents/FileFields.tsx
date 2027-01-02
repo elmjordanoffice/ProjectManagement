@@ -41,7 +41,7 @@ export interface KeptFields {
  */
 export function useKeptFields<More extends object = object>(record: string, kind: ArchiveFileKind, known: Partial<KeptFields> = {}, more?: More) {
   const start = { kind, lifecycle: defaultLifecycle(kind), kindChosen: false, stateChosen: false, title: '', named: '', datedOn: '', description: '', tags: [], tag: '', roles: [], parties: [], ...known, ...more } as KeptFields & More;
-  const { written, set, change, letGo, back } = useForm<KeptFields & More>('file', record, start, {
+  const { written, set, change, letGo, done, back } = useForm<KeptFields & More>('file', record, start, {
     holds: ({ title, named, datedOn, description, tags, tag, roles, parties }) => title.trim() !== named.trim() || [datedOn, description, tag].some((typed) => typed.trim() !== '') || [tags, roles, parties].some((all) => all.length > 0),
   });
   return {
@@ -52,6 +52,7 @@ export function useKeptFields<More extends object = object>(record: string, kind
     /** Goes by what stands there by then, for what comes a while after it was asked for. */
     change,
     letGo,
+    done,
     back,
   };
 }

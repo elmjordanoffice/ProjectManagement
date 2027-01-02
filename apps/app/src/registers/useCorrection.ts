@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { DraftKind } from '../drafts/names';
 import { useDraft } from '../drafts/useDraft';
-import { again, beganAt, clashes, judged, letGo, set, settled, tell, toSend, versionFor, type Held, type Judged, type News } from './correction';
+import { again, beganAt, clashes, judged, letGo, sends, set, settled, tell, toSend, versionFor, type Held, type Judged, type News } from './correction';
 
 const holds = <D extends object>(held: Held<D>) => Object.keys(toSend(held, held.told.now)).length > 0;
 
@@ -39,7 +39,7 @@ export function useCorrection<D extends object>(kind: DraftKind, record: string 
   if (said.of !== record) setSaid({ of: record, news: null });
   const news = said.of === record ? said.news : null;
   const setNews = useCallback((next: typeof said.news) => setSaid((x) => (x.of === record ? { of: record, news: next } : x)), [record]);
-  const { written, write, change, letGo: done, back } = held;
+  const { written, write, change, letGo: drop, back } = held;
   useEffect(() => {
     if (news !== 'to come' || version <= written.told.version) return;
     const told = tell(written, version, now);
@@ -53,11 +53,13 @@ export function useCorrection<D extends object>(kind: DraftKind, record: string 
     setNews(null);
   }, [setNews, version, written, write, now]);
   return {
-    ...correctionOf(written, version, now, news === 'to come' ? null : news, change, () => setNews('to come')),
+    ...correctionOf(settled(written, version, now), version, now, news === 'to come' ? null : news, change, () => setNews('to come')),
     /** `part` is saved over this version: for a panel or a line that stays open after it. It lets go once the record has been read again. */
-    saved: (part: Partial<D>) => change((x) => ({ ...x, sent: { part, over: version } })),
-    /** It was saved: nothing is kept of it here. */
-    done,
+    saved: (part: Partial<D>) => change((x) => sends(x, part, version)),
+    /** What stood here at the press was saved, for a panel that closes: nothing is kept of it, and until the record has been read again it stands here as it was written. */
+    done: () => held.doneAs(sends(written, written.mine, version), (since) => sends(since, written.mine, version)),
+    /** What the person wrote isn't wanted: the record stands here as it is. */
+    drop,
     back,
   };
 }
@@ -86,7 +88,7 @@ export function useCorrections<D extends object>(kind: DraftKind, record: string
       brings: (was) => Object.fromEntries(records.flatMap(({ id, version, now }) => (was[id] ? [[id, again(was[id], version, now)]] : []))),
     },
   );
-  const { written, change, letGo: done, back } = drafts;
+  const { written, change, back } = drafts;
   const [refused, setRefused] = useState<string | null>(null);
   const [news, setNews] = useState<{ id: string; of: News<keyof D> } | null>(null);
   const changeOne = (id: string, to: (held: Held<D>) => Held<D>) => change((all) => ({ ...all, [id]: to(all[id] ?? beganAt(own(id).version, own(id).now)) }));
@@ -102,9 +104,13 @@ export function useCorrections<D extends object>(kind: DraftKind, record: string
   return {
     of: (id: string): Correction<D> => {
       const { version, now } = own(id);
-      return correctionOf(written[id] ?? beganAt(version, now), version, now, news?.id === id ? news.of : null, (to) => changeOne(id, to), () => setRefused(id));
+      return correctionOf(settled(written[id] ?? beganAt(version, now), version, now), version, now, news?.id === id ? news.of : null, (to) => changeOne(id, to), () => setRefused(id));
     },
-    done,
+    /** As `useCorrection`'s, for all of them. */
+    done: () => {
+      const sent = (all: Helds) => Object.fromEntries(records.flatMap(({ id, version }) => (written[id] && all[id] ? [[id, sends(all[id], written[id].mine, version)]] : [])));
+      drafts.doneAs(sent(written), (since) => ({ ...since, ...sent(since) }));
+    },
     back,
   };
 }
