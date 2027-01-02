@@ -110,6 +110,17 @@ describe('the chances on the seeded patient portal (docs/foresight.md section 14
     expect(c.critical).toEqual({ doneDays: 36.5, plannedDays: 50, value: 0.73 });
   });
 
+  it('counts on the critical path what held the work after it, once the day each finished task was done is known', async () => {
+    const { schedule } = await seedProject();
+    const doneOn = new Map(PROGRESS.flatMap(([t, on, percent]) => (percent === 100 ? [[planId(t), on] as const] : [])));
+    const dated = { ...schedule, tasks: schedule.tasks.map((t) => ({ ...t, finishedOn: doneOn.get(t.id) ?? null })) };
+    const f = finishForecast(dated, '2027-03-10');
+    expect(f.pace).toEqual({ doneDays: 36.5, plannedDays: 50, value: 0.73 });
+    // The kick-off stood on 21 January, and the two tasks before it, 5 days each, were done by the 17th: they didn't hold it. What
+    // is left is the workshops' 10 days of 10, the design document's 9 of 15 and the prototype's 7.5 of 15.
+    expect(finishChances(dated, qppHistory(), f).critical).toEqual({ doneDays: 26.5, plannedDays: 40, value: 0.66 });
+  });
+
   it('gives Requirements workshops its actual dates from the history', () => {
     const events = PROGRESS.filter(([t]) => t === 'workshops');
     expect(events.find(([, , p]) => p > 0)![1]).toBe('2027-01-24');
