@@ -24,8 +24,8 @@ export const newProjectPageAr: typeof newProjectPageEn = {
   first: {
     says: 'بعد اختيار العقد تظهر مواعيده على خط واحد، قبل كتابة أي شيء.',
     goOn: 'متابعة المشروع',
-    waits: 'هنا مشروع بدأ إعداده، وعقده محفوظ ولا يراه أحد غيرك.',
-    waitsBare: 'هنا مشروع بدأ إعداده، وهو كما تُرك.',
+    waits: 'عقده محفوظ، ولا يراه أحد غيرك.',
+    waitsBare: 'وهو كما تُرك.',
   },
   contract: {
     choose: 'اختيار ملف العقد',
@@ -64,6 +64,7 @@ export const newProjectPageAr: typeof newProjectPageEn = {
       which: { two: 'أي الطرفين هو العميل؟', other: 'أي الأطراف هو العميل؟' },
       from: 'اختيار من مواعيد العقد',
       dates: 'مواعيد العقد',
+      open: 'لا يذكره العقد بوضوح',
     },
     within: 'في العقد',
     finishHelp: 'اليوم الذي يحدده العقد لإتمام العمل كله',

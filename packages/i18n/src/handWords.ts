@@ -21,6 +21,13 @@ const ARABIC_LETTER = /[\u0600-\u06FF]/;
 /** As many people as a line names before it counts the rest. */
 const NAMED = 2;
 
+interface NamedDay {
+  name: string;
+  on: string;
+  /** The other day the contract gives for the same thing. */
+  or?: string | null | undefined;
+}
+
 export function handWords(locale: Locale, today: string) {
   const { hand: w } = locale === 'ar' ? ar : en;
   const { date, late } = dayWords(locale, today);
@@ -29,6 +36,14 @@ export function handWords(locale: Locale, today: string) {
   const daysTo = (on: string) => daysPast(today, on);
   /** Someone by their first name, where the page's letters can say it. */
   const calls = (name: string | null) => (name !== null && (locale === 'en' || ARABIC_LETTER.test(name)) ? personName(locale, firstName(name)) : null);
+  /** The whole of a line that is drawn, for whoever hears the page. */
+  const lineSaid = (first: string, last: string, dates: readonly NamedDay[]) =>
+    interpolate(w.calm.said, {
+      first: date(first),
+      last: date(last),
+      today: date(today),
+      dates: joinList(locale, dates.map((d) => interpolate(w.calm.dated, { name: isolateName(locale, d.name), date: bothDays(locale, d.on, d.or, { day: date }) }))),
+    });
   return {
     ...w,
     date,
@@ -99,14 +114,11 @@ export function handWords(locale: Locale, today: string) {
       return days === 0 ? { words: said.today } : figured(locale, days, plural(said.until, days));
     },
     calmContract: (day: string) => interpolate(w.calm.contractDay, { date: day }),
-    /** The whole of the line that is drawn, for whoever hears the page. */
-    calmSaid: (first: string, last: string, dates: readonly { name: string; on: string; or?: string | null | undefined }[]) =>
-      interpolate(w.calm.said, {
-        first: date(first),
-        last: date(last),
-        today: date(today),
-        dates: joinList(locale, dates.map((d) => interpolate(w.calm.dated, { name: isolateName(locale, d.name), date: bothDays(locale, d.on, d.or, { day: date }) }))),
-      }),
+    calmSaid: lineSaid,
+    /** What a project that was just started says of itself: its two days, or the last where the first isn't set. */
+    beganRuns: (from: string | null, to: string) => interpolate(from ? w.began.runs : w.began.until, { from: from ? date(from) : '', to: date(to) }),
+    beganSaid: (first: string, last: string, dates: readonly NamedDay[] = []) => (dates.length ? lineSaid(first, last, dates) : interpolate(w.began.said, { first: date(first), last: date(last), today: date(today) })),
+    beganOpen: (dates: number) => plural(w.began.open, dates),
     acceptedNamed: (name: string) => interpolate(w.accepted.named, { name }),
     has: (party: string) => interpolate(w.accepted.has, { party: isolateName(locale, party) }),
     acceptedHas: (party: string) => interpolate(w.accepted.acceptedHas, { party: isolateName(locale, party) }),

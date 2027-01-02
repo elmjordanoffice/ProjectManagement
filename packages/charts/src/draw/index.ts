@@ -8,6 +8,7 @@ export * from './outline';
 export * from './work';
 export * from './projects';
 export * from './nameSteps';
+export * from './flags';
 export * from './budget';
 export * from './benefitTracks';
 export * from './benefitValues';

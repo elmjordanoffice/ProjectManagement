@@ -23,7 +23,7 @@ import { useGoLiveWaits, type Waits } from '../plan/waits';
 import { useShut } from '../state/goOn';
 import { ArrowUUpLeftIcon, CopyIcon, DotsThreeIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '../ui/icons';
 import { web } from '../ui/web';
-import { ContractDates, Counts, Headline } from './Answer';
+import { Beside, Headline } from './Answer';
 import { partsOf, type Part } from './changes';
 import { useWhatIfDates, useWhatIfPlan, type WhatIfDates } from './data';
 import { Foot } from './Foot';
@@ -320,15 +320,12 @@ function One({ page, option, setOpen, replace }: OneProps) {
       {result ? (
         <>
           {rule}
-          <View style={{ gap: phone ? 14 : 10 }}>
-            <Counts page={page} />
-            {skipped ? (
-              <Words as="note" tone="mute">
-                {w.count(w.answer.skipped, skipped)}
-              </Words>
-            ) : null}
-          </View>
-          <ContractDates page={page} />
+          {skipped ? (
+            <Words as="note" tone="mute">
+              {w.count(w.answer.skipped, skipped)}
+            </Words>
+          ) : null}
+          <Beside page={page} />
           <Rest page={page} onLate={() => setOpen({ kind: 'late' })} onTasks={() => setOpen({ kind: 'tasks' })} onMoney={() => setOpen({ kind: 'money' })} />
           {phone && !moved ? (
             <Words as="note" tone="mute">

@@ -50,6 +50,7 @@ export * from './benefitWords';
 export * from './closureWords';
 export * from './keptWords';
 export * from './names';
+export * from './briefName';
 export * from './troubleWords';
 export * from './bothDays';
 export * from './dayOff';

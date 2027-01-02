@@ -104,9 +104,9 @@ async function answered(p: Page, ar: boolean): Promise<void> {
 const answer = (p: Page) => main(p).locator('[aria-busy]').getByRole('heading', { level: 2 }).first();
 /** A row under the answer opens the money that the change moves. */
 async function money(p: Page, ar: boolean): Promise<Locator> {
-  const { see, title } = words(ar).money;
+  const { title } = words(ar).money;
   await answered(p, ar);
-  await main(p).getByRole('button', { name: new RegExp(exactly(see)) }).click();
+  await main(p).getByRole('button', { name: title, exact: true }).click();
   const panel = p.getByRole('dialog', { name: title });
   await expect(panel).toBeVisible();
   return panel;
@@ -260,7 +260,10 @@ export function whatIfShots(): WhatIfShot[] {
       path: async (r) => `/plan/what-if/${(await scenarios(r)).hosting}`,
       ready: async (p, ar) => {
         await answered(p, ar);
-        await expect(p.getByRole('list', { name: words(ar).answer.dates }).getByRole('listitem').first()).toBeVisible();
+        // How many of the contract's dates it would miss, which opens into the dates themselves.
+        const { answer: says, count } = words(ar);
+        await main(p).getByRole('button', { name: new RegExp(`^${count(says.missed, 6).replace(/\s/g, '\\s')}`) }).click();
+        await expect(p.getByRole('list', { name: says.dates }).getByRole('listitem').first()).toBeVisible();
       },
     },
     {

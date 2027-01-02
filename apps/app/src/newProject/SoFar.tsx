@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { calendarDaysBetween } from '@almodeer/domain';
-import { approachName, formatDate, interpolate, pluralise } from '@almodeer/i18n';
+import { approachName, formatDate, interpolate } from '@almodeer/i18n';
 import { corners, marks } from '@almodeer/tokens';
 import { WayPicture } from '../approach/WayPicture';
 import { Diamond, Face } from '../drawings';
@@ -11,6 +10,7 @@ import { ToolTile } from '../kit/tiles/Tile';
 import { faceOf } from '../today/faces';
 import type { MatterPerson } from '@almodeer/domain';
 import type { NewProjectForm } from './form';
+import { useHowLong } from './howLong';
 import type { Start } from './start';
 
 /** The project as far as it is known: what the steps make. */
@@ -87,11 +87,11 @@ export function SoFarLine({ w, form }: Pick<SoFarFacts, 'w' | 'form'>) {
 /** From the start to the contract's date, with how long that is on the line between them. */
 function Days({ w, start, finish }: Pick<Start, 'w'> & { start: string | null; finish: string | null }) {
   const { c, locale } = useLook();
-  const between = start && finish && finish >= start ? calendarDaysBetween(start, finish) + 1 : null;
+  const howLong = useHowLong();
   const line = <View style={{ flex: 1, height: marks.line.plan, backgroundColor: c.planned }} />;
   // A day that isn't known yet has no diamond.
   const mark = (on: string | null) => (on ? <Diamond state="promised" /> : <View style={{ width: 14, height: marks.line.pace, borderRadius: marks.line.pace / 2, backgroundColor: c.planned }} />);
-  const long = between === null ? null : between < 14 ? pluralise(locale, w.days, between) : pluralise(locale, w.weeks, Math.round(between / 7));
+  const long = start && finish && finish >= start ? howLong(start, finish) : null;
   const end = (name: string, on: string | null, align: 'start' | 'end') => (
     <View style={{ flexShrink: 1, alignItems: align === 'end' ? 'flex-end' : 'flex-start' }}>
       {on ? (

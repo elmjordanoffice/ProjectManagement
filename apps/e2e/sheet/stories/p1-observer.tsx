@@ -1,6 +1,7 @@
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import Today from '../../../app/app/(app)/today/index';
 import captured from '../answers/p1-observer.json';
+import recordedKept from '../answers/p5-kept.json';
 import { Refused, served, type Answers } from '../served';
 import { toCheck } from '../answers/toCheck';
 
@@ -57,7 +58,7 @@ export default {
   value: day(maha, archived(maha, [VALUE])),
   none: starts({ canCreate: false }),
   first: starts({}),
-  'first-waits': starts({ contractWaits: true }),
+  'first-waits': starts({ contractWaits: true }, { 'newProject.kept': recordedKept.demo }),
   'first-loading': starts({}, { 'newProject.access': undefined }),
   starts: starts({}),
   startsCheck: starts({}, toCheck(1)),

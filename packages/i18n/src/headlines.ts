@@ -1169,6 +1169,8 @@ export const headlines = {
     began: fixed(['The first project', 'began this week'], ['بدأ أول مشروع', 'هذا الأسبوع']),
     /** No projects. */
     none: fixed(['No projects yet'], ['لا مشاريع بعد']),
+    /** No projects, and one of the person's own that is being started. */
+    begun: fixed(['You have started', 'a project'], ['مشروعك', 'قيد الإعداد']),
   },
   /** Today across every project a person is on. */
   all: {

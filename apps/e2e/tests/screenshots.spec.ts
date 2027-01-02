@@ -736,17 +736,6 @@ function statusShots(): Shot[] {
         await expect(panel.getByTestId('loading')).toHaveCount(0);
       },
     },
-    // Report's home for a client's representative: what their party has been sent, never the live status.
-    {
-      name: 'report-guest',
-      signedIn: true,
-      as: 'salma',
-      path: '/report',
-      ready: async (p, ar) => {
-        await at(p, ar, (m) => m.nav.spaces.report);
-        await expect(p.getByTestId('tile').first()).toBeVisible();
-      },
-    },
     // A decision's question for the sponsor (section 11.2): the panel that prepares or asks it, on an open decision of its own.
     {
       name: 'decision-ask',

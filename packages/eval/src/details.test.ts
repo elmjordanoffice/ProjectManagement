@@ -23,20 +23,20 @@ const valuesOf = (documents: DetailDocument[], ours = 'Sarab Systems'): Said => 
   return [name?.value ?? null, client?.value ?? null, startsOn?.value ?? null, finishesOn?.value ?? null];
 };
 
-/** What the set's contracts say of themselves. A day that is only a rule, of a part of the work, or given twice is none. */
+/** What the set's contracts say of themselves. A title that is only a kind of contract gives no name; a day that is only a rule, of a part of the work, or given twice is none. */
 const SAYS: Record<string, Said> = {
-  'ar-01-maintenance': [null, 'هيئة تطوير الواحة', '2027-03-01', null],
-  'ar-02-training': [null, 'هيئة الواحة للنقل العام', null, null],
-  'ar-03-events': [null, 'مجلس الواحة للتنمية الاقتصادية', null, null],
-  'ar-04-digital': [null, 'هيئة الواحة للإسكان', '2027-02-01', '2027-08-31'],
-  'ar-05-cleaning': [null, 'مستشفى الواحة التخصصي', '2027-03-01', null],
+  'ar-01-maintenance': ['صيانة وتشغيل أنظمة التكييف والتبريد', 'هيئة تطوير الواحة', '2027-03-01', null],
+  'ar-02-training': ['تقديم برنامج تدريبي في إدارة المشاريع', 'هيئة الواحة للنقل العام', null, null],
+  'ar-03-events': ['تنظيم مؤتمر الواحة السنوي للاستثمار 2027', 'مجلس الواحة للتنمية الاقتصادية', null, null],
+  'ar-04-digital': ['تطوير تطبيق جوال لخدمات المستفيدين', 'هيئة الواحة للإسكان', '2027-02-01', '2027-08-31'],
+  'ar-05-cleaning': ['تقديم خدمات النظافة والإعاشة', 'مستشفى الواحة التخصصي', '2027-03-01', null],
   demo: [null, 'Qamar Health Cluster', '2027-01-10', '2027-08-31'],
   'en-01-hosting': [null, 'Nahr Logistics Company', '2027-04-01', null],
-  'en-02-fitout': [null, 'Sahil Crescent Investments LLC', '2027-02-01', null],
-  'en-03-facilities': [null, 'Rimal Health Cluster', null, null],
-  'en-04-marketing': [null, 'Thamra Orchards Trading Company W.L.L.', null, null],
-  'en-05-medical-supply': [null, 'Rawdah Medical City, Sohar', null, null],
-  'en-06-research': [null, 'Diyar Social Development Foundation', null, null],
+  'en-02-fitout': ['Office Fit-Out Works', 'Sahil Crescent Investments LLC', '2027-02-01', null],
+  'en-03-facilities': ['Integrated Facilities Management', 'Rimal Health Cluster', null, null],
+  'en-04-marketing': ['Campaign Services', 'Thamra Orchards Trading Company W.L.L.', null, null],
+  'en-05-medical-supply': ['Medical Imaging Equipment Supply and Installation', 'Rawdah Medical City, Sohar', null, null],
+  'en-06-research': ['Household Survey', 'Diyar Social Development Foundation', null, null],
 };
 
 describe.each(await loadContracts())('$id', (contract) => {
@@ -200,11 +200,22 @@ describe('what it is called', () => {
     expect(named('Project: Nahr Warehouse System', 'Contract title: Nahr Fleet Tracking')).toBeNull();
   });
 
-  it('is never read out of a title or an opening, which name a kind of contract as often as a project', () => {
+  it('is what the title says the contract is for, in its own words', () => {
+    for (const [title, name] of [
+      ['Services agreement: Wadi Ghaim refill app', 'Wadi Ghaim refill app'],
+      ['Office Fit-Out Works Contract', 'Office Fit-Out Works'],
+      ['Agreement for the Nahr Warehouse System', 'Nahr Warehouse System'],
+      ['Consultancy Agreement for a Household Survey', 'Household Survey'],
+      ['عقد تطوير بوابة المستفيدين', 'تطوير بوابة المستفيدين'],
+    ] as const)
+      expect([title, named(title)]).toEqual([title, name]);
+    // Its label says it more plainly than the title does.
+    expect(named('Office Fit-Out Works Contract', 'Project: Branch signage renewal')).toBe('Branch signage renewal');
+  });
+
+  it('is nothing where the title is only a kind of contract, has its number or its day in it, or isn’t alone', () => {
     for (const title of [
       'MEMORANDUM OF AGREEMENT',
-      'Agreement for the Nahr Warehouse System',
-      'Office Fit-Out Works Contract',
       'Professional Services Agreement',
       'Mutual Non-Disclosure Agreement',
       'Service Level Agreement',
@@ -212,8 +223,7 @@ describe('what it is called', () => {
       'Agreement for the Shuttle Service between Riyadh and Jeddah',
       'Agreement for Nahr Fleet Tracking dated 6 January 2027',
       'Contract for Nahr Fleet Tracking No. 12/2027',
-      'CONTRACT FOR HVAC MAINTENANCE',
-      'عقد تطوير بوابة المستفيدين',
+      'Nahr Warehouse System',
       'عقد مقاولة',
       'اتفاقية مستوى الخدمة',
       'عقد تنفيذ أعمال من الباطن',
@@ -241,7 +251,7 @@ describe('openings the rules were not written with', () => {
   it.each<[string, Said, string]>([
     [
       'the supplier named first, and a day of effect that isn’t the day of signing',
-      [null, 'Liwan Foods Trading Est.', '2027-05-03', '2027-10-15'],
+      ['SUPPLY AND INSTALLATION OF WAREHOUSE RACKING', 'Liwan Foods Trading Est.', '2027-05-03', '2027-10-15'],
       'CONTRACT FOR THE SUPPLY AND INSTALLATION OF WAREHOUSE RACKING\n\nThis Contract is signed on 12 April 2027.\n\nBETWEEN\n(1) Hazm Storage Works LLC (the "Contractor"); and\n(2) Liwan Foods Trading Est. (the "Employer").\n\n1. Term\n1.1 This Contract takes effect on 3 May 2027 (the "Effective Date").\n1.2 The Contractor shall complete the Works not later than 15 October 2027.\n1.3 The defects period runs for twelve months from the date of completion.',
     ],
     [
@@ -261,7 +271,7 @@ describe('openings the rules were not written with', () => {
     ],
     [
       'the client as the second party, and an end of the insurance alone',
-      [null, 'جمعية نسيم الخيرية', null, null],
+      ['توريد وتركيب أثاث مكتبي', 'جمعية نسيم الخيرية', null, null],
       'عقد توريد وتركيب أثاث مكتبي\n\nأُبرم هذا العقد بين:\nالطرف الأول: مؤسسة ركن الأثاث للتجارة (المورّد)\nالطرف الثاني: جمعية نسيم الخيرية (العميل)\n\nالمادة الثانية: مدة العقد\nيبدأ العمل بهذا العقد في 10 مايو 2027، ومدته أربعة أشهر.\n\nالمادة السابعة: التأمين\nيسري التأمين حتى 31 ديسمبر 2027.',
     ],
     [
@@ -296,7 +306,7 @@ describe('openings the rules were not written with', () => {
     ],
     [
       'a finish that was extended, both days in one sentence',
-      [null, null, '2027-01-02', null],
+      ['PORT SIGNAL MAINTENANCE', null, '2027-01-02', null],
       'AGREEMENT FOR PORT SIGNAL MAINTENANCE\n\nbetween Khaleej Marina Authority (Customer) and Nabd Controls (Service Provider)\n\n4.1 The Services start on 2 January 2027.\n4.2 The end date of 1 October 2027 was extended to 15 December 2027 by agreement of the parties.',
     ],
     [
