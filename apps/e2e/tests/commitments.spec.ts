@@ -546,11 +546,13 @@ test('a client sees how their commitments and ours wait on one another, and neve
   await expect(main).not.toContainText(/Sami Odeh|Tariq Habib/);
 });
 
-test('a vendor’s page shows both lists, and says so when one is empty', async ({ page }) => {
+test('a vendor’s page shows both lists, and what their own piece waits for stands in the second', async ({ page }) => {
   await signInAs(page, USERS.rami.email, '/run/commitments');
   await expect(heading(page, 'Commitments')).toBeVisible();
   for (const list of [OWES, OWED]) await expect(page.getByRole('heading', { name: list })).toBeVisible();
-  await expect(tile(page, OWED).getByText('You aren’t waiting for the project team')).toBeVisible();
+  const first = page.getByRole('list', { name: OWED }).getByRole('listitem');
+  await expect(first).toHaveText(/The delivery you need first.*Production environment ready/);
+  await expect(page.getByText('You aren’t waiting for the project team')).toHaveCount(0);
   // The hosting they owe waits for one piece of ours: they read that it does, and neither which it is nor how it stands. They have
   // said how sure they are of it, which can still be changed, so it isn't said that nothing is needed of them.
   const hosting = page.getByRole('list', { name: OWES }).getByRole('listitem').filter({ hasText: 'Production environment ready' });
