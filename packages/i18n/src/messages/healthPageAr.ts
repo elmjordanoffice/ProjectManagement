@@ -354,8 +354,6 @@ export const healthPageAr: typeof healthPageEn = {
     said: 'التكلفة حتى الآن {spent}، لعمل قيمته {worth}.',
   },
   load: {
-    over: plural({ one: 'عمل يفوق الأيام في أسبوع واحد: {days} مقابل {line} في أسبوع {date}', two: 'عمل يفوق الأيام في أسبوعين، وأقصاه {days} مقابل {line} في أسبوع {date}', few: 'عمل يفوق الأيام في {word} أسابيع، وأقصاه {days} مقابل {line} في أسبوع {date}', many: 'عمل يفوق الأيام في {word} أسبوعًا، وأقصاه {days} مقابل {line} في أسبوع {date}', other: 'عمل يفوق الأيام في {word} أسبوع، وأقصاه {days} مقابل {line} في أسبوع {date}' }),
-    days: plural({ one: 'يوم واحد', two: 'يومان', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),
     settles: 'السبب في الخطة، ويُعالَج بنقل عمل أو تغيير موعد.',
     said: '{name}: {over}',
   },

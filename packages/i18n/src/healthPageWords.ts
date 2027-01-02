@@ -462,19 +462,5 @@ export function earlySaid(locale: Locale, of: { have: number; need: number } & (
 
 /* ---------------------------------------------------------------- the load */
 
-/** "More work than days in three weeks, up to 8 days for 5 in the week of 8 March". Null when no week holds more than its days. */
-export function overWeeks(at: SlipReader, weeks: number, worst: { days: number; line: number; starts: string } | null): string | null {
-  if (!worst || !weeks) return null;
-  const { locale } = at;
-  const w = healthPageWords(locale).load;
-  return pluralise(locale, w.over, weeks, { word: secondCount(locale, weeks, 'masculine'), days: daysOf(locale, worst.days), line: workDays(locale, worst.line), date: slipDay(at, worst.starts) });
-}
-
-/** "8 days", "4.5 days": Arabic counts a part of a day after the whole form. */
-const daysOf = (locale: Locale, n: number): string => {
-  const w = healthPageWords(locale).load.days;
-  return Number.isInteger(n) ? pluralise(locale, w, n) : interpolate(w.other, { count: workDays(locale, n) });
-};
-
 /** "Sat 6 Mar", as a week is named over its column. */
 export const weekOver = (locale: Locale, starts: string): string => formatDate(locale, starts, 'short').replaceAll(' ', '\u00a0');
