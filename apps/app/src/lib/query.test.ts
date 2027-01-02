@@ -53,6 +53,22 @@ it('keeps no copy of a contract whose project doesn’t exist yet', () => {
   expect(shouldPersist(queryClient.getQueryCache().find({ queryKey: key })!)).toBe(false);
 });
 
+it('keeps answers for the build that asked for them alone, so that the next one never misreads them', async () => {
+  const opened = async (entry?: string) => {
+    vi.resetModules();
+    vi.stubGlobal('document', { scripts: [{ src: 'https://app.example/_expo/static/js/web/__expo-metro-runtime-bb21d83bfcba.js' }, ...(entry ? [{ src: `https://app.example/_expo/static/js/web/${entry}` }] : [])] });
+    const { CACHE_VERSION } = await import('./query');
+    vi.unstubAllGlobals();
+    return CACHE_VERSION;
+  };
+  const first = await opened('entry-5530ceac621efaf693c0b7c6080e0f5d.js');
+  expect(first).toContain('5530ceac621efaf693c0b7c6080e0f5d');
+  expect(await opened('entry-5530ceac621efaf693c0b7c6080e0f5d.js')).toBe(first);
+  expect(await opened('entry-0f5d6080e7c6c0b7f693efaf621eceac.js')).not.toBe(first);
+  // The development server and a phone have no such script, and go by the word alone.
+  expect(await opened()).toBe((await import('./query')).CACHE_VERSION);
+});
+
 it('leaves a read that has just failed alone when another part of the page is drawn from it, and asks again when the page is opened later', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   const ask = vi.fn(lost);
