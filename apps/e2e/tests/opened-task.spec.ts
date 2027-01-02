@@ -34,7 +34,8 @@ async function takeAway(request: APIRequestContext): Promise<void> {
 }
 
 const opened = (page: Page): Locator => page.getByRole('dialog', { name: TASK });
-const opening = (page: Page): Locator => page.getByRole('dialog', { name: w.loading });
+/** On its way: under its own name where whatever led to it has said that, and else as what it is doing. */
+const opening = (page: Page, name: string): Locator => page.getByRole('dialog', { name }).filter({ has: page.getByRole('img', { name: 'Loading' }) });
 /** The panel of one that was deleted within a day, for whoever works in the plan. */
 const deleted = (page: Page, of = w): Locator => page.getByRole('dialog', { name: of.deleted.title });
 const row = (page: Page): Locator => page.getByRole('main').getByRole('button', { name: new RegExp(TASK) }).first();
@@ -43,16 +44,18 @@ const row = (page: Page): Locator => page.getByRole('main').getByRole('button', 
 const panelCode = (page: Page) =>
   expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource').some((got) => /\/TaskPanel-[0-9a-f]+\.js/.test(got.name) && (got as PerformanceResourceTiming).responseEnd > 0))).toBe(true);
 
-/** Layla, whose page has read the plan before the task is added to it. */
-async function before(browser: Browser, size: { width: number; height: number }): Promise<{ page: Page; plan: LateReading; id: string }> {
+/** Layla, whose page has read the plan before the task is added to it. `waits`: what else she reads that waits from before then on. */
+async function before(browser: Browser, size: { width: number; height: number }, waits: readonly string[] = []): Promise<{ page: Page; plan: LateReading; others: LateReading[]; id: string }> {
   const page = await (await browser.newContext({ viewport: size, hasTouch: size.width < 700, reducedMotion: 'reduce' })).newPage();
   await presetLook(page, 'en', 'light');
   const plan = await lateReading(page, 'plan.get');
+  const others = await Promise.all(waits.map((name) => lateReading(page, name)));
   await signInAs(page, USERS.layla.email, '/plan/schedule');
   await expect(page.getByRole('main').getByText('Write the solution design document').first()).toBeVisible();
   await plan.kept();
   plan.older();
-  return { page, plan, id: await add(page.request) };
+  others.forEach((other) => other.hold());
+  return { page, plan, others, id: await add(page.request) };
 }
 
 test.beforeAll(() => {
@@ -74,7 +77,8 @@ for (const { on, size } of VIEWS) {
         await expect(row(page)).toBeVisible();
         plan.hold();
         await row(page).click();
-        await expect(opening(page)).toBeVisible();
+        await expect(opening(page, TASK)).toBeVisible();
+        await expect(opened(page)).not.toContainText(USERS.yousef.name);
         plan.now();
         await expect(opened(page)).toContainText(USERS.yousef.name);
         await expect(said(page, w.gone)).toHaveCount(0);
@@ -87,11 +91,12 @@ for (const { on, size } of VIEWS) {
     }
 
     test('a task that was added after the plan was read opens from a link to it', async ({ browser }) => {
-      const { page, plan, id } = await before(browser, size);
+      // Nothing that names a task has told this page of it yet, so the panel has no name to give it.
+      const { page, plan, others, id } = await before(browser, size, ['commitments.list', 'matters.list']);
       plan.hold();
       await page.goto(`/run/tasks?task=${id}`);
-      await expect(opening(page)).toBeVisible();
-      plan.now();
+      await expect(opening(page, w.loading)).toBeVisible();
+      [plan, ...others].forEach((one) => one.now());
       await expect(opened(page)).toContainText(USERS.yousef.name);
       await expect(said(page, w.gone)).toHaveCount(0);
       await takeAway(page.request);
