@@ -599,6 +599,8 @@ test('a date of the contract opens its milestone, which takes the place of the d
   await date.getByRole('button', { name: 'Open it in the Schedule' }).click();
   await expect(panelOf(page, 'Go-live').getByText('A milestone promised to Qamar Health Cluster')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(1);
+  // The milestone stands over the end of the page, where the list is asked for.
+  await panelOf(page, 'Go-live').getByRole('button', { name: 'Close', exact: true }).click();
   // Closed by hand, a date goes back to the list, as before.
   await (await openDate(page, /August 2027|Later/, /Go-\u2060?live/, 'Go-live')).getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Dates in the contract' })).toBeVisible();
