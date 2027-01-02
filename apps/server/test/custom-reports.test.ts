@@ -456,3 +456,18 @@ describe('the history question: "What did we tell Qamar in March 2027?" (section
     expect(listed(await run('omar', all))).toEqual([]);
   });
 });
+
+describe('once the client has accepted the design', () => {
+  it('what waited for it counts from that day, so the hosting is ready before its date and no vendor is late any more', async () => {
+    const late = () => run('layla', draft({ measures: ['tasks_late', 'working_days_late'], dimensions: ['party'], filters: [{ name: 'party_kind', values: ['vendor'] }] }));
+    const hosting = async () => (await api('layla').plan.get.query({ projectId: P }))!.tasks.find((t) => t.id === planId('hosting'))!;
+    expect(ok(await late()).result.totals).toEqual([1, 17]);
+    expect(await hosting()).toMatchObject({ due: '2027-05-13', expected: '2027-05-30' });
+    const given = await api('layla').acceptance.deliver.mutate({ taskId: planId('m2'), deliveredOn: TODAY, reviewRuleId: null, payFactId: null });
+    await api('layla').acceptance.share.mutate({ id: given.id, version: given.version });
+    const [asked] = await api('salma').acceptance.waiting.query({ projectId: P });
+    await api('salma').acceptance.answer.mutate({ id: asked!.id, version: asked!.version, projectId: P, accept: true, note: null });
+    expect(await hosting()).toMatchObject({ due: '2027-05-13', expected: '2027-05-05' });
+    expect(ok(await late()).result).toMatchObject({ empty: true, rows: [], totals: [0, 0] });
+  });
+});
