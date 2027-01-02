@@ -317,6 +317,15 @@ export function inOrganisation(pathname: string): boolean {
   return pathname === ORGANISATION_HOME || pathname.startsWith(`${ORGANISATION_HOME}/`);
 }
 
+/**
+ * Whether the frame stands round the organisation: in its own area, and for whoever holds no role on the project open also on the
+ * pages that are of no project, since the one open there was never chosen by them.
+ */
+export const namesOrganisation = (pathname: string, follows: boolean): boolean => inOrganisation(pathname) || (follows && (inKnowledge(pathname) || pathname === '/settings'));
+
+/** Whether a path is where somebody opens the app: a Today, or the organisation's projects for its leaders. What waits for them alone, such as an invitation, is said there. */
+export const isFirstPage = (pathname: string): boolean => isLanding(pathname) || pathname === PORTFOLIO;
+
 /** Whether a path is a Today: the one everyone lands on, All my projects, or the sponsor's home in its place. */
 export function isLanding(pathname: string): boolean {
   return pathname === LANDING || pathname === ALL_TODAY || pathname === PAGE_HREF.sponsorHome;

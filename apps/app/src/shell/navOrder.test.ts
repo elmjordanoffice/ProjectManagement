@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agileNav, type ApproachChoice, type ProjectRole } from '@almodeer/domain';
-import { ALL_TODAY, isLanding, LANDING, landingFor, needsProject, outsideProjects, PAGE_HREF, heldIn, phoneParent, sectionFor, spaceHomeOf, spaceOf, spacesFor, todayHref, type NavFacts, type NavRole, type Section, type Space, type TodayFacts } from './navOrder';
+import { ALL_TODAY, isLanding, LANDING, isFirstPage, landingFor, namesOrganisation, needsProject, outsideProjects, PAGE_HREF, heldIn, phoneParent, PORTFOLIO, sectionFor, spaceHomeOf, spaceOf, spacesFor, todayHref, type NavFacts, type NavRole, type Section, type Space, type TodayFacts } from './navOrder';
 
 const reads = { readsDocuments: true };
 const readsNone = { readsDocuments: false };
@@ -572,6 +572,24 @@ describe('the Organisation area on a phone', () => {
     expect(phoneParent('/knowledge', manager)).toEqual({ kind: 'space', space: 'today', href: '/today' });
     expect(phoneParent('/knowledge/lessons/l1', manager)).toEqual({ kind: 'knowledge', href: '/knowledge' });
     expect(phoneParent('/knowledge/library/new', manager)).toEqual({ kind: 'knowledge', href: '/knowledge' });
+  });
+});
+
+describe('where somebody opens the app', () => {
+  it('is a Today or the organisation’s projects, and no page behind them', () => {
+    for (const path of [LANDING, ALL_TODAY, PAGE_HREF.sponsorHome, PORTFOLIO]) expect(isFirstPage(path), path).toBe(true);
+    for (const path of [`${PORTFOLIO}/x`, '/organisation', '/settings', PAGE_HREF.schedule]) expect(isFirstPage(path), path).toBe(false);
+  });
+});
+
+describe('a leader who holds no role on the project open', () => {
+  it('reads the organisation’s name round the pages that are of no project, and the project’s on its own', () => {
+    for (const path of ['/knowledge', '/knowledge/library/x', '/settings', '/organisation']) expect(namesOrganisation(path, true), path).toBe(true);
+    for (const path of ['/', '/plan/team', '/settings/project', '/knowledgeable']) expect(namesOrganisation(path, true), path).toBe(false);
+  });
+  it('is nobody who is on it: their project stays named', () => {
+    for (const path of ['/knowledge', '/settings', '/']) expect(namesOrganisation(path, false), path).toBe(false);
+    expect(namesOrganisation('/organisation', false)).toBe(true);
   });
 });
 
