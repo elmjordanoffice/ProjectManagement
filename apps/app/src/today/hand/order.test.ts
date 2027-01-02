@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Matter } from '@almodeer/domain';
-import { handOf, inHand, inOrder, inTurn, type Hand } from './order';
+import { handOf, inHand, inOrder, inTurn, sharesPlace, type Hand } from './order';
 
 const TODAY = '2027-03-10';
 const one = (kind: Matter['kind'], key: string, on: string | null = null, state: Matter['state'] = 'open') => ({ kind, key, on, state, parts: [key] }) as unknown as Matter;
@@ -85,5 +85,26 @@ describe('the thing in hand', () => {
     it('comes a second time when it is asked for a second time', () => {
       expect(drawn([{ waits: ['b', 'c'], asked: { key: 'c' } }, { waits: ['b'], asked: null }, { waits: ['b', 'c'], asked: { key: 'c' } }])).toEqual(['c', 'b', 'c']);
     });
+  });
+});
+
+describe('the place beside what is in hand', () => {
+  const [short, high] = [{ short: true }, {}];
+
+  it('is shared by the first two behind it where both take little room', () => {
+    expect(sharesPlace(high, [short, short, high])).toBe(true);
+    expect(sharesPlace(high, [short, short])).toBe(true);
+  });
+
+  it('is one thing’s alone where either of them has a drawing, or none comes after it', () => {
+    expect(sharesPlace(high, [short, high, short])).toBe(false);
+    expect(sharesPlace(high, [high, short])).toBe(false);
+    expect(sharesPlace(high, [short])).toBe(false);
+    expect(sharesPlace(high, [])).toBe(false);
+  });
+
+  it('isn’t shared beside something as short, nor where nothing is in hand', () => {
+    expect(sharesPlace(short, [short, short])).toBe(false);
+    expect(sharesPlace(null, [short, short])).toBe(false);
   });
 });

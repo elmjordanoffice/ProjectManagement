@@ -213,6 +213,10 @@ export default {
   /** The same while the questions wait behind something else, in a tile of their own. */
   refusedBeside: page({ 'matters.list': { ...matters, matters: only('chain', 'questions') }, 'matters.answer': new Refused('INTERNAL_SERVER_ERROR') }),
   asides: page(living({ ...matters, matters: asides })),
+  /** Two that are no more than their record, behind late work: they share the place beside it, and what has a drawing is under it. */
+  asidesBehind: page(living({ ...matters, matters: [...only('chain'), ...asides.slice(1, 3), ...only('replan', 'look_back')] })),
+  lookedBackBehind: page(living({ ...matters, matters: [...only('chain', 'look_back'), asides[5]!] })),
+  lookedBackFirst: page(living({ ...matters, matters: [...only('look_back'), ...asides.slice(3, 5)] })),
   /** A matter that has a row to itself: how a decision turned out, the late dates to move, one with its record alone, and several in one tile. */
   alone: page(living({ ...matters, matters: only('chain', 'replan', 'look_back') })),
   aloneMoves: page(living({ ...matters, matters: only('chain', 'questions', 'replan') })),

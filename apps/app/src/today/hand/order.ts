@@ -51,3 +51,9 @@ export function handOf<A extends { key: string }>(waits: readonly Queued[], { wa
   const now = inHand(waits, was, asked === met ? null : (asked?.key ?? null));
   return { was: now && { key: now.key, rests: now.rests }, met: now?.key === asked?.key ? asked : met };
 }
+
+/**
+ * Whether the first two behind it stand one over the other beside it. What takes little room would be nearly empty there alone, as
+ * high as what is in hand; beside something as short as they are, two of them would stretch that instead.
+ */
+export const sharesPlace = (inHand: { short?: boolean } | null, [first, second]: readonly { short?: boolean }[]): boolean => !!inHand && !inHand.short && !!first?.short && !!second?.short;
