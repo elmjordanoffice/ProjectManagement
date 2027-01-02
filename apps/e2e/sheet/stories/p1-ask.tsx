@@ -3,6 +3,7 @@ import Today from '../../../app/app/(app)/today/index';
 import manager from '../answers/p1-today.json';
 import { Pressed, type Name } from '../pressed';
 import { Refused, served, type Answers } from '../served';
+import { BUDGET } from './p1Living';
 
 type Asked = AppRouterOutputs['ask']['question'];
 type Quoted = NonNullable<Asked['answer']>['sentences'][number]['quotes'][number];
@@ -47,7 +48,7 @@ const SEARCH: Name = /^(Search|البحث|بحث)/;
 /** Search as it stands over Today, with one of the last questions opened again, and what is pressed after that. */
 const at = (one: Asked, over: Answers = {}, then: readonly Name[] = []) => {
   const each: readonly Name[] = [SEARCH, new RegExp(`^${one.question.replace('?', '\\?')}`), ...then];
-  return served({ at: '/today', answers: { ...manager, 'ask.offered': { offered: true, limit: 500 }, 'ask.mine': { questions: [one] }, 'ask.question': one, 'ask.results': lines, ...over } }, () => (
+  return served({ at: '/today', answers: { ...manager, 'budget.forecast': BUDGET, 'ask.offered': { offered: true, limit: 500 }, 'ask.mine': { questions: [one] }, 'ask.question': one, 'ask.results': lines, ...over } }, () => (
     <Pressed each={each}>
       <Today />
     </Pressed>

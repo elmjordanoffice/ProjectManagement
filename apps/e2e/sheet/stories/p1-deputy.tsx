@@ -4,6 +4,7 @@ import Today from '../../../app/app/(app)/today/index';
 import manager from '../answers/p1-today.json';
 import { usePressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
+import { BUDGET } from './p1Living';
 
 type Detail = AppRouterOutputs['registers']['entry'];
 type Entry = Detail['entry'];
@@ -104,7 +105,7 @@ function Opening({ press }: { press: readonly RegExp[] }) {
 const PANEL = /^(Deputy|عمل النائب|النائب)/;
 const at = (answers: Answers, ...then: RegExp[]) => {
   const press = [PANEL, ...then];
-  return served({ at: '/today', answers }, () => <Opening press={press} />);
+  return served({ at: '/today', answers: { 'budget.forecast': BUDGET, ...answers } }, () => <Opening press={press} />);
 };
 const four = [issue, need, risk, lesson];
 
