@@ -53,11 +53,11 @@ function You() {
   const [typed, setTyped] = useState<string | null>(null);
   const was = me.user.name;
   const name = (typed ?? was).trim();
-  // The person's name stands across the app: as the server has it, before the account is read again.
+  // The person's name stands across the app: as the server has it, before the account and the pages that name them are read again.
   const set = async (to: string) => {
     await client.me.updateProfile.mutate({ name: to });
     qc.setQueryData(trpc.me.get.queryKey(), (me) => me && { ...me, user: { ...me.user, name: to } });
-    await qc.invalidateQueries(trpc.me.get.queryFilter());
+    await qc.invalidateQueries();
   };
   const leave = () => {
     if (name && name !== was) keep('name', w.name, () => set(name).then(() => setTyped((now) => (now?.trim() === name ? null : now))), () => set(was));

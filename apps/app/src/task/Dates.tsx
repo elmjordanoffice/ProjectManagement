@@ -19,6 +19,7 @@ import { dayNumber, isoOf } from '../plan/scale';
 import { useWrittenOver } from '../registers/Stands';
 import { useProject } from '../screens/hooks';
 import type { Correcting } from '../registers/useCorrection';
+import { canBeTask } from '../schedule/cells';
 import { NewDaysHere } from '../schedule/NewDaysBar';
 import { agreedChangeHref, PAGE_HREF } from '../shell/navOrder';
 import { MinusIcon, PlusIcon } from '../ui/icons';
@@ -171,7 +172,7 @@ function LengthEdit({ onDone, at }: { onDone: () => void; at: string }) {
   const { layout } = useLook();
   const { w, task } = useTaskPage();
   const [written, setText] = useState<string | null>(null);
-  const text = written ?? String(task.duration);
+  const text = written ?? (task.milestone ? '' : String(task.duration));
   const endsOn = useEnds();
   const { save, busy } = useSave(at, task.duration, text, onDone);
   const days = parseDuration(text);
@@ -184,8 +185,13 @@ function LengthEdit({ onDone, at }: { onDone: () => void; at: string }) {
   const by = (n: number) => setText(String(Math.max(1, Math.min(LONGEST, (good ? days : task.duration) + n))));
   return (
     <>
+      {task.milestone ? (
+        <Words as="note" tone="mute">
+          {w.dates.toTask}
+        </Words>
+      ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-        <Round icon={MinusIcon} label={w.dates.shorter} ringed off={good && days <= 1} onPress={() => by(-1)} />
+        <Round icon={MinusIcon} label={w.dates.shorter} ringed off={good ? days <= 1 : task.milestone} onPress={() => by(-1)} />
         <View style={{ flex: 1 }}>
           <Field label={w.dates.length} unlabelled kind="number" value={text} onChange={setText} onSubmit={send} typesOn focused={layout !== 'phone'} end={w.order.units.d} error={text.trim() && !good ? w.dates.badLength : null} />
         </View>
@@ -434,7 +440,7 @@ const varianceOf = (task: PlanTask, w: TaskPanelWords): string | null => {
 
 function Facts({ task, started, dates }: { task: PlanTask; started: string | null; dates: MilestoneDates }) {
   const { m } = useLook();
-  const { w, canEdit, data } = useTaskPage();
+  const { w, canEdit, data, snapshot } = useTaskPage();
   const [open, setOpen] = useState<Which | null>(null);
   const opened = useRef<Which | null>(null);
   const see = (which: Which | null) => {
@@ -457,12 +463,14 @@ function Facts({ task, started, dates }: { task: PlanTask; started: string | nul
           ? { id: 'start' as const, name: task.milestone ? d.on : d.start, value: w.long(task.start), can: dated }
           : { id: 'start' as const, name: d.planned, value: w.span(task.start, task.finish), can: false },
         task.milestone || !dated ? null : { id: 'finish' as const, name: d.finish, value: w.long(task.finish), can: dated },
-        task.milestone ? null : { id: 'length' as const, name: d.length, value: w.count(d.days, task.duration), can: dated },
+        task.milestone
+          ? dated && canBeTask(task, snapshot) && { id: 'length' as const, name: d.length, value: d.milestone, can: true }
+          : { id: 'length' as const, name: d.length, value: w.count(d.days, task.duration), can: dated },
         task.summary || task.sprintDated ? null : { id: 'placed' as const, name: d.placed, value: placed, can: own },
         { id: 'contract' as const, name: d.contract, value: contract ? w.due(contract) : d.none, can: canEdit },
         task.summary ? null : { id: 'promised' as const, name: d.promised, value: party ? isolate(party.name) : d.team, can: canEdit && data !== null },
-      ].filter((x) => x !== null),
-    [task, w, d, dated, own, canEdit, placed, contract, party, data],
+      ].filter((x) => !!x),
+    [task, snapshot, w, d, dated, own, canEdit, placed, contract, party, data],
   );
   // The days it is expected on, each with its basis, where they say more than the plan's own day does.
   const expected = [

@@ -26,6 +26,9 @@ export interface Ref {
   version: number;
 }
 
+/** Tasks the plan got, each at the version it has. */
+export type Rows = { taskId: string; version: number }[];
+
 export interface UndoStep {
   /** The item as it was before the change, or null when the change created it. */
   before: Ref | null;
@@ -49,6 +52,8 @@ export interface UndoStep {
   page?: string;
   /** What it did, in the words said of it. */
   words?: string;
+  /** The rows it brought into the plan, as they are now, where taking them out again undoes it: that can be done after the page is loaded again too (lasting.ts). */
+  rows?: () => Rows;
 }
 
 export type KeptStep = UndoStep & { id: number };
@@ -113,6 +118,7 @@ export class UndoHistory {
   /** What a step did, once it has been said. */
   name(id: number, words: string): void {
     this.fix((s) => (s.id === id ? { ...s, words } : s));
+    this.changed();
   }
 
   /** A drawn change has landed: its step now knows the item before it and after it, wherever the step waits. */

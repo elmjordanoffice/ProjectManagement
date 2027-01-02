@@ -1,13 +1,13 @@
 import { createCalendar } from '@almodeer/schedule';
 import { describe, expect, it } from 'vitest';
-import type { PlanTask } from '../plan/data';
+import type { PlanSnapshot, PlanTask } from '../plan/data';
 import { canChange, changeOfCell, nextCell, savedOver, widthsOf } from './cells';
 
 const calendar = createCalendar({ workingWeekdays: [0, 1, 2, 3, 4], holidays: [] });
 const task = (more: Partial<PlanTask> = {}) =>
   ({ id: 'a', name: 'Draw the screens', milestone: false, summary: false, sprintDated: false, inSprints: false, status: 'not_started', recorded: null, percentComplete: 0, start: '2027-03-07', finish: '2027-03-11', duration: 5, predecessors: '3', assignees: [], version: 4, ...more }) as unknown as PlanTask;
-const manager = { canEdit: true, myPersonId: 'me' };
-const member = { canEdit: false, myPersonId: 'me' };
+const manager = { canEdit: true, myPersonId: 'me', keyDate: null, agile: null };
+const member = { ...manager, canEdit: false };
 
 describe('canChange', () => {
   it('leaves the plan to those who manage it, and progress to those who do the work as well', () => {
@@ -20,8 +20,17 @@ describe('canChange', () => {
     expect(canChange(task({ summary: true }), 'name', manager)).toBe(true);
     expect(canChange(task({ summary: true }), 'start', manager)).toBe(false);
     expect(canChange(task({ sprintDated: true }), 'length', manager)).toBe(false);
-    expect(canChange(task({ milestone: true }), 'length', manager)).toBe(false);
+    expect(canChange(task({ milestone: true }), 'finish', manager)).toBe(false);
     expect(canChange(task({ milestone: true }), 'start', manager)).toBe(true);
+  });
+  it('lets a milestone be given a length, which makes it a task again, unless something rests on its being one', () => {
+    const milestone = task({ milestone: true, duration: 0 });
+    expect(canChange(milestone, 'length', manager)).toBe(true);
+    expect(changeOfCell(milestone, milestone, 'length', '5', calendar)).toEqual({ dates: { duration: 5 } });
+    expect(canChange(milestone, 'length', member)).toBe(false);
+    expect(canChange(milestone, 'length', { ...manager, keyDate: { taskId: 'a' } as PlanSnapshot['keyDate'] })).toBe(false);
+    expect(canChange(milestone, 'length', { ...manager, agile: { releases: [{ milestoneId: 'a' }] } as PlanSnapshot['agile'] })).toBe(false);
+    expect(canChange(task({ milestone: true, delivered: { on: '2027-03-01' } as unknown as PlanTask['delivered'] }), 'length', manager)).toBe(false);
   });
 });
 

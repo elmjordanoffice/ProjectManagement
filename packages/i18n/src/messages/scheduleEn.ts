@@ -188,13 +188,15 @@ export const scheduleEn = {
   },
   phone: { due: 'due', planned: 'planned', starts: 'starts', ends: 'ends', late: 'Late', toStart: 'Should have started', progress: 'In progress', doneCount: p('{count} done', '{count} done'), nobody: 'No one yet' },
   sprints: { backlog: 'Open the backlog', lane: 'Sprints', out: p('{count} not in a sprint', '{count} not in a sprint'), said: '{name}, {from} to {to}, {state}', lasts: '{from} to {to}, {state}', states: { planned: 'planned', active: 'running', closed: 'closed' } },
+  /** After the row's name. */
   conflict: {
     link: 'starts before its links allow',
     cycle: 'waits for itself in a loop',
-    summaryLink: 'a link on a phase is ignored',
-    summaryRule: 'a date rule on a phase is ignored',
-    fix: 'Fix',
+    summaryLink: 'has a link that doesn’t count, because one end of it is a phase',
+    summaryRule: 'is a phase now, so a rule of its own no longer counts',
   },
+  /** The way out of it. */
+  fix: { dates: 'Fix', link: 'Remove the link', rule: 'Remove the rule' },
   empty: {
     title: 'No tasks yet',
     body: 'Add the first one, or bring a plan you already have. Each task takes its place between today and the contract’s day.',

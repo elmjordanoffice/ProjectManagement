@@ -318,20 +318,24 @@ function Aside({ page, viewers }: { page: SchedulePage; viewers: string[] }) {
 
 /** Why a row can't be kept as it is written, and the one way out of it. */
 function Broken({ page, id }: { page: SchedulePage; id: string }) {
+  const { m } = useLook();
   const { w, snapshot, conflicts, canEdit, actions } = page;
   const task = snapshot.tasks.find((x) => x.id === id);
   const { why, linkId } = conflicts.get(id)!;
   if (!task) return null;
   const link = snapshot.links.find((x) => x.id === linkId);
+  const { type, date } = task.constraint;
+  const rule = why === 'summaryRule' ? `: ${[m.plan.constraints[type], date && w.day(date)].filter(Boolean).join(' ')}` : '';
   const fix = () => void (link ? actions.removeLink(link) : actions.updateTask(task, { constraint: { type: 'ASAP', date: null } }));
   return (
     <View role="status" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
       <Words as="note">
         <Words weight="600">{task.name}</Words> {w.conflict[why]}
+        {rule}
       </Words>
       {canEdit ? (
         <Act small onPress={fix}>
-          {w.conflict.fix}
+          {w.fix[link ? 'link' : rule ? 'rule' : 'dates']}
         </Act>
       ) : null}
     </View>

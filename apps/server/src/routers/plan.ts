@@ -321,8 +321,10 @@ export const planRouter = router({
     ctx.run(async (tx) => {
       const task = await taskFacts(tx, input.taskId);
       await requireManager(tx, task.project_id);
-      const scheduling = input.duration !== undefined || input.start !== undefined || input.mode !== undefined || input.constraint !== undefined;
-      if (task.has_children && scheduling) throw new TRPCError({ code: 'BAD_REQUEST', message: 'summaryRollsUp' });
+      const placed = input.duration !== undefined || input.start !== undefined || input.mode !== undefined;
+      const scheduling = placed || input.constraint !== undefined;
+      // A rule from before it was a phase counts no more, so it can be taken off, and put back.
+      if (task.has_children && placed) throw new TRPCError({ code: 'BAD_REQUEST', message: 'summaryRollsUp' });
       if (input.owedToPartyId) {
         if (task.has_children) throw new TRPCError({ code: 'BAD_REQUEST', message: 'summaryRollsUp' });
         await requireOwedParty(tx, task.project_id, input.owedToPartyId);
