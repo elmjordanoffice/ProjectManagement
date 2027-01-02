@@ -4,6 +4,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { headlines, ownDay } from '@almodeer/i18n';
 import { useLook, useInFrame } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
+import { useCalendar } from '../../plan/data';
 import { useSession } from '../../state/session';
 import { isAside } from '../aside';
 import { AsideTile } from '../AsideParts';
@@ -29,7 +30,7 @@ import { FirstTile, OursTile, PieceNext, PieceTile, SaidTile } from './Lead';
 import { OwedTile } from './Owed';
 import { dueFrom, hasContract, managerOf, marksOf, namedIn, nextDay, onlyOwes, partyLead, sidesOf, type Owe, type PartyLead } from './party';
 import { ClauseCards, RightsTile } from './Rights';
-import { ANY_DAY, PartyContext, useParty, usePartySides, usePartyWords, type PartySides } from './usePartyDay';
+import { PartyContext, useParty, usePartySides, usePartyWords, type PartySides } from './usePartyDay';
 
 /**
  * Today for a client's or a vendor's representative: what waits for them, one thing in hand at a time, which leaves the page once
@@ -40,8 +41,9 @@ export function PartyToday({ projectId }: { projectId: string }) {
   const { m } = useLook();
   const read = useDay(projectId, { plan: false });
   const reads = useParty(projectId);
-  const day: Day = useMemo(() => ({ ...read, calendar: ANY_DAY }), [read]);
   const between = reads.between.data;
+  const calendar = useCalendar(between);
+  const day: Day = useMemo(() => ({ ...read, calendar }), [read, calendar]);
   const { accept } = useLocalSearchParams<{ accept?: string }>();
   const { org } = useSession();
   if (!day.list || !between) return <NoDay name={m.nav.spaces.today} read={!day.list ? day.read : reads.between} />;

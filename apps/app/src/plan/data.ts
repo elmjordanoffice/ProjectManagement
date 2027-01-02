@@ -12,7 +12,7 @@ import { listen } from '../lib/stream';
 import { useTRPC } from '../lib/trpc';
 import { PLAN_ROLES } from '../shell/navOrder';
 import { useSession } from '../state/session';
-import { calendarOf } from './engine';
+import { calendarOf, type OfDays } from './engine';
 import { refreshFromPlan } from './refresh';
 
 export type PlanSnapshot = DrawnPlan;
@@ -105,7 +105,7 @@ export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
   return { viewers, live };
 }
 
-export function useCalendar(snapshot: PlanSnapshot | undefined): Calendar | null {
+export function useCalendar(snapshot: OfDays | undefined): Calendar | null {
   const weekdays = snapshot?.calendar.workingWeekdays.join(',');
   const holidays = snapshot?.calendar.holidays.join(',');
   // The calendar changes only when its days do, not every time the plan is fetched again.
