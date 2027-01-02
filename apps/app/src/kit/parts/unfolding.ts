@@ -4,6 +4,7 @@
  * round at any moment.
  */
 import { movement } from '@almodeer/tokens';
+import { inStep } from '../frame/inStep';
 import { folds, framesOf, lasts, LEAVING, springAt, type Going } from '../frame/smooth';
 import { leftOut, partsOf, strength, type Part } from './whole';
 
@@ -464,6 +465,7 @@ export class Unfolding {
     this.run = { from, to, soon, clock };
     // What draws it anew takes the movement away with that, so nothing is seen between the two.
     clock.onfinish = then ?? (() => this.clear());
+    inStep(this.playing);
   }
 
   private stop(): void {

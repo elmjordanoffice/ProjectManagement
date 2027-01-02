@@ -156,7 +156,7 @@ test('a name written wrongly is corrected, and so is a company’s; whoever has 
   const back = page.getByRole('dialog', { name: 'Zain Haddad' });
   await expect(back).toBeVisible();
   // Corrected again before the page has read either, it is kept: the last change to it was her own.
-  await back.getByRole('button', { name: 'Correct Zain Haddad' }).click();
+  await back.getByRole('button', { name: 'Correct the details of Zain Haddad' }).click();
   await correct.getByRole('textbox', { name: 'Job title' }).fill('Network lead');
   await correct.getByRole('button', { name: 'Save', exact: true }).click();
   arrive();
@@ -184,7 +184,7 @@ test('a name written wrongly is corrected, and so is a company’s; whoever has 
   arrive = await holdReads(page);
   await undo.click();
   await expectPage(page, 'Nakheel Networks');
-  await page.getByRole('button', { name: 'Change the name: Nakheel Networks' }).click();
+  await page.getByRole('button', { name: 'Change the company’s name: Nakheel Networks' }).click();
   await rename.getByRole('textbox').fill('Nakheel Data Centres');
   await rename.getByRole('button', { name: 'Save', exact: true }).click();
   arrive();

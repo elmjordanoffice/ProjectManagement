@@ -54,7 +54,7 @@ function Inside() {
     if (going.current) left.current = true;
     else if (theirs !== null) say('notes', { tone: 'error', words: m.plan.errors.changedElsewhere });
     else if (own.changed.words !== undefined) void keep(own.version);
-    else own.done();
+    else own.drop();
   };
   // Left by a press on what stands under it, the field moves nothing until that press has landed.
   const leaving = useRef(leave);
@@ -77,7 +77,7 @@ function Inside() {
                 <Act small waiting={busy} onPress={() => void keep(task.version)}>
                   {w.notes.mine}
                 </Act>
-                <Act small onPress={own.done}>
+                <Act small onPress={own.drop}>
                   {w.notes.keepTheirs}
                 </Act>
               </Acts>

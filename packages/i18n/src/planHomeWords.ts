@@ -73,7 +73,7 @@ const words = {
       ideasHint: 'Choose one to see the line bend. Nothing in the plan changes.',
       open: 'Open in What if…',
       openAll: 'Open What if…',
-      openThis: 'Open {name} in What if…',
+      openThis: 'Open in What if…: {name}',
       tryThis: 'Try this in What if…',
       fewer: { by: '{n} fewer', what: plural({ one: 'lands after its due date', other: 'land after their due dates' }) },
       more: { by: '{n} more', what: plural({ one: 'lands after its due date', other: 'land after their due dates' }) },
@@ -193,7 +193,7 @@ const words = {
       ideasHint: 'اختيار أحد هذه التغييرات يحرّك الخط، ولا يتغيّر شيء في الخطة.',
       open: 'فتحه في «ماذا لو…»',
       openAll: 'فتح «ماذا لو…»',
-      openThis: 'فتح {name} في «ماذا لو…»',
+      openThis: 'فتحه في «ماذا لو…»: {name}',
       tryThis: 'تجربته في «ماذا لو…»',
       fewer: {
         by: plural({ one: 'أقل بالتزام واحد', two: 'أقل بالتزامين', few: 'أقل بـ{count} التزامات', many: 'أقل بـ{count} التزامًا', other: 'أقل بـ{count} التزام' }),

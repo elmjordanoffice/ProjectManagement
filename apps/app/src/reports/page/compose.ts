@@ -61,7 +61,7 @@ export interface ReportDay {
   is: 'sent' | 'late' | 'waits' | 'ready' | 'next';
   kind: ReportListRow['kind'];
   party: string | null;
-  audience: ReportListRow['audience'] | null;
+  audience: ReportListRow['audience'];
   /** Its page, where there is one. */
   report: string | null;
 }
@@ -69,9 +69,9 @@ export interface ReportDay {
 /** The days of reports as they lie: the last one that went, the late ones, the ones that wait, and each rule's next. At the most `most`. */
 export function daysOf(of: Reports, most: number): ReportDay[] {
   const asDay = (r: ReportListRow, is: ReportDay['is'], on: string): ReportDay => ({ id: r.id, on, is, kind: r.kind, party: r.party, audience: r.audience, report: r.id });
-  const late = lateOnes(of).map((l): ReportDay => (l.report ? asDay(l.report, 'late', l.on) : { id: `${l.rule!.id}:${l.on}`, on: l.on, is: 'late', kind: l.rule!.kind, party: l.rule!.party, audience: null, report: null }));
+  const late = lateOnes(of).map((l): ReportDay => (l.report ? asDay(l.report, 'late', l.on) : { id: `${l.rule!.id}:${l.on}`, on: l.on, is: 'late', kind: l.rule!.kind, party: l.rule!.party, audience: l.rule!.audience, report: null }));
   const waits = of.waiting.filter((r) => r.occursOn !== null && !r.late).map((r) => asDay(r, r.status === 'draft' ? 'waits' : 'ready', r.occursOn!));
-  const next = of.rules.filter((r) => r.next && !r.skipped && !of.waiting.some((w) => w.ruleId === r.id && w.occursOn === r.next)).map((r): ReportDay => ({ id: `${r.id}:${r.next}`, on: r.next!, is: 'next', kind: r.kind, party: r.party, audience: null, report: null }));
+  const next = of.rules.filter((r) => r.next && !r.skipped && !of.waiting.some((w) => w.ruleId === r.id && w.occursOn === r.next)).map((r): ReportDay => ({ id: `${r.id}:${r.next}`, on: r.next!, is: 'next', kind: r.kind, party: r.party, audience: r.audience, report: null }));
   const asked = [...late, ...waits, ...next].sort((a, b) => a.on.localeCompare(b.on)).slice(0, most);
   const last = [...of.sent].filter((r) => r.sentOn).sort((a, b) => b.sentOn!.localeCompare(a.sentOn!)).slice(0, Math.max(0, most - asked.length));
   return [...last.map((r) => asDay(r, 'sent', r.sentOn!)), ...asked].sort((a, b) => a.on.localeCompare(b.on));

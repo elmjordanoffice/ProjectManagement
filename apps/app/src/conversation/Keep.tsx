@@ -21,9 +21,9 @@ export function Keep({ files, onClose }: { files: Said['files']; onClose: () => 
   const keep = useMutation(
     trpc.conversation.keepFile.mutationOptions({
       onSuccess: async () => {
+        await acts.reread();
         onClose();
         acts.said(w.conversation.files.kept);
-        await acts.reread();
       },
     }),
   );

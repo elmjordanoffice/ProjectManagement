@@ -179,7 +179,7 @@ const words = {
       ask: 'An owner or an administrator can make them a member of the organisation.',
       invite: 'If you invite them, they join as a member of the organisation.',
       make: 'Make them a member',
-      makeOf: 'Make {name} a member of the organisation',
+      makeOf: 'Make them a member of the organisation: {name}',
     },
     asking: {
       title: 'Invite someone',
@@ -232,7 +232,7 @@ const words = {
       gone: 'This invitation is no longer open.',
       expired: 'The link expired on {date}',
       anew: 'Make a new one',
-      anewOf: 'Make a new link for {name}',
+      anewOf: 'Make a new one: a link for {name}',
     },
   },
   ar: {
@@ -364,7 +364,7 @@ const words = {
     },
     correcting: {
       act: 'تصحيح البيانات',
-      person: 'تصحيح بيانات {name}',
+      person: 'تصحيح البيانات: {name}',
       title: 'تصحيح البيانات',
       theirOwn: 'لهذا الشخص حساب، فاسمه وبريده لا يغيّرهما غيره.',
       moves: 'الدعوة على {email}، وعند تغيير العنوان يتوقف رابطها.',
@@ -398,7 +398,7 @@ const words = {
       ask: 'يمكن لأحد مالكي المؤسسة أو لإدارة النظام جعله عضوًا فيها.',
       invite: 'بدعوتك له يصبح عضوًا في المؤسسة.',
       make: 'جعله عضوًا',
-      makeOf: 'جعل {name} عضوًا في المؤسسة',
+      makeOf: 'جعله عضوًا في المؤسسة: {name}',
     },
     asking: {
       title: 'دعوة شخص',
@@ -447,7 +447,7 @@ const words = {
       keep: 'إبقاؤها',
       notSent: 'الرابط جاهز ولم يُرسل',
       open: 'الدعوة',
-      openOf: 'رابط دعوة {name}',
+      openOf: 'الدعوة: {name}',
       gone: 'لم تعد هذه الدعوة قائمة.',
       expired: 'انتهت مدة الرابط في {date}',
       anew: 'إنشاء رابط جديد',
