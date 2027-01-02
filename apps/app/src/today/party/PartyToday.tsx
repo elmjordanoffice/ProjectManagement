@@ -170,7 +170,8 @@ function TheDay() {
   const near: Standing | null = nearby === 'people' ? { key: 'people', tile: (size) => <PeopleTile reads={reads} size={size} /> } : nearby ? { key: 'papers', tile: (size) => <PapersTile reads={reads} size={size} /> } : rights;
   const besides = !phone && (waits.length === 1 || ours !== null);
   const owes = between.youOwe.length + between.youAreOwed.length > 0 && !onlyOwes(sides, only ?? ours ?? (calm ? next : null));
-  const said = told ?? next;
+  // Only whoever is on the piece is asked about it; to somebody else of their side the question would stand there with no way to answer.
+  const said = told ?? (next && lastWord(between, next) !== null ? next : null);
   const also: Standing[] = [...(said ? [{ key: 'said', tile: (size) => <SaidTile next={said} size={size} /> } satisfies Standing] : []), ...(next?.needs ? [{ key: 'first', tile: (size) => <FirstTile next={next} size={size} /> } satisfies Standing] : [])];
   const stage = reads.project.data?.phase;
   const date = say.day(today);
