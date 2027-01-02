@@ -107,6 +107,8 @@ export const portfolioPageEn = {
     for: 'For {client}',
     stands: 'How it stands',
     rest: 'What else is recorded',
+    /** Over the names of what nothing is recorded of, each with that said. */
+    nothing: 'Nothing yet',
     ask: { name: 'Who to ask', manager: '{name} manages this project', none: 'This project has no project manager', open: 'Open the project' },
     registers: { name: 'In the registers', none: 'No register entry is confirmed yet', open: 'Open its risks and issues' },
     decisions: 'Open its decisions',

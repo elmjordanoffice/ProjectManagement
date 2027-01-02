@@ -94,6 +94,7 @@ export const portfolioPageAr: typeof portfolioPageEn = {
     for: 'لصالح {client}',
     stands: 'وضع المشروع',
     rest: 'معلومات أخرى',
+    nothing: 'لا شيء بعد',
     ask: { name: 'لمن السؤال', manager: 'إدارة المشروع: {name}', none: 'لا أحد يدير هذا المشروع بعد', open: 'فتح المشروع' },
     registers: { name: 'في السجلات', none: 'لا شيء مؤكدًا في السجلات بعد', open: 'فتح مخاطر المشروع ومشكلاته' },
     decisions: 'فتح قرارات المشروع',
