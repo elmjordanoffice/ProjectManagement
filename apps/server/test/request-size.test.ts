@@ -24,7 +24,7 @@ afterAll(async () => {
 });
 
 /** Sends up to `size` bytes, a piece at a time, and says how many were taken before the answer came. */
-async function send(path: string, size: number, { cookie, stated = true }: { cookie?: string; stated?: boolean } = {}) {
+async function send(path: string, size: number, { cookie, stated = true, type = 'application/json' }: { cookie?: string; stated?: boolean; type?: string } = {}) {
   const piece = new Uint8Array(64 * 1024).fill(97);
   let taken = 0;
   const body = new ReadableStream<Uint8Array>({
@@ -34,7 +34,7 @@ async function send(path: string, size: number, { cookie, stated = true }: { coo
       to.enqueue(piece);
     },
   });
-  const headers = { 'content-type': 'application/json', origin: baseEnv.APP_ORIGIN, ...(cookie ? { cookie, 'x-almodeer-org': DEMO.org } : {}), ...(stated ? { 'content-length': String(size) } : { 'transfer-encoding': 'chunked' }) };
+  const headers = { 'content-type': type, origin: baseEnv.APP_ORIGIN, ...(cookie ? { cookie, 'x-almodeer-org': DEMO.org } : {}), ...(stated ? { 'content-length': String(size) } : { 'transfer-encoding': 'chunked' }) };
   const answer = await app.fetch(new Request(`http://localhost:8787${path}`, { method: 'POST', headers, body, duplex: 'half' } as RequestInit));
   return { status: answer.status, says: await answer.text(), taken };
 }
@@ -51,6 +51,31 @@ describe('a request without an account', () => {
         expect(taken, `${path} ${stated}`).toBeLessThan(2 * REQUEST_LIMITS.anybody);
       }
     }
+  });
+});
+
+describe('a file', () => {
+  const type = 'multipart/form-data; boundary=line';
+  /** Every address that takes one, whoever adds another. */
+  const uploads = () => app.routes.filter((r) => r.method === 'POST' && r.path.startsWith('/api/') && !r.path.startsWith('/api/auth/')).map((r) => r.path.replace(':projectId', DEMO.project).replace(':taskId', DEMO.project));
+
+  it('from nobody is refused at every address that takes files, and none of it is read', async () => {
+    expect(uploads().length).toBeGreaterThanOrEqual(11);
+    for (const path of uploads()) {
+      const { status, taken } = await send(path, 40 * MB, { stated: false, type });
+      expect(status, path).toBe(401);
+      expect(taken, path).toBeLessThanOrEqual(64 * 1024);
+    }
+  });
+
+  it('that says it is too large is refused at its word, and one that doesn’t as soon as it is', async () => {
+    const path = `/api/projects/${DEMO.project}/documents`;
+    const told = await send(path, 80 * MB, { cookie: manager, type });
+    expect([told.status, JSON.parse(told.says)]).toEqual([413, { error: 'too_large' }]);
+    expect(told.taken).toBeLessThanOrEqual(64 * 1024);
+    const untold = await send(path, 80 * MB, { cookie: manager, type, stated: false });
+    expect(untold.status).toBe(413);
+    expect(untold.taken).toBeLessThan(60 * MB);
   });
 });
 

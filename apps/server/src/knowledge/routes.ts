@@ -6,11 +6,12 @@
  * sizes, never a file's name.
  */
 import { Hono, type Context as HonoContext } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { sql, withContext, type Db } from '@almodeer/db';
 import type { Env } from '../env';
 import type { FileStore } from '../files';
+import { give } from '../given';
 import { log } from '../logger';
+import { receive } from '../received';
 import { verifyLink } from '../transfer/links';
 import { knowledgeFilePath } from '../routers/knowledge';
 
@@ -39,7 +40,6 @@ export function knowledgeRoutes({ env, db, files, session, orgHeader }: Deps) {
       if (origin && !allowedOrigins.has(origin)) return refuse(c, 403, 'not_allowed');
       await next();
     },
-    bodyLimit({ maxSize: MAX_TEMPLATE_FILE_BYTES + 1024 * 1024, onError: (c) => refuse(c, 413, 'too_large') }),
     async (c) => {
       const who = await session(c.req.raw.headers);
       if (!who) return refuse(c, 401, 'sign_in_required');
@@ -48,11 +48,10 @@ export function knowledgeRoutes({ env, db, files, session, orgHeader }: Deps) {
       // Every member adds to the Library; a guest is refused before anything is stored.
       const member = await withContext(db, { userId: who.userId, orgId }, async (tx) => (await tx.execute<{ ok: boolean }>(sql`select app.reads_knowledge() as ok`)).rows[0]?.ok ?? false);
       if (!member) return refuse(c, 403, 'not_allowed');
-      const body = await c.req.parseBody();
-      const file = body.file;
-      if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
+      const { file } = await receive(c, who.userId, MAX_TEMPLATE_FILE_BYTES);
+      if (!file || file.size === 0) return refuse(c, 400, 'no_file');
       if (file.size > MAX_TEMPLATE_FILE_BYTES) return refuse(c, 413, 'too_large');
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = file.bytes;
       const stored = await files.put(orgId, bytes);
       // Recorded for this person: saving a template checks its saver uploaded it (routers/knowledge.ts).
       await withContext(db, { userId: who.userId, orgId }, (tx) =>
@@ -85,9 +84,9 @@ export function knowledgeRoutes({ env, db, files, session, orgHeader }: Deps) {
       return rows.rows[0];
     });
     if (!found) return refuse(c, 404, 'not_found');
-    const bytes = await files.get(found.file_key);
-    log('info', 'knowledge.file_download', { item: itemId, bytes: bytes.byteLength });
-    return c.body(Buffer.from(bytes), 200, {
+    const file = await files.read(found.file_key);
+    log('info', 'knowledge.file_download', { item: itemId, bytes: file.bytes });
+    return give(c, file, {
       'content-type': 'application/octet-stream',
       'content-disposition': `attachment; filename="file"; filename*=UTF-8''${encodeURIComponent(found.file_name)}`,
       'x-content-type-options': 'nosniff',

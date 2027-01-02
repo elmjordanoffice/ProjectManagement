@@ -19,6 +19,8 @@ import type { ServerFileStore } from './files';
 import { fileStoreFrom } from './fileStore';
 import { fault, log } from './logger';
 import { Health, healthRoutes } from './health';
+import { Busy } from './line';
+import { filesGivenBack } from './received';
 import { limitFor, REQUEST_LIMITS, requestLimit } from './requestSize';
 import { appRouter } from './router';
 import { fileRoutes } from './uploads';
@@ -73,6 +75,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   // the answer is one word, which the app says in the person's language.
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();
+    if (error instanceof Busy) return c.json({ error: 'busy' }, 503, { 'retry-after': '10' });
     log('error', 'request.failed', { method: c.req.method, path: routePath(c, -1), ...fault(error) });
     return c.json({ error: 'internal' }, 500);
   });
@@ -105,6 +108,9 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     await next();
     if (c.req.method === 'POST') worker.nudge();
   });
+
+  // A file somebody sends, or one that is made for whoever asks, waits for the room it takes (line.ts).
+  app.use('/api/*', filesGivenBack);
 
   // A proxy in front may gather an answer before it passes it on, or pack it smaller. A live stream would then say nothing for minutes, so it asks not to be.
   app.use('/api/projects/*', async (c, next) => {

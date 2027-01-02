@@ -3,7 +3,7 @@
  * and, when S3_TEST_ENDPOINT names one, in a real S3-compatible store (CI runs Versity's).
  */
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, readlink, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -40,7 +40,11 @@ interface Place {
   raw: () => Promise<Buffer[]>;
   /** Puts what is stored under one key where another key's file would be. */
   move: (from: string, to: string) => Promise<void>;
+  /** Alters the last byte of what is stored under a key. */
+  damage: (key: string) => Promise<void>;
 }
+
+const damaged = (stored: Buffer) => Buffer.concat([stored.subarray(0, -1), Buffer.from([stored.at(-1)! ^ 1])]);
 
 const disk = (): Place => {
   const at = path.join(dir, randomUUID());
@@ -49,6 +53,7 @@ const disk = (): Place => {
     open: (key = KEY, place = at) => new LocalEncryptedStore(place, key),
     raw: async () => Promise.all((await readdir(at, { recursive: true })).filter((f) => f.endsWith('.bin')).map((f) => readFile(path.join(at, f)))),
     move: async (from, to) => writeFile(file(to), await readFile(file(from))),
+    damage: async (key) => writeFile(file(key), damaged(await readFile(file(key)))),
   };
 };
 
@@ -66,6 +71,10 @@ const objects = (made: () => S3): (() => Place) => () => {
       const s = made();
       for (const n of await list(`${prefix}${from}/`)) await s.put(n.replace(from, to), (await s.get(n))!);
     },
+    damage: async (key) => {
+      const s = made();
+      for (const n of await list(`${prefix}${key}/`)) await s.put(n, damaged((await s.get(n))!));
+    },
   };
 };
 
@@ -76,6 +85,7 @@ const places: [string, () => Place][] = [
   ...(real ? ([['in a real S3-compatible store', objects(() => new S3({ bucket: process.env.S3_TEST_BUCKET!, region: process.env.S3_TEST_REGION ?? 'us-east-1', endpoint: real, pathStyle: true }, credentialsFrom(process.env)))]] as [string, () => Place][]) : []),
 ];
 
+const MB = 1024 * 1024;
 const ORG = randomUUID();
 const OTHER = randomUUID();
 const text = (words: string) => new TextEncoder().encode(words);
@@ -97,6 +107,52 @@ describe.each(places)('files kept %s', (_where, place) => {
     expect(Buffer.compare(await store.get(key), bytes)).toBe(0);
     const empty = await store.put(ORG, new Uint8Array());
     expect(await store.get(empty.key)).toHaveLength(0);
+  });
+
+  it('sends a file piece by piece, whole, with its size and its first bytes', async () => {
+    const store = place().open();
+    for (const size of [0, 5, 512 * 1024 - 28, 512 * 1024 - 27, 2 * MB + 5]) {
+      const bytes = new Uint8Array(randomBytes(size));
+      const { key } = await store.put(ORG, bytes);
+      const out = await store.read(key);
+      expect([out.bytes, Buffer.compare(out.start, bytes.subarray(0, 16))]).toEqual([size, 0]);
+      const pieces: Uint8Array[] = [];
+      for await (const piece of out.body) pieces.push(piece);
+      expect(Math.max(0, ...pieces.map((p) => p.length))).toBeLessThanOrEqual(512 * 1024);
+      expect(Buffer.compare(Buffer.concat(pieces), bytes)).toBe(0);
+    }
+    await expect(store.read(`${ORG}/${'a'.repeat(64)}`)).rejects.toBeInstanceOf(FileGone);
+    await expect(store.read('../../etc/passwd')).rejects.toThrow('Invalid file key');
+  });
+
+  it('sends nothing of a file that was altered, however far in', async () => {
+    const at = place();
+    const store = at.open();
+    for (const size of [1000, 2 * MB]) {
+      const { key } = await store.put(ORG, new Uint8Array(randomBytes(size)));
+      await at.damage(key);
+      await expect(store.read(key)).rejects.toThrow();
+      await expect(store.get(key)).rejects.toThrow();
+    }
+  });
+
+  it('sends the whole of a file that is stored again while somebody takes it, and lets go of one that nobody takes to its end', async () => {
+    const store = place().open();
+    const bytes = new Uint8Array(randomBytes(3 * MB));
+    const { key } = await store.put(ORG, bytes);
+    const pieces: Uint8Array[] = [];
+    for await (const piece of (await store.read(key)).body) {
+      pieces.push(piece);
+      if (pieces.length === 2 || pieces.length === 4) await store.put(ORG, bytes);
+    }
+    expect(Buffer.compare(Buffer.concat(pieces), bytes)).toBe(0);
+    const open = async () => (await Promise.all((await readdir('/proc/self/fd')).map((f) => readlink(`/proc/self/fd/${f}`).catch(() => '')))).filter((at) => at.startsWith(dir)).length;
+    for (let i = 0; i < 3; i++) {
+      const reader = (await store.read(key)).body.getReader();
+      await reader.read();
+      await reader.cancel();
+    }
+    if (process.platform === 'linux') expect(await open()).toBe(0);
   });
 
   it('encrypts before anything is stored, and keeps one copy of the same content', async () => {

@@ -7,7 +7,6 @@
  */
 import { randomUUID } from 'node:crypto';
 import { Hono, type Context as HonoContext } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { detectFormat, MAX_BYTES, type DayOrder } from '@almodeer/documents';
 import { lookThrough, NotLookedThrough, readApart } from '../apart';
@@ -16,6 +15,7 @@ import { sha256, type FileStore } from '../files';
 import { log } from '../logger';
 import { titleFromFileName } from '../uploads';
 import { answered, saidOfFiles, type DateAnswer, type DatesSaid } from '../reading/openDates';
+import { receive } from '../received';
 import type { ContractSays, ReadFile } from './contract';
 
 /** The person's files for their next project here, and what somebody said of their dates. */
@@ -90,7 +90,6 @@ export function newProjectFileRoutes({ env, db, files, session, orgHeader }: Dep
       if (origin && !allowedOrigins.has(origin)) return refuse(c, 403, 'not_allowed');
       await next();
     },
-    bodyLimit({ maxSize: MAX_BYTES + 1024 * 1024, onError: (c) => refuse(c, 413, 'too_large') }),
     async (c) => {
       const who = await session(c.req.raw.headers);
       if (!who) return refuse(c, 401, 'sign_in_required');
@@ -101,11 +100,11 @@ export function newProjectFileRoutes({ env, db, files, session, orgHeader }: Dep
       const allowed = await withContext(db, ctx, async (tx) => (await tx.execute<{ ok: boolean }>(sql`select app.can_create_project() as ok`)).rows[0]?.ok);
       if (!allowed) return refuse(c, 403, 'not_allowed');
 
-      const { file, kind } = await c.req.parseBody();
-      if (!(file instanceof File) || (kind !== 'contract' && kind !== 'annex')) return refuse(c, 400, 'invalid');
+      const { said: { kind }, file } = await receive(c, who.userId, MAX_BYTES);
+      if (!file || (kind !== 'contract' && kind !== 'annex')) return refuse(c, 400, 'invalid');
       if (file.size === 0) return refuse(c, 422, 'empty');
       if (file.size > MAX_BYTES) return refuse(c, 413, 'too_large');
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = file.bytes;
       const read = await readApart('document', bytes);
       // A file with nothing to read in it is of no use to the project's start, so it isn't kept.
       if (!read.ok) return refuse(c, 422, read.refused);

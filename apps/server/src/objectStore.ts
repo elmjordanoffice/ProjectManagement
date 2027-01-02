@@ -9,7 +9,8 @@
  */
 import { randomBytes } from 'node:crypto';
 import { uuidv7 } from '@almodeer/domain';
-import { FileGone, isFileKey, keyParts, Sealer, sha256, StorageError, type ServerFileStore } from './files';
+import { FileGone, isFileKey, keyParts, Sealer, sha256, StorageError, type Outgoing, type ServerFileStore, type Stored } from './files';
+import { inTheRoom, MB } from './memory';
 import { S3Error, type Listed, type S3 } from './s3';
 
 /** The time in a UUID version 7, in milliseconds. */
@@ -27,6 +28,9 @@ const REFUSALS: Record<string, string> = {
   ExpiredToken: 'The temporary credentials in AWS_SESSION_TOKEN have run out.',
   RequestTimeTooSkewed: 'This server’s clock is wrong.',
 };
+
+/** How long a large file waits for room on its way in. */
+const WAIT_MS = 2 * 60_000;
 
 export class ObjectStore implements ServerFileStore {
   private readonly sealer: Sealer;
@@ -56,7 +60,9 @@ export class ObjectStore implements ServerFileStore {
     const hash = sha256(bytes);
     const key = `${orgId}/${hash}`;
     const name = `${this.folder(key)}${uuidv7()}.bin`;
-    await this.s3.put(name, this.sealer.seal(key, bytes));
+    const send = () => this.s3.put(name, this.sealer.seal(key, bytes));
+    // The store asks for a file's size and hash first, so a large one is at hand once more until it is there.
+    await (bytes.byteLength > MB ? inTheRoom('storing', orgId, bytes.byteLength / MB, WAIT_MS, send) : send());
     // The new copy is whole and in its place. One that can't be tidied away now goes with the file, or at the next put.
     await this.tidy(key, name).catch(() => undefined);
     return { key, sha256: hash };
@@ -67,15 +73,41 @@ export class ObjectStore implements ServerFileStore {
     for (const older of await this.copies(key)) if (older.name < name) await this.s3.delete(older.name);
   }
 
+  private stored(key: string, { name, bytes }: Listed): Stored {
+    const { s3 } = this;
+    const there = <T>(found: T | null): T => {
+      if (found === null) throw new FileGone();
+      return found;
+    };
+    return {
+      stored: bytes,
+      all: async function* () {
+        yield* there(await s3.stream(name));
+      },
+      piece: async (from, to) => there(await s3.get(name, { from, to })),
+      successor: () => this.newestCopy(key, async (copy) => this.stored(key, copy)),
+    };
+  }
+
   async get(key: string): Promise<Uint8Array> {
-    // A copy can be replaced between being listed and being read; its successor is then listed.
-    for (let look = 0; look < 5; look++) {
+    return this.newestCopy(key, (copy) => this.sealer.open(key, this.stored(key, copy)));
+  }
+
+  async read(key: string): Promise<Outgoing> {
+    return this.newestCopy(key, (copy) => this.sealer.send(key, this.stored(key, copy)));
+  }
+
+  /** A copy can be replaced between being listed and being read; its successor is then listed. */
+  private async newestCopy<T>(key: string, use: (copy: Listed) => Promise<T>): Promise<T> {
+    for (let look = 1; ; look++) {
       const newest = (await this.copies(key)).at(-1);
-      if (!newest) break;
-      const data = await this.s3.get(newest.name);
-      if (data) return this.sealer.open(key, data);
+      if (!newest) throw new FileGone();
+      try {
+        return await use(newest);
+      } catch (error) {
+        if (!(error instanceof FileGone) || look === 5) throw error;
+      }
     }
-    throw new FileGone();
   }
 
   async has(key: string): Promise<boolean> {
