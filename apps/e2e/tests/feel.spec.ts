@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { en, interpolate, isolate, scheduleWords } from '@almodeer/i18n';
-import { DEMO, USERS, drawn, expectAccessible, heading, holdReads, openFromSidebar, plansPages, projectButton, setLanguage, signInAs, startRegisters, trpc, viewOf } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, heading, holdReads, openFromSidebar, plansPages, projectButton, setLanguage, setLook, signInAs, startRegisters, trpc, viewOf } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
 
@@ -2214,4 +2214,93 @@ test.describe('what is filled in wrongly', () => {
       await sheet.getByRole('button', { name: w.create }).click({ force: true });
       await expect(sheet.getByRole('textbox').last()).toBeFocused();
     });
+});
+
+/** What a browser prints, as the page stands between the two things it says (apps/app/src/theme/onPaper.web.ts). */
+const printing = (page: Page, now: 'beforeprint' | 'afterprint') => page.evaluate((what) => void window.dispatchEvent(new Event(what)), now);
+
+test.describe('a page that is printed', () => {
+  test.afterEach(({ page }) => setLook(page.request, 'en', 'light'));
+
+  for (const locale of ['en', 'ar'] as const) {
+    test(`is all of the page and none of its bars, dark on white, and the screen is then as it was, in ${locale}`, async ({ page }) => {
+      await signInAs(page, USERS.layla.email, null);
+      await setLook(page.request, locale, 'dark');
+      await page.goto('/today');
+      const main = page.getByRole('main');
+      const title = main.getByRole('heading', { level: 1 });
+      await expect(title).toBeVisible();
+      await expect(page.getByTestId('tile').last()).toBeVisible();
+      const scroller = () => main.evaluate((el) => [...el.querySelectorAll('*')].map((part) => part.scrollTop).find((top) => top > 0) ?? 0);
+      await main.hover();
+      await page.mouse.wheel(0, 300);
+      await expect.poll(scroller).toBe(300);
+
+      await printing(page, 'beforeprint');
+      const sheet = await main.evaluate((el) => {
+        const light = (colour: string) => (colour.match(/[\d.]+/g) ?? []).slice(0, 3).every((part) => Number(part) > 200);
+        const within = el.getBoundingClientRect();
+        return {
+          bars: [...document.querySelectorAll<HTMLElement>('[role="navigation"]')].filter((bar) => bar.offsetParent !== null).length,
+          ground: getComputedStyle(document.body).backgroundColor,
+          whole: el.scrollHeight <= el.clientHeight + 1 && document.documentElement.scrollHeight > window.innerHeight,
+          // No words are as light as the sheet, and nothing reaches past it.
+          faint: [...el.querySelectorAll<HTMLElement>('[data-testid^="tile"] [dir], [data-testid^="tile"] h2')].filter((words) => words.offsetParent !== null && light(getComputedStyle(words).color)).length,
+          past: [...el.querySelectorAll<HTMLElement>('[data-testid^="tile"]')].filter((tile) => tile.getBoundingClientRect().left < within.left - 1 || tile.getBoundingClientRect().right > within.right + 1).length,
+          starts: Math.round(within.left),
+        };
+      });
+      expect(sheet).toEqual({ bars: 0, ground: 'rgb(255, 255, 255)', whole: true, faint: 0, past: 0, starts: 0 });
+      await expect(title).toBeVisible();
+
+      await printing(page, 'afterprint');
+      await expect(page.getByRole('navigation').first()).toBeVisible();
+      expect(await scroller()).toBe(300);
+      expect(await page.evaluate(() => [document.documentElement.style.colorScheme, document.querySelectorAll('[data-printed]').length])).toEqual(['dark', 0]);
+    });
+  }
+
+  test('has every row of the Schedule and all its days, whichever way it was being read', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/plan/schedule');
+    const days = page.getByRole('region', { name: scheduleWords('en', '2027-03-10').timeline });
+    await expect(days.getByRole('listitem').first()).toBeVisible();
+    await printing(page, 'beforeprint');
+    const cut = await page.getByRole('main').evaluate((el) => [...el.querySelectorAll<HTMLElement>('[role="listitem"]')].filter((row) => row.getBoundingClientRect().right > el.getBoundingClientRect().right + 1 || row.offsetHeight === 0).length);
+    expect(cut).toBe(0);
+    await printing(page, 'afterprint');
+  });
+
+  test('has every column of a table that is wider than a sheet, from the right in Arabic', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, null);
+    await setLook(page.request, 'ar', 'light');
+    await page.goto('/plan/schedule');
+    await page.getByRole('main').getByRole('button', { name: scheduleWords('ar', '2027-03-10').table, exact: true }).click();
+    const table = page.getByRole('main').getByRole('table');
+    await expect(table.getByRole('row').nth(3)).toBeVisible();
+    await printing(page, 'beforeprint');
+    const edges = await table.evaluate((el) => {
+      const sheet = document.documentElement.getBoundingClientRect();
+      const cells = [...el.querySelectorAll('[role="cell"], [role="columnheader"]')].map((cell) => cell.getBoundingClientRect());
+      return { left: Math.min(...cells.map((cell) => cell.left)) >= sheet.left - 1, right: Math.max(...cells.map((cell) => cell.right)) <= document.querySelector('#root')!.getBoundingClientRect().right + 1 };
+    });
+    expect(edges).toEqual({ left: true, right: true });
+    await printing(page, 'afterprint');
+  });
+
+  test('leaves the reader of the conversation at the message they were at', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/run/conversation');
+    const said = page.getByRole('log');
+    await expect(said.getByRole('article').last()).toBeVisible();
+    await said.hover();
+    await page.mouse.wheel(0, -300);
+    const stands = () => said.evaluate((el) => Math.round(el.scrollTop));
+    await page.waitForTimeout(500);
+    const left = await stands();
+    expect(left).toBeGreaterThan(0);
+    await printing(page, 'beforeprint');
+    await page.waitForTimeout(200);
+    await printing(page, 'afterprint');
+    await page.waitForTimeout(300);
+    expect(await stands()).toBe(left);
+  });
 });

@@ -255,6 +255,7 @@ export const tilePlace: Record<Frame, { start: number; end: number }> = {
   railed: { start: 124, end: 28 },
   tablet: { start: 116, end: 20 },
   phone: { start: 12, end: 12 },
+  paper: { start: 0, end: 0 },
 };
 
 /** A tile hardly stands off its ground; a stack's front card stands off the ones behind it. In dark a lighter grey does both. */

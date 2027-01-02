@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import type { LayoutChangeEvent, View } from 'react-native';
+import { useWidthOnPaper } from '../../theme/sheet';
 
 /**
  * A width as it really is. Until it has been measured it is what it should be, so nothing jumps once it is known, and
@@ -23,6 +24,7 @@ export function useRealWidth(expected: number) {
     [expected],
   );
   useEffect(() => ref.current?.measure((_x, _y, width) => keep(Math.floor(width))), [keep]);
+  useWidthOnPaper(ref, keep);
   const onLayout = (e: LayoutChangeEvent) => keep(Math.floor(e.nativeEvent.layout.width));
   return { width: measured?.of === expected ? measured.width : expected, ref, onLayout };
 }

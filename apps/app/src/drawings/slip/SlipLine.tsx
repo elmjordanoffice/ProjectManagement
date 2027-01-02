@@ -48,7 +48,7 @@ function layLine(hand: SlipHand, arabic: boolean) {
  * stands up on a phone. A change bends it, and its frame, its names and its calendar never move.
  */
 export function SlipLine({ onList, ...props }: SlipLineProps) {
-  const { locale, rtl } = useLook();
+  const { locale, paper, rtl } = useLook();
   const hand = useSlip(props);
   const lay = useMemo(() => layLine(hand, rtl), [hand, rtl]);
   const write = useCallback((piece: Piece) => (piece.is === 'caption' ? <Caption hand={hand} plan={piece.plan} show={piece.show} /> : <SlipWords piece={piece} of={hand} onList={onList} />), [hand, onList]);
@@ -58,10 +58,12 @@ export function SlipLine({ onList, ...props }: SlipLineProps) {
   const bend = useBend(drawn.days, shown);
   const [lies, stands] = [laid?.lies ?? null, laid?.stands ?? null];
   const { from, to, along, clock, told } = bend;
-  const marks = useDerivedValue(() => {
-    const now = slipBetween(from.get(), to.get(), along.get());
+  const marksAt = (now: SlipHand['days'][number]) => {
+    'worklet';
     return lies ? lyingMarks(lies, now) : stands ? standingMarks(stands, now) : noMarks();
-  });
+  };
+  const moving = useDerivedValue(() => marksAt(slipBetween(from.get(), to.get(), along.get())));
+  const marks = paper ? marksAt(drawn.days[shown]!) : moving;
   const w = slipWords(locale);
   const { at, goLive, plans } = hand;
   const change = plans[hand.shown]!.change;

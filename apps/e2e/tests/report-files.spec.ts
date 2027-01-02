@@ -314,6 +314,11 @@ test.describe('C5: the live link', () => {
       await expect(reader.getByText('Every opening of this link is counted. Sarab Systems sees how many there were and on which day the last was.')).toBeVisible();
       // Nothing else of the project: no navigation, no sign-in.
       await expect(reader.getByRole('navigation')).toHaveCount(0);
+      // The browser's own way to print has the sheet and nothing round it.
+      await reader.evaluate(() => void window.dispatchEvent(new Event('beforeprint')));
+      await expect(reader.getByRole('article').getByText('Approved by Layla Haddad, 10 March 2027')).toBeVisible();
+      await expect(reader.getByRole('button', { name: 'Download', exact: true })).toBeHidden();
+      await reader.evaluate(() => void window.dispatchEvent(new Event('afterprint')));
       // Whoever has the link takes the same copy along as a file.
       const file = reader.waitForEvent('download');
       await reader.getByRole('button', { name: 'Download', exact: true }).click();

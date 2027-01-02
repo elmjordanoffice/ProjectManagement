@@ -109,8 +109,10 @@ function textOf(row: ScheduleRow): string {
  * scroll moves both ways, so a drag, a wheel and a finger all do what they do on any page.
  */
 export function Timeline(p: TimelineProps) {
-  const { c, dir, rtl, layout, still, firm, appearance, scale: k } = useLook();
-  const { rows, every, w, reading, zoom, layers, today, pulling } = p;
+  const { c, dir, rtl, layout, still, firm, appearance, paper, scale: k } = useLook();
+  const { rows, every, w, reading, layers, today, pulling } = p;
+  // Nobody slides a printed sheet along, so it has all of the days.
+  const zoom = paper ? 'fit' : p.zoom;
   const faces = useFaces();
   const washes = useWashes();
   const [room, setRoom] = useState(0);

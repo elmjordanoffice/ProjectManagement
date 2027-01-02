@@ -4,7 +4,7 @@ import { estimateTextWidth } from '@almodeer/charts/geometry';
 import { corner, FIGURE_GROWS, growthOf, styleOf, tilePlace, tilesFrom, tilesMost, WIDE } from '@almodeer/tokens';
 import { formatDate, formatNumber, tileWords } from '@almodeer/i18n';
 import { DeputyStone } from '../../ui/DeputyStone';
-import { domProps } from '../../ui/web';
+import { domProps, OFF_PAPER } from '../../ui/web';
 import { PageArea, usePage, type Page } from '../Page';
 import { PageGround } from '../PageGround';
 import { edge } from '../edge';
@@ -154,6 +154,7 @@ function AskPill({ onAsk, width }: { onAsk: () => void; width: number }) {
   const { line, softHover } = useTiled();
   return (
     <Target
+      {...OFF_PAPER}
       to={{ onPress: onAsk }}
       {...domProps({ 'aria-haspopup': 'dialog', 'aria-keyshortcuts': DEPUTY_KEYS })}
       style={({ hovered }) => [{ minHeight: 52, width, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 8, borderRadius: 26, ...corner, backgroundColor: hovered && !line ? softHover : c.paper }, line ? edge(line) : null]}
