@@ -127,7 +127,7 @@ function SavePanel({ project, onClose, onSaved }: { project: Project; onClose: (
   const { name, line } = form.written;
   const keep = async () => {
     await client.projects.saveAsTemplate.mutate({ projectId: project.id, name: name.trim(), line: line.trim() || null });
-    form.letGo();
+    form.done();
     await Promise.all([qc.invalidateQueries(trpc.organisation.pathFilter()), qc.invalidateQueries(trpc.newProject.pathFilter())]);
     onSaved(name.trim());
   };

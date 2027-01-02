@@ -1,6 +1,6 @@
 import { ReportsPage } from '@/reports/page/ReportsPage';
 import { as, listed, lists, project, questions, rules, rulesNone, twoClients, type ListedReport, type Rule } from '../answers/reports';
-import { Refused, served, type Answers } from '../served';
+import { onceRead, Refused, served, type Answers } from '../served';
 
 const page = (answers: Answers, params: Record<string, string> = {}) => served({ at: '/report/reports', params, answers: { ...project, 'reports.rules': rulesNone, ...answers } }, () => <ReportsPage />);
 
@@ -31,6 +31,17 @@ const setAgain = (): Answers => {
     },
   };
 };
+/** The server takes the days at once, and the page is a while in reading them again. */
+const readSlowly = (): Answers => {
+  let now = rules;
+  return {
+    'reports.rules': onceRead(() => now),
+    'reports.schedule': ({ every: days, firstOn, remindDays }: Days) => {
+      now = { ...now, rules: now.rules.map((r) => (r.id === every.id ? { ...r, version: r.version + 1, every: days, firstOn, next: firstOn, remindDays } : r)) };
+      return { ruleId: every.id, queued: 0 };
+    },
+  };
+};
 
 export default {
   /** Nothing written yet, and the contract gives two rhythms. */
@@ -50,6 +61,7 @@ export default {
   /** The rhythm is settled, both have their days, and one report has gone. */
   next: page({ ...settled, 'reports.rules': rules, ...listed(scheduled, { waiting: [], others: papers }), 'customReports.saved': kept }),
   daysSetAgain: page({ ...settled, ...listed(scheduled, { waiting: [], others: papers }), ...setAgain() }),
+  daysReadSlowly: page({ ...settled, ...listed(scheduled, { waiting: [], others: papers }), ...readSlowly() }),
   /** A day went by with nothing prepared. */
   late: page({ ...settled, 'reports.rules': rules, ...listed(scheduled, { waiting: one, rules: [missed, committee], others: papers }) }),
   lateDraft: page({ ...settled, 'reports.rules': rules, ...listed(scheduled, { waiting: one.map((r) => ({ ...r, ruleId: every.id, occursOn: '2027-03-08', late: true })), rules: [{ ...every, late: ['2027-03-08'] }, committee] }) }),

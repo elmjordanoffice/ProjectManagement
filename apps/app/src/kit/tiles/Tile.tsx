@@ -220,15 +220,15 @@ export const useBeside = () => useContext(SidesContext);
  * What a tile says, and what there is to do about it under it. In a tile that has a row to itself they stand side by side, so
  * its end isn't empty and it is no taller than its words.
  */
-export function Sides({ acts, children }: SidesProps) {
+export function Sides({ acts, shares = false, children }: SidesProps) {
   const { scale } = useLook();
   const beside = useTileRoom().width / scale >= SIDES;
   const half = beside ? { flex: 1, minWidth: 0 } : null;
   return (
     <SidesContext.Provider value={beside}>
       <View style={beside ? { flexDirection: 'row', alignItems: 'center', gap: 40, marginTop: 6 } : { flexGrow: 1 }}>
-        <View style={half}>{children}</View>
-        <View style={half ?? { flexGrow: 1 }}>{acts}</View>
+        <View style={half ?? (shares ? { flexGrow: 1, justifyContent: 'space-evenly' } : null)}>{children}</View>
+        <View style={half ?? (shares ? null : { flexGrow: 1 })}>{acts}</View>
       </View>
     </SidesContext.Provider>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { again, beganAt, clashes, judged, letGo, saved, set, settled, tell, toSend, versionFor } from './correction';
+import { again, beganAt, clashes, judged, letGo, saved, sends, set, settled, tell, toSend, versionFor } from './correction';
 
 const one = { title: 'Hosting is late', response: 'Ask Rami', owner: 'layla' as string | null, rating: { likelihood: 3, impact: 4 } };
 const theirs = { ...one, response: 'Write to the client' };
@@ -55,11 +55,18 @@ describe('what a person corrects while somebody else does', () => {
     expect(versionFor(on, 3, { ...kept, response: 'Call the client' })).toBe(2);
   });
 
-  it('waits for the record to be read again before it lets go of what was saved', () => {
-    const sent = { response: 'Ask Rami for a day' };
-    const waits = { ...set(start, sent, one), sent: { part: sent, over: 1 } };
+  it('stands as it was written until the record has been read again, also where something was typed since', () => {
+    const part = { response: 'Ask Rami for a day' };
+    const read = { ...one, ...part };
+    const waits = sends(set(start, part, one), part, 1);
     expect(settled(waits, 1, one)).toBe(waits);
-    expect(settled(waits, 2, { ...one, ...sent })).toEqual(beganAt(2, { ...one, ...sent }));
+    expect({ ...one, ...waits.mine }).toEqual(read);
+    expect(settled(waits, 2, read)).toEqual(beganAt(2, read));
+    const typed = sends(set(set(start, part, one), { response: 'Ask Rami for two days' }, one), part, 1);
+    expect(settled(typed, 1, one)).toBe(typed);
+    const on = settled(typed, 2, read);
+    expect(toSend(on, read)).toEqual({ response: 'Ask Rami for two days' });
+    expect(clashes(on, read)).toEqual([]);
   });
 
   it('opened once more, is told of what changed since, so both stand there and the next press has seen them', () => {

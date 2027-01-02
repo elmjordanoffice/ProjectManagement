@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { columnDate, formatDate, interpolate, isolateName, pluralise, settingsPageWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
@@ -39,7 +39,8 @@ export function Changing({ place, name, note, children, trying, planned, still, 
   const plan = read.data?.plan;
   const asked = JSON.stringify(trying);
   const looks = trying !== null && planned;
-  const moves = useMemo(() => (plan && looks ? whatMoves(plan, trying) : null), [plan, asked, looks]);
+  const found = useMemo(() => (plan && looks ? whatMoves(plan, trying) : null), [plan, asked, looks]);
+  const { stood: moves, saves } = useStood(found);
   return (
     <Card place={place} name={name} note={note}>
       {children}
@@ -54,7 +55,7 @@ export function Changing({ place, name, note, children, trying, planned, still, 
       ) : null}
       {error ? <NotSaved error={error} why={errorCode(error) === 'changedElsewhere' ? changedElsewhere : undefined} /> : null}
       <Acts>
-        <Go waiting={busy} notYet={notYet} onPress={() => (looks && !moves ? undefined : save(onSave))}>
+        <Go waiting={busy} notYet={notYet} onPress={() => (looks && !moves ? undefined : save(saves(onSave)))}>
           {act}
         </Go>
         <Act onPress={onLeave} landing={place} leaves>
@@ -63,6 +64,22 @@ export function Changing({ place, name, note, children, trying, planned, still, 
       </Acts>
     </Card>
   );
+}
+
+/** What a card goes by while it is open. The project says what was saved a while before the card closes, and until then it goes by what stood at the press; `saves` is its `onSave`. */
+export function useStood<T>(now: T): { stood: T; saves: (save: () => Promise<void>) => () => Promise<void> } {
+  const [press, setPress] = useState<{ stood: T } | null>(null);
+  return {
+    stood: press ? press.stood : now,
+    saves: (save) => async () => {
+      setPress({ stood: now });
+      try {
+        await save();
+      } finally {
+        setPress(null);
+      }
+    },
+  };
 }
 
 /** The quiet card a change is made in. */

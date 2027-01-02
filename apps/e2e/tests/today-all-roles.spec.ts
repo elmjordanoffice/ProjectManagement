@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { DEMO, expectAccessible, expectPage, heading, mainNav, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
+import { readWhatWasGiven } from './given';
 import { onProject } from './new-projects';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
@@ -218,7 +219,13 @@ test('T2: Omar’s Today holds the questions across his projects, the earliest f
 test('T2: what needs Salma is her side’s, on QPP and QLR, and nothing is asked of her until our deliveries are in', async ({ browser }) => {
   const page = await open(browser, 'salma', '/');
   await allReady(page);
-  // Her side's review waits for two late tasks of ours, so nothing is asked of her, and nothing says that ours are late.
+  // She was given two papers on QLR and has opened neither, so they are for her to read, until she has.
+  await expect(heading(page, '2 things need you on one project')).toBeVisible();
+  for (const what of ['A new payment request for you to read', 'A new report for you to read']) {
+    await readWhatWasGiven(page, what);
+    await allReady(page);
+  }
+  // Her side's review waits for two late tasks of ours, so nothing else is asked of her, and nothing says that ours are late.
   await expect(heading(page, 'Nothing needs you on any project')).toBeVisible();
   await expect(rowsOf(page)).toHaveCount(0);
   await expect(page.getByRole('main')).not.toContainText(/late|risk|pace|Yousef Karim|Dana Yassin/i);
@@ -261,7 +268,7 @@ test('T2: what needs Salma is her side’s, on QPP and QLR, and nothing is asked
 });
 
 for (const locale of ['en', 'ar'] as const)
-  test(`an administrator with no part in the project reads its status and who to ask, and no reason or forecast (${locale})`, async ({ browser }) => {
+  test(`an administrator with no part in the project reads its status, what the portfolio says of it and who to ask, and no reason (${locale})`, async ({ browser }) => {
     const en = locale === 'en';
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
@@ -270,17 +277,18 @@ for (const locale of ['en', 'ar'] as const)
     await onProject(page, DEMO.project);
     await page.goto('/today');
     await expect(heading(page, en ? 'At risk since 8 March' : /^معرّض للخطر منذ 8\sمارس$/)).toBeVisible({ timeout: 30_000 });
-    // Why isn't theirs to read: the page says whose it is, and the way to it is a message to the project manager.
-    const why = tile(page, en ? 'Why it’s at risk' : 'سبب الحالة: معرّض للخطر');
-    await expect(why).toContainText(en ? 'The project’s own people read the reasons' : 'يطّلع فريق المشروع على أسباب هذه الحالة');
-    await expect(why.getByRole('button', { name: en ? 'Message Layla Haddad' : /^رسالة إلى .*Layla Haddad/ })).toBeVisible();
-    await expect(tile(page, en ? 'Go-live' : 'التشغيل')).toContainText(en ? /174\s*days left.*31\sAug,\scontract/s : /174.*31\sأغسطس،\sالعقد/s);
-    const kept = en ? /Solution design|late\b|likely|pace|if the rest goes to plan|December|September|Last changed/i : /Solution design|متأخر|المتوقَّع|الوتيرة|وفق الخطة|ديسمبر|سبتمبر|آخر تغيير/;
+    // Why isn't theirs to read, and no reason is offered: the way to it is a message to the project manager. What the portfolio
+    // tells them of any project stands here too, how much is past its date and the day it goes live, with none of it named.
+    const status = tile(page, en ? 'Status' : 'الحالة');
+    await expect(status).toContainText(en ? /\d+ commitments are past their dates/ : /فات موعد/);
+    await expect(status.getByRole('button', { name: en ? 'Message Layla Haddad' : /^رسالة إلى .*Layla Haddad/ })).toBeVisible();
+    await expect(tile(page, en ? 'Go-live' : 'التشغيل')).toContainText(en ? /days late\s*at the pace so far.*31\sAug,\scontract/s : /من التأخير\s*بالوتيرة الحالية.*31\sأغسطس،\sالعقد/s);
+    const kept = en ? /Solution design|Client review|Why it’s|likely|if the rest goes to plan|Last changed/i : /Solution design|Client review|سبب الحالة|المتوقَّع|وفق الخطة|آخر تغيير/;
     await expect(page.getByRole('main')).not.toContainText(kept);
     await expectAccessible(page);
     // What it opens is the rule, by its own name, and no word of this project's work.
     const rule = en ? 'How this status is set' : 'كيف تُحدَّد هذه الحالة';
-    await why.getByRole('button', { name: rule, exact: true }).click();
+    await status.getByRole('button', { name: rule, exact: true }).click();
     const panel = page.getByRole('dialog', { name: rule });
     await expect(panel).toContainText(en ? 'Nobody chooses it.' : 'ولا يختارها أحد');
     // The rule speaks of go-live once, for any project; this one's day is not among its words.

@@ -210,8 +210,9 @@ type Theirs = Pick<TodayDigest, 'own' | 'wordAsks' | 'moments' | 'due' | 'guest'
 const NOTHING_THEIRS: Theirs = { own: [], wordAsks: [], moments: null, due: [], guest: null, packs: [], toSign: [], given: [], asks: [], sprintDays: [] };
 
 /**
- * What was given to the reader and waits for them: the packs their party answers, the change requests it signs, and what they
- * haven't opened, the newest report given to them by name and the newest payment request given to their party.
+ * What was given to the reader and waits for them: the packs their party answers, the change requests it signs, and the newest
+ * report given to them by name and the newest payment request given to their party, until they have opened it. What was given
+ * before the newest of its kind isn't new, opened or not.
  */
 async function givenTo(tx: Tx, projectId: string, guest: boolean): Promise<Pick<TodayDigest, 'packs' | 'toSign' | 'given'>> {
   const papers = (
@@ -223,12 +224,12 @@ async function givenTo(tx: Tx, projectId: string, guest: boolean): Promise<Pick<
           union all
           select * from (
             select distinct on (kind) id, kind, title, sent_on::text from papers
-              where id not in (select id from opened)
-                and case kind
+              where case kind
                   when 'report' then exists (select 1 from person pe where pe.project_id = ${projectId} and pe.user_id = app.user_id() and recipients @> jsonb_build_array(jsonb_build_object('personId', pe.id::text)))
                   when 'payment_request' then to_party_id = app.guest_party(${projectId}) and outcome is null
                   else false end
               order by kind, sent_on desc, id desc) newest
+            where id not in (select id from opened)
           order by sent_on, id`,
     )
   ).rows;

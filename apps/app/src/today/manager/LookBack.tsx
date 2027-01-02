@@ -39,18 +39,39 @@ function useTurned(matter: LookBackMatter) {
   }).press;
 }
 
+/** What was chosen, with the day beside it, or under it where the two have no room in a line. They come together, so nothing moves when they do. */
+function Chosen({ matter, read }: { matter: LookBackMatter; read: ReturnType<typeof useDecision> }) {
+  const { locale } = useLook();
+  const { say } = useDayPage();
+  const { decidedOn } = matter.decision;
+  const chosen = read.data?.options.find((o) => o.id === read.data.decision.chosen?.id);
+  if (read.isPending) return <Loading blocks={[{ kind: 'button' }]} />;
+  return (
+    <>
+      {read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 2 }}>
+        {chosen ? <ChosenChip>{optionLabel(locale, chosen)}</ChosenChip> : null}
+        {decidedOn ? (
+          <Words as="note" tone="mute" style={{ marginTop: 8 }}>
+            {say.decidedOn(decidedOn, false)}
+          </Words>
+        ) : null}
+      </View>
+    </>
+  );
+}
+
 /** A decision that has reached the day it is looked back on: what was asked, what was chosen, and how it turned out, in one press. */
 export function LookBackTile({ matter, size }: { matter: LookBackMatter; size?: TileSize }) {
-  const { locale } = useLook();
   const { go, visit, say } = useDayPage();
   const read = useDecision(matter);
   const turned = useTurned(matter);
   const { did, error } = visit.of(matter.key);
-  const { decidedOn, question, decisionId } = matter.decision;
-  const chosen = read.data?.options.find((o) => o.id === read.data.decision.chosen?.id);
+  const { question, decisionId } = matter.decision;
   return (
     <Tile name={say.tiles.look} size={size} open={{ words: say.matter.openDecision, ...go({ href: `/run/decisions/${decisionId}` }) }}>
       <Sides
+        shares
         acts={
           did ? (
             <TileActs>
@@ -64,13 +85,7 @@ export function LookBackTile({ matter, size }: { matter: LookBackMatter; size?: 
         <Words record="longer" style={{ marginTop: 4 }}>
           {question}
         </Words>
-        {read.isPending ? <Loading blocks={[{ kind: 'button' }]} /> : read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : null}
-        {chosen ? <ChosenChip>{optionLabel(locale, chosen)}</ChosenChip> : null}
-        {decidedOn ? (
-          <Words as="note" tone="mute" style={{ marginTop: 10 }}>
-            {say.decidedOn(decidedOn, false)}
-          </Words>
-        ) : null}
+        <Chosen matter={matter} read={read} />
         {error ? <NotSaved error={error} /> : null}
       </Sides>
     </Tile>
@@ -79,14 +94,13 @@ export function LookBackTile({ matter, size }: { matter: LookBackMatter; size?: 
 
 /** The same as the thing in hand: its four answers are what there is to do. */
 export function LookBackLead({ matter }: { matter: LookBackMatter }) {
-  const { layout, locale } = useLook();
+  const { layout } = useLook();
   const { acts, go, visit, say } = useDayPage();
   const read = useDecision(matter);
   const turned = useTurned(matter);
   const { busy, error } = visit.of(matter.key);
   const leave = leaving(matter, { acts, say });
-  const { decidedOn, question, decisionId } = matter.decision;
-  const chosen = read.data?.options.find((o) => o.id === read.data.decision.chosen?.id);
+  const { question, decisionId } = matter.decision;
   const phone = layout === 'phone';
   const page = go({ href: `/run/decisions/${decisionId}` });
   return (
@@ -96,13 +110,7 @@ export function LookBackLead({ matter }: { matter: LookBackMatter }) {
         <Words weight="600" record="whole" style={{ marginTop: phone ? 14 : 20 }}>
           {question}
         </Words>
-        {read.isPending ? <Loading blocks={[{ kind: 'button' }]} /> : read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : null}
-        {chosen ? <ChosenChip>{optionLabel(locale, chosen)}</ChosenChip> : null}
-        {decidedOn ? (
-          <Words as="note" tone="mute" style={{ marginTop: 12 }}>
-            {say.decidedOn(decidedOn, false)}
-          </Words>
-        ) : null}
+        <Chosen matter={matter} read={read} />
       </HandSays>
       {error ? <NotSaved error={error} /> : null}
       <LeadFoot>

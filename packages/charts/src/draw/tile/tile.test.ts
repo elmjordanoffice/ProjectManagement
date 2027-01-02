@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layMoveBars, lateTicks, MOST_MOVES, moveBarsHeight, MOST_STONES, countRows, partWidths, stonesAcross, trackWidth, waitStones, type MoveBarInput } from '.';
+import { layMoveBars, layMoveHead, lateTicks, MOST_MOVES, moveBarsHeight, MOST_STONES, countRows, partWidths, stonesAcross, trackWidth, waitStones, type MoveBarInput } from '.';
 import { layPins } from './pins';
 
 /** The figures are the sample project's, on 10 March 2027. */
@@ -227,5 +227,20 @@ describe('tasks before and after they are moved', () => {
       expect(over).toBeCloseTo(under, 0);
     }
     expect(far.rows[2]!.y - far.rows[0]!.y).toBeLessThan(100);
+  });
+
+  it('are no thin line where there are only one or two', () => {
+    expect(layMoveBars(rows.slice(0, 1), '2027-03-10', 400).bar).toBeGreaterThan(12);
+    expect([0, 1, 2, 3, 24].map(moveBarsHeight)).toEqual([0, 22, 22, 30, 80]);
+  });
+
+  it('have their names in the line of today’s word, at the side it leaves free, and under them where it leaves none', () => {
+    const line = { width: 500, word: 40, names: 240 };
+    expect(layMoveHead({ ...line, today: 186 })).toEqual({ word: 166, names: 'end' });
+    expect(layMoveHead({ ...line, today: 0 })).toEqual({ word: 0, names: 'end' });
+    expect(layMoveHead({ ...line, today: 320 })).toEqual({ word: 300, names: 'start' });
+    expect(layMoveHead({ ...line, today: 500 })).toEqual({ word: 460, names: 'start' });
+    expect(layMoveHead({ ...line, today: 250 }).names).toBe('under');
+    expect(layMoveHead({ ...line, width: 290, today: 120 }).names).toBe('under');
   });
 });

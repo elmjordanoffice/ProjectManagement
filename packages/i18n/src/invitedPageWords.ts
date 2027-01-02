@@ -40,7 +40,6 @@ const words = {
     answer: 'Read and answer',
     join: 'Join the project',
     joinOrganisation: 'Join the organisation',
-    joinOf: 'Join {name}',
     notNow: 'Not now',
     until: 'It waits for you until {date}.',
     staysGuest: 'You take part in this organisation for a client or vendor, so you can’t join it as a member. Ask {name} to invite you as a representative of your own organisation.',
@@ -87,7 +86,6 @@ const words = {
     answer: 'القراءة والرد',
     join: 'الانضمام إلى المشروع',
     joinOrganisation: 'الانضمام إلى المؤسسة',
-    joinOf: 'الانضمام إلى {name}',
     notNow: 'ليس الآن',
     until: 'الدعوة سارية حتى {date}.',
     staysGuest: 'تشارك في هذه المؤسسة نيابةً عن عميل أو مورّد، لذا لا يمكن الانضمام إليها بصفة عضو. ويمكن طلب دعوة بصفة ممثل لجهتك من {name}.',
@@ -111,7 +109,8 @@ export function invitedPageWords(locale: Locale) {
     waits: ({ invitedByName, projectName, projectRole, orgName, orgRole }: { invitedByName: string; projectName: string | null; projectRole: keyof (typeof words.en)['as'] | null; orgName: string; orgRole: keyof (typeof words.en)['asIn'] }) =>
       interpolate(w.line, { name: personName(locale, invitedByName), what: isolateName(locale, projectName ?? orgName), as: projectName && projectRole ? w.as[projectRole] : w.asIn[orgRole] }),
     ofOrganisation: (organisation: string) => interpolate(w.of, { organisation: isolateName(locale, organisation) }),
-    joinTo: (name: string) => interpolate(w.joinOf, { name: isolateName(locale, name) }),
+    /** One invitation of several: the words on its button, and what it is to. */
+    joinTo: (words: string, name: string) => `${words}: ${isolateName(locale, name)}`,
     untilDay: (on: Date) => interpolate(w.until, { date: formatDate(locale, on, 'long') }),
     guestOf: (name: string) => interpolate(w.staysGuest, { name: personName(locale, name) }),
     unconfirmedAt: (email: string) => interpolate(w.unconfirmed, { email: isolateName(locale, email) }),

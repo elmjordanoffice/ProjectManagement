@@ -24,7 +24,6 @@ export function KeepInstead({ id, version, onClose }: { id: string; version: num
   const keep = useMutation(
     trpc.archive.keepRefusedSource.mutationOptions({
       onSuccess: async () => {
-        form.letGo();
         await refresh();
         tell(w.keptInstead);
         onClose();
@@ -41,7 +40,7 @@ export function KeepInstead({ id, version, onClose }: { id: string; version: num
         <>
           {keep.error ? <NotSaved error={keep.error} /> : null}
           <Acts>
-            <Go waiting={keep.isPending} notYet={said ? null : contractPaperWords(locale).refused.needs} onPress={() => keep.mutate({ id, version, kind, description: said })}>
+            <Go waiting={keep.isPending} notYet={said ? null : contractPaperWords(locale).refused.needs} onPress={() => void keep.mutateAsync({ id, version, kind, description: said }).then(form.letGo, () => undefined)}>
               {w.action}
             </Go>
           </Acts>

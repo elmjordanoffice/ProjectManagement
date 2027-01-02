@@ -251,7 +251,7 @@ test('T1: every row of every person with two or more projects opens without a re
     const ways = main.getByRole('listitem').getByRole('button').or(darkTile(page).getByRole('button')).or(spare(page).getByRole('button'));
     const inOrder = () => ways.evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') ?? el.textContent ?? '').trim()));
     const names = [...new Set(await inOrder())];
-    if (who !== 'salma') expect(names.length, who).toBeGreaterThan(0);
+    expect(names.length, who).toBeGreaterThan(0);
     for (const name of names) {
       await page.goto('/today/all');
       await allReady(page);
@@ -306,8 +306,8 @@ test('T1: Hana’s and Salma’s projects in their order; Lina, Rami and Reem se
   await expect(projectRows(salma).nth(0)).toHaveAccessibleName('Qamar lab results app: Live 28 Oct 2026');
   await expect(projectRows(salma).nth(1)).toHaveAccessibleName('Qamar patient portal: 31 August in the contract');
   await expect(salma.getByRole('main')).not.toContainText(/On track|At risk|Finished|if the rest goes to plan|at the pace so far|late/i);
-  // Her side's review waits for our two deliveries, so nothing is asked of her on either project.
-  await expect(heading(salma, 'Nothing needs you on any project')).toBeVisible();
+  // Her side's review waits for our two deliveries, so all that is asked of her is to read what she was given and hasn't opened.
+  await expect(rowsOf(salma).filter({ hasNotText: 'for you to read' })).toHaveCount(0);
   await expectAccessible(salma);
   await salma.context().close();
 
@@ -330,11 +330,11 @@ test('T1: Hana’s and Salma’s projects in their order; Lina, Rami and Reem se
 test('T3: on a phone, the bar’s All my projects opens the project’s menu, and Plan’s home names the project open', async ({ browser }) => {
   const page = await open(browser, 'layla', '/today/all', { phone: true });
   const rows = await allReady(page);
-  // What needs her and the first row fit the first screen.
+  // What needs her and the first row fit the first screen. Yousef was asked as each row was opened, so what is left to do there is the letter to Dana.
   await expect(heading(page, /^\d+ things need you$/)).toBeInViewport();
   await expect(page.getByRole('main').getByText('on two projects · Wednesday', { exact: true })).toBeInViewport();
   await expect(rows.first().getByRole('heading')).toBeInViewport();
-  await expect(rows.first().getByRole('button', { name: /^Ask Yousef for a date/ })).toBeInViewport({ ratio: 1 });
+  await expect(rows.first().getByRole('button', { name: /^Write to Dana/ })).toBeInViewport({ ratio: 1 });
   const button = projectButton(page, 'All my projects');
   const box = (await button.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);

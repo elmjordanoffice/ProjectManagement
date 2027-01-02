@@ -6,8 +6,8 @@
  * It goes gently. What changes together is read together. Nothing is read while the person types, scrolls or presses, up to a few
  * seconds. Each reading is followed by a rest that grows with the time it took, so the slower the server the less it is asked. An
  * answer that was asked for after the word came is not asked for twice. What can wait does, and is read once for everything that
- * came meanwhile: what the page has read by itself since the person's own change, and the words that somebody is writing, except on
- * the pages that show such words.
+ * came meanwhile: the words that somebody is writing, except on the pages that show such words, and for a few seconds only what the
+ * page has read by itself since the person's own change, since the word may as well be of what they did in their other tab.
  */
 import type { Query, QueryClient } from '@tanstack/react-query';
 import { pathOf, projectOf } from './asks';
@@ -29,6 +29,8 @@ const SETTLES_MS = 150;
 const LATER_MS = 30_000;
 /** The page on which somebody changed something reads by itself what it knows to be another now, and is left this long to begin. */
 const OWN_MS = 500;
+/** What it has read by itself is read once more after this: the change may be another one, made by the same person in their other tab or on their phone. */
+const ELSEWHERE_MS = 3_000;
 /** A hand that never rests is waited for no longer than this. */
 const HAND_MOST_MS = 4_000;
 /**
@@ -114,7 +116,7 @@ export class CatchUp {
     else if (here !== null) {
       // What was asked since the answer holds the change. What the page didn't think of would stand there as it was.
       if (!words) this.add({ project, part: 'all', own: true, heardAt: Math.min(heardAt, here), due: Date.now() + OWN_MS });
-      tell('all', later);
+      tell('all', words ? later : Date.now() + ELSEWHERE_MS);
     } else if (words) {
       tell('papers', soon);
       tell('all', later);

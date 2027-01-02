@@ -294,7 +294,7 @@ test('two managers set the days of one report at once: the second is told what t
   const rule = async () => (await trpc<{ rules: Rule[] }>(hana.request, 'reports.rules', { projectId: DEMO.project }, 'query')).rules.find((one) => one.itemId === itemId);
 
   await layla.goto('/report/reports');
-  await layla.getByRole('button', { name: new RegExp(`^Set the days of: .*${what}`) }).click();
+  await layla.getByRole('button', { name: new RegExp(`^Set its days: .*${what}`) }).click();
   const days = layla.getByRole('dialog', { name: 'The days of this report' });
   await days.getByRole('textbox', { name: 'The first one' }).fill('24 March 2027');
   // Hana sets them first, from her own window.
@@ -311,7 +311,7 @@ test('two managers set the days of one report at once: the second is told what t
   expect(kept).toMatchObject({ every: { n: 1, unit: 'months' }, firstOn: '2027-03-24', remindDays: 3 });
 
   // Hana stops them and sets others while Layla changes them: the others are what stands now, and a second press saves over them.
-  await layla.getByRole('button', { name: new RegExp(`^Change the days of: .*${what}`) }).click();
+  await layla.getByRole('button', { name: new RegExp(`^Change its days: .*${what}`) }).click();
   await days.getByRole('textbox', { name: 'The first one' }).fill('26 March 2027');
   await trpc(hana.request, 'reports.stopSchedule', { id: kept.id, version: kept.version }, 'mutation');
   await trpc(hana.request, 'reports.schedule', { itemId, version: null, kind: 'client_progress', audiencePartyId: client, language: 'en', templateId: null, every: { n: 3, unit: 'weeks' }, firstOn: '2027-04-07', remindDays: 4 }, 'mutation');

@@ -4,7 +4,7 @@
  * - `reach`, `list` (Sent), `get` (a sent report shared with them): everyone on the project, each
  *   seeing only what they may read; `list`'s Drafts and Scheduled views, and `get` of any report: the
  *   project manager and the co-manager;
- * - `offer`, `create`, `now`, `composeAgain`, `setUp`, `editFigure`, `editWords`, `setBlocks`, `setEntries`,
+ * - `offer`, `create`, `now`, `prepare`, `composeAgain`, `setUp`, `editFigure`, `editWords`, `setBlocks`, `setEntries`,
  *   `setCustom` and `draftWords`: the project manager and the co-manager, on a draft; `since`, on an approved one;
  * - `approve`, `reopen`, `takeOver`, `cancel`: the project manager alone;
  * - `live`: our organisation's members who may read the report (the managers, and the team or the
@@ -46,8 +46,8 @@ import { todayIn } from '../plan/snapshot';
 import { blocksOffered, composeReport, flaggedItems, flagOf } from '../reports/compose';
 import { worksInSprints } from '../sprintRecords/load';
 import { composedDay, CONTENT_BLOCKS, parseContent, type ContentBlockKey, type FigureValue, type ReportContent, type Word, type Words } from '../reports/content';
-import { draftEnded, draftingNow, holdsSummary, queueDraftWords, scheduledReport } from '../reports/jobs';
-import { MADE_NOW, clientsOf, companiesOffered, reportNow, wordsAfresh } from '../reports/now';
+import { draftEnded, draftingNow, holdsSummary, ofRule, queueDraftWords, reportOfDay, scheduledReport } from '../reports/jobs';
+import { MADE_NOW, clientsOf, companiesOffered, owedBy, prepareNow, reportNow, wordsAfresh } from '../reports/now';
 import { readSince } from '../reports/since';
 import { clausesOfRisks, draftNotes, unsaidInOpening, type PassedWork } from '../reports/draftNotes';
 import { frozenPaper } from '../exports/paper/versions';
@@ -84,6 +84,7 @@ const projectInput = z.object({ projectId: z.uuid() });
 const rowInput = z.object({ id: z.uuid(), version: z.number().int() });
 const localeInput = z.enum(['en', 'ar']);
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
+const owedDay = z.object({ ruleId: z.uuid(), on: isoDate });
 const figureValue = z.union([z.string().max(300), z.number(), z.null()]);
 
 async function manages(tx: Tx, projectId: string): Promise<boolean> {
@@ -271,6 +272,10 @@ export const reportsRouter = router({
           else coveredToo.add(day(a.ruleId, a.on));
         }
       }
+      // The plan prepares each day once, so one whose report was put away has none coming.
+      const putAway = new Set(
+        (await tx.execute<{ rule: string; on: string }>(sql`select rule_id as rule, occurs_on::text as on from outgoing where project_id = ${input.projectId} and rule_id is not null and status = 'cancelled'`)).rows.map((r) => day(r.rule, r.on)),
+      );
       const marked = new Set(due.ctx.marks.map((k) => day(k.ruleId, k.occursOn)));
       const reports = rows.map((r) => {
         const { ruleId, on } = standsOn.get(r.id) ?? { ruleId: r.rule_id, on: r.occurs_on };
@@ -294,7 +299,8 @@ export const reportsRouter = router({
         };
       });
       const rules = scheduled.map((s) => {
-        const next = s.dates.find((d) => d.on >= today)?.on ?? null;
+        // One that was given before its day is owed no more.
+        const next = s.dates.find((d) => d.on >= today && d.state !== 'marked')?.on ?? null;
         const own = reports.filter((r) => r.ruleId === s.id);
         const late = s.dates.filter((d) => d.on < today && d.state === 'passed' && !coveredToo.has(day(s.id, d.on)) && !own.some((r) => r.occursOn === d.on && r.status === 'sent')).map((d) => d.on);
         return {
@@ -302,10 +308,12 @@ export const reportsRouter = router({
           version: s.version,
           label: s.label,
           kind: s.asked.kind,
-          party: s.audience_party_id ? (parties.get(s.audience_party_id) ?? null) : null,
-          partyId: s.audience_party_id,
+          // Whom its report is written for, which isn't always the company that the plan's row names.
+          audience: s.asked.audience,
+          party: s.asked.partyId ? (parties.get(s.asked.partyId) ?? null) : null,
           next,
           nextReportId: next ? (own.find((r) => r.occursOn === next)?.id ?? null) : null,
+          nextPutAway: next !== null && putAway.has(day(s.id, next)),
           late,
           skipped: !s.still_manages,
         };
@@ -382,12 +390,16 @@ export const reportsRouter = router({
         partyId: z.uuid().nullable().optional(),
         language: z.enum(['en', 'ar', 'both']),
         milestoneTaskId: z.uuid().nullable().optional(),
+        /** The day that the communication plan owes it on, for one that is asked about first. */
+        owed: owedDay.optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       await statusNow(ctx, input.projectId);
       return ctx.run(async (tx) => {
         await requireManager(tx, input.projectId);
+        const rule = input.owed ? await owedBy(tx, ctx.userId, ctx.config.ALMODEER_TODAY, { projectId: input.projectId, ...input.owed }) : null;
+        if (rule && scheduledReport(rule).kind !== input.kind) throw bad('notOwed');
         const milestone = input.kind === 'milestone_closure' && input.milestoneTaskId ? input.milestoneTaskId : null;
         const owedTo = milestone
           ? ((await tx.execute<{ party: string | null }>(sql`select t.owed_to_party_id as party from plan_task t where t.id = ${milestone} and t.project_id = ${input.projectId}`)).rows[0]?.party ?? null)
@@ -407,7 +419,7 @@ export const reportsRouter = router({
           language: input.language,
           partyId,
           milestoneTaskId: milestone,
-          rule: null,
+          rule: rule && input.owed ? ofRule(rule, input.owed.on, !(await reportOfDay(tx, rule, input.owed.on))) : null,
         });
         if (!created) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
         // Deputy words it when it is set up; every report works without.
@@ -423,6 +435,16 @@ export const reportsRouter = router({
       await requireManager(tx, input.projectId);
       if (await archived(tx, input.projectId)) throw bad('projectArchived');
       return reportNow(tx, ctx.userId, ctx.config.ALMODEER_TODAY, ctx.ai(), input);
+    });
+  }),
+
+  /** "Prepare it now" beside a day that the communication plan owes a report on: the report of that day. */
+  prepare: orgProcedure.input(projectInput.extend(owedDay.shape)).mutation(async ({ ctx, input }) => {
+    await statusNow(ctx, input.projectId);
+    return ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      if (await archived(tx, input.projectId)) throw bad('projectArchived');
+      return prepareNow(tx, ctx.userId, ctx.config.ALMODEER_TODAY, ctx.ai(), input);
     });
   }),
 
