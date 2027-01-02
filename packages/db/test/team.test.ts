@@ -249,8 +249,14 @@ describe('a guest who stands on our side all the same', () => {
           links: (await q('select * from app.my_party_links($1)', [P])).length,
         }));
       expect(await reads()).toEqual({ pieces: 0, checkIns: 0, sure: 0, links: 0 });
-      // The same person reads, from the party they come from, that party's own work and answers.
-      await owner.commitAs(null, null, (q) => q('update project_member set party_id = $1 where user_id = $2', [DEMO.partyClient, user]));
+      // The same person, from the party they come from, reads none of it either while they only observe, or sponsor, the project.
+      const as = (role: string) => owner.commitAs(null, null, (q) => q('update project_member set party_id = $1, role = $3 where user_id = $2', [DEMO.partyClient, user, role]));
+      await as('observer');
+      expect(await reads()).toEqual({ pieces: 0, checkIns: 0, sure: 0, links: 0 });
+      await as('sponsor');
+      expect(await reads()).toMatchObject({ pieces: 0, checkIns: 0, sure: 0 });
+      // Whoever represents that party reads its own work and answers.
+      await as('client_rep');
       expect(await reads()).toMatchObject({ pieces: 12, checkIns: 1, sure: 1 });
     }));
 
