@@ -97,9 +97,11 @@ const useKinds = () => useQuery(useTRPC().reading.items.queryOptions({ projectId
 
 /** The kinds in one run of words, where the thing in hand has no more room: each leads where the tile's own action does. */
 function KindsSaid() {
+  const { letters } = useLook();
   const { say } = useDayPage();
-  const { data } = useKinds();
-  if (!data) return null;
+  const { data, isError } = useKinds();
+  // Their line has its room before they come, so what there is to do stays where it is.
+  if (!data) return isError ? null : <View style={{ marginTop: 14, height: letters('note').lineHeight }} />;
   return (
     <View style={{ marginTop: 14 }}>
       <Facts
