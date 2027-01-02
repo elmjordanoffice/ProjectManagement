@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SponsorHome } from '../../status/data';
-import { calmDates, dueOf, everyDate, nextDates, nextOf, otherDates, reasonsOf, standsSaid, statusSaid, statusStands, stoodOf, valueDue } from './sponsor';
+import { calmDates, dueOf, everyDate, nextDates, nextOf, otherDates, quietly, reasonsOf, standsSaid, statusSaid, statusStands, stoodOf, valueDue } from './sponsor';
 
 type Milestone = SponsorHome['milestones'][number];
 const milestone = (over: Partial<Milestone> & Pick<Milestone, 'id'>): Milestone => ({ name: over.id, key: false, done: false, doneOn: null, due: null, source: null, other: null, restToPlan: null, atPace: null, late: false, after: false, ...over });
@@ -119,5 +119,15 @@ describe('the contract’s other dates', () => {
     ]);
     expect(list.lands.live).toEqual({ plan: '2027-09-26', pace: '2027-12-08' });
     expect(everyDate([])).toBeNull();
+  });
+});
+
+describe('the head of the page where nothing waits', () => {
+  it('is the line of time, its place while the page is read, and nothing once it is known that there is no line', () => {
+    expect(quietly({ waits: 0, line: true, loaded: true })).toBe('line');
+    expect(quietly({ waits: 0, line: false, loaded: false })).toBe('comes');
+    // A project that has ended has no line, for the sponsor and in the managers' view of their page.
+    expect(quietly({ waits: 0, line: false, loaded: true })).toBeNull();
+    expect([quietly({ waits: 1, line: true, loaded: true }), quietly({ waits: 1, line: false, loaded: false })]).toEqual([null, null]);
   });
 });
