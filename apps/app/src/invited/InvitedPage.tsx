@@ -101,7 +101,7 @@ function Offer({ me, of, only, heading, leave, onOver }: { me: Me; of: Pending; 
       acts={
         <View style={{ gap: 14 }}>
           <Ways>
-            <Join wide={layout === 'phone'} waiting={accept.isPending} said={only ? undefined : w.joinTo(project?.name ?? of.orgName)} onPress={join}>
+            <Join wide={layout === 'phone'} waiting={accept.isPending} said={only ? undefined : w.joinTo(project ? w.join : w.joinOrganisation, project?.name ?? of.orgName)} onPress={join}>
               {project ? w.join : w.joinOrganisation}
             </Join>
             {leave}

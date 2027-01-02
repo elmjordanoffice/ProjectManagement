@@ -61,7 +61,7 @@ export const settingsPageEn = {
     past: { one: '1 earlier holiday', other: '{count} earlier holidays' } as Plural,
     add: 'Add a holiday',
     remove: 'Take it out',
-    removeSaid: 'Take out the holiday of {days}',
+    removeSaid: 'Take it out: the holiday of {days}',
     days: { one: '1 working day', other: '{count} working days' } as Plural,
   },
   moves: {

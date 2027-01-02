@@ -47,13 +47,14 @@ export function BenefitsLead({ is, at, drafts, gap, onRead, onAll, onRecord, onE
     const { benefit, count, for: on } = is.next;
     const period = benefitWhen(at, benefit.measure.every, on);
     const name = benefitName(benefit.title);
+    const ofPeriod = interpolate(w.page.record, { period });
     return (
       <Tile tone="lead" size={size}>
         <LeadLine words={count > 1 ? pluralise(locale, w.next.dueMore, count) : interpolate(w.next.due, { period })} />
         <Of name={name} />
         <LeadFoot>
-          <Go arrow onPress={() => onRecord(benefit.id, on)} said={interpolate(w.next.recordSaid, { benefit: isolateName(locale, name), period })}>
-            {count > 1 ? interpolate(w.page.record, { period }) : w.next.record}
+          <Go arrow onPress={() => onRecord(benefit.id, on)} said={count > 1 ? `${ofPeriod}: ${isolateName(locale, name)}` : interpolate(w.next.recordSaid, { benefit: isolateName(locale, name), period })}>
+            {count > 1 ? ofPeriod : w.next.record}
           </Go>
         </LeadFoot>
       </Tile>
