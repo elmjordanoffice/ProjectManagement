@@ -124,7 +124,7 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
               turn({ is: 'drafts' });
             } else done(interpolate(w.form.added, { label: (await acts.add(input)).label }));
           }}
-          onClose={changing ? () => setOpen({ is: 'drafts' }) : close}
+          onClose={changing ? (taken) => setOpen(taken ? null : { is: 'drafts' }) : close}
         />
       ) : null}
       {open?.is === 'drafts' ? <DraftsPanel key={open.only ?? 'all'} drafts={drafts} only={open.only} acts={acts} onChange={(entry) => setOpen({ is: 'change', entry })} onClose={close} onDone={done} /> : null}

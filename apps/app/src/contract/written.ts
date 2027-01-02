@@ -67,6 +67,8 @@ const MUST_AR = /^(?:(?:يجب|ينبغي|يتعين)\s+)?(?:على\s+(?:الط�
 const HOW = /\s*(?:[,،;(]|\s(?:in accordance with|as set out in|as described in|as defined in|pursuant to|including|وفق|وفقًا|وفقا|بما في ذلك|حسب)\s).*$/iu;
 /** Longer than this, a sentence is no name. */
 const LONGEST = 80;
+/** "two (2) concepts" and «سنتين (2)»: the number said again in figures. */
+const AGAIN = /\s*\((?:\d|[٠-٩]){1,4}(?:-\p{L}+)?\)/gu;
 
 /** Being handed over is what every date of a contract is about, so the thing alone is name enough: "The training plan". Anything else done to it is said: "The app launched in the stores". */
 const DONE_TO_IT = /^(?:be|have been)\s+(?!(?:delivered|submitted|provided|supplied|issued|handed|made|due|ready|available|in|at|on|by|no|not)\b)(?=\p{L}+(?:ed|en|un|ne|lt|ld|de|pt|ht)\b)/iu;
@@ -121,6 +123,7 @@ function dutyIn(name: string): string {
 export function nameIn({ sentence, day }: Pick<WrittenPlace, 'sentence' | 'day'>): string {
   let name = sentence.slice(0, day[0]).trim();
   if (!name) name = sentence.slice(day[1]).replace(/^[\s:،,;.–—-]+/u, '').replace(/[\s.]+$/u, '');
+  name = name.replace(AGAIN, '');
   for (let was = ''; was !== name; ) {
     was = name;
     for (const words of BETWEEN) name = name.replace(words, '').trimEnd();

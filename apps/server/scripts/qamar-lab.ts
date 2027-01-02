@@ -337,6 +337,8 @@ export async function playQamarLab(o: QamarLabOptions): Promise<QamarLabIds> {
     const sent = await hana.changes.markSent.mutate({ id: documentId, version: approved.version, sentOn, share: ['sponsor', 'team'] });
     on(signedOn);
     await hana.changes.outcome.mutate({ id: documentId, version: sent.version, outcome: 'signed', on: signedOn });
+    // Neither moves a date nor the fee, and the work of each was planned the day it was signed.
+    await hana.changes.carry.mutate({ projectId: project, id: recorded.id, part: 'work', as: 'done' });
     doc = (await hana.changes.get.query({ projectId: project, id: recorded.id })).document!;
     return { change: recorded.id, document: doc.id };
   };

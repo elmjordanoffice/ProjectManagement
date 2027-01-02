@@ -159,6 +159,8 @@ export const projectsRouter = router({
         finishesOn: z.iso.date(),
         agreedBy: z.union([z.strictObject({ personId: z.uuid() }), z.strictObject({ name: z.string().trim().min(1).max(200) })]),
         said: z.string().trim().min(1).max(2000),
+        /** The signed change that it carries out, where it is recorded from one. */
+        changeId: z.uuid().optional(),
         language: z.enum(['en', 'ar']),
       }),
     )

@@ -121,8 +121,8 @@ It replaces step 3b's Report sentence (`docs/spaces-and-registers.md` section 3.
 | Team member, sponsor | The project is {status}, since {date}. | حالة المشروع «{status}» منذ {date}. |
 | Observer | The project is {status}, since {date}. {forecast} | حالة المشروع «{status}» منذ {date}. {forecast} |
 | Leaders without a project role | The project is {status}, since {date}. | حالة المشروع «{status}» منذ {date}. |
-| Client or vendor representative | {n} reports have been sent to {party}. | ما أُرسل إلى {party} حتى الآن: {n تقرير}. |
-| Client or vendor representative, none yet | No report has been sent to {party} yet. | لم يُرسَل أي تقرير إلى {party} بعد. |
+| Whoever follows from outside | {n} reports have been sent to {party}. | ما أُرسل إلى {party} حتى الآن: {n تقرير}. |
+| Whoever follows from outside, none yet | No report has been sent to {party} yet. | لم يُرسَل أي تقرير إلى {party} بعد. |
 
 - **The likely finish in an observer's sentence.** {forecast} is the finish forecast's title of section 6.2, as a sentence: "Likely to finish on {likely} at the pace so far, after the contract date." «يُتوقَّع الانتهاء في {likely} بالوتيرة الحالية، بعد موعد العقد.», or its forms for on and before the contract date. When a case of section 6.3 applies, that case's line for everyone else takes its place. Observers read the finish forecast in the status sentence (section 15), and their visual is the reports timeline (section 4.2), so their sentence carries it.
 - **Why the others' sentences do not.** A team member's visual is the finish forecast itself (section 4.2), so the likely finish is its title, and a sentence and the visual below it never repeat each other (`docs/design-system.md` section 14.1). The sponsor reads the likely finish in block 1 of their home (section 11.1). The organisation's leaders without a project role receive the status only: its word, "Since" and "Last changed" (section 9.5, item 6).
@@ -139,7 +139,7 @@ It replaces step 3b's Report sentence (`docs/spaces-and-registers.md` section 3.
 | Observer | The reports timeline, with the reports shared with observers only, all of them sent | Reports shared with observers, newest first; then readiness items still missing for the current stage |
 | Sponsor | Before any report is sent to them, none of its own: their Report is Stages alone and opens there, as on the seed (section 3). Once one is, the reports timeline, with the reports sent to them only, all of them sent | The reports sent to them, newest first; then readiness items still missing for the current stage |
 | Owner, admin, portfolio lead without a project role | None of its own: they read no report, so their Report is Stages alone and opens there, as in step 3b | Readiness items still missing for the current stage, as step 3b set them |
-| Client or vendor representative | The reports timeline, with the reports sent to their party only, all of them sent | The reports sent to their party, newest first |
+| Client or vendor representative | No home: Report opens on Reports, which holds the reports and the closure packs sent to their party. Until one is sent there is no Report | – |
 
 The sponsor's status, forecast and budget are on their home (section 11), so their Report holds only the reports sent to them and Stages.
 
@@ -621,7 +621,7 @@ As `docs/architecture.md` section 3.9 sets it:
 
 - Only the project manager writes it: 1 to 500 characters, in `status_note`, append-only.
 - The newest shows beside the status for everyone who reads the status in full: the managers, team members, the sponsor and observers. It sits beside the status on tablet and desktop, and beneath it on a phone. The organisation's leaders without a project role see the status alone, without the note.
-- **The box says who will read it:** "The co-manager, the team, the sponsor and observers on this project can read this." «يقرأ هذه الملاحظة المدير المشارك والفريق والراعي والمراقبون في هذا المشروع.» A report that holds the status block carries the note too, once approved, for that report's readers.
+- **The box says who will read it:** "The co-manager, the team, the sponsor and observers on this project can read this." «يقرأ هذه الملاحظة المدير المشارك والفريق والراعي والمراقبون في هذا المشروع.» A report for the sponsor or the team that holds the status block carries the note too, once approved. A client's report never does, even where a manager adds the status to it: whoever wrote the note was told that the people on the project read it.
 - It shows its author, its date and the status it was written under: "Layla Haddad, 10 March 2027, written when the status was At risk." «ليلى حداد، 10 مارس 2027، كُتبت والحالة «معرّض للخطر».» When the status has changed since, the note says so, so an old explanation never sits silently beside a new status.
 - Earlier notes are one tap away, in order.
 - Deputy never drafts the note. It is the project manager's own word to the sponsor.

@@ -463,7 +463,9 @@ describe('issues decided with options worded by code, slips and risks raised fro
     await expect(l.api('yousef').dates.prepare.mutate({ projectId: P })).rejects.toSatisfy(refused);
     expect((await l.api('hana').dates.prepare.mutate({ projectId: P })).slips).toBe(1);
     expect((await l.api('layla').dates.prepare.mutate({ projectId: P })).slips).toBe(0);
+    const missing = async () => (await l.api('layla').matters.list.query({ projectId: P })).matters.filter((m) => m.kind === 'will_miss').map((m) => ({ said: m.said, decisionId: m.decisionId }));
     const slip = (await l.api('layla').decisions.list.query({ projectId: P })).decisions.find((d) => d.kind === 'slip')!;
+    expect(await missing()).toEqual([{ said: { name: 'Yousef Karim', on: TODAY }, decisionId: slip.id }]);
     expect(slip).toMatchObject({ question: 'Integration complete', status: 'open', involved: [{ name: 'Yousef Karim' }] });
     const page = await l.api('layla').decisions.get.query({ projectId: P, id: slip.id });
     expect(page.options.map((o) => [o.id, o.coded])).toEqual([
@@ -493,7 +495,8 @@ describe('issues decided with options worded by code, slips and risks raised fro
     await move('2027-05-14');
     const decided = await l.api('layla').decisions.get.query({ projectId: P, id: slip.id });
     expect(decided.decision).toMatchObject({ status: 'decided', newDueOn: '2027-05-14', lookBackOn: '2027-05-15' });
-    // The same check-in opens no second slip.
+    // Today asks no more about what has been decided, and the same check-in opens no second slip.
+    expect(await missing()).toEqual([]);
     expect((await l.api('layla').dates.prepare.mutate({ projectId: P })).slips).toBe(0);
     // The sponsor's own will-miss opens a slip that involves no one: the sponsor reads no slip, not even that one.
     await l.owner.query('insert into task_assignment (id, org_id, project_id, task_id, person_id) values (gen_random_uuid(), $1, $2, $3, $4)', [DEMO.org, P, planId('handover'), PEOPLE.omar]);
@@ -707,5 +710,20 @@ describe('client requests and change requests', () => {
     await change(PEOPLE.salma, 'Salma asked');
     // Whoever still reads the page of before is told that it moved on, and not that a name they never touched is refused.
     expect((await no(change(PEOPLE.rami, 'Late words', version)))[0]).toBe('CONFLICT');
+  });
+
+  it('decided against Deputy’s reading, the paper gives the manager’s reason and the client’s words, and none of the reading', async () => {
+    const request = 'Patients should be able to request prescription renewals for their children.';
+    const asked = await l.api('hana').changes.record.mutate({ projectId: P, request, receivedOn: TODAY, fromPersonId: null, origin: 'client', language: 'en' });
+    await l.built.worker.drain();
+    const page = await l.api('layla').changes.get.query({ projectId: P, id: asked.id });
+    // Read as in scope, by a clause that says so: on a paper that asks for a fee, it would speak for the client.
+    expect(page.reading).toMatchObject({ reading: 'in_scope' });
+    const d = page.decisions[0]!;
+    await l.api('layla').decisions.decide.mutate({ id: d.id, version: d.version, optionId: 'change', reason: 'Renewals for a child need a guardian’s account, which no clause describes.', agreedWith: [], lookBackOn: null, language: 'en' });
+    const doc = (await l.api('layla').changes.get.query({ projectId: P, id: asked.id })).document!;
+    expect(doc.change).toBe(request);
+    const why = doc.doc.sections.find((s) => s.heading === 'Why it is a change')!;
+    expect(why.blocks).toEqual([{ type: 'paragraph', text: 'Renewals for a child need a guardian’s account, which no clause describes.', sources: null }]);
   });
 });

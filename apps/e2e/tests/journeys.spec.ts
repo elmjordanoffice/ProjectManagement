@@ -438,8 +438,9 @@ const SPACES: Record<Who, Partial<Record<SpaceName, string[]>>> = {
   // The sponsor is assigned no work, so their Run holds no Tasks. They read the two questions the seed asks of them
   // (docs/reports-and-sponsor.md section 18.1), so Decisions is theirs.
   omar: { Today: [], Plan: ['Schedule', 'Documents', 'Charter and plans', 'People'], Run: ['Commitments', 'Decisions'], Report: ['Stages'] },
-  salma: { Today: [], Plan: ['Documents', 'People'], Run: ['Commitments'], Report: ['Stages'] },
-  rami: { Today: [], Plan: ['Documents', 'People'], Run: ['Commitments'], Report: ['Stages'] },
+  // Nothing has been sent to either party yet, so neither has a Report: of the stages they would read one word.
+  salma: { Today: [], Plan: ['Documents', 'People'], Run: ['Commitments'] },
+  rami: { Today: [], Plan: ['Documents', 'People'], Run: ['Commitments'] },
   // No text is shared with the owner and they have no project role: no Documents and no Run; Stages, since they see readiness.
   faris: { Today: [], Plan: ['People'], Report: ['Stages'] },
 };
@@ -491,8 +492,8 @@ const within = (who: Who, space: SpaceName): readonly Within[] => (who === 'layl
 
 /**
  * The spaces that open on a home of their own, saying the space's sentence and listing its sub-pages:
- * Plan for everyone, Run for those who read the work bar, and Report for those who read the status or
- * what their party has been sent (docs/reports-and-sponsor.md section 4). Today is its own page; the
+ * Plan for everyone, Run for those who read the work bar, and Report for those who read the status
+ * (docs/reports-and-sponsor.md section 4). Today is its own page; the
  * sponsor's Report and the owner's are Stages; a client's or vendor's Run is their Commitments page.
  */
 const HOMES: Record<Who, SpaceName[]> = {
@@ -500,8 +501,8 @@ const HOMES: Record<Who, SpaceName[]> = {
   hana: ['Plan', 'Run', 'Report'],
   yousef: ['Plan', 'Run', 'Report'],
   omar: ['Plan', 'Run'],
-  salma: ['Plan', 'Report'],
-  rami: ['Plan', 'Report'],
+  salma: ['Plan'],
+  rami: ['Plan'],
   faris: ['Plan'],
 };
 

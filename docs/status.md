@@ -771,7 +771,7 @@ Three lines of work were built side by side: the audit fixes to the earlier phas
   - every cell edits in place: name, length, start, finish, predecessors typed as MS Project writes them (`5SS+2d`), and % done;
   - drag a bar to move it, or its end to change its length, and the tasks after it move while you drag; drag from a bar's dot to another bar to link them;
   - all four link types (finish-to-start, start-to-start, finish-to-finish, start-to-finish) with a lead or a lag in days or as a percentage; the eight date rules; manual scheduling; deadlines; working days and holidays; the critical path and slack; baselines with the variance against them;
-  - add tasks and milestones, indent, outdent, move and delete. Ctrl+Z and the toolbar's Undo take back the last 30 changes in the project on screen, newest first, and the Undo in a change's confirmation takes back that change; each only while what it changed is still as that change left it. Deleting a task (which asks first), saving a baseline, changing the working days, and an indent or outdent that removed links or took the tasks below along cannot be undone;
+  - add tasks and milestones, indent, outdent, move and delete. Ctrl+Z and the toolbar's Undo take back the last 30 changes in the project on screen, newest first, and the Undo in a change's confirmation takes back that change; each only while what it changed is still as that change left it. Saving a baseline and changing the working days cannot be undone;
   - weeks, months or quarters; Today; show all, mine, late or critical;
   - the keyboard works the plan: arrows, Enter, Insert, Delete, Alt+Shift+arrows, Ctrl+Z, Escape;
   - in Arabic the whole chart reads right to left;

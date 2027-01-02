@@ -53,9 +53,18 @@ export async function slotAfter(tx: Tx, projectId: string, parentId: string | nu
   }
 }
 
-/** Links between a task (or anything under it) and one of its own summary tasks make no sense; they go. */
-export async function dropLinksToAncestors(tx: Tx, projectId: string): Promise<number> {
-  const removed = await tx.execute(sql`
+/** A link as it stood, so that it can be put back. */
+export interface StoodLink {
+  predecessorId: string;
+  successorId: string;
+  type: 'FS' | 'SS' | 'FF' | 'SF';
+  lag: number;
+  lagUnit: 'd' | '%';
+}
+
+/** Links between a task (or anything under it) and one of its own summary tasks make no sense; they go. Gives them as they stood. */
+export async function dropLinksToAncestors(tx: Tx, projectId: string): Promise<StoodLink[]> {
+  const removed = await tx.execute<{ predecessor_id: string; successor_id: string; type: StoodLink['type']; lag: number; lag_unit: StoodLink['lagUnit'] }>(sql`
     with recursive up(task_id, ancestor_id) as (
       select id, parent_id from plan_task where project_id = ${projectId} and parent_id is not null
       union all
@@ -64,8 +73,19 @@ export async function dropLinksToAncestors(tx: Tx, projectId: string): Promise<n
     delete from task_link l using up
     where l.project_id = ${projectId}
       and ((l.predecessor_id = up.task_id and l.successor_id = up.ancestor_id) or (l.successor_id = up.task_id and l.predecessor_id = up.ancestor_id))
-    returning l.id`);
-  return removed.rows.length;
+    returning l.predecessor_id, l.successor_id, l.type, l.lag, l.lag_unit`);
+  return removed.rows.map((l) => ({ predecessorId: l.predecessor_id, successorId: l.successor_id, type: l.type, lag: l.lag, lagUnit: l.lag_unit }));
+}
+
+/** Puts back the links that an outline change took away, once the rows are where they were. One that somebody has made again since stays as it is now. */
+export async function putBackLinks(tx: Tx, orgId: string, projectId: string, links: readonly StoodLink[]): Promise<void> {
+  for (const l of links) {
+    const [before, after] = [await taskFacts(tx, l.predecessorId), await taskFacts(tx, l.successorId)];
+    const graph = await linkGraph(tx, projectId);
+    if (before.project_id !== projectId || after.project_id !== projectId || wouldCreateCycle(graph.links, before.id, after.id, graph.tasks)) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+    await tx.execute(sql`insert into task_link (id, org_id, project_id, predecessor_id, successor_id, type, lag, lag_unit)
+                         values (app.uuidv7(), ${orgId}, ${projectId}, ${before.id}, ${after.id}, ${l.type}, ${l.lag}, ${l.lagUnit}) on conflict do nothing`);
+  }
 }
 
 export async function linkGraph(tx: Tx, projectId: string) {
@@ -137,7 +157,7 @@ export async function addTask(tx: Tx, who: { orgId: string; userId: string }, in
     await tx.execute(sql`insert into task_assignment (id, org_id, project_id, task_id, person_id, allocation)
                          values (app.uuidv7(), ${who.orgId}, ${input.projectId}, ${row.id}, ${a.personId}, ${a.allocation})`);
   }
-  const removedLinks = await dropLinksToAncestors(tx, input.projectId);
+  const removedLinks = (await dropLinksToAncestors(tx, input.projectId)).length;
   return { id: row.id, version: row.version, removedLinks };
 }
 

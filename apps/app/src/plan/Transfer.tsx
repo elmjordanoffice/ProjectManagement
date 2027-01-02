@@ -15,6 +15,7 @@ import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { openFileLink, pickDocument, PLAN_FILE_TYPES } from '../lib/files';
 import { asksForFile } from '../lib/query';
+import { whyNotTaken } from '../lib/readErrorText';
 import { useTRPC } from '../lib/trpc';
 import { Asked, Tick } from '../schedule/Asked';
 import { useSession } from '../state/session';
@@ -187,7 +188,7 @@ function Export({ snapshot, zoom, critical, baseline, onClose }: ExportProps) {
   );
 }
 
-type Step = { at: 'choose' } | { at: 'reading' } | { at: 'failed'; error: ReadError } | { at: 'preview'; fileName: string; plan: ImportPlan; preview: ImportPreview };
+type Step = { at: 'choose' } | { at: 'reading' } | { at: 'failed'; error: ReadError; refused?: unknown } | { at: 'preview'; fileName: string; plan: ImportPlan; preview: ImportPreview };
 
 const WARNINGS: ImportWarning[] = ['skippedRows', 'summaryLinks', 'loopLinks', 'unknownLinks', 'unreadableLinks', 'duplicateLinks', 'levelsFixed', 'durationsRounded'];
 
@@ -317,12 +318,12 @@ function Import({ onClose }: { onClose: () => void }) {
     if (!picked) return;
     setStep({ at: 'reading' });
     const read = await readPlanFile(project.id, picked);
-    if (!read.ok) return setStep({ at: 'failed', error: read.error });
+    if (!read.ok) return setStep({ at: 'failed', error: read.error, refused: read.refused });
     try {
       const found = await preview.mutateAsync({ projectId: project.id, plan: read.plan });
       setStep({ at: 'preview', fileName: read.fileName, plan: read.plan, preview: found });
-    } catch {
-      setStep({ at: 'failed', error: 'failed' });
+    } catch (refused) {
+      setStep({ at: 'failed', error: 'failed', refused });
     }
   };
 
@@ -337,8 +338,8 @@ function Import({ onClose }: { onClose: () => void }) {
     onClose();
   };
 
-  const why = (error: ReadError) =>
-    error === 'tooMany' ? interpolate(w.errors.tooMany, { max: String(MAX_IMPORT_TASKS) }) : error === 'tooLarge' ? interpolate(w.errors.tooLarge, { size: String(MAX_IMPORT_MB) }) : w.errors[error];
+  const why = (error: ReadError, refused: unknown) =>
+    error === 'tooMany' ? interpolate(w.errors.tooMany, { max: String(MAX_IMPORT_TASKS) }) : error === 'tooLarge' ? interpolate(w.errors.tooLarge, { size: String(MAX_IMPORT_MB) }) : whyNotTaken(m, w.errors, error, refused);
 
   return (
     <Panel
@@ -376,7 +377,7 @@ function Import({ onClose }: { onClose: () => void }) {
           <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 4 }]} />
         </View>
       ) : step.at === 'failed' ? (
-        <CouldNot why={why(step.error)} how={step.error === 'unsupported' ? w.mppHint : step.error === 'noTaskColumn' ? w.excelColumns : undefined} />
+        <CouldNot why={why(step.error, step.refused)} how={step.error === 'unsupported' ? w.mppHint : step.error === 'noTaskColumn' ? w.excelColumns : undefined} />
       ) : (
         <PreviewBody heading={interpolate(w.foundIn, { file: step.fileName })} where={w.whereTo} preview={step.preview} />
       )}

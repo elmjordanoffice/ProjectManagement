@@ -261,7 +261,7 @@ The project manager confirms these once. The co-manager can read them.
 - **The client party.** It is pre-set when the project has one client party.
 - **The fee.** Code looks for an amount next to a currency code in the contract's passages. In the demo it finds clause 8.1: "The total fee is SAR 4,800,000". Every match is listed with its quote, and the manager picks one. Code never picks. The quote is stored as a verified citation. When nothing is found, the screen says so, and the project manager can write the fee and its currency themselves.
 - **VAT.** Excluded, included or not stated, read from the same passage ("excluding VAT"). No rate is asked for, because the contract gives none.
-- **The payment period.** The payment term that gives days to pay: clause 8.3, 45 days. Where no term gives them, the project manager writes the days and which of them count; that makes a payment term like any other. Where a term's own words don't say which days count, they are asked for that alone.
+- **The payment period.** The payment term that gives days to pay: clause 8.3, 45 days. Where no term gives them, the contract's own sentences that do ("pays each instalment within 30 days", `payPeriodMentions` in `packages/domain/src/payments.ts`) are offered with their clauses, one press each, and a term kept from one quotes it. Otherwise the project manager writes the days and which of them count; that makes a payment term like any other. While nothing of this is known the page says "not read from the contract", never that the contract hasn't it. Where a term's own words don't say which days count, they are asked for that alone.
 
 A figure that was written and not found has no clause beside it. Under the four the page says who wrote it and on which day.
 
@@ -383,7 +383,7 @@ An acceptance is frozen once its payment request is approved.
 
 ### 6.3 Payments not tied to an acceptance
 
-The signature, Go-live and end-of-warranty instalments have no acceptance. The project manager opens the instalment under "When it happens" and taps **Prepare the payment request**. They enter the date the event happened, with a note. The share paid on signature starts from the day the contract's own words say it was made ("is made on 1 December 2026", `packages/domain/src/agreementDay.ts`), which the project manager can change. The day the contract starts is never taken for it: where the contract gives both, the start is refused, and where it gives only the start, a person says that it was signed on that day too. Code never computes such a date: clause 4.4, for example, sets Go-live "no later than 31 August 2027", which is a deadline, not a day it happened.
+The signature, Go-live and end-of-warranty instalments have no acceptance. The project manager opens the instalment under "When it happens" and taps **Prepare the payment request**. They enter the date the event happened, with a note of what happened. The note is for the managers: it stands beside the request on its page, and is in neither its title nor its content, so it reaches nobody the request or a report goes to (migration 0220). Every list calls the request by its share and what releases it, "10% of the fee: Signature", and the paper says what released it in the contract's words. The share paid on signature starts from the day the contract's own words say it was made ("is made on 1 December 2026", `packages/domain/src/agreementDay.ts`), which the project manager can change. The day the contract starts is never taken for it: where the contract gives both, the start is refused, and where it gives only the start, a person says that it was signed on that day too. Code never computes such a date: clause 4.4, for example, sets Go-live "no later than 31 August 2027", which is a deadline, not a day it happened.
 
 ### 6.4 Lifecycle
 
@@ -463,13 +463,15 @@ Deputy's reading marks one option "Deputy reads it this way". The project manage
 |---|---|
 | Heading | "Change request 1", the project, from our organisation to the client party |
 | The request | From whom, received on what day, and the request quoted |
-| Why it is a change | The clause quotes with their numbers, and the project manager's reason |
-| The change | Deputy's checked summary, or else the request; the manager can edit it |
+| Why it is a change | The project manager's reason, and the clauses Deputy relied on, with their numbers, where it read the request as a change too. Decided against its reading, the paper has the reason and none of the reading: its clauses speak for the other answer |
+| The change | Deputy's checked summary where it read a change, or else the request; the manager can edit it |
 | Effect on scope, dates and fee | Three fields the project manager types. **All three are required before approval.** A fee figure is formatted, never computed. |
 | How changes are agreed | The procedure quotes (10.1, 10.2), when Deputy cited them; else the scope plan's text, labelled; else nothing |
 | Signatures | One block for our organisation and one for the client |
 
 Lifecycle: draft → approved → sent → signed, declined or withdrawn. Updating the plan after signature is the project manager's own edit.
+
+**What a signed change leaves to do** (migration 0222). Signing changes nothing in the project by itself, so the request's page then lists what is left, from the paper's own three effects and in its words: the contract's date, the fee and the work. An effect that says in so many words that there is none ("None.", "No change") isn't asked for (`changeLeft`, `packages/domain/src/decisions.ts`). Each has one press, which opens the form where the project keeps that fact, with the change's words over it: the date with the project's dates (an agreed change, section 12 of `docs/ui/pages/sheets-states.md`, with the day filled in where the words name one whole date; who agreed for the client isn't on the paper, and is asked), the fee with the contract's terms, and the work as a task in the Schedule, or an item of the backlog where the work runs in sprints. What is saved there marks the part done in the same transaction. Each can also be marked done, or set aside, and taken back. Until then Today has it as a matter of the project manager's. A change that was signed before this was kept asks for nothing: nobody can say any more what was done for it.
 
 ### 8.4 The demo
 
@@ -573,7 +575,7 @@ An open decision can be deleted, and the deletion is audited. A decided decision
 |---|---|---|
 | **General** | "Record a decision", or "Decide this issue" on an open issue from the reading | The manager's own, and Deputy's on request |
 | **Request** | A client request (section 8) | The three of section 8.2 |
-| **Slip** | An owner says a commitment will miss. The Phase 2 row now opens Decisions *(superseded: it opens the slip decision's page)*. | Move the date (the manager types it), change the plan, or accept the slip. Each shows, from code, how many commitments wait on it, whether it is on the critical path, and its contract deadline and clause. |
+| **Slip** | An owner says a commitment will miss. The Phase 2 row now opens Decisions *(superseded: it opens the slip decision's page)*. | Move the date (the manager types it), change the plan, or accept the slip. Each shows, from code, how many commitments wait on it, whether it is on the critical path, and its contract deadline and clause. Today says who said so and when, and asks no more once it is decided, until its owner says so again. The decision then leads to the work: "Move it to 18 March" opens the task at that day with what it does to go-live, and "Change the plan" opens its row in the Schedule; nothing in the Schedule moves until the manager saves it. A day off given as the new date is named as it is given. |
 
 Decisions from approved minutes are general decisions. *(Built in step 3e, `docs/meetings-and-minutes.md` section 12.5.)*
 

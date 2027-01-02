@@ -208,6 +208,20 @@ describe('the stand-up of 10 March 2027', () => {
     // Their cards warn while there is time: what isn't estimated of what Sprint 5 may take, and what is left of Sprint 4.
     const cards = (await read('yousef')).matters.flatMap((m) => (m.kind === 'sprint' ? [m.card] : []));
     expect(cards).toEqual(expect.arrayContaining([{ kind: 'review_and_retrospective', number: 4, on: '2027-03-11', undone: { amount: 9, unit: 'points' } }]));
+    // Once Sprint 5 has its goal and work in it, nobody is asked to plan it, and its start comes up as a day. Either alone isn't a plan.
+    const asksForPlan = async () => (await api('yousef').sprintMoments.today.query(P())).cards.some((c) => c.kind === 'plan_sprint');
+    const sprint5 = wg.sprints[5]!;
+    const at = async () => (await api('yousef').sprints.planning.query(P())).sprint!;
+    const goal = (await at()).goal;
+    await api('yousef').sprints.setGoal.mutate({ ...P(), sprintId: sprint5, version: (await at()).version, goal: 'A patient chooses where to collect a refill.' });
+    expect(await asksForPlan()).toBe(true);
+    const item = (await api('yousef').backlog.page.query(P())).groups.notInSprint[0]!;
+    const put = await api('yousef').backlog.plan.mutate({ projectId: wg.project, taskId: item.id, version: item.version, sprintId: sprint5 });
+    expect(await asksForPlan()).toBe(false);
+    expect(await days('yousef')).toContainEqual(['start', 5, '2027-03-14']);
+    await api('yousef').backlog.plan.mutate({ projectId: wg.project, taskId: item.id, version: put.version, sprintId: null });
+    await api('yousef').sprints.setGoal.mutate({ ...P(), sprintId: sprint5, version: (await at()).version, goal });
+    expect(await asksForPlan()).toBe(true);
     // Before the reminder there is no card, and the managers have the day.
     t.day('2027-03-09');
     expect(await days('layla')).toEqual(expect.arrayContaining([['review', 4, '2027-03-11'], ['start', 5, '2027-03-14']]));

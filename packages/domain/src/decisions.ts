@@ -234,6 +234,35 @@ export function changeRequestGaps(content: Pick<ChangeRequestContent, 'change' |
   return gaps;
 }
 
+/** What a signed change can ask for in the project: another date in the contract, another fee, and work in the plan. */
+export const CHANGE_PARTS = ['dates', 'fee', 'work'] as const;
+export type ChangePart = (typeof CHANGE_PARTS)[number];
+/** What became of a part, and the day it was said: the project has it now, or the project manager set it aside. */
+export interface PartCarried {
+  as: 'done' | 'aside';
+  on: string;
+}
+export type Carried = Partial<Record<ChangePart, PartCarried>>;
+/** A part of a signed change, in the words the change request has for it. `carried` is null while it waits. */
+export interface ChangeLeft {
+  part: ChangePart;
+  words: string;
+  carried: PartCarried | null;
+}
+
+/** An effect that says in so many words that there is none, whatever it gives as the reason after that. Anything else may ask for something, and a person says. */
+const NO_EFFECT = /^(none|nothing|no|n\/a|no (change|effect|impact)( (to|on|in) (the )?\w+)?|unchanged|لا|لا شيء|لا يوجد|لا توجد|(لا|بلا|بدون|دون) (تغيير|تغير|أثر|تأثير)( (في|على) [\u0600-\u06FF]+)?|كما (هو|هي))\s*([:(].*)?$/is;
+
+/**
+ * What a signed change leaves to do in the project, in the order it is done in. Signing changes nothing by itself: the contract's date, the
+ * fee and the work are the project manager's to change. Null where nobody can say, as of a change that was signed before this was kept.
+ */
+export function changeLeft(effects: ChangeRequestContent['effects'], carried: Carried | null): ChangeLeft[] | null {
+  if (!carried) return null;
+  const words: Record<ChangePart, string> = { dates: effects.dates.trim(), fee: effects.fee.trim(), work: effects.scope.trim() };
+  return CHANGE_PARTS.flatMap((part) => (words[part] && !NO_EFFECT.test(words[part].replace(/[\s.!،,؛]+$/, '')) ? [{ part, words: words[part], carried: carried[part] ?? null }] : []));
+}
+
 // ---------------------------------------------------------------------------------------------
 // The decision log
 // ---------------------------------------------------------------------------------------------

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { approachName, firstContractWords, headlines, interpolate, pluralise, type Locale } from '@almodeer/i18n';
 import { WayPicture } from '../approach/WayPicture';
-import { InItsWords, type SourceOf } from '../contract/InItsWords';
+import { InItsWords } from '../contract/InItsWords';
 import { nextWords, WrittenDates } from '../contract/WrittenDates';
 import { WrittenLine } from '../contract/WrittenLine';
 import { Act, Acts, Go, Heading, LargeThing, Panel, Row, Rows, useLook, usePage, Words, type Headline } from '../kit';
@@ -10,7 +10,7 @@ import { isWeb } from '../ui/web';
 import { namedIn } from '../contract/written';
 import { ContractFiles, KeptHere } from './ContractFiles';
 import { useSaysKeptDate } from './data';
-import { clauseAt, sourceOfClause, type KeptContract } from './kept';
+import { sourceIn, type KeptContract } from './kept';
 import { useLineComes } from './lineGoes';
 import type { Rising } from './rising';
 import { useStart } from './start';
@@ -47,10 +47,6 @@ export function ContractStep({ held }: { /** Files are held over the page. */ he
 }
 
 const NONE: KeptContract['days'] = [];
-const sourceIn =
-  (kept: KeptContract): SourceOf =>
-  (locale, place) =>
-    sourceOfClause(locale, clauseAt(kept, place));
 
 /** The large line of a contract that was read. */
 function foundSays(kept: KeptContract): (at: { locale: Locale; today: string }) => Headline {

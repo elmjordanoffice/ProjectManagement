@@ -6,6 +6,7 @@ import { ownDay } from '@almodeer/i18n';
 import { useLook, useInFrame } from '../../kit';
 import { usePrepareReviews } from '../../foresight/data';
 import { usePrepareOnOpen } from '../../living/data';
+import { useBegan } from '../../newProject/began';
 import { useFinish } from '../../plan/finish';
 import { usePrepareRegisters } from '../../registers/data';
 import { ReportNow } from '../../reports/ReportNow';
@@ -29,6 +30,7 @@ import { goLiveOf } from '../standing';
 import { useStands } from '../Stands';
 import { useRetrospective } from '../Retrospective';
 import { AnnouncedTile, useMarks } from '../Talk';
+import { BeganTile } from './BeganTile';
 import { useWaits } from './Hand';
 import { OpeningTile } from './Lead';
 import { openingOf, opensWithFacts, type Opening } from './leading';
@@ -56,8 +58,7 @@ export function ManagerToday({ projectId }: { projectId: string }) {
   if (!day.list) return <NoDay name={m.nav.spaces.today} read={day.read} />;
   return (
     <DayProvider key={projectId} day={day} asked={asked} leaves>
-      <Morning opens={asked !== null} />
-      <TheDay />
+      <TheDay asked={asked !== null} />
       <Panels />
     </DayProvider>
   );
@@ -93,9 +94,11 @@ function useCalm(): CalmOf | null {
   return line && { line, dates, goLive, next: next && { due: dueDay(next), name: next.name }, ours: true };
 }
 
-function TheDay() {
+/** `asked`: the address asks for something that opens over the page. */
+function TheDay({ asked }: { asked: boolean }) {
   const { layout, locale, m } = useLook();
-  const { day, me, say, today, visit } = useDayPage();
+  const { day, me, projectId, say, today, visit } = useDayPage();
+  const began = useBegan(projectId);
   useInFrame({ name: m.nav.spaces.today });
   const { matters, waits } = useWaits();
   const done = useDone();
@@ -148,6 +151,7 @@ function TheDay() {
   ];
   return (
     <TodaySources questions={visit.questions} today={today}>
+      <Morning opens={asked || began !== null} />
       <HandPage
         waits={waits}
         done={done}
@@ -156,7 +160,7 @@ function TheDay() {
         title={unplanned && quiet ? greeting : undefined}
         line={phone || (unplanned && quiet) ? date : say.under(greeting, date)}
         height={HIGH[locale]}
-        first={announced.length ? <AnnouncedTile of={announced} /> : null}
+        first={began ? <BeganTile of={began} /> : announced.length ? <AnnouncedTile of={announced} /> : null}
         beside={stands.find((one) => one.key === 'goLive') ?? null}
         next={dated && !drawn ? <ContractNext name={dated.name} due={dueDay(dated)} /> : null}
         also={!quiet && beside ? [{ key: 'opening', tile: () => <OpeningTile of={beside} dark={false} /> }] : []}

@@ -99,8 +99,8 @@ export function isClauseOf(source: string, { clause, text }: { clause: string; t
   return row !== null && new RegExp(`(?:^|[.;؛\\n]\\s*)${foldText(row).text}(?![\\p{L}\\p{N}])`, 'u').test(foldText(text).text);
 }
 
-/** The sentence a quote sits in. A clause number's point ends no sentence. */
-export function sentenceAround(text: string, start: number, end: number): string {
+/** Where the sentence that a quote sits in begins and ends. A clause number's point ends no sentence. */
+export function sentenceSpan(text: string, start: number, end: number): [number, number] {
   let from = 0;
   let to = text.length;
   for (const m of text.matchAll(/[.!?؟]["”»)]?\s+|\n+/g)) {
@@ -111,8 +111,10 @@ export function sentenceAround(text: string, start: number, end: number): string
       break;
     }
   }
-  return text.slice(from, to).trim();
+  return [from, to];
 }
+
+export const sentenceAround = (text: string, start: number, end: number): string => text.slice(...sentenceSpan(text, start, end)).trim();
 
 const overlaps = (a: JoinQuote, b: JoinQuote): boolean => a.passageId === b.passageId && a.start < b.end && b.start < a.end;
 

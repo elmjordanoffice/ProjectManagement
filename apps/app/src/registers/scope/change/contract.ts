@@ -1,3 +1,4 @@
+import type { ChangePart } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import type { ChangePage } from '../../../money/data';
 import type { ExportAsked } from '../../ExportPanel';
@@ -18,7 +19,7 @@ export interface ChangeSeen {
   askers: readonly Asker[];
   /** The language its change request is shown in. */
   language: Locale;
-  /** Where the work runs in sprints: whether an accepted request can join the backlog, or the item that it became. */
+  /** Where the work runs in sprints: whether a request in scope or a signed change can join the backlog, or the item that it became. */
   backlog: { canAdd: boolean; added: { id: string; name: string } | null } | null;
   /** The signed copy that is kept beside its change request, and whether one can be added. */
   signed: { fileId: string | null; canAttach: boolean };
@@ -49,5 +50,7 @@ export interface ChangeActs {
   file: (asked: ExportAsked) => Promise<{ url: string }>;
   /** The words of the change request, to copy. */
   text: () => Promise<string>;
+  /** Once it is signed: the project has this part of it now, or it was set aside; with null, it waits again. */
+  carry: (part: ChangePart, as: 'done' | 'aside' | null) => Promise<void>;
   read: (language: Locale) => void;
 }

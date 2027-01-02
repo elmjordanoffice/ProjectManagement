@@ -38,12 +38,28 @@ export function useDraftNotes({ page, steps, isManager, manager, readOnly }: { p
   const { locale } = useLook();
   const w = outgoingPageWords(locale).note;
   const [writing, setWriting] = useState(false);
-  if (page.status !== 'draft' || readOnly) return () => undefined;
+  // What was written of the day that released it is the managers' own. It stands beside what the client reads, and never in it.
+  const kept: PartNote | undefined = page.kept
+    ? {
+        words: (
+          <>
+            <Words as="note" weight="600">
+              {w.kept}
+            </Words>
+            <Words as="note" tone="mute">
+              {page.kept}
+            </Words>
+          </>
+        ),
+      }
+    : undefined;
+  if (page.status !== 'draft' || readOnly) return (key) => (key === 'event' ? kept : undefined);
   const from = page.doc.sections.find((s) => s.key === 'basis' || s.key === 'milestone')?.key;
   return (key) => {
     const state = stateAt(page, key);
     if (state === 'gone') return { asks: true, words: <Gone id={key} /> };
     if (state === 'changed') return { asks: true, words: <Changed id={key} steps={steps} /> };
+    if (key === 'event' && kept) return kept;
     // Worth knowing, and no more: the name the client knows it by may be the one that was there.
     if (key === 'milestone' && page.renamed) return { words: <Renamed to={page.renamed} steps={steps} /> };
     if (key === 'amount' && page.methodChoice) return { asks: true, words: <TwoSums choice={page.methodChoice} steps={steps} isManager={isManager} manager={manager} /> };

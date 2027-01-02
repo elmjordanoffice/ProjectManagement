@@ -505,13 +505,16 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     await expect(l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: signature.id, on: '2026-12-01', note: ' ' })).rejects.toSatisfy(
       (e) => code(e) === 'BAD_REQUEST',
     );
-    const event = await l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: signature.id, on: '2026-12-01', note: 'The agreement was signed.' });
+    const event = await l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: signature.id, on: '2026-12-01', note: 'Salma told me on the phone.' });
     if (!event.ok) throw new Error(event.problem);
     await expect(l.api('layla').payments.fromEvent.mutate({ projectId: P, payFactId: signature.id, on: '2026-12-01', note: 'Signed again.' })).rejects.toSatisfy(
       because('instalmentClaimed'),
     );
     const second = await managerDoc('layla', event.id);
-    expect(docText(second.doc)).toEqual(expect.arrayContaining(['Payment request 2', 'The agreement was signed.', 'On 1 December 2026', 'Amount requested: SAR 480,000']));
+    expect(docText(second.doc)).toEqual(expect.arrayContaining(['Payment request 2', 'Signature', 'On 1 December 2026', 'Amount requested: SAR 480,000']));
+    // It is called by its share and what releases it. What the project manager wrote of it is the managers' to read, and is not in the document.
+    expect(second).toMatchObject({ title: '10% of the fee: Signature', kept: 'Salma told me on the phone.' });
+    expect(JSON.stringify([second.doc, (await l.owner.query('select title, content from outgoing where id = $1', [event.id])).rows])).not.toContain('Salma told me');
     await l.api('layla').reading.review.mutate({ action: 'reject', itemId: signature.id, version: signature.version, reason: 'not_relevant' });
     const gone = await managerDoc('layla', event.id);
     expect(gone.sources.map((s) => s.state)).toEqual(['gone', 'current']);

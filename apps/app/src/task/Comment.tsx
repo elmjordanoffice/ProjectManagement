@@ -10,6 +10,7 @@ import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { openFileLink, pickDocument } from '../lib/files';
+import { whyNotTaken } from '../lib/readErrorText';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { fileSize, MAX_COMMENT_FILES, uploadAttachment } from '../plan/attachments';
 import { useGoOn } from '../state/goOn';
@@ -111,7 +112,7 @@ export function CommentFoot() {
     if (sent.ok) form.change((now) => ({ ...now, files: [...now.files, { id: sent.id, fileName: sent.fileName, fileSize: sent.fileSize }] }));
     else {
       // Also where no answer came: a file that the server has kept is with no comment, so nobody is shown it, and it goes after a week.
-      const said = saidOf(locale, picked.name, sent.error === 'tooLarge' ? a.tooLarge : a.notAttached);
+      const said = saidOf(locale, picked.name, whyNotTaken(m, { tooLarge: a.tooLarge, failed: a.notAttached }, sent.error, sent.refused));
       goOn(() => setWhy(said), said, 'error');
     }
   };

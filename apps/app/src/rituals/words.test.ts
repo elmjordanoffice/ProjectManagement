@@ -10,6 +10,7 @@ describe('Today’s sprint cards (docs/delivery-and-agile.md section 11.2)', () 
       { label: 'Record the retrospective', href: '/run/sprint/4/retrospective' },
     ]);
     expect(sprintCardAction(ar, { kind: 'close_sprint', number: 4 }).map((a) => a.href)).toEqual(['/run/sprint']);
+    expect(sprintCardAction(ar, { kind: 'start_sprint', number: 5, on: '2027-03-14' }).map((a) => a.href)).toEqual(['/run/sprint/next']);
     // The person's own stand-up is answered on the card itself, and items to accept open a sheet there.
     expect(sprintCardAction(en, { kind: 'standup' })).toEqual([]);
     expect(sprintCardAction(en, { kind: 'items_to_accept', count: 3 })).toEqual([]);

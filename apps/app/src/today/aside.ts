@@ -1,7 +1,8 @@
 import type { AcceptedMilestone, Matter } from '@almodeer/domain';
-import { benefitDueLine, dueDays, sprintCardText, sprintCardWarning, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
+import { benefitDueLine, dueDays, joinList, sprintCardText, sprintCardWarning, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
 import { sprintCardAction } from '../rituals/words';
 import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
+import { changeHref } from '../registers/scope/change/hrefs';
 import type { Headline } from '../kit';
 import { dueDay } from './due';
 
@@ -23,8 +24,8 @@ export interface Aside {
   mark?: AcceptedMilestone;
 }
 
-export type AsideMatter = Extract<Matter, { kind: 'will_miss' | 'delivery' | 'sponsor' | 'request' | 'decision' | 'entry' | 'sprint' | 'value' | 'accepted' }>;
-const KINDS: readonly Matter['kind'][] = ['will_miss', 'delivery', 'sponsor', 'request', 'decision', 'entry', 'sprint', 'value', 'accepted'];
+export type AsideMatter = Extract<Matter, { kind: 'will_miss' | 'delivery' | 'sponsor' | 'request' | 'carry' | 'decision' | 'entry' | 'sprint' | 'value' | 'accepted' }>;
+const KINDS: readonly Matter['kind'][] = ['will_miss', 'delivery', 'sponsor', 'request', 'carry', 'decision', 'entry', 'sprint', 'value', 'accepted'];
 export const isAside = (m: Matter): m is AsideMatter => KINDS.includes(m.kind);
 
 export function asideOf(matter: AsideMatter, { locale, m, say, today }: { locale: Locale; m: Messages; say: DayWords; today: string }): Aside {
@@ -35,7 +36,11 @@ export function asideOf(matter: AsideMatter, { locale, m, say, today }: { locale
     case 'will_miss': {
       const [task] = matter.tasks;
       const { name, expectedOn, owners } = task!;
-      const said = expectedOn && owners[0] ? [{ words: say.fill(w.says, { name: say.person(owners[0].name), date: say.date(expectedOn) }), late: false }] : [];
+      const { said: miss } = matter;
+      const said = [
+        ...(miss ? [{ words: say.fill(w.saidSo, { name: say.person(miss.name), date: say.date(miss.on) }), late: false }] : []),
+        ...(expectedOn && owners[0] ? [{ words: say.fill(w.says, { name: say.person(owners[0].name), date: say.date(expectedOn) }), late: false }] : []),
+      ];
       const until = { words: say.fill(w.due, { date: dueDays(locale, dueDay(task!), say.date) }), late: false };
       return { says: say.lines(say.lead.willMiss), record: name, words: null, note: [...said, until], acts: [matter.decisionId ? decision(matter.decisionId) : { words: w.openTask, opens: { task: task!.taskId } }] };
     }
@@ -49,7 +54,12 @@ export function asideOf(matter: AsideMatter, { locale, m, say, today }: { locale
     }
     case 'request': {
       const { changeId, title, assessBy } = matter.request;
-      return { says: say.lines(say.lead.request), record: title, words: null, note: day(w.assessBy, assessBy), acts: [{ words: w.openRequest, opens: { href: `/plan/scope/changes/${changeId}` } }] };
+      return { says: say.lines(say.lead.request), record: title, words: null, note: day(w.assessBy, assessBy), acts: [{ words: w.openRequest, opens: { href: changeHref(changeId) } }] };
+    }
+    case 'carry': {
+      const { changeId, title, signedOn, parts } = matter.change;
+      const left = { words: say.fill(w.left, { list: joinList(locale, parts.map((part) => w.leftParts[part])) }), late: false };
+      return { says: say.lines(say.lead.carry), record: title, words: null, note: [...(signedOn ? [{ words: say.fill(w.signed, { date: say.date(signedOn) }), late: false }] : []), left], acts: [{ words: w.openRequest, opens: { href: changeHref(changeId) } }] };
     }
     case 'decision': {
       const { decisionId, question, decideBy } = matter.decision;

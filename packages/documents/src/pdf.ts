@@ -6,7 +6,7 @@
  * dropped. A page that shows an image but has no text is a scan, and the document is refused.
  */
 import { getDocument, OPS, PasswordResponses } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import type { TextItem } from 'pdfjs-dist/types/src/display/api';
+import type { PDFPageProxy, TextContent, TextItem } from 'pdfjs-dist/types/src/display/api';
 import { atomsOf, drawnOrder, reorder } from './bidi';
 import type { Paragraph, Refusal } from './types';
 import { MAX_PAGES } from './types';
@@ -208,6 +208,30 @@ export function paragraphsOf(pages: { lines: Line[]; height: number; column?: 0 
   return paragraphs;
 }
 
+/** Letters on one page. A full page of small print has some 6,000, and a large drawing a few times that; a made-up page can hold millions. */
+const MAX_PAGE_LETTERS = 50_000;
+
+/** A page's text in the order it is drawn, or null once it holds more than any true page does: the rest of it is then never read. */
+async function textOf(page: PDFPageProxy): Promise<TextItem[] | null> {
+  const items: TextItem[] = [];
+  let letters = 0;
+  // Ligature glyphs stay single characters until the line is in reading order; cleanText expands them after.
+  const pieces = (page.streamTextContent({ disableNormalization: true }) as ReadableStream<TextContent>).getReader();
+  for (;;) {
+    const { done, value } = await pieces.read();
+    if (done) return items;
+    for (const it of value.items) {
+      if (!('str' in it)) continue;
+      items.push(it);
+      letters += it.str.length || 1;
+    }
+    if (letters > MAX_PAGE_LETTERS) {
+      await pieces.cancel(new Error('more text than a page holds'));
+      return null;
+    }
+  }
+}
+
 /**
  * Reads a PDF into paragraphs. With `columns: 2`, each page is read as two columns split at its
  * middle, the left column's paragraphs before the right's, as a page laid out side by side reads,
@@ -232,13 +256,11 @@ export async function readPdf(bytes: Uint8Array, options: { columns?: 1 | 2; run
     const scannedPages: number[] = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
-      // Ligature glyphs stay single characters until the line is in reading order; cleanText expands them after.
-      const content = await page.getTextContent({ disableNormalization: true });
-      const items = content.items.filter((it): it is TextItem => 'str' in it);
-      const ops = await page.getOperatorList();
+      const items = await textOf(page);
+      if (!items) return { refused: 'unreadable' };
       const lines = linesOfPage(items, n);
       const letters = lines.reduce((s, l) => s + l.text.replace(/\s/g, '').length, 0);
-      if (letters < 10 && ops.fnArray.some((fn) => IMAGE_OPS.has(fn))) scannedPages.push(n);
+      if (letters < 10 && (await page.getOperatorList()).fnArray.some((fn) => IMAGE_OPS.has(fn))) scannedPages.push(n);
       const height = page.view[3]! - page.view[1]!;
       if (options.columns === 2) {
         const middle = (page.view[0]! + page.view[2]!) / 2;

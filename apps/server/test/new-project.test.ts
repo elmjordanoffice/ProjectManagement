@@ -276,5 +276,13 @@ describe('the contract’s milestones', () => {
       await first.end();
     }
     expect((await h.owner.query('select count(*)::int as n from plan_task where project_id = $1', [p])).rows[0].n).toBe(3);
+    // A delivery with a day of its own is offered as they are, until it is there as work; one that falls on a milestone's day is that milestone.
+    for (const [title, dueDate] of [['Training material', '2027-05-20'], ['The full release', '2027-07-01']] as const) {
+      await h.api('layla').reading.add.mutate({ projectId: p, kind: 'deliverable', fields: { title, description: null, dueDate, dueRule: null } });
+    }
+    const waiting = async () => (await h.api('layla').newProject.contractMilestones.query({ projectId: p })).offered.filter((m) => !m.added).map((m) => [m.name, m.date]);
+    expect(await waiting()).toEqual([['Training material', '2027-05-20']]);
+    await h.owner.query(`insert into plan_task (id, org_id, project_id, position, name, duration, created_by) values (app.uuidv7(), $1, $2, 9000, 'Training material', 5, $3)`, [DEMO.org, p, DEMO.users.layla.id]);
+    expect(await waiting()).toEqual([]);
   });
 });

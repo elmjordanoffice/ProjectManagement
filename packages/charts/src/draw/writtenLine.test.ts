@@ -4,7 +4,7 @@ import { ticksAt, writtenLine, type WrittenDrawn, type WrittenRoom } from './wri
 
 /** The days a contract writes, on the line of time (docs/delivery-and-agile.md section 4.2). */
 const TODAY = dayNumber('2027-01-11');
-const roomOf = (width: number, scale = 1, over: Partial<WrittenRoom> = {}): WrittenRoom => ({ width, scale, name: (i) => (60 + ((i * 37) % 170)) * scale, month: 26 * scale, year: 30 * scale, steps: 10, ...over });
+const roomOf = (width: number, scale = 1, over: Partial<WrittenRoom> = {}): WrittenRoom => ({ width, scale, line: 20 * scale, space: 4 * scale, day: () => 48 * scale, name: (i) => Array.from({ length: 1 + (i % 5) }, (_, n) => (30 + ((i * 37 + n * 23) % 60)) * scale), month: 26 * scale, year: 30 * scale, ...over });
 const days = (n: number, every = 21, from = 6) => Array.from({ length: n }, (_, i) => TODAY + from + i * every);
 const ends = ({ s, w, end }: WrittenDrawn['names'][number]): [number, number] => (end ? [s - w, s] : [s, s + w]);
 
@@ -30,39 +30,29 @@ describe('the line of the days that a contract writes', () => {
     expect([...drawn.ticks].sort((a, b) => a.x - b.x)).toEqual(drawn.ticks);
   });
 
-  it.each(SIZES)('lets no name touch another or leave the page, with $n days at $width wide and $scale times the text', ({ width, scale, n }) => {
-    const { names, y } = writtenLine({ today: TODAY, days: days(n) }, roomOf(width, scale));
+  it.each(SIZES)('keeps its names over the line and inside the page, with $n days at $width wide and $scale times the text', ({ width, scale, n }) => {
+    const { names, y, stems } = writtenLine({ today: TODAY, days: days(n) }, roomOf(width, scale));
     expect(names.length).toBeGreaterThan(0);
     expect(names.length).toBeLessThanOrEqual(12);
-    for (const [k, one] of names.entries()) {
+    expect(stems).toHaveLength(names.length);
+    for (const one of names) {
       const [from, to] = ends(one);
-      // A name that is wider than the page can't help it.
-      if (one.w < width / 2) {
-        expect(from).toBeGreaterThanOrEqual(-1);
-        expect(to).toBeLessThanOrEqual(width + 9);
-      }
-      expect(one.y + 20 * scale).toBeLessThanOrEqual(y);
-      for (const other of names.slice(k + 1)) {
-        const [a, b] = ends(other);
-        expect(one.y !== other.y || to <= a + 8 || b <= from + 8).toBe(true);
-      }
+      expect(from).toBeGreaterThanOrEqual(0);
+      expect(to).toBeLessThanOrEqual(width);
+      expect(one.y).toBeGreaterThanOrEqual(0);
+      expect(one.y + one.h).toBeLessThan(y - 12);
     }
   });
 
-  it('leaves a day’s words out where a narrow window has room for them on neither side', () => {
-    const { names, ticks } = writtenLine({ today: TODAY, days: days(60) }, roomOf(280, 2, { name: (i) => (i === 0 ? 156 : i === 59 ? 190 : 214), steps: 2 }));
-    expect(ticks).toHaveLength(60);
-    expect(names.map((n) => n.i)).toEqual([0, 59]);
-    for (const one of names) {
-      const [from, to] = ends(one);
-      expect(from).toBeGreaterThanOrEqual(-8);
-      expect(to).toBeLessThanOrEqual(280 + 8);
-    }
+  it('says the day alone where its name has no room, as on a phone', () => {
+    const { names } = writtenLine({ today: TODAY, days: days(10) }, roomOf(326, 1, { name: () => [] }));
+    expect(names.length).toBeGreaterThanOrEqual(6);
+    for (const one of names) expect([one.lines, one.h]).toEqual([[], 20]);
   });
 
   it('names the next day and the last before any other, whatever has passed', () => {
     const all = [TODAY - 80, TODAY - 40, TODAY - 3, ...days(57, 9)];
-    const { names } = writtenLine({ today: TODAY, days: all }, roomOf(1056, 1, { steps: 2 }));
+    const { names } = writtenLine({ today: TODAY, days: all }, roomOf(1056));
     expect(names.map((n) => n.i)).toContain(3);
     expect(names.map((n) => n.i)).toContain(59);
     // Where all of them are over, the last of them is the one that counts.
@@ -85,6 +75,12 @@ describe('the line of the days that a contract writes', () => {
     const long = writtenLine({ today: TODAY, days: [TODAY + 30, TODAY + 365 * 5] }, roomOf(1056));
     expect(long.months.every((m) => m.year)).toBe(true);
     for (const { months, today } of [year, long]) for (const m of months) expect(m.s > today.s + 30 || m.s + 26 < today.s).toBe(true);
+  });
+
+  it('draws no mark of a month whose name would stand under Today', () => {
+    const drawn = writtenLine({ today: dayNumber('2027-03-10'), days: [dayNumber('2026-12-01'), dayNumber('2027-08-31')] }, roomOf(1056));
+    expect(drawn.months.map((m) => new Date(m.on * 86_400_000).getUTCMonth() + 1)).not.toContain(3);
+    expect(drawn.under.filter((s) => 'line' in s && s.width === 1)).toHaveLength(drawn.months.length);
   });
 
   it('sets its ticks out from Today, and has them at their places at the end', () => {

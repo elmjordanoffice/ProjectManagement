@@ -14,7 +14,6 @@ import type { MenuWay } from '../kit/parts/contract';
 import { Filter } from '../kit/parts/Choosing';
 import { Workbench } from '../kit/Workbench';
 import { useManagesProject } from '../money/data';
-import { usePlanLive } from '../plan/data';
 import { useHeard } from '../plan/said';
 import { SaidBar } from '../schedule/Bars';
 import { useAgileNav } from '../shell/nav';
@@ -38,7 +37,6 @@ const VIEWS = ['backlog', 'epics', 'releases'] as const;
 type Seen = (typeof VIEWS)[number];
 
 export default function BacklogScreen() {
-  usePlanLive();
   return useReadsShared() ? <SharedBacklogScreen /> : <Team />;
 }
 

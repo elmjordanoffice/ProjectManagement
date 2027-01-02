@@ -11,7 +11,7 @@ import { useCanUndo } from '../plan/actions';
 import { CalendarSheet } from '../plan/CalendarSheet';
 import { ContractMilestonesOffer } from '../plan/ContractMilestones';
 import { WaitsLine } from '../plan/WaitsList';
-import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../plan/data';
+import { usePlan, useSeesPlan, type PlanSnapshot } from '../plan/data';
 import { PasteSheet } from '../plan/PasteSheet';
 import { QuickAddSheet } from '../plan/QuickAdd';
 import { useHeard } from '../plan/said';
@@ -28,6 +28,7 @@ import { filtersOf, LayersMenu, MoreMenu, WHAT_IF, ZoomMenu } from './Menus';
 import { MovesPanel } from './MovesPanel';
 import { NewDaysPanel, Stays } from './NewDaysBar';
 import { AssignPanel, KeysPanel, RemovePanel, ShiftPanel } from './Panels';
+import { useViewers } from '../state/Live';
 import { useSession } from '../state/session';
 import { useManages } from '../status/data';
 import { NameBack, NewName } from './NewName';
@@ -46,8 +47,8 @@ export function ScheduleScreen() {
   const { locale, m, layout } = useLook();
   const sees = useSeesPlan();
   const plan = usePlan();
-  const { me } = useSession();
-  const { viewers } = usePlanLive();
+  const { me, project } = useSession();
+  const viewers = useViewers(sees ? (project?.id ?? null) : null);
   const w = useMemo(() => scheduleWords(locale, plan.data?.today ?? ''), [locale, plan.data?.today]);
   useInFrame({ name: w.name });
   if (plan.data && sees) return <Desk snapshot={plan.data} viewers={viewers.filter((v) => v.userId !== me.user.id).map((v) => v.name)} />;
@@ -451,7 +452,7 @@ function Panels({ page }: { page: SchedulePage }) {
         <>
           {open === 'days' ? <CalendarSheet snapshot={snapshot} onClose={close} /> : null}
           <PlanImportSheet open={open === 'import'} onClose={close} />
-          <QuickAddSheet open={open === 'quickAdd' || open === 'quickMilestone'} milestone={open === 'quickMilestone'} snapshot={snapshot} onClose={close} onAdded={page.setReturnTo} />
+          <QuickAddSheet open={open === 'quickAdd' || open === 'quickMilestone'} milestone={open === 'quickMilestone'} snapshot={snapshot} change={page.carrying} onClose={close} onAdded={page.setReturnTo} />
           {paste ? <PasteSheet snapshot={snapshot} text={paste.text} afterTaskId={paste.afterTaskId} onClose={() => page.setPaste(null)} /> : null}
           {starting ? <StartPanel key={starting.task.id} row={starting} snapshot={snapshot} reading={page.reading} w={w} onStart={(day) => page.startOn(starting.task, day)} onClose={page.stopStarting} /> : null}
         </>

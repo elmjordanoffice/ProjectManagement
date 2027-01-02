@@ -18,7 +18,7 @@ import { Face, Sides, type SidesPiece } from '../drawings';
 import { Act, Acts, Awaited, BackTo, Band, Brief, Col, Cols, Heading, LargeThing, ListPanel, Loading, MessageButton, Nothing, NotLoaded, NotShared, Row, Rows, Second, useInFrame, useLook, Words } from '../kit';
 import { useLooked } from '../lib/looked';
 import { useTRPC } from '../lib/trpc';
-import { usePlan, usePlanLive, useSeesPlan } from '../plan/data';
+import { usePlan, useSeesPlan } from '../plan/data';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useDocuments, usePeople, useProject, useReadableContract } from '../screens/hooks';
 import { useShut } from '../state/goOn';
@@ -66,7 +66,6 @@ function Theirs() {
   const project = useProject();
   const plan = usePlan();
   const owed = useCommitments();
-  usePlanLive();
   const failed = [plan, owed].find((q) => q.isError && !q.data);
   const people = usePeople();
   const party = read?.parties.find((p) => p.id === partyId);

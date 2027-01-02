@@ -49,7 +49,7 @@ export const DEMO_ANSWERS: FixtureAnswers = {
     ],
     acceptance_criteria: [],
     milestones: [
-      // The date is not in the quote: stored, but marked as needing confirmation.
+      // The quote stops short of the date that its own sentence gives, and is taken on to it.
       { fields: { title: 'M4 Release for user acceptance testing', date: '2027-06-22', dateRule: null }, citations: [{ passage: passageWith(d, 'M4 Release'), quote: 'M4 Release for user acceptance testing' }] },
     ],
     payment_terms: [

@@ -19,6 +19,7 @@ import { DayPanel } from '../DayPanel';
 import { RequestPanel } from '../RequestPanel';
 import { RequestSteps } from '../RequestSteps';
 import { AnswerIt, Answered, Earlier } from './Answer';
+import { CarryOut } from './CarryOut';
 import type { ChangeActs, ChangeSeen } from './contract';
 import { ContractSays } from './ContractSays';
 import { DocSheet } from './DocSheet';
@@ -106,9 +107,10 @@ export function ChangeView({ seen, acts, opens = null, attach, talk = null }: Ch
               <View style={{ gap: phone ? (assessing ? 14 : 28) : 36 }}>
                 {said}
                 {document || request.status === 'drafted' ? <PaperStands seen={seen} acts={acts} onOpen={setOpen} tell={tell} /> : null}
+                <CarryOut seen={seen} acts={acts} />
                 {readFirst ? deputy : null}
                 {assessing ? <AnswerIt key={page.currentDecisionId} page={page} readOnly={readOnly} onAnswer={async (option, reason) => (await acts.answer(option, reason), tell(w.change.saved))} /> : <Answered page={page} readOnly={readOnly} onAgain={acts.answerAgain} />}
-                {seen.backlog ? <Backlog of={seen.backlog} readOnly={readOnly} onAdd={async () => (await acts.toBacklog(), tell(m.sprints.request.addedToast))} /> : null}
+                {seen.backlog && (seen.backlog.added || !request.parts) ? <Backlog of={seen.backlog} readOnly={readOnly} onAdd={async () => (await acts.toBacklog(), tell(m.sprints.request.addedToast))} /> : null}
                 {readFirst ? null : deputy}
                 <Earlier page={page} />
                 {talk}

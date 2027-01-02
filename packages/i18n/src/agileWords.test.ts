@@ -223,6 +223,7 @@ describe('the Scrum moments', () => {
       'Sprint 4 ends on 11 March 2027: record its review and retrospective.',
       'تنتهي الدورة 4 في 11 مارس 2027: سجّل مراجعتها ووقفة التحسين.',
     ]);
+    expect(both((l) => sprintCardText(l, { kind: 'start_sprint', number: 5, on: '2027-03-14' }))).toEqual(['Start Sprint 5, planned from 14 March 2027.', 'ابدأ الدورة 5، المخطَّط لها من 14 مارس 2027.']);
     expect(both((l) => sprintCardText(l, { kind: 'close_sprint', number: 4 }))).toEqual(['Close Sprint 4.', 'أغلق الدورة 4.']);
   });
 

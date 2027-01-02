@@ -19,14 +19,14 @@ const FACTS: TermFacts = {
 };
 /** The letters in the longest word of what releases each share. */
 const LONGEST = [9, 10, 10, 7, 8];
-const room = (width: number, scale = 1): TermRoom => ({ width, scale, name: (i) => (NAMES[i]!.length + 14) * 7 * scale, foot: () => 40 * scale, word: (i) => LONGEST[i]! * 7 * scale, month: (_, year) => (year ? 60 : 26) * scale });
+const room = (width: number, scale = 1): TermRoom => ({ width, scale, line: 20 * scale, space: 4 * scale, day: () => 48 * scale, name: (i) => [NAMES[i]!.split(' ').map((word) => word.length * 7 * scale)], foot: () => 40 * scale, word: (i) => LONGEST[i]! * 7 * scale, month: (_, year) => (year ? 60 : 26) * scale });
 
 describe('the terms of a contract', () => {
   for (const [width, scale] of [[1088, 1], [TERMS_WIDE, 1], [1088, 1.3]] as const) {
     it(`keeps every word inside ${width} at ${scale * 100}% and no two on each other`, () => {
       const drawn = terms(FACTS, room(width, scale));
       expect(drawn.names).toHaveLength(7);
-      const boxes = drawn.names.map((n) => ({ from: n.end ? n.s - n.w + 8 : n.s, to: n.end ? n.s : n.s + n.w - 8, y: n.y }));
+      const boxes = drawn.names.map((n) => ({ from: n.end ? n.s - n.w : n.s, to: n.end ? n.s : n.s + n.w, y: n.y }));
       for (const b of boxes) {
         expect(b.from).toBeGreaterThanOrEqual(0);
         expect(b.to).toBeLessThanOrEqual(width);

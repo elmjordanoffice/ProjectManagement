@@ -19,10 +19,7 @@ export function FirstDay({ page, w, onAdd }: { page: LogPage; w: RiskPageWords; 
   const drafting = useDraftingState();
   const state = drafting.data?.visible ? drafting.data : null;
   const deputy = !!state?.deputy.available;
-  const start = useStartRegisters(
-    () => tell(w.first.drafting),
-    () => undefined,
-  );
+  const start = useStartRegisters(() => tell(w.first.drafting));
   const running = page.drafting || start.isPending;
   const phone = layout === 'phone';
   // Nothing more comes into an archived project, so nothing is promised of it.

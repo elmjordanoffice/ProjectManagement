@@ -7,13 +7,16 @@ import { sql, type Tx } from '@almodeer/db';
 import { constraintForMove, wouldCreateCycle } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { expectUpdated, requireManager } from '../access';
+import { expectUpdated, requireManager, requireProjectManager } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { carryChange } from '../decisions/changes';
+import { todayOf } from '../living/load';
 import { afterChange } from '../status/afterChange';
-import { addTask, addTaskLink, dropLinksToAncestors, linkGraph, requireOwedParty, slotAfter, taskFacts, type TaskFacts } from '../plan/addTask';
+import { addTask, addTaskLink, dropLinksToAncestors, linkGraph, putBackLinks, requireOwedParty, slotAfter, taskFacts, type TaskFacts } from '../plan/addTask';
 import { busyDuring } from '../plan/workload';
 import { planMoveUnfinished } from '../plan/catchUp';
 import { keepMoves, relinking, type Changing, type DateFields } from '../plan/movedWith';
+import { sharesBeforeDone } from '../status/doneDays';
 import { calendarOf, computePlan, POSITION_GAP, readPlan, todayIn, type PlanSnapshot } from '../plan/snapshot';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -67,6 +70,8 @@ const taskPatch = z.object({
   deadline: date.nullable().optional(),
   /** Where the contract sets the deadline, such as "Clause 4.4"; empty or null for none said. */
   deadlineSource: z.string().trim().max(80).nullable().optional(),
+  /** What allows go-live another day by hand: it was copied wrongly. What both sides agreed goes through projects.agreeFinish. */
+  correction: z.boolean().optional(),
   /**
    * A second date the contract gives for the same deadline, open with the client; null settles it,
    * keeping the deadline (to keep the other date, send it as the deadline with this null).
@@ -76,6 +81,23 @@ const taskPatch = z.object({
   /** The party outside the team the task is owed to, or null for none. */
   owedToPartyId: z.uuid().nullable().optional(),
 });
+
+/**
+ * Go-live's date in the contract is the project's own, which both sides agreed to, so another day there needs what allows it: an
+ * agreed change, or that the day was copied wrongly, which the project manager says. To choose between the two that the contract
+ * gives, or to open that choice again, is no change to it.
+ */
+async function requireGoLiveAllowed(tx: Tx, projectId: string, { taskId, deadline, altDeadline, correction }: Pick<z.infer<typeof taskPatch>, 'taskId' | 'altDeadline' | 'correction'> & { deadline: string }): Promise<void> {
+  const changes = (
+    await tx.execute(
+      sql`select 1 from plan_task where id = ${taskId} and id = app.benefit_start_milestone(${projectId}) and deadline <> ${deadline}::date
+            and alt_deadline is distinct from ${deadline}::date and deadline is distinct from ${altDeadline?.date ?? null}::date`,
+    )
+  ).rows.length;
+  if (!changes) return;
+  await requireProjectManager(tx, projectId);
+  if (!correction) throw new TRPCError({ code: 'BAD_REQUEST', message: 'goLiveAsks' });
+}
 
 /** A task as it was before "Move unfinished work to after today", at the version the move left it. */
 const movedTask = z
@@ -103,6 +125,16 @@ export type PredecessorError = 'self' | 'summary' | 'loop';
 /** One link into a task, by the id of the task it waits for. */
 const incomingLink = z.object({ predecessorId: z.uuid(), type: z.enum(LINK_TYPES), lag, lagUnit }).refine(lagFits, { message: 'lag' });
 type IncomingLink = z.infer<typeof incomingLink>;
+
+/** A row that changes its level, and what was taken from it before, which comes back with it (putBackLinks). */
+const outlined = z.object({
+  taskId: z.uuid(),
+  version: z.number().int(),
+  links: z
+    .array(z.object({ predecessorId: z.uuid(), successorId: z.uuid(), type: z.enum(LINK_TYPES), lag, lagUnit }).refine(lagFits, { message: 'lag' }))
+    .max(2000)
+    .default([]),
+});
 
 /** Whether two lists hold the same links, in any order. */
 function sameLinks(a: readonly IncomingLink[], b: readonly IncomingLink[]): boolean {
@@ -167,7 +199,11 @@ async function setAssignees(
 export const planRouter = router({
   /** The whole plan, scheduled, with what the person may do with it. */
   get: orgProcedure.input(projectInput).query(({ ctx, input }) =>
-    ctx.run((tx) => loadSnapshot(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY)),
+    ctx.run(async (tx) => {
+      const plan = await loadSnapshot(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
+      const before = await sharesBeforeDone(tx, input.projectId);
+      return { ...plan, tasks: plan.tasks.map((t) => (before.has(t.id) ? { ...t, shareBefore: before.get(t.id)! } : t)) };
+    }),
   ),
 
   /**
@@ -265,10 +301,16 @@ export const planRouter = router({
         start: date.optional(),
         deadline: date.optional(),
         assignees: assigneeList.optional(),
+        /** The signed change whose work it is, which is then done. */
+        changeId: z.uuid().optional(),
       }),
     )
-    .mutation(({ ctx, input }) =>
-      ctx.run((tx) => addTask(tx, ctx, input)),
+    .mutation(({ ctx, input: { changeId, ...input } }) =>
+      ctx.run(async (tx) => {
+        const added = await addTask(tx, ctx, input);
+        if (changeId) await carryChange(tx, input.projectId, changeId, 'work', { as: 'done', on: await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY) });
+        return added;
+      }),
     ),
 
   /**
@@ -285,6 +327,7 @@ export const planRouter = router({
         if (task.has_children) throw new TRPCError({ code: 'BAD_REQUEST', message: 'summaryRollsUp' });
         await requireOwedParty(tx, task.project_id, input.owedToPartyId);
       }
+      if (input.deadline) await requireGoLiveAllowed(tx, task.project_id, { ...input, deadline: input.deadline });
 
       const before = scheduling ? await readPlan(tx, task.project_id, ctx.userId) : null;
       const set = [sql`version = version + 1`, sql`updated_at = now()`];
@@ -333,8 +376,11 @@ export const planRouter = router({
     }),
   ),
 
-  /** Makes the task the last task under the one above it, which becomes a summary task. */
-  indent: orgProcedure.input(z.object({ taskId: z.uuid(), version: z.number().int() })).mutation(({ ctx, input }) =>
+  /**
+   * Makes the task the last task under the one above it, which becomes a summary task. What undoes an outdent sends `links`, those it took
+   * away, and `below`, the rows that went along under the task, which stand after it again.
+   */
+  indent: orgProcedure.input(outlined.extend({ below: z.array(z.uuid()).max(2000).default([]) })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const task = await taskFacts(tx, input.taskId);
       await requireManager(tx, task.project_id);
@@ -349,15 +395,21 @@ export const planRouter = router({
                                                   where id = ${task.id} and version = ${input.version} returning version`)
       ).rows;
       const version = await expectUpdated(tx, rows, 'plan_task', task.id);
-      return { version, removedLinks: await dropLinksToAncestors(tx, task.project_id) };
+      for (const [i, id] of input.below.entries()) {
+        await tx.execute(sql`update plan_task set parent_id = ${above.id}, position = ${position + (i + 1) * POSITION_GAP}, updated_at = now() where id = ${id} and parent_id = ${task.id}`);
+      }
+      const removed = await dropLinksToAncestors(tx, task.project_id);
+      await putBackLinks(tx, ctx.orgId, task.project_id, input.links);
+      return { version, removed, below: [] as string[] };
     }),
   ),
 
   /**
    * Moves the task up a level, right after its summary task. As in MS Project, the tasks below it
-   * at its old level become its tasks, so the rows keep their order on screen.
+   * at its old level become its tasks, so the rows keep their order on screen: they are `below`. What undoes an indent sends the
+   * `links` it took away.
    */
-  outdent: orgProcedure.input(z.object({ taskId: z.uuid(), version: z.number().int() })).mutation(({ ctx, input }) =>
+  outdent: orgProcedure.input(outlined).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const task = await taskFacts(tx, input.taskId);
       await requireManager(tx, task.project_id);
@@ -377,7 +429,9 @@ export const planRouter = router({
         await tx.execute(sql`update plan_task set parent_id = ${task.id}, position = ${next}, updated_at = now() where id = ${b.id}`);
         next += POSITION_GAP;
       }
-      return { version, removedLinks: await dropLinksToAncestors(tx, task.project_id) };
+      const removed = await dropLinksToAncestors(tx, task.project_id);
+      await putBackLinks(tx, ctx.orgId, task.project_id, input.links);
+      return { version, removed, below: below.map((b) => b.id) };
     }),
   ),
 

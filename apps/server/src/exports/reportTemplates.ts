@@ -24,9 +24,8 @@ export type TemplateLanguages = 'en' | 'ar' | 'both' | 'one';
 
 export type TemplateCheck = { ok: true; info: TemplateInfo; fields: string[]; languages: TemplateLanguages } | { ok: false; problems: TemplateProblem[] };
 
-/** Checks an uploaded template: its format by content, then every field against the fields Almodeer fills. */
-export function checkTemplate(bytes: Uint8Array): TemplateCheck {
-  const read = readTemplate(bytes);
+/** Checks an uploaded template: its format by content, then every field against the fields Almodeer fills. `read`: what was read of it, where it was read apart. */
+export function checkTemplate(bytes: Uint8Array, read = readTemplate(bytes)): TemplateCheck {
   if ('refused' in read) return { ok: false, problems: [{ kind: read.refused }] };
   if (read.fields.length === 0) return { ok: false, problems: [{ kind: 'no_fields' }] };
   const problems: TemplateProblem[] = [];

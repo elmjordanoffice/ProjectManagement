@@ -144,9 +144,10 @@ async function readInContract(reader: Reader, projectId: string, dates: SQL): Pr
 /** The rows whose date is said to be the contract's: those whose clause the reader can read. */
 export const inContract = (reader: Reader, projectId: string, rows: readonly PartyRow[]): Promise<Set<string>> => readInContract(reader, projectId, theseTasks(rows));
 
-/** The project's go-live milestone, which its own date was entered with, as `app.benefit_key_milestone` picks it. */
+/** The project's go-live milestone, as `app.benefit_key_milestone` picks it. */
 const goLiveOf = (projectId: string) => sql`t.id = (select k.id from plan_task k join project p on p.id = k.project_id
-  where p.id = ${projectId} and k.kind = 'task' and k.duration = 0 and k.deadline = p.finishes_on order by k.position desc, k.id desc limit 1)`;
+  where p.id = ${projectId} and k.kind = 'task' and k.duration = 0 and (k.id = p.go_live_task_id or k.deadline = p.finishes_on)
+  order by (k.id is not distinct from p.go_live_task_id) desc, k.position desc, k.id desc limit 1)`;
 
 /**
  * The project's own date as somebody who reads no forecast is told it: whether it may be said to be the contract's, because they can

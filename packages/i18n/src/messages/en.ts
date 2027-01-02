@@ -49,6 +49,7 @@ import { organisationPageEn } from './organisationPageEn';
 import { portfolioPageEn } from './portfolioPageEn';
 import { newProjectPageEn } from './newProjectPageEn';
 import { settingsPageEn } from './settingsPageEn';
+import { refusalsEn } from './refusalsEn';
 import { signInEn } from './signInEn';
 import { feelEn } from './feelEn';
 import { waitingEn } from './waitingEn';
@@ -140,6 +141,7 @@ export const en = {
     other: 'Document',
   },
   signIn: signInEn,
+  refusals: refusalsEn,
   overview: {
     /** Of their side's work that can't start before something of ours. */
     guestNothingYet: 'Nothing is needed from you yet.',
@@ -225,7 +227,7 @@ export const en = {
   riskReasons: troubleEn.reasons,
   today: {
     comingUpTitle: 'Coming up',
-    comingUpNone: 'No contract date is coming up.',
+    comingUpNone: 'No confirmed date in the contract is coming up.',
     comingUpSeeAll: 'See all contract dates',
     prepareMeeting: 'Prepare for a meeting',
   },
@@ -666,7 +668,6 @@ export const en = {
     start: 'Start the registers',
     started: 'The registers are started. The drafts composed from the contract and the team list are ready to confirm.',
     startedDeputy: 'The registers are started. Deputy is drafting the rest.',
-    startFailed: 'The registers didn’t start. Try again.',
     drafting: 'Deputy is drafting the registers',
     failed: 'Deputy stopped before it finished drafting. What Almodeer composed is kept.',
     waitingTitle: 'Drafts to confirm',
@@ -735,6 +736,8 @@ export const en = {
     approved: 'Approved by {name} on {date}',
     sent: 'Sent on {date}',
     milestone: 'Milestone',
+    /** What a payment is called that no delivery releases. */
+    shareOf: '{percent} of the fee: {releases}',
     event: 'What happened',
     eventOn: 'On {date}',
     acceptedInApp: 'Accepted on {date} in Almodeer by {name}',
@@ -944,7 +947,7 @@ export const en = {
     feeNone: 'None of these is the fee',
     vatNotStated: 'The contract doesn’t say',
     vatBasis: { excluded: 'Excluding VAT', included: 'Including VAT' },
-    noPayment: 'No confirmed payment term gives days to pay.',
+    noPayment: 'No sentence of the contract was read that gives the days to pay. Check it before you write them.',
     paymentNone: 'None of these',
     typedTerm: 'Paid after the client receives the invoice',
   },
@@ -990,6 +993,8 @@ export const en = {
     },
     happenedOn: 'It happened on',
     note: 'What happened',
+    /** Under it: who reads it. */
+    noteFor: 'For the managers. The client doesn’t read it.',
     noteNeeded: 'Say what happened.',
     prepare: 'Prepare',
     prepared: 'The payment request is composed.',

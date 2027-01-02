@@ -14,7 +14,8 @@ import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness'
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
 import { renderHtml } from '../src/exports/render';
-import { PlanEvents } from '../src/live';
+import { NOTHING, type Hears } from '../src/live/hears';
+import { LiveUpdates, type Listener } from '../src/live/updates';
 import { layoutPlan } from '../src/plans/export';
 import { baseEnv, client as clientFor, code, message, signIn as signInTo } from './helpers';
 
@@ -415,7 +416,7 @@ describe('editing the plan', () => {
     }
     const [gather, hold, publish] = ids as [string, string, string];
     const holdTask = (await plan(api)).tasks.find((t) => t.id === hold)!;
-    await api.plan.outdent.mutate({ taskId: hold, version: holdTask.version });
+    const out = await api.plan.outdent.mutate({ taskId: hold, version: holdTask.version });
     let p = await plan(api);
     const find = (id: string) => p.tasks.find((t) => t.id === id)!;
     expect(find(gather).parentId).toBe(phase.id);
@@ -423,6 +424,14 @@ describe('editing the plan', () => {
     expect(find(publish).parentId).toBe(hold);
     // The rows keep their order on screen.
     expect([find(phase.id).row, find(gather).row, find(hold).row, find(publish).row]).toEqual([35, 36, 37, 38]);
+
+    // Undoing it gives the rows that went along back to the phase, after it, in the order they had.
+    expect(out.below).toEqual([publish]);
+    const undone = await api.plan.indent.mutate({ taskId: hold, version: out.version, below: out.below });
+    p = await plan(api);
+    expect([gather, hold, publish].map((id) => [find(id).parentId, find(id).row])).toEqual([[phase.id, 36], [phase.id, 37], [phase.id, 38]]);
+    await api.plan.outdent.mutate({ taskId: hold, version: undone.version });
+    p = await plan(api);
 
     // Linking a task to its own summary task makes no sense: indenting removes such a link.
     await api.plan.addLink.mutate({ predecessorId: gather, successorId: publish });
@@ -432,7 +441,7 @@ describe('editing the plan', () => {
     expect(find(hold).summary).toBe(false);
     const again = find(hold);
     const result = await api.plan.indent.mutate({ taskId: hold, version: again.version });
-    expect(result.removedLinks).toBe(0);
+    expect(result.removed).toEqual([]);
     p = await plan(api);
     expect(find(hold).parentId).toBe(phase.id);
 
@@ -447,13 +456,21 @@ describe('editing the plan', () => {
     const api = await as('layla');
     const phase = await api.plan.addTask.mutate({ projectId: DEMO.project, name: 'Close-out checks' });
     const first = await api.plan.addTask.mutate({ projectId: DEMO.project, name: 'Check the archive', afterTaskId: phase.id });
-    await api.plan.addLink.mutate({ predecessorId: phase.id, successorId: first.id });
+    await api.plan.addLink.mutate({ predecessorId: phase.id, successorId: first.id, lag: 2 });
     const firstTask = (await plan(api)).tasks.find((t) => t.id === first.id)!;
     const result = await api.plan.indent.mutate({ taskId: first.id, version: firstTask.version });
-    expect(result.removedLinks).toBe(1);
-    const p = await plan(api);
+    const taken = { predecessorId: phase.id, successorId: first.id, type: 'FS', lag: 2, lagUnit: 'd' } as const;
+    expect(result.removed).toEqual([taken]);
+    let p = await plan(api);
     expect(p.links.some((l) => l.successorId === first.id)).toBe(false);
     expect(p.issues).toEqual([]);
+    // Undoing it puts the row and the link back, and it can be done again.
+    const back = await api.plan.outdent.mutate({ taskId: first.id, version: result.version, links: result.removed });
+    p = await plan(api);
+    expect(p.tasks.find((t) => t.id === first.id)!.parentId).toBeNull();
+    expect(p.links.find((l) => l.successorId === first.id)).toMatchObject(taken);
+    expect((await api.plan.indent.mutate({ taskId: first.id, version: back.version })).removed).toEqual([taken]);
+    p = await plan(api);
     await api.plan.deleteTasks.mutate({ projectId: DEMO.project, tasks: [{ taskId: phase.id, version: p.tasks.find((t) => t.id === phase.id)!.version }] });
     expect((await plan(api)).tasks).toHaveLength(34);
   });
@@ -657,6 +674,12 @@ describe('progress, comments and history', () => {
     expect(await refusal(yousef.tasks.updateProgress.mutate({ taskId: sdd.id, version: sdd.version, percent: 10 }))).toEqual({ code: 'CONFLICT', message: 'changedElsewhere' });
     // The review now waits only on the UX work.
     expect((await taskIn(yousef, 'review')).waitingOn).toEqual([planId('ux')]);
+    // Marked done by mistake and set back, it has the 60% it had, and a page knows as much before it asks.
+    const done = await taskIn(yousef, 'sdd');
+    expect(done.shareBefore).toBe(60);
+    const back = await yousef.tasks.updateProgress.mutate({ taskId: sdd.id, version: done.version, status: 'in_progress' });
+    expect(await taskIn(yousef, 'sdd')).toMatchObject({ status: 'in_progress', percentComplete: 60 });
+    await yousef.tasks.updateProgress.mutate({ taskId: sdd.id, version: back.version, status: 'done' });
   });
 
   it('anyone who sees the plan comments; only the author deletes', async () => {
@@ -707,12 +730,17 @@ describe('progress, comments and history', () => {
 });
 
 describe('live updates', () => {
-  async function open(user: keyof typeof DEMO.users, org: string = DEMO.org) {
+  /** As the browser of somebody with the project's Schedule open. */
+  const address = (query: string = `org=${DEMO.org}&at=${DEMO.project}`) => `http://localhost:8787/api/live?${query}`;
+  const listen = async (user: keyof typeof DEMO.users, query?: string, app = created.app) => {
     await as(user);
-    return created.app.fetch(
-      new Request(`http://localhost:8787/api/projects/${DEMO.project}/events?org=${org}`, { headers: { cookie: cookies.get(DEMO.users[user].email)! } }),
-    );
-  }
+    return app.fetch(new Request(address(query), { headers: { cookie: cookies.get(DEMO.users[user].email)! } }));
+  };
+  /** A browser of somebody on the team, told of by name. */
+  const TEAM: Hears = { ...NOTHING, projects: new Map([[DEMO.project, 'ours']]), member: true };
+  const browser = (name: string, seen: string[] = []): Listener => ({
+    orgId: DEMO.org, viewer: { userId: name.toLowerCase(), name }, at: DEMO.project, hears: TEAM, read: () => Promise.resolve(TEAM), tell: (event) => void seen.push(event),
+  });
 
   async function readUntil(reader: ReadableStreamDefaultReader<Uint8Array>, pattern: RegExp): Promise<string> {
     const decoder = new TextDecoder();
@@ -728,7 +756,7 @@ describe('live updates', () => {
   }
 
   it('tells everyone with the plan open when it changes, and who else is looking', async () => {
-    const res = await open('yousef');
+    const res = await listen('yousef');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toMatch(/text\/event-stream/);
     const reader = res.body!.getReader();
@@ -737,30 +765,31 @@ describe('live updates', () => {
     const api = await as('layla');
     const ux = await taskIn(api, 'ux');
     await api.plan.updateTask.mutate({ taskId: ux.id, version: ux.version, notes: 'Prototype reviewed with the client' });
-    const next = await readUntil(reader, /event: plan/);
+    const next = await readUntil(reader, /event: changed/);
     // Only that something changed: the change itself is fetched with the person's own access.
+    expect(next).toContain(`data: {"project":"${DEMO.project}"}`);
     expect(next).not.toMatch(/Prototype/);
     await reader.cancel();
   });
 
   it('keeps telling the people still looking after someone else leaves, however late the leaving is noticed', async () => {
     const seen: string[] = [];
-    const leaving = await created.events.subscribe(DEMO.org, DEMO.project, { userId: 'a', name: 'A' }, () => undefined);
+    const leaving = await created.events.open(browser('A'));
     leaving();
-    const staying = await created.events.subscribe(DEMO.org, DEMO.project, { userId: 'b', name: 'B' }, (event) => seen.push(event));
+    const staying = await created.events.open(browser('B', seen));
     // The first stream is told to stop a second time, as a stream is when its keep-alive loop ends.
     leaving();
     const api = await as('layla');
     const ux = await taskIn(api, 'ux');
     await api.plan.updateTask.mutate({ taskId: ux.id, version: ux.version, notes: 'Checked after someone left' });
-    await expect.poll(() => seen.includes('plan'), { timeout: 5000 }).toBe(true);
+    await expect.poll(() => seen.includes('changed'), { timeout: 5000 }).toBe(true);
     expect(created.events.viewers(DEMO.project).map((v) => v.name)).toEqual(['B']);
     staying();
   });
 
-  it('listens again after the database drops its connection, and tells open plans to fetch what they missed', async () => {
+  it('listens again after the database drops its connection, and tells open pages to ask for what they missed', async () => {
     const seen: string[] = [];
-    const stop = await created.events.subscribe(DEMO.org, DEMO.project, { userId: 'c', name: 'C' }, (event) => seen.push(event));
+    const stop = await created.events.open(browser('C', seen));
     try {
       // End the server's listening connection, as a database restart or failover does.
       const ended = await pools.app.query<{ ok: boolean }>(
@@ -768,12 +797,12 @@ describe('live updates', () => {
       );
       expect(ended.rows).toEqual([{ ok: true }]);
       // Nothing changed on the plan, but whatever did while the connection was down was never announced.
-      await expect.poll(() => seen.includes('plan'), { timeout: 10_000 }).toBe(true);
+      await expect.poll(() => seen.filter((e) => e === 'ready').length, { timeout: 10_000 }).toBe(2);
       seen.length = 0;
       const api = await as('layla');
       const ux = await taskIn(api, 'ux');
       await api.plan.updateTask.mutate({ taskId: ux.id, version: ux.version, notes: 'Checked after the database came back' });
-      await expect.poll(() => seen.includes('plan'), { timeout: 5000 }).toBe(true);
+      await expect.poll(() => seen.includes('changed'), { timeout: 5000 }).toBe(true);
     } finally {
       stop();
     }
@@ -781,10 +810,7 @@ describe('live updates', () => {
 
   it('asks a proxy in front to pass a stream on as it comes, and lets every browser go when the server stops', async () => {
     const other = createApp(loadEnv({ ...baseEnv, ALMODEER_TODAY: TODAY }), pools);
-    await as('yousef');
-    const res = await other.app.fetch(
-      new Request(`http://localhost:8787/api/projects/${DEMO.project}/events?org=${DEMO.org}`, { headers: { cookie: cookies.get(DEMO.users.yousef.email)! } }),
-    );
+    const res = await listen('yousef', undefined, other.app);
     expect([res.headers.get('content-type'), res.headers.get('cache-control'), res.headers.get('x-accel-buffering')]).toEqual(['text/event-stream', 'no-cache, no-transform', 'no']);
     const reader = res.body!.getReader();
     await readUntil(reader, /event: presence/);
@@ -796,10 +822,7 @@ describe('live updates', () => {
   it('keeps a browser’s stream open through a database outage, so it hears about what it missed once the database is back', async () => {
     // A second server whose streams beat every 50 ms, so access checks fall inside the outage.
     const fast = createApp(loadEnv({ ...baseEnv, ALMODEER_TODAY: TODAY }), pools, { liveBeatMs: 50 });
-    await as('yousef');
-    const res = await fast.app.fetch(
-      new Request(`http://localhost:8787/api/projects/${DEMO.project}/events?org=${DEMO.org}`, { headers: { cookie: cookies.get(DEMO.users.yousef.email)! } }),
-    );
+    const res = await listen('yousef', undefined, fast.app);
     expect(res.status).toBe(200);
     const reader = res.body!.getReader();
     let refused = 0;
@@ -821,7 +844,7 @@ describe('live updates', () => {
       expect(during.match(/: still here/g)?.length ?? 0).toBeGreaterThanOrEqual(6);
       outage.mockRestore();
       // Once the database is back, the server listens again and tells the stream to fetch what it missed.
-      expect(await readUntil(reader, /event: plan/)).toMatch(/event: plan/);
+      expect(await readUntil(reader, /event: ready/)).toContain('data: {"quiet":0}');
     } finally {
       outage.mockRestore();
       await reader.cancel();
@@ -861,25 +884,25 @@ describe('live updates', () => {
     };
   }
 
-  it('notices a listening connection that went silent without closing, listens on another, and tells open plans to fetch', async () => {
+  it('notices a listening connection that went silent without closing, listens on another, and tells open pages to ask again', async () => {
     const database = await relay(new URL(baseEnv.DATABASE_URL));
     const pool = createPool(database.url);
-    const hub = new PlanEvents(pool, { firstMs: 50, maxMs: 200 }, { everyMs: 200, timeoutMs: 300 });
+    const hub = new LiveUpdates(pool, { firstMs: 50, maxMs: 200 }, { everyMs: 200, timeoutMs: 300 });
     const seen: string[] = [];
     try {
-      await hub.subscribe(DEMO.org, DEMO.project, { userId: 'd', name: 'D' }, (event) => seen.push(event));
+      await hub.open(browser('D', seen));
       seen.length = 0;
       // While the connection answers, being asked again and again does not make the server drop it.
       await new Promise((resolve) => setTimeout(resolve, 700));
-      expect(seen).not.toContain('plan');
+      expect(seen).not.toContain('ready');
       database.silence();
       // Nothing on the plan changed, but whatever did while the connection was silent never reached the server.
-      await expect.poll(() => seen.includes('plan'), { timeout: 10_000 }).toBe(true);
+      await expect.poll(() => seen.includes('ready'), { timeout: 10_000 }).toBe(true);
       seen.length = 0;
       const api = await as('layla');
       const ux = await taskIn(api, 'ux');
       await api.plan.updateTask.mutate({ taskId: ux.id, version: ux.version, notes: 'Checked after a silent failover' });
-      await expect.poll(() => seen.includes('plan'), { timeout: 5000 }).toBe(true);
+      await expect.poll(() => seen.includes('changed'), { timeout: 5000 }).toBe(true);
     } finally {
       await hub.stop();
       await database.close();
@@ -887,10 +910,73 @@ describe('live updates', () => {
     }
   });
 
-  it('refuses people who do not see the plan, and anyone not signed in', async () => {
-    expect((await open('salma')).status).toBe(403);
-    expect((await open('layla', '01a2309f-0000-7000-8000-000000000001')).status).toBe(403);
-    const anonymous = await created.app.fetch(new Request(`http://localhost:8787/api/projects/${DEMO.project}/events?org=${DEMO.org}`));
-    expect(anonymous.status).toBe(401);
+  it('is heard in the organisation that is open by whoever is in it, and who has a plan open only by those who read it', async () => {
+    const salma = (await listen('salma')).body!.getReader();
+    const reader = (await listen('yousef')).body!.getReader();
+    await readUntil(reader, /event: presence/);
+    const api = await as('layla');
+    const ux = await taskIn(api, 'ux');
+    await api.tasks.addComment.mutate({ taskId: ux.id, body: 'Our own side’s' });
+    await readUntil(reader, /event: changed/);
+    // What a client may read something of changes: she hears of that, and heard of nothing before it.
+    await api.plan.updateTask.mutate({ taskId: ux.id, version: ux.version, notes: 'Shown to the client' });
+    expect(await readUntil(salma, /event: changed[^\n]*\n[^\n]*\n\n/)).toMatch(/^event: ready\ndata: \{"quiet":\d+\}\n\nevent: changed\n/);
+    await salma.cancel();
+    await reader.cancel();
+  });
+
+  it('tells a person taken off a project to ask who they are, and nothing of it from then on', async () => {
+    const fast = createApp(loadEnv({ ...baseEnv, ALMODEER_TODAY: TODAY }), pools, { liveBeatMs: 50 });
+    const reader = (await listen('yousef', undefined, fast.app)).body!.getReader();
+    const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+    await owner.connect();
+    const { rows } = await owner.query("delete from project_member where project_id = $1 and user_id = $2 returning *", [DEMO.project, DEMO.users.yousef.id]);
+    const back = () => owner.query('insert into project_member select * from jsonb_populate_record(null::project_member, $1) on conflict do nothing', [JSON.stringify(rows[0])]);
+    try {
+      await readUntil(reader, /event: you/);
+      const api = await as('layla');
+      const ux = await taskIn(api, 'ux');
+      await api.plan.updateTask.mutate({ taskId: ux.id, version: ux.version, notes: 'After he was taken off it' });
+      expect(await readUntil(reader, /(: still here\n\n[\s\S]*){8}/)).not.toMatch(/event: changed/);
+      // Put back, he hears of it again without opening anything.
+      await back();
+      await readUntil(reader, /event: you/);
+      await api.plan.updateTask.mutate({ taskId: ux.id, version: ux.version + 1, notes: 'After he was put back' });
+      await readUntil(reader, /event: changed/);
+    } finally {
+      await back();
+      await owner.end();
+      await reader.cancel();
+      await fast.events.stop();
+    }
+  });
+
+  it('tells every browser of a session that ended, then lets it go; and a page left open prolongs nobody’s session', async () => {
+    const fast = createApp(loadEnv({ ...baseEnv, ALMODEER_TODAY: TODAY }), pools, { liveBeatMs: 50 });
+    const cookie = await signInTo(fast.app, DEMO.users.yousef.email);
+    const reader = (await fast.app.fetch(new Request(address(), { headers: { cookie } }))).body!.getReader();
+    const session = () => pools.auth.query<{ id: string; expires_at: Date }>('select id, expires_at from auth.session where user_id = $1 order by created_at desc limit 1', [DEMO.users.yousef.id]).then((r) => r.rows[0]!);
+    try {
+      // So old that anybody at work would have it prolonged.
+      const { id } = await session();
+      await pools.auth.query("update auth.session set expires_at = now() + interval '5 days', updated_at = now() - interval '9 days' where id = $1", [id]);
+      const before = await session();
+      await readUntil(reader, /(: still here\n\n[\s\S]*){6}/);
+      expect(await session()).toEqual(before);
+      const out = await fast.app.fetch(new Request('http://localhost:8787/api/auth/sign-out', { method: 'POST', headers: { cookie, origin: 'http://localhost:8787', 'content-type': 'application/json' }, body: '{}' }));
+      expect(out.status).toBe(200);
+      await readUntil(reader, /event: you/);
+      while (!(await reader.read()).done);
+    } finally {
+      await fast.events.stop();
+    }
+  });
+
+  it('refuses somebody who isn’t in the organisation, what isn’t an id, and anyone not signed in', async () => {
+    const refused = async (res: Response) => [res.status, await res.json()];
+    expect(await refused(await listen('layla', 'org=01a2309f-0000-7000-8000-000000000001'))).toEqual([403, { error: 'notAMember' }]);
+    expect(await refused(await listen('layla', 'org=mine'))).toEqual([400, { error: 'invalid' }]);
+    expect(await refused(await listen('layla', `org=${DEMO.org}&at=here`))).toEqual([400, { error: 'invalid' }]);
+    expect(await refused(await created.app.fetch(new Request(address())))).toEqual([401, { error: 'signInRequired' }]);
   });
 });

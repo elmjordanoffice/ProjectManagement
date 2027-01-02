@@ -1,6 +1,6 @@
 import { headlines, portfolioPageWords } from '@almodeer/i18n';
 import { Act, BeginTile, PageHead, Tile, TileActs, TilePage, useLook, useInFrame, Words } from '../kit';
-import { FirstContract } from '../newProject/FirstContract';
+import { FirstContract, useBegunHere } from '../newProject/FirstContract';
 import { ORG_PAGE_HREF } from '../organisation/pages';
 import type { PortfolioActs } from './PortfolioView';
 import { Which } from './Which';
@@ -9,12 +9,13 @@ import { Which } from './Which';
 export function NoProjects({ acts }: { acts: PortfolioActs }) {
   const { locale } = useLook();
   const w = portfolioPageWords(locale);
+  const { begun } = useBegunHere();
   useInFrame({ name: w.title });
   return (
     <TilePage
       head={
         <>
-          <PageHead title={headlines.portfolio.none({ locale, today: '' }).lines.join(' ')} />
+          <PageHead title={headlines.portfolio[begun && acts.creates ? 'begun' : 'none']({ locale, today: '' }).lines.join(' ')} />
           <Which view="current" acts={acts} />
         </>
       }

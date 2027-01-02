@@ -20,7 +20,6 @@ import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
-import { usePlanLive } from '../plan/data';
 import { useAgileNav } from '../shell/nav';
 import { useSave, useSprintWords, type Save, type Work } from '../sprints/useWork';
 import { ArrowRightIcon, DotsThreeIcon, LightbulbIcon, PencilSimpleIcon, TrashIcon } from '../ui/icons';
@@ -50,7 +49,6 @@ interface Place {
 }
 
 export function RetroScreen() {
-  usePlanLive();
   const { m, layout } = useLook();
   const trpc = useTRPC();
   const client = useTRPCClient();

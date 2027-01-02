@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { budgetAmounts, budgetDay, budgetSums, interpolate, reportHomeWords, slipShare, slipWords, type HealthAt } from '@almodeer/i18n';
+import { budgetAmounts, budgetDay, budgetSums, interpolate, reportHomeWords, slipDay, slipShare, slipWords, type HealthAt } from '@almodeer/i18n';
 import { Post } from '../drawings';
 import type { Lane } from '../drawings/slip/contract';
 import { finishOf } from '../health/compose';
@@ -17,6 +17,8 @@ export interface AgainstProps {
   status: StatusView;
   lanes: readonly Lane[];
   budget: Budget | null;
+  /** The contract's date as the project was started with it, for whoever reads the forecast: it is said for as long as nothing can be drawn. */
+  written?: string | null;
   /** The sums behind the drawing, for whoever is given what they are made of. */
   sums?: ReactNode;
   /** What was said of the status is between the managers, the team and the sponsor. */
@@ -28,7 +30,7 @@ export interface AgainstProps {
 /**
  * The page's dark tile: time, money and work against what was promised, as one drawing.
  */
-export function Against({ status, lanes, budget, sums, talk = true, children }: AgainstProps) {
+export function Against({ status, lanes, budget, written = null, sums, talk = true, children }: AgainstProps) {
   const { layout, locale } = useLook();
   const { today } = status;
   const [open, setOpen] = useState(false);
@@ -36,7 +38,7 @@ export function Against({ status, lanes, budget, sums, talk = true, children }: 
   // On a phone the line and the actions stand before the drawing, or the tab bar would cover them.
   const phone = layout === 'phone';
   const landed = landedSaid({ locale, today }, status.forecast);
-  const line = landed ?? (lanes.length ? (phone ? landsSaid(locale, lanes) : null) : w.undated);
+  const line = landed ?? (lanes.length ? (phone ? landsSaid(locale, lanes) : null) : written ? interpolate(w.written, { date: slipDay({ locale, today }, written) }) : w.undated);
   // Alone in its row it is underlined words, which start on the tile's edge as everything over them does.
   const alone = !children || (phone && lanes.length > 0);
   const How = alone ? Act : Third;
@@ -47,7 +49,7 @@ export function Against({ status, lanes, budget, sums, talk = true, children }: 
     </View>
   ) : landed ? null : (
     <Words tone="mute" style={{ marginTop: 10 }}>
-      {w.undatedNote}
+      {written ? w.writtenNote : w.undatedNote}
     </Words>
   );
   return (

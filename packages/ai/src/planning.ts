@@ -92,6 +92,8 @@ export interface DeputyBrief extends PlanningBrief {
 }
 
 interface Source {
+  /** An issue in the documents that is no longer open. */
+  settled?: boolean;
   ref: PlanRef;
   /** The source's own words, which numbers in an entry are checked against. */
   text: string;
@@ -152,7 +154,7 @@ export function renderBrief(brief: DeputyBrief): RenderedBrief {
   lines.push('', 'Issues found in the documents (contradictions, gaps and unclear wording), with their status:');
   brief.findings.forEach((g, i) => {
     const n = `G${i + 1}`;
-    sources.set(n, { ref: { kind: 'finding', id: g.id, label: clip(oneLine(g.title), 120) }, text: `${g.title} ${g.explanation}` });
+    sources.set(n, { ...(g.status === 'open' ? null : { settled: true }), ref: { kind: 'finding', id: g.id, label: clip(oneLine(g.title), 120) }, text: `${g.title} ${g.explanation}` });
     lines.push(`${n} ${g.kind}, ${g.severity}, ${g.status}: ${oneLine(g.title)}. ${oneLine(g.explanation)}`);
   });
   if (brief.findings.length === 0) lines.push('(none)');
@@ -389,9 +391,10 @@ class Builder {
     return { block: 'text', text, ...this.base([text], out.refs, out.why, text !== '') };
   }
 
-  list(out: z.infer<typeof ListOut>): SectionValue {
+  /** `open`: the entries say what is still open, so one that rests on an issue that was settled is left out, whatever it says. */
+  list(out: z.infer<typeof ListOut>, open = false): SectionValue {
     const items: ListItem[] = out
-      .filter((e) => e.text.trim() !== '')
+      .filter((e) => e.text.trim() !== '' && !(open && resolveRefs(e.refs, this.rendered).sources.some((s) => s.settled)))
       .slice(0, LIMITS.entries)
       .map((e) => {
         const text = clip(oneLine(e.text), LIMITS.item);
@@ -431,7 +434,7 @@ export function applyDraft<K extends PlanKind>(kind: K, composed: PlanContent, o
     const value = out[def.key];
     if (value === undefined) continue;
     if (def.block === 'text') sections[def.key] = b.text(value as z.infer<typeof TextOut>);
-    if (def.block === 'list') sections[def.key] = b.list(value as z.infer<typeof ListOut>);
+    if (def.block === 'list') sections[def.key] = b.list(value as z.infer<typeof ListOut>, def.key === 'risks');
   }
 
   if (kind === 'stakeholders') {

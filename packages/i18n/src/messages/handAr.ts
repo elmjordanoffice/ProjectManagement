@@ -13,6 +13,7 @@ export const handAr: typeof handEn = {
   kind: {
     decision: 'قرار',
     request: 'طلب تغيير',
+    carry: 'تغيير موقَّع، بانتظار التنفيذ',
     will_miss: 'لن تنتهي في موعدها',
     delivery: 'تسليم ما زال بلا رد',
     sponsor: 'بانتظار رد الراعي',
@@ -79,6 +80,12 @@ export const handAr: typeof handEn = {
     contractDay: '{date}، العقد',
     said: 'من {first} إلى {last}، واليوم {today}: {dates}.',
     dated: '{name}، {date}',
+  },
+  began: {
+    runs: 'يمتد مشروعك من {from} إلى {to}',
+    until: 'يمتد مشروعك حتى {to}',
+    said: 'من {first} إلى {last}، واليوم {today}.',
+    open: plural({ zero: 'لا موعد معلّقًا في العقد', one: 'موعد واحد في العقد ما زال معلّقًا', two: 'موعدان في العقد ما زالا معلّقين', few: '{count} مواعيد في العقد ما زالت معلّقة', many: '{count} موعدًا في العقد ما زالت معلّقة', other: '{count} موعد في العقد ما زالت معلّقة' }),
   },
   accepted: { named: 'قُبل: {name}', has: 'وصل إلى {party}', acceptedHas: 'قُبل، ووصل إلى {party}' },
 };

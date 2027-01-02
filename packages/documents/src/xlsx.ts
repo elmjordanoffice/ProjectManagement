@@ -6,8 +6,9 @@
  * Sheets, LibreOffice or Microsoft Project: every cell's value, dates recognised from their number
  * format, and each cell's indent (an outline shown by indenting the names).
  */
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { strFromU8, strToU8, zipSync } from 'fflate';
 import { XMLParser } from 'fast-xml-parser';
+import { openPackage, PackageTooLarge } from './openPackage';
 
 // ---------------------------------------------------------------------------------------------
 // Writing.
@@ -252,8 +253,6 @@ export interface ReadSheet {
 
 export type ReadResult = { ok: true; sheets: ReadSheet[] } | { ok: false; reason: 'unreadable' | 'too_large' };
 
-/** A file inside the spreadsheet larger than this, once unzipped, is refused: no real sheet needs it. */
-const MAX_PART_BYTES = 40 * 1024 * 1024;
 /** Rows beyond this are not read. */
 export const MAX_ROWS = 20_000;
 const MAX_COLUMNS = 200;
@@ -311,22 +310,11 @@ const resolve = (base: string, target: string) => {
 /** Reads every sheet of an .xlsx file. */
 export function readXlsx(bytes: Uint8Array): ReadResult {
   let parts: Record<string, Uint8Array>;
-  let tooLarge = false;
   try {
-    parts = unzipSync(bytes, {
-      filter: (f) => {
-        if (!/\.(xml|rels)$/.test(f.name)) return false;
-        if (f.originalSize > MAX_PART_BYTES) {
-          tooLarge = true;
-          return false;
-        }
-        return true;
-      },
-    });
-  } catch {
-    return { ok: false, reason: 'unreadable' };
+    parts = openPackage(bytes, (name) => /\.(xml|rels)$/.test(name));
+  } catch (error) {
+    return { ok: false, reason: error instanceof PackageTooLarge ? 'too_large' : 'unreadable' };
   }
-  if (tooLarge) return { ok: false, reason: 'too_large' };
   const read = (name: string): X | null => {
     const part = parts[name];
     if (!part) return null;

@@ -5,9 +5,11 @@
  * and dates must appear in a verified quote, or the item is marked as needing confirmation.
  */
 import { createHash } from 'node:crypto';
-import { dateAppears, findQuote, foldPlain, numberAppears } from '@almodeer/documents';
+import { dateAppears, datesIn, findQuote, foldPlain, numberAppears, numbersGiven } from '@almodeer/documents';
 import {
   fieldsAreValid,
+  offsetsIn,
+  sentenceSpan,
   valuesToCheck,
   type AnyItem,
   type ConfirmationReason,
@@ -82,12 +84,64 @@ export function verifyCitations(raw: RawCitation[], rendered: RenderedDocuments,
   return out;
 }
 
-function confirmationNeeded(item: AnyItem, citations: VerifiedCitation[]): ConfirmationReason | null {
+/** A count of days as a contract writes it: "45 days", "forty-five (45) days", and "within thirty days" in words alone. */
+const daysCounted = (n: number) => (texts: string[]) => texts.some((t) => offsetsIn(t).offsets.some((o) => o.n === n));
+
+interface Value {
+  reason: ConfirmationReason;
+  /** Whether it stands in any of these texts. */
+  stands: (texts: string[]) => boolean;
+  /** The same with the unit it is counted in, where it has one. */
+  counted?: (texts: string[]) => boolean;
+}
+
+/** Each value of an item that has to stand in its quotes. */
+function valuesOf(item: AnyItem): Value[] {
+  const { numbers, days, dates } = valuesToCheck(item);
+  return [
+    ...numbers.map((n) => ({ reason: 'number_not_in_quote' as const, stands: (texts: string[]) => numberAppears(n, texts) })),
+    ...days.map((n) => ({ reason: 'number_not_in_quote' as const, stands: (texts: string[]) => numberAppears(n, texts) || daysCounted(n)(texts), counted: daysCounted(n) })),
+    ...dates.map((d) => ({ reason: 'date_not_in_quote' as const, stands: (texts: string[]) => dateAppears(d, texts) })),
+  ];
+}
+
+const confirmationNeeded = (item: AnyItem, citations: VerifiedCitation[]): ConfirmationReason | null => {
   const quotes = citations.map((c) => c.quote);
-  const { numbers, dates } = valuesToCheck(item);
-  if (numbers.some((n) => !numberAppears(n, quotes))) return 'number_not_in_quote';
-  if (dates.some((d) => !dateAppears(d, quotes))) return 'date_not_in_quote';
-  return null;
+  return valuesOf(item).find((v) => !v.stands(quotes))?.reason ?? null;
+};
+
+/** A word, to its last letter or figure: what ends a sentence is not part of it. */
+const WORDS = /\S*[\p{L}\p{M}\p{N}%)]/gu;
+
+/**
+ * A quote can stop just short of what its own sentence says: "M4 Release for testing" of "M4 Release for testing: 22 June 2027." It is
+ * taken on to the value, so whoever checks the fact sees the two together and isn't told that the contract's words lack it. Only where
+ * the sentence gives no other date, or no other figure: beside another, the value could be another thing's, and somebody has to look.
+ */
+function reaching(item: AnyItem, citation: VerifiedCitation, text: string): VerifiedCitation {
+  const { numbers, days, dates } = valuesToCheck(item);
+  const [from, to] = sentenceSpan(text, citation.start, citation.end);
+  const sentence = text.slice(from, to);
+  const own = { number_not_in_quote: new Set([...numbers, ...days].map(String)), date_not_in_quote: new Set(dates) };
+  const alone = { number_not_in_quote: [...numbersGiven(sentence)].every((n) => own.number_not_in_quote.has(n)), date_not_in_quote: [...datesIn(sentence)].every((d) => own.date_not_in_quote.has(d)) };
+  let { start, end } = citation;
+  for (const value of valuesOf(item)) {
+    if (value.stands([text.slice(start, end)]) || !alone[value.reason] || !value.stands([sentence])) continue;
+    const on = [...text.slice(end, to).matchAll(WORDS)].map((m): [number, number] => [start, end + m.index + m[0].length]);
+    const back = [...text.slice(from, start).matchAll(/\S+/g)].map((m): [number, number] => [from + m.index, end]).reverse();
+    const first = (has?: Value['stands']) => has && [...on, ...back].find(([a, b]) => has([text.slice(a, b)]));
+    [start, end] = first(value.counted) ?? first(value.stands) ?? [start, end];
+  }
+  return start === citation.start && end === citation.end ? citation : { ...citation, start, end, quote: text.slice(start, end) };
+}
+
+/** The citations of an item, each taken on to what its sentence says of it where none of them has it yet. */
+function withValues(item: AnyItem, citations: VerifiedCitation[], texts: ReadonlyMap<string, string>): VerifiedCitation[] {
+  for (const [i, c] of citations.entries()) {
+    if (!confirmationNeeded(item, citations)) break;
+    citations = citations.with(i, reaching(item, c, texts.get(c.passageId) ?? c.quote));
+  }
+  return citations;
 }
 
 /** JSON with object keys sorted, so the same value always gives the same text (Postgres jsonb reorders keys). */
@@ -116,6 +170,7 @@ export function factHash(item: AnyItem): string {
 export function verifyItems(raw: (AnyItem & { citations: RawCitation[] })[], rendered: RenderedDocuments): { items: VerifiedItem[]; rejected: Rejection[] } {
   const rejected: Rejection[] = [];
   const byKey = new Map<string, VerifiedItem>();
+  const texts = new Map([...rendered.passages.values()].map((p) => [p.id, p.text]));
   for (const entry of raw) {
     const { citations: rawCitations, ...item } = entry;
     if (!fieldsAreValid(item as AnyItem)) {
@@ -137,12 +192,12 @@ export function verifyItems(raw: (AnyItem & { citations: RawCitation[] })[], ren
     const key = itemKey(item as AnyItem);
     const existing = byKey.get(key);
     if (existing) {
-      for (const c of citations) if (!existing.citations.some((e) => e.passageId === c.passageId && e.start === c.start)) existing.citations.push(c);
+      for (const c of withValues(existing, citations, texts)) if (!existing.citations.some((e) => e.passageId === c.passageId && e.start === c.start)) existing.citations.push(c);
       existing.needsConfirmation = confirmationNeeded(existing, existing.citations);
       continue;
     }
-    const verified = { ...(item as AnyItem), citations, needsConfirmation: null } as VerifiedItem;
-    verified.needsConfirmation = confirmationNeeded(verified, citations);
+    const verified = { ...(item as AnyItem), citations: withValues(item as AnyItem, citations, texts), needsConfirmation: null } as VerifiedItem;
+    verified.needsConfirmation = confirmationNeeded(verified, verified.citations);
     byKey.set(key, verified);
   }
   return { items: [...byKey.values()], rejected };

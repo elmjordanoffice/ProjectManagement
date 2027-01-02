@@ -19,10 +19,15 @@ export interface QuoteView {
  * and labels carry the reading's words. Readers who are not managers get the content without them
  * (app.shared_outgoing), so the layout never needs them.
  */
-export type LaidOutContent = Omit<OutgoingContent, 'basis' | 'due'> & {
+export type LaidOutContent = Omit<OutgoingContent, 'basis' | 'due' | 'event'> & {
   basis: Omit<OutgoingContent['basis'], 'instalment'>;
   due: Omit<OutgoingContent['due'], 'term'>;
+  /** What released the instalment, in the contract's words, and its day. What a manager wrote of it is theirs, so no reader's copy can hold it. */
+  event: { on: string; what: string } | null;
 };
+
+/** The content of a document its managers read, as everyone it goes to reads it. */
+export const laidOut = ({ event, ...content }: OutgoingContent): LaidOutContent => ({ ...content, event: event && { on: event.on, what: content.basis.instalment.label } });
 
 export interface OutgoingSource {
   sequence: number;
@@ -107,7 +112,7 @@ export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc
       key: 'event',
       heading: m.event,
       blocks: [
-        { type: 'paragraph', text: content.event.note || src.title, sources: null },
+        { type: 'paragraph', text: content.event.what, sources: null },
         { type: 'note', text: interpolate(m.eventOn, { date: date(content.event.on) }) },
       ],
     });

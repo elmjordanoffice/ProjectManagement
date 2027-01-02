@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { minorToDecimal } from './money';
-import { dueUnitFromQuote, instalmentAmount, methodChoice, paymentDue, percentOf, type InstalmentInput } from './payments';
+import { dueUnitFromQuote, instalmentAmount, methodChoice, paymentDue, payPeriodMentions, percentOf, type InstalmentInput } from './payments';
 import { saudiCalendar } from './test/saudiCalendar';
 import { weekdayOf } from './workCalendar';
 
@@ -140,6 +140,31 @@ describe('when a payment falls due', () => {
     expect(dueUnitFromQuote('within 30 days of receipt, or 10 working days after approval')).toBeNull();
     // The quote and the payment term disagree on the number of days.
     expect(dueUnitFromQuote('within forty-five (45) days of receipt', 30)).toBeNull();
+  });
+
+  it('finds the sentence that says within how many days an invoice is paid, in both languages', () => {
+    const found = (text: string) => payPeriodMentions(text).map((m) => [m.days, m.unit, text.slice(m.start, m.end)]);
+    const pays = 'The Client shall pay each instalment within thirty (30) days of receiving the invoice.';
+    expect(found(`The fee is SAR 900,000. ${pays} The Supplier sends it by email.`)).toEqual([[30, 'calendar_days', pays]]);
+    for (const [text, days, unit] of [
+      ['Invoices are payable within 45 working days after receipt.', 45, 'working_days'],
+      ['يدفع العميل كل دفعة خلال ثلاثين (٣٠) يومًا من استلام الفاتورة.', 30, 'calendar_days'],
+      ['تُسدَّد الفواتير خلال ستين يوم عمل من تاريخ استلامها.', 60, 'working_days'],
+    ] as const)
+      expect(found(text)).toEqual([[days, unit, text]]);
+  });
+
+  it('takes no other days for the days to pay', () => {
+    for (const text of [
+      'The Supplier shall deliver the first designs within thirty (30) days of the start of work.',
+      'If the Client has not paid an invoice within 60 days, the Supplier may suspend the work.',
+      'The Supplier shall pay liquidated damages within ten days of the invoice for them.',
+      'The Client shall pay each invoice within thirty (31) days of receiving it.',
+      'The Client shall pay each invoice promptly.',
+      'The Client shall issue an interim payment certificate within fourteen (14) days of each application.',
+      'يسدد المورد غرامة التأخير خلال عشرة أيام من استلام الفاتورة.',
+    ])
+      expect(payPeriodMentions(text), text).toEqual([]);
   });
 
   it('flags Saturday 24 April 2027, 45 days after the invoice was received on 10 March, and does not move it', () => {

@@ -136,9 +136,10 @@ export function fieldsAreValid(item: AnyItem): boolean {
   return true;
 }
 
-/** The numbers and dates in an item that must appear in its quotes to be trusted. */
-export function valuesToCheck(item: AnyItem): { numbers: number[]; dates: string[] } {
+/** The numbers and dates in an item that must appear in its quotes to be trusted: `days` counts days, which contracts often write in words. */
+export function valuesToCheck(item: AnyItem): { numbers: number[]; days: number[]; dates: string[] } {
   const numbers: (number | null)[] = [];
+  const days: (number | null)[] = [];
   const dates: (string | null)[] = [];
   switch (item.kind) {
     case 'deliverable':
@@ -148,13 +149,14 @@ export function valuesToCheck(item: AnyItem): { numbers: number[]; dates: string
       dates.push(item.fields.date);
       break;
     case 'payment_term':
-      numbers.push(item.fields.amount, item.fields.percentage, item.fields.daysToPay);
+      numbers.push(item.fields.amount, item.fields.percentage);
+      days.push(item.fields.daysToPay);
       break;
     case 'penalty':
       numbers.push(item.fields.ratePercent, item.fields.capPercent, item.fields.capAmount);
       break;
     case 'obligation':
-      numbers.push(item.fields.noticeDays);
+      days.push(item.fields.noticeDays);
       break;
     case 'agreement':
       dates.push(item.fields.startDate, item.fields.finishDate);
@@ -162,7 +164,7 @@ export function valuesToCheck(item: AnyItem): { numbers: number[]; dates: string
     default:
       break;
   }
-  return { numbers: numbers.filter((n): n is number => n !== null), dates: dates.filter((d): d is string => d !== null) };
+  return { numbers: numbers.filter((n) => n !== null), days: days.filter((n) => n !== null), dates: dates.filter((d) => d !== null) };
 }
 
 /** A short line naming the item, for lists. */

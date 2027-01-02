@@ -265,10 +265,18 @@ describe('reading files to import', () => {
       { name: 'Sami Odeh', allocation: 50 },
       { name: 'ليلى حداد', allocation: 100 },
     ]);
+    expect(peopleIn(' Sami   Odeh [ ٥٠ ٪ ] ')).toEqual([{ name: 'Sami Odeh', allocation: 50 }]);
     expect(cellDate({ date: '2027-02-01' })).toBe('2027-02-01');
     expect(cellDate('2027-02-01T08:00:00')).toBe('2027-02-01');
     expect(cellDate('Mon 1 February 2027')).toBe('2027-02-01');
     expect(cellDate('2/1/27')).toBeNull();
+  });
+
+  it('reads a cell of people in one go, however many spaces it holds', () => {
+    // Gone through again from each of its spaces, this cell would keep the server to itself for half an hour.
+    const spent = process.cpuUsage();
+    expect(peopleIn(`Tariq${' '.repeat(2_000_000)}Habib`)).toEqual([{ name: 'Tariq Habib', allocation: 100 }]);
+    expect(process.cpuUsage(spent).user / 1_000_000).toBeLessThan(5);
   });
 
   it('reads a Microsoft Project XML file: outline, durations, links, constraints, progress and people', () => {

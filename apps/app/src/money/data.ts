@@ -67,7 +67,7 @@ export function useRefreshMoney() {
 
 export type FinanceRead =
   | { ok: true; file: { key: string; sha256: string; name: string }; headings: string[]; mapping: Partial<Record<'date' | 'line' | 'description' | 'amount' | 'reference', number>> }
-  | { ok: false; error: 'unreadable' | 'noRows' | 'tooMany' | 'tooLarge' | 'failed' };
+  | { ok: false; error: 'unreadable' | 'noRows' | 'tooMany' | 'tooLarge' | 'failed'; refused?: unknown };
 
 export const FINANCE_FILE_TYPES = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
 const MAX_FINANCE_MB = 5;
@@ -79,11 +79,11 @@ export async function readFinanceFile(projectId: string, picked: PickedFile): Pr
   if (Platform.OS === 'web' && picked.file) form.append('file', picked.file, picked.name);
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   try {
-    const { ok, body } = await sendForm<Extract<FinanceRead, { ok: true }>>(`/api/projects/${projectId}/budget/import`, form);
+    const { ok, body, refused } = await sendForm<Extract<FinanceRead, { ok: true }>>(`/api/projects/${projectId}/budget/import`, form);
     if (ok && body.file && body.headings && body.mapping) return { ok: true, file: body.file, headings: body.headings, mapping: body.mapping };
     if (body.error === 'too_large') return { ok: false, error: 'tooLarge' };
     const known = ['unreadable', 'noRows', 'tooMany'] as const;
-    return { ok: false, error: known.find((k) => k === body.error) ?? 'failed' };
+    return { ok: false, error: known.find((k) => k === body.error) ?? 'failed', refused };
   } catch {
     return { ok: false, error: 'failed' };
   }

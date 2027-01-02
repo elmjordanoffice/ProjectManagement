@@ -8,6 +8,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useInFrame } from '../../kit';
 import { useManages } from '../../living/data';
 import { unanswered } from '../../lib/waiting';
+import { useNav } from '../../shell/nav';
 import { useReportsList } from '../data';
 import { useClients } from '../ReportNow';
 import { CUSTOM_PAGE } from './hrefs';
@@ -23,7 +24,9 @@ export function ReportsPage() {
   const router = useRouter();
   const params = useLocalSearchParams<{ view?: string; new?: string }>();
   const name = m.reports.page.title;
-  useInFrame({ name, back: { words: m.nav.spaces.report, href: '/report' } });
+  // Where Report holds nothing else, this is the space itself.
+  const home = useNav().spaces.some(({ key, home }) => key === 'report' && home);
+  useInFrame({ name, back: home ? { words: m.nav.spaces.report, href: '/report' } : undefined });
   const drafts = useReportsList('drafts', manages);
   const sent = useReportsList('sent');
   const owed = useOwed(manages);

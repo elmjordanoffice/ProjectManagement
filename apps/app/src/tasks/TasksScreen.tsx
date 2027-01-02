@@ -16,7 +16,7 @@ import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useCanUndo } from '../plan/actions';
-import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../plan/data';
+import { usePlan, useSeesPlan, type PlanSnapshot } from '../plan/data';
 import { QuickAddSheet } from '../plan/QuickAdd';
 import { useHeard } from '../plan/said';
 import { rowAfter } from '../plan/selection';
@@ -42,7 +42,6 @@ export default function TasksScreen() {
   const { locale, m, layout } = useLook();
   const sees = useSeesPlan();
   const plan = usePlan();
-  usePlanLive();
   const w = useMemo(() => tasksWords(locale, plan.data?.today ?? ''), [locale, plan.data?.today]);
   useInFrame({ name: w.name });
   if (plan.data && sees) return <Desk snapshot={plan.data} />;

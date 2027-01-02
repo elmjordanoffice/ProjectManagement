@@ -407,7 +407,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
   );
 
   // "Go to today" and "Add a task" from search, and a task's own "Show it in the Schedule", arrive in the address, also while the Schedule is open.
-  const params = useLocalSearchParams<{ at?: string; add?: string; row?: string }>();
+  const params = useLocalSearchParams<{ at?: string; add?: string; row?: string; change?: string }>();
   const [atToday, setAtToday] = useState(0);
   useEffect(() => {
     if (params.at !== 'today') return;
@@ -419,6 +419,16 @@ export function useSchedule(snapshot: PlanSnapshot) {
     router.setParams({ add: undefined });
     if (canEdit) add(params.add === 'milestone');
   }, [params.add, canEdit, router, add]);
+
+  /** The signed change whose work is being added: its words are read while the task is named, so it opens in a panel on every screen. */
+  const [carrying, setCarrying] = useState<string | null>(null);
+  useEffect(() => {
+    if (!params.change) return;
+    router.setParams({ change: undefined });
+    if (!canEdit) return;
+    setCarrying(params.change);
+    setOpen('quickAdd');
+  }, [params.change, canEdit, router]);
 
   const [atRow, setAtRow] = useState<string | null>(null);
   /** It keeps a ground of its own until another row is gone to, as a row that has just changed has. */
@@ -539,7 +549,11 @@ export function useSchedule(snapshot: PlanSnapshot) {
     seenRow: () => setAtRow(null),
     open,
     setOpen,
-    close: () => setOpen(null),
+    carrying,
+    close: () => {
+      setOpen(null);
+      setCarrying(null);
+    },
     paste,
     setPaste,
     /** Rows copied in a spreadsheet, asked of the browser itself: it may ask the person first. */

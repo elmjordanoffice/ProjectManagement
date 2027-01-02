@@ -155,6 +155,8 @@ export default defineConfig({
     { name: 'feel', testMatch: /\/(feel|letters|typed)\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // Then how a task, and any other record, opens while what it is read from is still on its way, on a database each file makes afresh.
     { name: 'feel', testMatch: /\/opened-(task|records)\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // And what an open page hears of what happens elsewhere, with two people side by side, on a database the file makes afresh.
+    { name: 'feel', testMatch: /\/live\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting

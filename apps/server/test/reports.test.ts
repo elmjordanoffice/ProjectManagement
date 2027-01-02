@@ -949,6 +949,17 @@ describe('the days a report names are the project’s own (sections 9.7 and 14)'
     expect(JSON.stringify((await get(id)).laid)).toContain('10 March 2027');
   });
 
+  it('leaves the note beside the status out of a client’s report, for the page says that only people on the project read it', async () => {
+    const note = 'Qamar is slow to answer, and we wait.';
+    await l.api('layla').status.writeNote.mutate({ projectId: P, body: note });
+    const { id } = await create({ kind: 'steering_pack', audience: 'client' });
+    const page = await get(id);
+    await l.api('layla').reports.setBlocks.mutate({ id, version: page.version, add: ['status'], remove: [] });
+    const { rows } = await l.owner.query('select content from outgoing where id = $1', [id]);
+    expect(rows[0].content.blocks.map((b: { key: string }) => b.key)).toContain('status');
+    expect(JSON.stringify([rows[0].content, (await get(id)).laid])).not.toContain(note);
+  });
+
   it('lays out Deputy’s lines on the project’s today, not the UTC day, so its words match the page', async () => {
     // A time zone whose day is not the UTC day right now: fourteen hours ahead from 10:00 UTC, eleven behind before.
     const zone = new Date().getUTCHours() >= 10 ? 'Pacific/Kiritimati' : 'Pacific/Pago_Pago';

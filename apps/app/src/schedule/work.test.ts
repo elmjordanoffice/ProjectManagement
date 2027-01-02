@@ -214,7 +214,7 @@ describe('what a row says', () => {
   });
   it('says the contract’s own day where that is a day off, and the working day before it as long as there is room', () => {
     const m = { milestone: true, start: '2027-04-25', finish: '2027-04-25', expected: '2027-04-25', deadlines: [{ date: '2027-05-13', source: null }], off: { on: '2027-05-15', by: '2027-05-13', holiday: false } } as Partial<PlanTask>;
-    expect(says(m)).toEqual(['25 Apr, due 15 May (a Saturday, so by 13 May)', '25 Apr, due 15 May', 'Due 15 May']);
+    expect(says(m)).toEqual(['25 Apr, due 15 May (a Saturday, so by 13 May)', '25 Apr, due 15 May', '25 Apr']);
     expect(says(m, 'today', 'ar')[0]).toBe('25 أبريل، والاستحقاق 15 مايو (يوم السبت، أي بحلول 13 مايو)');
     expect(says({ ...m, expected: null, unlinked: true })).toEqual(['Due 15 May (a Saturday, so by 13 May) · No work leads to it yet', 'Due 15 May · No work leads to it yet', 'No work leads to it yet']);
     // How late it lands is counted from the day the work is due by.

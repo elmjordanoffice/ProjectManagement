@@ -73,6 +73,8 @@ const words = {
     others: 'Someone else',
     look: { label: 'Look back on it', none: 'No day', noneDoes: 'Nothing asks later', week: 'In a week', two: 'In two weeks', day: 'Another day', dayDoes: 'On the days', missing: 'Choose a day first.' },
     newDue: { label: 'The new date', help: 'The work is followed against it from then on.' },
+    /** After a slip is decided: what the decision asks for in the Schedule, and the way to it. */
+    work: { stands: 'The Schedule still has it on {date}.', has: 'The Schedule has it on that day.', move: 'Move it to {date}', plan: 'Change the plan' },
     record: 'Record the decision',
     recorded: 'Recorded',
     missing: { option: 'Choose what was decided first.', why: 'Write why first.', date: 'Write the new date first.', question: 'Write the question first.', options: 'Give at least one option to choose.' },
@@ -201,6 +203,7 @@ const words = {
     others: 'اختيار شخص آخر',
     look: { label: 'مراجعته لاحقًا', none: 'بلا موعد', noneDoes: 'لا يأتي تذكير به', week: 'بعد أسبوع', two: 'بعد أسبوعين', day: 'يوم آخر', dayDoes: 'من الأيام', missing: 'يلزم اختيار يوم أولًا.' },
     newDue: { label: 'الموعد الجديد', help: 'يُتابَع العمل وفقه من الآن.' },
+    work: { stands: 'موعده في الجدول الزمني ما زال {date}.', has: 'وهذا موعده في الجدول الزمني.', move: 'نقله إلى {date}', plan: 'تعديل الخطة' },
     record: 'تسجيل القرار',
     recorded: 'سُجّل القرار',
     missing: { option: 'يلزم اختيار القرار أولًا.', why: 'يلزم كتابة السبب أولًا.', date: 'يلزم كتابة الموعد الجديد أولًا.', question: 'يلزم كتابة السؤال أولًا.', options: 'يلزم خيار واحد على الأقل.' },
@@ -313,6 +316,8 @@ export function decisionPageWords(locale: Locale, today: string) {
     askedOf: (name: string) => interpolate(w.panel.asked, { name: called(name) }),
     nextOption: (n: number) => interpolate(w.panel.next, { count: formatNumber(locale, n) }),
     slipSaid: (name: string, on: string) => interpolate(w.slip.said, { name: personName(locale, name), date: day(on) }),
+    stillOn: (on: string) => interpolate(w.work.stands, { date: day(on) }),
+    moveTo: (on: string) => interpolate(w.work.move, { date: day(on) }),
     movedTo: (on: string | null) => (on ? interpolate(w.dayMoved, { date: day(on) }) : w.dayGone),
     /** How many days the day to decide by is past. */
     lateOf: (n: number) => interpolate(w.late, { days: days(n) }),

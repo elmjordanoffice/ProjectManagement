@@ -127,6 +127,7 @@ describe('the other drawings', () => {
 
   it('says a date on the ruler in words', () => {
     expect(en.ruler.value('2027-04-13', 34)).toBe('13 April, in 34 days');
+    expect([en.ruler.off, ar.ruler.off]).toEqual(['a day off', 'يوم عطلة']);
     expect([1, 2, 3, 11, 100].map(ar.ruler.from)).toEqual(['بعد يوم واحد', 'بعد يومين', 'بعد 3 أيام', 'بعد 11 يومًا', 'بعد 100 يوم']);
     expect([ar.ruler.value('2027-03-11', 1), ar.ruler.value('2027-03-12', 2)]).toEqual(['11 مارس، بعد يوم واحد', '12 مارس، بعد يومين']);
     expect(en.ruler.outside('2027-03-11', '2028-03-10')).toBe('Give a day from 11 March to 10 March 2028.');
