@@ -19,6 +19,17 @@ export function placeChanged(path: string, error: unknown): void {
 /** Whether another place they have now is of their own doing. Anything else that was saved a moment ago, by them or by the page itself, says nothing of it. */
 export const didItThemselves = (): boolean => Date.now() - didAt < HEARD_MS;
 
+/** What stands over the pages of a project: a task, somebody's facts, a risk that is being added. */
+const over = new Set<() => void>();
+
+/** Hears that the project which stood open isn't theirs any more, and closes what was opened in it. Left open, it would look for its record in the next project, and say that it isn't there. */
+export function onProjectGone(close: () => void): () => void {
+  over.add(close);
+  return () => void over.delete(close);
+}
+
+export const projectGone = (): void => over.forEach((close) => close());
+
 type Listed = { id: string; name: string; myRole: ProjectRole | null };
 
 /** The project that stood open, in which organisation, and the person's role on it. */

@@ -86,19 +86,30 @@ for (const locale of LOCALES) {
     const { place } = frameWords(locale);
     const m = messages(locale);
     const name = isolateName(locale, PROJECT);
-    const yousef = await at(browser, USERS.yousef.email, locale, '/plan/schedule');
-    await expect(yousef.getByRole('heading', { level: 1 })).toBeVisible();
+    const before = await at(browser, USERS.yousef.email, locale, '/plan/schedule');
+    await expect(before.getByRole('heading', { level: 1 })).toBeVisible();
 
     await roleOnTheProject(USERS.yousef.email, 'observer');
-    await expect(yousef.getByText(interpolate(place.role, { name, role: m.projectRoles.observer }))).toBeVisible();
-    await yousef.getByRole('button', { name: place.read }).click();
+    await expect(before.getByText(interpolate(place.role, { name, role: m.projectRoles.observer }))).toBeVisible();
+    await before.getByRole('button', { name: place.read }).click();
+    await before.context().close();
+    await roleOnTheProject(USERS.yousef.email, 'team');
 
+    // A task of it stands open as they are taken off. It goes too, and says nothing of its own: it is still in the plan.
+    const yousef = await at(browser, USERS.yousef.email, locale, '/run/tasks?view=list');
+    const { id } = await called(yousef, HANDBOOK);
+    await yousef.goto(`/run/tasks?view=list&task=${id}`);
+    await expect(comment(yousef, locale)).toBeVisible();
     await onTheProject(USERS.yousef.email, false);
     await expect(yousef.getByText(interpolate(place.gone, { name }))).toBeVisible();
-    await expect(yousef).not.toHaveURL(/schedule/);
+    await expect(yousef).not.toHaveURL(/run/);
+    await expect(yousef.getByRole('dialog')).toHaveCount(0);
+    await expect(yousef.getByRole('button', { name: place.read })).toBeVisible();
+    // What the task would say comes once it was looked for in the next project, if it comes at all.
+    await yousef.waitForLoadState('networkidle');
+    await expect(yousef.getByText(taskPanelWords(locale, '2027-03-10').gone)).toHaveCount(0);
     await expect(yousef.getByText(m.common.notAllowed)).toHaveCount(0);
     await onTheProject(USERS.yousef.email, true);
-    await roleOnTheProject(USERS.yousef.email, 'team');
     await yousef.context().close();
   });
 

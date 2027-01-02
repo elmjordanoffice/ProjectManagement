@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useRouter, type Href } from 'expo-router';
 import { frameWords, interpolate, isolateName } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
@@ -8,7 +8,7 @@ import { actNowhere, forgetProject, queryClient } from '../lib/query';
 import { openOrg } from '../lib/trpc';
 import { landingFor, mayOpen, outsideProjects, type TodayFacts } from '../shell/navOrder';
 import { useToast } from '../ui/Toast';
-import { didItThemselves, leftOrganisation, movedFrom, placeChanged, placeOf, type Place } from './place';
+import { didItThemselves, leftOrganisation, movedFrom, onProjectGone, placeChanged, placeOf, projectGone, type Place } from './place';
 import type { Me, ProjectSummary, Session } from './session';
 
 onChangeEnded(placeChanged);
@@ -46,6 +46,7 @@ export function usePlace({ org, project, projects, facts, openNext }: Standing):
     if (!moved) return;
     forgetProject(moved.id, { open: moved.kind === 'gone' });
     if (moved.kind === 'gone') {
+      projectGone();
       const next = openNext();
       if (!outsideProjects(pathname)) router.replace(next as Href);
       if (!didItThemselves()) says(place.gone, moved.name);
@@ -54,6 +55,28 @@ export function usePlace({ org, project, projects, facts, openNext }: Standing):
     void queryClient.invalidateQueries();
     if (!mayOpen(pathname, moved.role)) router.replace(landingFor(moved.role, org.role, facts, moved.id) as Href);
     if (!didItThemselves()) says(moved.role ? place.role : place.noRole, moved.name, moved.role ? m.projectRoles[moved.role] : '');
+  });
+}
+
+/** Closes what stands over the pages of the open project once that isn't theirs any more. `close` stays the same one. */
+export function useGoesWithProject(close: () => void): void {
+  useEffect(() => onProjectGone(close), [close]);
+}
+
+/**
+ * The same for what was opened from All my projects, of a project that may not be the open one: it closes, and the sentence is said
+ * here. Where it was the open one too, the same words said twice are one message (`ui/standing.ts`).
+ */
+export function useGoesWith(project: Pick<ProjectSummary, 'name'> | null, close: () => void): void {
+  const { place, says } = useSays();
+  const name = useRef<string | null>(null);
+  useEffect(() => {
+    if (project) name.current = project.name;
+    else if (name.current !== null) {
+      says(place.gone, name.current);
+      name.current = null;
+      close();
+    }
   });
 }
 

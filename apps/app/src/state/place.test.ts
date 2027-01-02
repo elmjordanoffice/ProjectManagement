@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { didItThemselves, leftOrganisation, movedFrom, placeChanged, placeOf } from './place';
+import { didItThemselves, leftOrganisation, movedFrom, onProjectGone, placeChanged, placeOf, projectGone } from './place';
 
 const QPP = { id: 'qpp', name: 'Qamar patient portal', myRole: 'co_manager' as const };
 const WGR = { id: 'wgr', name: 'Wadi Ghaim refill app', myRole: 'manager' as const };
@@ -57,4 +57,15 @@ describe('the organisation that somebody was taken out of', () => {
     expect(leftOrganisation(layla, without, 'own')).toBeNull();
     expect(leftOrganisation(layla, { ...without, user: { id: 'yousef' } }, 'sarab')).toBeNull();
   });
+});
+
+it('closes what was opened in a project that is gone, and nothing that has closed already', () => {
+  const closed: string[] = [];
+  const ends = ['a task', 'a person'].map((what) => onProjectGone(() => closed.push(what)));
+  projectGone();
+  expect(closed).toEqual(['a task', 'a person']);
+  ends[0]!();
+  projectGone();
+  expect(closed).toEqual(['a task', 'a person', 'a person']);
+  ends[1]!();
 });
