@@ -463,7 +463,9 @@ describe('issues decided with options worded by code, slips and risks raised fro
     await expect(l.api('yousef').dates.prepare.mutate({ projectId: P })).rejects.toSatisfy(refused);
     expect((await l.api('hana').dates.prepare.mutate({ projectId: P })).slips).toBe(1);
     expect((await l.api('layla').dates.prepare.mutate({ projectId: P })).slips).toBe(0);
+    const missing = async () => (await l.api('layla').matters.list.query({ projectId: P })).matters.filter((m) => m.kind === 'will_miss').map((m) => ({ said: m.said, decisionId: m.decisionId }));
     const slip = (await l.api('layla').decisions.list.query({ projectId: P })).decisions.find((d) => d.kind === 'slip')!;
+    expect(await missing()).toEqual([{ said: { name: 'Yousef Karim', on: TODAY }, decisionId: slip.id }]);
     expect(slip).toMatchObject({ question: 'Integration complete', status: 'open', involved: [{ name: 'Yousef Karim' }] });
     const page = await l.api('layla').decisions.get.query({ projectId: P, id: slip.id });
     expect(page.options.map((o) => [o.id, o.coded])).toEqual([
@@ -493,7 +495,8 @@ describe('issues decided with options worded by code, slips and risks raised fro
     await move('2027-05-14');
     const decided = await l.api('layla').decisions.get.query({ projectId: P, id: slip.id });
     expect(decided.decision).toMatchObject({ status: 'decided', newDueOn: '2027-05-14', lookBackOn: '2027-05-15' });
-    // The same check-in opens no second slip.
+    // Today asks no more about what has been decided, and the same check-in opens no second slip.
+    expect(await missing()).toEqual([]);
     expect((await l.api('layla').dates.prepare.mutate({ projectId: P })).slips).toBe(0);
     // The sponsor's own will-miss opens a slip that involves no one: the sponsor reads no slip, not even that one.
     await l.owner.query('insert into task_assignment (id, org_id, project_id, task_id, person_id) values (gen_random_uuid(), $1, $2, $3, $4)', [DEMO.org, P, planId('handover'), PEOPLE.omar]);

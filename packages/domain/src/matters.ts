@@ -136,8 +136,8 @@ export type Matter =
   | (MatterBase<'chain'> & { tasks: MatterTask[]; holds: number; next: { taskId: string; name: string }[] })
   /** Late work that can move and that nothing waits on. */
   | (MatterBase<'late'> & { tasks: MatterTask[] })
-  /** An owner says it will miss its day, which has not come yet. */
-  | (MatterBase<'will_miss'> & { tasks: MatterTask[]; decisionId: string | null })
+  /** An owner says it will miss its day, which has not come yet: who said so last, and on which day. Once a decision has answered that, it is no matter. */
+  | (MatterBase<'will_miss'> & { tasks: MatterTask[]; said: { name: string; on: string } | null; decisionId: string | null })
   /** Work that is to be done by now and that nobody has, all of it together. */
   | (MatterBase<'unassigned'> & { work: WorkWithNobody[] })
   | (MatterBase<'questions'> & { for: QuestionFor | null; questions: OpenQuestion[] })
@@ -218,7 +218,7 @@ export interface ManagerSources {
   people: ReadonlyMap<string, { name: string; side: MatterPerson['side']; account: boolean }>;
   /** The late commitments asked about, while the ask stands. */
   asked: ReadonlyMap<string, { on: string }>;
-  slips: readonly { id: string; taskId: string | null }[];
+  slips: readonly { id: string; taskId: string | null; raisedOn: string; open: boolean }[];
   questions: readonly OpenQuestion[];
   /** Who can answer the questions the contract leaves open: the client. */
   questionsFor: QuestionFor | null;
@@ -376,7 +376,12 @@ export function managerMatters(s: ManagerSources): Matter[] {
   if (late.length > 0) out.push({ kind: 'late', key: 'late', state: 'late', on: earliest(late.map((t) => t.due)), parts: late.map((t) => part(`late:${t.taskId}`)), tasks: late.sort(byPath) });
   for (const c of s.commitments) {
     if (c.kept || c.overdue || c.confidence !== 'will_miss') continue;
-    out.push({ kind: 'will_miss', ...oneOf(`will_miss:${c.taskId}`, 'open'), on: c.due, tasks: [taskOf(c)], decisionId: s.slips.find((d) => d.taskId === c.taskId)?.id ?? null });
+    const slips = s.slips.filter((d) => d.taskId === c.taskId);
+    const open = slips.find((d) => d.open);
+    const miss = c.owners.flatMap((o) => (o.confidence === 'will_miss' && o.checkedOn !== null ? [{ of: s.people.get(o.personId), on: o.checkedOn }] : [])).sort((a, b) => b.on.localeCompare(a.on))[0];
+    // What was said before a slip was raised is what it answered. Said again since, it opens another (composeSlips).
+    if (!open && miss && slips.some((d) => d.raisedOn >= miss.on)) continue;
+    out.push({ kind: 'will_miss', ...oneOf(`will_miss:${c.taskId}`, 'open'), on: c.due, tasks: [taskOf(c)], said: miss?.of ? { name: miss.of.name, on: miss.on } : null, decisionId: open?.id ?? null });
   }
   // Late work is asked about above, which takes somebody to ask. Where nobody has it, it is counted here.
   if (s.unassigned.length > 0) {

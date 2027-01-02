@@ -146,7 +146,7 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
     commitments: list.commitments,
     people: new Map(list.people.map((p) => [p.id, { name: p.name, side: sideOf(p.partyKind), account: p.hasAccount }])),
     asked: new Map(asked.map((a) => [a.taskId, { on: a.askedOn }])),
-    slips: open.filter((d) => d.kind === 'slip').map((d) => ({ id: d.id, taskId: d.taskId })),
+    slips: decisions.decisions.filter((d) => d.kind === 'slip').map((d) => ({ id: d.id, taskId: d.taskId, raisedOn: d.raisedOn, open: d.status === 'open' })),
     questions,
     questionsFor: questions.length > 0 ? await clientOf(ctx, projectId) : null,
     deliveries: deliveries.deliveries

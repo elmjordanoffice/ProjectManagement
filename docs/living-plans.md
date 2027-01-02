@@ -575,7 +575,7 @@ An open decision can be deleted, and the deletion is audited. A decided decision
 |---|---|---|
 | **General** | "Record a decision", or "Decide this issue" on an open issue from the reading | The manager's own, and Deputy's on request |
 | **Request** | A client request (section 8) | The three of section 8.2 |
-| **Slip** | An owner says a commitment will miss. The Phase 2 row now opens Decisions *(superseded: it opens the slip decision's page)*. | Move the date (the manager types it), change the plan, or accept the slip. Each shows, from code, how many commitments wait on it, whether it is on the critical path, and its contract deadline and clause. |
+| **Slip** | An owner says a commitment will miss. The Phase 2 row now opens Decisions *(superseded: it opens the slip decision's page)*. | Move the date (the manager types it), change the plan, or accept the slip. Each shows, from code, how many commitments wait on it, whether it is on the critical path, and its contract deadline and clause. Today says who said so and when, and asks no more once it is decided, until its owner says so again. The decision then leads to the work: "Move it to 18 March" opens the task at that day with what it does to go-live, and "Change the plan" opens its row in the Schedule; nothing in the Schedule moves until the manager saves it. A day off given as the new date is named as it is given. |
 
 Decisions from approved minutes are general decisions. *(Built in step 3e, `docs/meetings-and-minutes.md` section 12.5.)*
 

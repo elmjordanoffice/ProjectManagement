@@ -112,10 +112,10 @@ function Day({ label, value, onChange, first }: { label: string; value: string |
   return <DayRuler today={today} value={value} onChange={onChange} label={label} first={first ?? snapshot.projectStart} before={first ? undefined : w.fill(w.dates.before, { date: w.long(snapshot.projectStart) })} last={isoOf(dayNumber(today) + FAR)} says={(on) => formatDate(locale, on, 'full')} calendar={calendar} notes={[]} />;
 }
 
-function StartEdit({ onDone, at }: { onDone: () => void; at: string }) {
+function StartEdit({ onDone, at, to = null }: { onDone: () => void; at: string; to?: string | null }) {
   const { w, task } = useTaskPage();
   // Until a day is chosen it is the plan's own, which another change may still move.
-  const [chosen, setOn] = useState<string | null>(null);
+  const [chosen, setOn] = useState(to);
   const on = chosen ?? task.start;
   const endsOn = useEnds();
   const { save, busy } = useSave(at, task.start, on, onDone);
@@ -137,9 +137,9 @@ function StartEdit({ onDone, at }: { onDone: () => void; at: string }) {
   );
 }
 
-function FinishEdit({ onDone, at }: { onDone: () => void; at: string }) {
+function FinishEdit({ onDone, at, to = null }: { onDone: () => void; at: string; to?: string | null }) {
   const { w, task, calendar } = useTaskPage();
-  const [chosen, setOn] = useState<string | null>(null);
+  const [chosen, setOn] = useState(to);
   const on = chosen ?? task.finish;
   const endsOn = useEnds();
   const { save, busy } = useSave(at, task.finish, on, onDone);
@@ -373,6 +373,13 @@ function PromisedEdit({ onDone, at }: { onDone: () => void; at: string }) {
       choices={[{ id: 'team', words: w.dates.team }, ...parties.map((p) => ({ id: p.id, words: isolate(p.name) }))]}
     />
   );
+}
+
+/** The day it ends on, or stands on, opened at the one a decision gave it. What it does to the plan is read before it is kept. */
+export function MovesTo({ on }: { on: string }) {
+  const { task, go } = useTaskPage();
+  const Edit = task.milestone ? StartEdit : FinishEdit;
+  return <Edit at={task.milestone ? 'dates start' : 'dates finish'} to={on} onDone={() => go({ at: 'task' })} />;
 }
 
 type Which = 'start' | 'finish' | 'length' | 'placed' | 'contract' | 'promised';

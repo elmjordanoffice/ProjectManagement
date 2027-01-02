@@ -36,7 +36,11 @@ export function asideOf(matter: AsideMatter, { locale, m, say, today }: { locale
     case 'will_miss': {
       const [task] = matter.tasks;
       const { name, expectedOn, owners } = task!;
-      const said = expectedOn && owners[0] ? [{ words: say.fill(w.says, { name: say.person(owners[0].name), date: say.date(expectedOn) }), late: false }] : [];
+      const { said: miss } = matter;
+      const said = [
+        ...(miss ? [{ words: say.fill(w.saidSo, { name: say.person(miss.name), date: say.date(miss.on) }), late: false }] : []),
+        ...(expectedOn && owners[0] ? [{ words: say.fill(w.says, { name: say.person(owners[0].name), date: say.date(expectedOn) }), late: false }] : []),
+      ];
       const until = { words: say.fill(w.due, { date: dueDays(locale, dueDay(task!), say.date) }), late: false };
       return { says: say.lines(say.lead.willMiss), record: name, words: null, note: [...said, until], acts: [matter.decisionId ? decision(matter.decisionId) : { words: w.openTask, opens: { task: task!.taskId } }] };
     }

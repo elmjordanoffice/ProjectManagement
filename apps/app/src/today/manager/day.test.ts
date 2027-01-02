@@ -375,7 +375,7 @@ describe('a matter with no drawing of its own', () => {
     { ...base, kind: 'request', request: { changeId: '1', title: 'Family accounts', assessBy: '2027-03-20' } },
     { ...base, kind: 'decision', decision: { decisionId: '1', question: 'Which review?', decideBy: null } },
     { ...base, kind: 'entry', entry: { entryId: '1', kind: 'risk', label: 'R4', title: 'The service is late', dueOn: '2027-03-04' } },
-    { ...base, kind: 'will_miss', tasks: [{ ...late('t', 'Sami Odeh', 0, 20), due: '2027-03-21', expectedOn: '2027-03-29' }], decisionId: null },
+    { ...base, kind: 'will_miss', tasks: [{ ...late('t', 'Sami Odeh', 0, 20), due: '2027-03-21', expectedOn: '2027-03-29' }], said: { name: 'Sami Odeh', on: '2027-03-08' }, decisionId: null },
     { ...base, state: 'open', on: null, kind: 'accepted', milestone },
   ];
 
@@ -388,6 +388,13 @@ describe('a matter with no drawing of its own', () => {
         expect(aside.record, one.kind).toBeTruthy();
         expect(aside.acts, one.kind).toHaveLength(1);
       }
+  });
+
+  it('says who said the work will miss its date, and when', () => {
+    const miss = all.find((one) => one.kind === 'will_miss')!;
+    const notes = (locale: Locale) => asideOf(miss, at(locale)).note.map(({ words }) => words.replaceAll('\u00a0', ' ').replace(/[\u2066-\u2069\u200e\u200f]/g, ''));
+    expect(notes('en')[0]).toBe('Sami Odeh said so on 8 March');
+    expect(notes('ar')[0]).toBe('بحسب Sami Odeh في 8 مارس');
   });
 
   it('is marked met where it stands when it is an accepted milestone, and says whether the client or the contract accepted it', () => {
