@@ -13,7 +13,7 @@ import { Words } from '../kit/Words';
 import { useRefreshLiving, type Delivery, type ForTask, type PaymentProblem } from '../living/data';
 import { amountWords } from '../living/words';
 import { enteredDay } from '../lib/dates';
-import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { refused, useTRPC, useTRPCClient } from '../lib/trpc';
 import { Clause } from './clause';
 import { useLivingWhy } from './Path';
 import { Block } from './parts';
@@ -218,7 +218,7 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
       <View style={{ gap: 10 }}>
         {save.error ? <NotSaved {...why(save.error)} /> : null}
         <Go wide onPress={() => void save.mutateAsync().then(form.letGo, () => undefined)} waiting={save.isPending} notYet={lacking?.why} missing={complete}>
-          {save.error ? w.question.again : button}
+          {save.error && !refused(save.error) ? w.question.again : button}
         </Go>
       </View>
     ),

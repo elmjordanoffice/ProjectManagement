@@ -28,12 +28,20 @@ const watch = (changed: () => void) => {
 /** The same, for a page that says so. */
 export const useChangesGoing = (): boolean => useSyncExternalStore(watch, changesGoing, () => false);
 
+/** When one of them last got its answer. */
+let landedAt = -Infinity;
+/** What the server says of this tab's own changes comes within this of their answers. */
+const LATELY_MS = 3_000;
+/** Whether this tab changed something a moment ago. */
+export const sentLately = (): boolean => going > 0 || Date.now() - landedAt < LATELY_MS;
+
 function count(by: 1 | -1): void {
   going += by;
   watching.forEach((changed) => changed());
 }
 
 function landed(): void {
+  landedAt = Date.now();
   count(-1);
   if (going) return;
   quiet.forEach((tell) => tell());

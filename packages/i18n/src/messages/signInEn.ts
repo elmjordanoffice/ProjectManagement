@@ -3,8 +3,8 @@ export const signInEn = {
   title: 'Sign in to Almodeer',
   work: 'Sign in with your work account',
   invited: 'You’ve been invited. Sign in with the address the invitation was sent to.',
-  /** They didn't sign out, and there is a page to go on to. */
-  ended: 'Your session ended. Sign in to carry on from the same page.',
+  /** They didn't sign out: where signing in leads, to the page they were on where there is one, and what they had written. */
+  ended: { same: 'Sign in again to carry on from the same page.', other: 'Sign in again to carry on.', kept: 'What you wrote and hadn’t sent is kept for you.' },
   /** No work account can be used: the people of the demo organisation are the only way in, or there is none at all. */
   noWay: {
     demo: 'Signing in with a work account isn’t set up on this server yet. Choose who to sign in as.',
@@ -18,6 +18,8 @@ export const signInEn = {
   oidc: 'Continue with {provider}',
   /** Beside the way in that was used last on this device; the short one is a phone's. */
   last: { other: 'Last used here', phone: 'Last used' },
+  /** Beside the one way that worked last, where the session ended. */
+  otherWays: 'Sign in another way',
   /** Why somebody is still here: what happened, and what to do. */
   wrong: {
     failed: { what: 'Sign-in didn’t work.', next: 'Choose an account and try again.' },

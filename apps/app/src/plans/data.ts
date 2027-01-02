@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Messages } from '@almodeer/i18n';
 import type { PlanKind } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { whyRefused } from '../lib/readErrorText';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { isRunning } from './status';
@@ -93,7 +94,7 @@ export function planErrorText(m: Messages, error: unknown): string {
   if (code === 'notAllowed' || code === 'FORBIDDEN') return m.common.notAllowed;
   if (code === 'notFound' || code === 'NOT_FOUND') return m.common.notFound;
   const known = m.plans.errors as Record<string, string>;
-  return (code && known[code]) || m.plans.errors.other;
+  return (code && known[code]) || (whyRefused(m, error) ?? m.plans.errors.other);
 }
 
 /** Why Deputy's work on the plan set stopped, in the person's words. */

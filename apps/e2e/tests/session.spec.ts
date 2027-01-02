@@ -319,8 +319,8 @@ test('a project that is still being made when another organisation is opened bel
   expect(sent).toEqual([own, own]);
   await page.getByRole('button', { name: 'Open the project' }).click();
   await expect(projectButton(page, 'Pharmacy kiosks')).toBeVisible();
-  await expect(page).toHaveURL(/\/plan\/contract$/);
-  await expect(page.getByRole('main').getByText('29 July 2027').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.getByRole('heading', { name: /^Your project runs from\s3\sJanuary to\s29\sJuly$/ })).toBeVisible({ timeout: 30_000 });
   await expect(started).toBeHidden({ timeout: 15_000 });
 
   // One without, which opens from where it is said.
@@ -330,7 +330,8 @@ test('a project that is still being made when another organisation is opened bel
   await expect(page.getByText(/^\u2068?Delivery vans\u2069? has started$/)).toBeVisible();
   await page.getByRole('button', { name: 'Open the project' }).click();
   await expect(projectButton(page, 'Delivery vans')).toBeVisible();
-  await expect(heading(page, 'No contract added yet')).toBeVisible();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.getByRole('heading', { name: 'No contract added yet' })).toBeVisible();
 });
 
 test('a failed check of who is signed in never falls back to what was kept for the person before', async ({ page }) => {

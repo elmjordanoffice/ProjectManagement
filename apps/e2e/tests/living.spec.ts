@@ -579,6 +579,17 @@ test('a rule sheet opens at once and stays the same sheet when code’s proposal
   await expect(sheet).toBeHidden();
 });
 
+test('a date of the contract opens its milestone, which takes the place of the date and of the list it was pressed in', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
+  const date = await openDate(page, /August 2027|Later/, 'Go-live');
+  await date.getByRole('button', { name: 'Open it in the Schedule' }).click();
+  await expect(panelOf(page, 'Go-live').getByText('A milestone promised to Qamar Health Cluster')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  // Closed by hand, a date goes back to the list, as before.
+  await (await openDate(page, /August 2027|Later/, 'Go-live')).getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Dates in the contract' })).toBeVisible();
+});
+
 test('a rule that somebody else changed while it is being changed here is shown as it stands, and is written over only after that', async ({ page }) => {
   type Rule = { id: string; label: string; remindDays: number; owedBy: string; fact: { id: string } };
   type View = { groups: Record<string, { rule: Rule | null }[]>; versions: Record<string, number> };
@@ -958,8 +969,10 @@ test('the project manager prepares a payment request for an event, with the day 
   eventRequestId = page.url().split('/').pop()!;
   await expect(page.getByText('Payment request 2').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('SAR 480,000').first()).toBeVisible();
-  await expect(page.getByText('The agreement was signed.').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('On 1 December 2026').filter({ visible: true }).first()).toBeVisible();
+  // What they wrote of it stands beside the request, for the managers, and not in it.
+  await expect(page.getByRole('note').filter({ hasText: 'Only the managers read this' })).toContainText('The agreement was signed.');
+  await expect(page.getByText('The agreement was signed.').filter({ visible: true })).toHaveCount(1);
   await expect(page.getByText('10 January 2027')).toHaveCount(0);
 });
 

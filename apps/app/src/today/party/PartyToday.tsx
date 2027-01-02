@@ -145,7 +145,7 @@ function useQuietTitle(lead: PartyLead | null, calm: boolean): string | undefine
 
 function TheDay() {
   const { layout, m } = useLook();
-  const { go, me, say, today } = useDayPage();
+  const { me, say, today } = useDayPage();
   const { between, reads, sides, us } = usePartySides();
   const party = usePartyWords();
   const phone = layout === 'phone';
@@ -168,9 +168,8 @@ function TheDay() {
   const owes = between.youOwe.length + between.youAreOwed.length > 0 && !onlyOwes(sides, only ?? ours ?? (calm ? next : null));
   const said = told ?? next;
   const also: Standing[] = [...(said ? [{ key: 'said', tile: (size) => <SaidTile next={said} size={size} /> } satisfies Standing] : []), ...(next?.needs ? [{ key: 'first', tile: (size) => <FirstTile next={next} size={size} /> } satisfies Standing] : [])];
-  const stage = reads.project.data?.phase;
   const date = say.day(today);
-  const foot = [useToCheckWay(), useSinceWay(), useStandupWay(), stage ? { words: party.stageIs(m.stages[stage]), ...go({ href: '/report/stages' }) } : null, ...useOutWays()];
+  const foot = [useToCheckWay(), useSinceWay(), useStandupWay(), ...useOutWays()];
   return (
     <HandPage
       waits={waits}

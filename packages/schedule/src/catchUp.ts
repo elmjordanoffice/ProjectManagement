@@ -9,7 +9,8 @@
  * automatic task gets a "start no earlier than" today, a manual one today as its start. Work under
  * way that the plan has finishing before today keeps what is done where it was and has what is left
  * start today, so it runs longer; what is left keeps its length wherever a link puts it (`resume`).
- * Done work stays where the plan has it; a done milestone, which has no days, follows its links. A
+ * Done work stays where the plan has it. A done milestone stands on the day it was done, where that is
+ * known, and what follows it counts from there; where it isn't, it stays where the plan has it too. A
  * task fixed by a hard constraint (must start or finish on, start or finish no later than, finish no
  * earlier than) is left as it is and listed, because moving it would change what the constraint says.
  * Tasks that wait for moved work move with it through their links; they are not edited themselves.
@@ -24,6 +25,8 @@ export type TaskStatus = 'not_started' | 'in_progress' | 'done';
 /** A task of the plan with its recorded status, which says what it still waits for. */
 export interface MoveTaskInput extends PlanTaskInput {
   status: TaskStatus;
+  /** The day a done milestone was done; left out or null where nobody recorded it. */
+  doneOn?: string | null;
 }
 
 export interface MoveInput {
@@ -70,7 +73,7 @@ export interface MoveResult {
   tasks: MoveTaskInput[];
   /** The tasks the move edits, in the order it edits them, with what they hold before and after. */
   edits: { taskId: string; how: EditHow; before: MoveFields; after: MoveFields }[];
-  /** Every leaf task whose dates change, in WBS order: edited, or following what it waits for. */
+  /** Every unfinished leaf task whose dates change, in WBS order: edited, or following what it waits for. */
   moved: { taskId: string; startBefore: string; startAfter: string; finishBefore: string; finishAfter: string; how: MoveHow }[];
   /** Unfinished work before today that the move leaves where it is, because a constraint fixes it. */
   kept: { taskId: string; constraint: ConstraintType }[];
@@ -181,19 +184,22 @@ export function moveUnfinishedWork(input: MoveInput): MoveResult {
   const settled = (): ScheduleResult => {
     let ran = run([...rows.values()]);
     for (let pass = 0; pass <= input.tasks.length; pass++) {
+      const stands = new Map(ran.result.tasks.map((t) => [t.id, t.finish]));
       let changed = false;
       for (const plan of before.tasks) {
         const own = original.get(plan.id)!;
         const row = rows.get(plan.id)!;
-        if (plan.summary || plan.milestone || plan.percentComplete === 0 || kept.has(plan.id) || keep.has(plan.id)) continue;
+        if (plan.summary || (plan.milestone && plan.percentComplete < 100) || plan.percentComplete === 0 || kept.has(plan.id) || keep.has(plan.id)) continue;
         const at = ran.boundaries.get(plan.id)!;
         const begun = calendar.index(plan.start);
         const ended = calendar.index(plan.finish) + 1;
         let next: Pick<MoveTaskInput, 'duration' | 'constraint'> = own;
         if (plan.percentComplete < 100) {
           if (edited.has(plan.id) || (begun < now && (ended <= now || at.earlyStart > begun))) next = resume(own, begun, ended, at, now, calendar);
-        } else if (own.mode === 'auto' && !FIXED.has(own.constraint.type) && (edited.has(plan.id) || at.earlyStart > begun)) {
-          next = { duration: own.duration, constraint: { type: 'MSO', date: plan.start } };
+        } else if (own.mode === 'auto' && !FIXED.has(own.constraint.type)) {
+          // A milestone has no days to keep, so it is held on the one it was done; its boundary may be either side of a night, so the days are compared.
+          const on = !plan.milestone ? plan.start : own.doneOn ? (calendar.isWorkday(own.doneOn) ? own.doneOn : calendar.previousWorkday(own.doneOn)) : plan.finish;
+          if (edited.has(plan.id) || (plan.milestone ? stands.get(plan.id) !== on : at.earlyStart > begun)) next = { duration: own.duration, constraint: { type: 'MSO', date: on } };
         }
         if (row.duration === next.duration && row.constraint.type === next.constraint.type && row.constraint.date === next.constraint.date) continue;
         Object.assign(row, { duration: next.duration, constraint: { ...next.constraint } });
@@ -236,7 +242,7 @@ export function moveUnfinishedWork(input: MoveInput): MoveResult {
     tasks: [...rows.values()],
     edits: [...edited].map(([taskId, how]) => ({ taskId, how, before: fieldsOf(original.get(taskId)!), after: fieldsOf(rows.get(taskId)!) })).filter((e) => !same(e.before, e.after)),
     moved: after.tasks
-      .filter((t) => !t.summary)
+      .filter((t) => !t.summary && t.percentComplete < 100)
       .map((t) => ({ t, b: was.get(t.id)! }))
       .filter(({ t, b }) => t.start !== b.start || t.finish !== b.finish)
       .map(({ t, b }) => {

@@ -18,6 +18,7 @@ import {
   type RequestToPrepare,
 } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
+import { paymentNamed, type Locale } from '@almodeer/i18n';
 import { currentFacts, linkFrom, type LiveFact } from './load';
 
 /**
@@ -238,6 +239,10 @@ async function acceptanceTrigger(tx: Tx, a: AcceptanceRow): Promise<Trigger> {
   };
 }
 
+/** What a request is called in every list: the milestone it is for or, where no delivery releases it, its share of the fee and what does. */
+export const requestTitle = (language: Locale, { milestone, basis }: OutgoingContent): string =>
+  (milestone?.label ?? paymentNamed(language, { percent: basis.method === 'percentage' ? basis.percentage : null, releases: basis.instalment.label })).slice(0, 300);
+
 const insertRequest = (
   tx: Tx,
   r: {
@@ -306,10 +311,11 @@ export async function composeFromAcceptance(
   if (!composed) return { ok: true, id: null };
   if (!composed.ok) return { ok: false, problem: composed.problem };
   await followInstalment(tx, a!, instalment!);
+  const language = await myLanguage(tx);
   const inserted = await insertRequest(tx, {
     projectId: a!.project_id,
-    title: a!.task_name.slice(0, 300),
-    language: await myLanguage(tx),
+    title: requestTitle(language, composed.content),
+    language,
     toPartyId: composed.toPartyId,
     acceptanceId: a!.id,
     trigger: instalment!.link,
@@ -379,9 +385,7 @@ export async function unrequested(tx: Tx, acceptanceId: string, facts: readonly 
  * computes that day. When the instalment's percentage and amount disagree, the answer carries both
  * figures for the project manager to choose between.
  *
- * Its title is the project manager's note, as an accepted delivery's is its milestone: the
- * instalment's own label holds the reading's words, which only the managers read, and the title is
- * shown to everyone the request is shared with once it is sent.
+ * The note is for the managers: it is kept beside the request, and is in neither its title nor its content.
  */
 export async function composeFromEvent(
   tx: Tx,
@@ -392,12 +396,13 @@ export async function composeFromEvent(
   method?: 'percentage' | 'amount',
 ): Promise<{ ok: true; id: string } | { ok: false; problem: PaymentProblem; choice?: MethodChoice | null }> {
   const setup = await readSetup(tx, projectId);
-  const composed = await compose(tx, facts, setup, instalment, { milestone: null, acceptance: null, event }, { method, note: '' });
+  const composed = await compose(tx, facts, setup, instalment, { milestone: null, acceptance: null, event: { on: event.on } }, { method, note: '' });
   if (!composed.ok) return composed.problem === 'choose_method' ? { ...composed, choice: choiceOf(setup, instalment) } : composed;
+  const language = await myLanguage(tx);
   const inserted = await insertRequest(tx, {
     projectId,
-    title: event.note.trim().slice(0, 300),
-    language: await myLanguage(tx),
+    title: requestTitle(language, composed.content),
+    language,
     toPartyId: setup!.client_party_id,
     acceptanceId: null,
     trigger: instalment.link,
@@ -469,6 +474,6 @@ export async function recompose(
   }
   const instalment = resolveFactLink(linkFrom(row, 'trigger')!, facts).fact;
   if (!instalment || !row.trigger_on) return { ok: false, problem: 'instalment_changed' };
-  const composed = await compose(tx, facts, setup, instalment, { milestone: null, acceptance: null, event: { on: row.trigger_on, note: row.trigger_note ?? '' } }, { method, note });
+  const composed = await compose(tx, facts, setup, instalment, { milestone: null, acceptance: null, event: { on: row.trigger_on } }, { method, note });
   return composed.ok ? { ok: true, content: composed.content, trigger: instalment.link } : composed;
 }

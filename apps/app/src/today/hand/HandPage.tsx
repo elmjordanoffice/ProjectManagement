@@ -9,6 +9,7 @@ import type { Standing } from '../Stands';
 import { DoneLine } from './DoneLine';
 import type { DoneThing } from './done';
 import { handOf, type Hand } from './order';
+import { StandsFirst } from './Parts';
 import { Kept, line, Passes } from './Passes';
 
 /** A thing that needs the reader, in the three sizes it has: in hand, as a tile of its own, and as a line. */
@@ -42,7 +43,7 @@ interface HandPageProps {
   /** What the head says before anything was done, and the title where it isn't how many things need the reader. */
   line: string;
   title?: string | undefined;
-  /** How high the thing in hand is on a phone: one height for all that this reader gets, so that what there is to do lies under the thumb each time. */
+  /** How high the thing in hand is on a phone where it stands first: one height for all that this reader gets, so that what there is to do lies under the thumb each time. */
   height: number;
   /** Its own head, where the page is shown to someone it isn't for, and what the things that wait stand in there. */
   head?: ReactNode;
@@ -96,7 +97,7 @@ export function HandPage({ waits, done, quiet, line: first, title, height, head,
   const stacked = alone || (tiles.length === 1 && !!next && !tiles[0]!.high);
   const hand = held ? (
     <Kept key="hand" id={held.key} as="hand">
-      {shows(held.hand())}
+      <StandsFirst value={!before}>{shows(held.hand())}</StandsFirst>
     </Kept>
   ) : null;
   // On a phone the next date comes after what was just met, and not between things that wait.
@@ -111,7 +112,7 @@ export function HandPage({ waits, done, quiet, line: first, title, height, head,
         ) : null}
         {held ? (
           <>
-            {phone ? <Strut high={height} /> : null}
+            {phone && !before ? <Strut high={height} /> : null}
             {alone && !beside && !next ? (
               // A project of which nothing else is known yet has nothing to stand beside it.
               <TileStack key="lone" size="full" fills>

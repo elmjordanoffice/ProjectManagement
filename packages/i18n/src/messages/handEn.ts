@@ -18,6 +18,7 @@ export const handEn = {
   kind: {
     decision: 'Decision',
     request: 'Change request',
+    carry: 'Signed change, to carry out',
     will_miss: 'Will miss its date',
     delivery: 'Delivery, still unanswered',
     sponsor: 'Waits for the sponsor’s answer',
@@ -95,6 +96,13 @@ export const handEn = {
     contractDay: '{date}, contract',
     said: 'From {first} to {last}, today on {today}: {dates}.',
     dated: '{name}, {date}',
+  },
+  /** Once, as a project that was just started opens. */
+  began: {
+    runs: 'Your project runs from {from} to {to}',
+    until: 'Your project runs until {to}',
+    said: 'From {first} to {last}, today on {today}.',
+    open: plural({ one: '1 date in the contract is still open', other: '{count} dates in the contract are still open' }),
   },
   accepted: { named: 'Accepted: {name}', has: '{party} has it', acceptedHas: 'Accepted. {party} has it' },
 };

@@ -127,7 +127,7 @@ function clientAmong(parties: ReturnType<typeof partiesIn>, texts: readonly stri
 
 // -- What it is called. --------------------------------------------------------------------------------------------
 
-/** "Project: Branch signage renewal", «اسم المشروع: تطوير مركز الاتصال». A title names a kind of contract as often as a project, so it is no name. */
+/** "Project: Branch signage renewal", «اسم المشروع: تطوير مركز الاتصال». */
 const NAME_LINE = /^(?:(?:project|contract)(?: (?:name|title))?|(?:name|title) of (?:the )?(?:project|contract)|اسم (?:المشروع|العقد)|عنوان (?:المشروع|العقد)|المشروع)$/u;
 /** A number, a day or a sentence: what holds one of these is more than a name. */
 const NO_NAME = /[.;]\s|(?:^|\s)(?:No\.?|رقم)\s*\p{N}|\p{N}{1,2}[./-]\p{N}{1,2}[./-]\p{N}{2,4}/iu;
@@ -145,6 +145,24 @@ function nameOnItsLine(text: string): { name: string; line: string } | null {
     names.set(foldText(name).text, { name, line });
   }
   return names.size === 1 ? [...names.values()][0]! : null;
+}
+
+/** "Services agreement: Wadi Ghaim refill app": what stands before the colon is the kind of contract, and the rest is what it is for. */
+const KIND_THEN = /^(?:[^:]{0,60}(?:agreement|contract)|(?:ال)?(?:عقد|اتفاقية)[^:]{0,60})\s*:\s*(.+)$/iu;
+/** The same said in one: "Mobile Application Development Contract", "Consultancy Agreement for a Household Survey", «عقد تطوير تطبيق جوال». */
+const KIND_LAST = /^(.+?)\s+(?:agreement|contract)$/iu;
+const KIND_FIRST = /^(?:(?:[^:]{1,60}\s)?(?:agreement|contract)\s+for(?:\s+(?:the|an?))?|(?:ال)?(?:عقد|اتفاقية))\s+(.+)$/iu;
+/** Words that say how two sides work together and nothing of what for: "Master Services", «تقديم الخدمات الاستشارية». */
+const KIND_ONLY = /^(?:(?:the|a|and|of|for|main|master|framework|general|standard|amended|restated|professional|managed|services?|supply|support|maintenance|hosting|software|licen[cs]e|consultancy|consulting|engineering|construction|works?|purchase|lease|rental|outsourcing|partnership|cooperation|sub-?contract|mutual|non-?disclosure|disclosure|confidentiality|level|memorandum|understanding|order|[وب]?(?:ال)?(?:تقديم|توفير|تنفيذ|خدمات|خدمه|مستوي|سريه|تفاهم|استشاريه|اعمال|توريد|شراء|صيانه|تشغيل|ايجار|شراكه|تعاون|اطاري|اطاريه|عام|عامه|مقاوله|الباطن|من))(?: |$))+$/u;
+
+const DATED = /(?:^|\s)(?:dated|بتاريخ)(?:\s|$)/iu;
+
+/** What the contract's title says it is for, where that is more than the kind of contract it is. */
+function nameInTitle(text: string): { name: string; line: string } | null {
+  const [only, ...more] = titleOf(text);
+  if (!only || more.length) return null;
+  const name = (KIND_THEN.exec(only.name) ?? KIND_LAST.exec(only.name) ?? KIND_FIRST.exec(only.name))?.[1]?.trim();
+  return name && /^(?:\p{Lu}|\p{Lo}|\p{N})/u.test(name) && /\p{L}\S*\s+\S*\p{L}/u.test(name) && !KIND_ONLY.test(foldText(name).text) && !DATED.test(name) ? { name, line: only.line } : null;
 }
 
 // -- Its two days. -------------------------------------------------------------------------------------------------
@@ -243,7 +261,7 @@ export function detailsInWords(documents: readonly DetailDocument[], ours: strin
   ];
   const client = clients[0] && clients.every((c) => same(c.value, clients[0]!.value)) && !(ours && same(clients[0].value, ours)) ? clients[0] : null;
   const names = contracts.flatMap((document): DetailInWords[] => {
-    const own = nameOnItsLine(document.text);
+    const own = nameOnItsLine(document.text) ?? nameInTitle(document.text);
     return own ? [{ value: own.name, clause: null, quote: own.name, text: own.line, document: document.title }] : [];
   });
   const name = names[0] && names.every((n) => same(n.value, names[0]!.value)) ? names[0] : null;

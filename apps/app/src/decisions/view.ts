@@ -2,7 +2,7 @@
  * Which face of a decision a reader meets, and where each decision stands in the log. Free of components, so that it can
  * be checked on its own.
  */
-import { addCalendarDays, ASK_CHOICES, calendarDaysBetween, type DecisionFilter } from '@almodeer/domain';
+import { addCalendarDays, ASK_CHOICES, calendarDaysBetween, type DecisionFilter, type WorkCalendar } from '@almodeer/domain';
 import { headlines, type HeadlineAt, type HeadlineSaid } from '@almodeer/i18n';
 import type { DecisionItem, DecisionOptionView, DecisionPage } from '../money/data';
 
@@ -42,6 +42,21 @@ export function headlineOf(at: HeadlineAt, stage: Stage, d: Pick<DecisionPage['d
   if (left < 0) return say.past(at, { n: -left });
   if (left === 0) return say.today(at);
   return theirs ? say.yours(at, { by: d.decideBy }) : say.waits(at, { n: left });
+}
+
+/** What is left to do in the Schedule once a slip is decided: to move the work to its new day, or to change the plan around it. */
+export type WorkLeft = { is: 'move'; to: string; from: string } | { is: 'plan' } | { is: 'moved' } | null;
+
+/** `task`: as the Schedule has it now. Nothing is left of work that is done, or that a later change took past the day decided on. */
+export function workLeft(d: Pick<DecisionPage['decision'], 'chosen' | 'newDueOn' | 'outcome'>, task: { finish: string; status: string; byDate: boolean } | null, calendar: Pick<WorkCalendar, 'isWorkday'>): WorkLeft {
+  if (!task || task.status === 'done' || d.outcome) return null;
+  if (d.chosen?.id === 'change_plan') return { is: 'plan' };
+  if (d.chosen?.id !== 'move_date' || !d.newDueOn) return null;
+  // Work that is to be there by a day off ends on the working day before it.
+  let to = d.newDueOn;
+  for (let back = 0; back < 31 && !calendar.isWorkday(to); back++) to = addCalendarDays(to, -1);
+  if (task.finish >= to) return task.finish === to ? { is: 'moved' } : null;
+  return task.byDate ? { is: 'move', to, from: task.finish } : { is: 'plan' };
 }
 
 /** The options written for the question itself: not the two answers an approval or an escalation comes with. */

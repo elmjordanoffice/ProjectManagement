@@ -157,7 +157,7 @@ export const contractPageAr: typeof contractPageEn = {
     days: plural({ one: 'يوم واحد', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),
     workingDays: plural({ one: 'يوم عمل واحد', two: 'يومَي عمل', few: '{count} أيام عمل', many: '{count} يوم عمل', other: '{count} يوم عمل' }),
     toChoose: plural({ one: 'نص واحد يلزم اختياره', two: 'نصّان يلزم اختيار أحدهما', few: '{count} نصوص يلزم اختيار أحدها', many: '{count} نصًا يلزم اختيار أحدها', other: '{count} نص يلزم اختيار أحدها' }),
-    notFound: 'غير موجود في العقد',
+    notFound: 'لم يُقرأ من العقد',
     confirm: 'تأكيد المعلومات الأربع',
     save: 'حفظ',
     choose: 'اختيار ما لم يتضح',

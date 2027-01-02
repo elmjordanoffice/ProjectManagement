@@ -61,16 +61,17 @@ describe('the project’s details', () => {
     for (const who of ['yousef', 'omar', 'salma', 'faris'] as const) expect((await details(who)).can).toMatchObject({ editDetails: false, manage: false });
   });
 
-  it('the project manager renames the project and its client, moves its dates and changes its approach, as one change the plan hears about', async () => {
+  it('the project manager renames the project and its client, moves its dates and changes its approach, as one change that every open page hears about', async () => {
     const before = await details('layla');
     const heard: string[] = [];
-    const stop = await built.events.subscribe(DEMO.org, P, { userId: 'watcher', name: 'Watcher' }, (event) => heard.push(event));
+    const hears = { projects: new Map([[P, 'all' as const]]), channels: new Set<string>(), member: false, leads: false };
+    const stop = await built.events.open({ orgId: DEMO.org, viewer: { userId: 'watcher', name: 'Watcher' }, at: null, hears, read: () => Promise.resolve(hears), tell: (event) => void heard.push(event) });
     try {
       const result = await api('layla').projects.updateDetails.mutate({
         projectId: P, version: before.version, name: '  Qamar patient portal, phase 1  ', client: 'Qamar Health', startsOn: '2027-01-17', finishesOn: '2027-09-07', approach: 'predictive',
       });
       expect(result.version).toBe(before.version + 1);
-      await expect.poll(() => heard.includes('plan')).toBe(true);
+      await expect.poll(() => heard.includes('changed')).toBe(true);
     } finally {
       stop();
     }
@@ -203,18 +204,48 @@ describe('a change of the contract’s date both sides agreed to', () => {
     // The contract's date set back by the project manager's own edit: no agreed change is said to stand.
     await api('layla').projects.updateDetails.mutate({ projectId: P, version: again.version, ...SEEDED });
     expect((await details('layla')).agreedFinish).toBeNull();
+    expect((await key('layla')).find((t) => t.name === was.name)).toMatchObject({ deadline: SEEDED.finishesOn });
+  });
+
+  it('on the milestone itself it asks what allows it, and a date copied wrongly is put right everywhere at once', async () => {
+    const goLive = async (who: Who = 'layla') => {
+      const plan = await api(who).plan.get.query({ projectId: P });
+      return { ...plan.keyDate!, version: plan.tasks.find((t) => t.id === plan.keyDate!.taskId)!.version, contract: plan.contractFinish };
+    };
+    const was = await goLive();
+    const to = (version: number, more: object = {}) => ({ taskId: was.taskId, version, deadline: '2027-09-21', ...more });
+    expect((await refusal(api('layla').plan.updateTask.mutate(to(was.version)))).message).toBe('goLiveAsks');
+    // The co-manager keeps the plan, and not what both sides signed.
+    expect((await refusal(api('hana').plan.updateTask.mutate(to(was.version, { correction: true })))).code).toBe('FORBIDDEN');
+    // Where the contract says it isn't the date, and is the manager's to fill in.
+    const { version: sourced } = await api('hana').plan.updateTask.mutate({ taskId: was.taskId, version: was.version, deadlineSource: 'Clause 4.2' });
+
+    const { version } = await api('layla').plan.updateTask.mutate(to(sourced, { correction: true }));
+    expect(await goLive()).toMatchObject({ taskId: was.taskId, deadline: '2027-09-21', contract: '2027-09-21', source: 'Clause 4.2' });
+    expect(await details('layla')).toMatchObject({ finishesOn: '2027-09-21', agreedFinish: null });
+
+    // The contract gives two: the second is opened, and chosen, without being asked why.
+    const two = await api('layla').plan.updateTask.mutate({ taskId: was.taskId, version, altDeadline: { date: '2027-09-07', source: 'Annex 2' } });
+    const kept = await api('layla').plan.updateTask.mutate({ taskId: was.taskId, version: two.version, deadline: '2027-09-07', deadlineSource: 'Annex 2', altDeadline: null });
+    expect(await goLive()).toMatchObject({ deadline: '2027-09-07', contract: '2027-09-07' });
+    // And that choice is undone as it was made.
+    const again = await api('layla').plan.updateTask.mutate({ taskId: was.taskId, version: kept.version, deadline: '2027-09-21', deadlineSource: 'Clause 4.2', altDeadline: { date: '2027-09-07', source: 'Annex 2' } });
+    await api('layla').plan.updateTask.mutate({ taskId: was.taskId, version: again.version, deadline: was.deadline, deadlineSource: was.source, altDeadline: null, correction: true });
+    expect(await details('layla')).toMatchObject({ finishesOn: SEEDED.finishesOn });
   });
 });
 
 describe('the person’s own name', () => {
-  it('a person renames their account, and nobody else’s; the project’s team keeps its own names', async () => {
+  it('a person renames their account, and nobody else’s; the projects they are on call them by it too', async () => {
     expect(await api('yousef').me.updateProfile.mutate({ name: '  Yousef K. Karim ' })).toEqual({ name: 'Yousef K. Karim' });
     expect((await api('yousef').me.get.query())!.user.name).toBe('Yousef K. Karim');
     expect((await api('layla').me.get.query())!.user.name).toBe(DEMO.users.layla.name);
-    const team = (await api('layla').projects.people.query({ projectId: P })).parties.flatMap((p) => p.people);
-    expect(team.find((p) => p.id === DEMO.people.yousef)?.name).toBe('Yousef Karim');
+    const names = async () => new Map((await api('layla').projects.people.query({ projectId: P })).parties.flatMap((p) => p.people.map((one) => [one.id, one.name])));
+    const team = await names();
+    expect(team.get(DEMO.people.yousef)).toBe('Yousef K. Karim');
     expect((await refusal(api('yousef').me.updateProfile.mutate({ name: '   ' }))).code).toBe('BAD_REQUEST');
     await api('yousef').me.updateProfile.mutate({ name: DEMO.users.yousef.name });
+    expect(await names()).toEqual(new Map(team).set(DEMO.people.yousef, DEMO.users.yousef.name));
   });
 
   it('the database lets a person change only their own name', async () => {

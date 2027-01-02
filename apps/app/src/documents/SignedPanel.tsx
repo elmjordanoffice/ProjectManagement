@@ -10,7 +10,7 @@ import { useForm } from '../drafts/useDraft';
 import { Acts, Field, Go, NotSaved, Panel, useLanding, useLook, useTell, Words } from '../kit';
 import { Chosen, DropPlace } from '../kit/sheet';
 import { pickDocument, type PickedFile } from '../lib/files';
-import { saveErrorText } from '../lib/readErrorText';
+import { saveErrorText, whyNotTaken } from '../lib/readErrorText';
 import { useTRPC } from '../lib/trpc';
 import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
@@ -51,8 +51,8 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
         form.letGo();
         return true;
       }
-      const words = r.unanswered ? saveErrorText({ m }, r.unanswered) : m.archive.add.errors[r.error];
-      goOn(() => setRefused({ words, again: r.error === 'failed' }), saidOf(locale, w.page.signed, words), 'error');
+      const words = r.unanswered ? saveErrorText({ m }, r.unanswered) : whyNotTaken(m, m.archive.add.errors, r.error, r.refused);
+      goOn(() => setRefused({ words, again: r.error === 'failed' && !r.refused }), saidOf(locale, w.page.signed, words), 'error');
       // Whether it is there after all shows in the page behind. The button doesn't wait for that: a second press is heard at once.
       if (r.error === 'duplicate' || r.unanswered) void refresh();
       return false;

@@ -9,6 +9,7 @@ import { useForm } from '../drafts/useDraft';
 import { Act, Acts, NotSaved, Target, useLook, useTell, Words, Writing } from '../kit';
 import { Round } from '../kit/parts/Choosing';
 import { pickDocument } from '../lib/files';
+import { whyNotTaken } from '../lib/readErrorText';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { FaceOf } from '../task/parts';
 import { Icon } from '../ui/Icon';
@@ -109,6 +110,7 @@ export function Attaching({ files, onOut }: { files: readonly Attached[]; onOut:
  * another place is written in by the time it is there; `change` is that of the place that is open.
  */
 export function useAttaching(place: string, { files }: Written, change: (to: (now: Written) => Written) => void) {
+  const { m } = useLook();
   const { w, projectId, held } = useTalk();
   const tell = useTell();
   const client = useTRPCClient();
@@ -135,7 +137,7 @@ export function useAttaching(place: string, { files }: Written, change: (to: (no
       tell(interpolate(f.attached, { name }));
     } else {
       tell('');
-      setWhy(interpolate({ tooLarge: f.tooLarge, empty: f.empty, failed: f.failed }[sent.why], { name }));
+      setWhy(interpolate(whyNotTaken(m, { tooLarge: f.tooLarge, empty: f.empty, failed: f.failed }, sent.why, sent.refused), { name }));
     }
   };
   const out = (file: Attached) => {

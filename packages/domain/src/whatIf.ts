@@ -583,7 +583,7 @@ function workSchedule(plan: WhatIfPlan, changes: readonly WhatIfChange[]): Worke
   const input = scenarioInput(plan, edits, removed, calendar);
   const moved = moveUnfinishedWork(input);
   const kept = plan.schedule.tasks.filter((t) => !removed.has(t.id));
-  const key = keyTaskOf({ tasks: kept, finishesOn: plan.schedule.finishesOn }, moved);
+  const key = keyTaskOf({ tasks: kept, finishesOn: plan.schedule.finishesOn, goLiveId: plan.schedule.goLiveId }, moved);
   const phases = new Set(kept.map((t) => t.parentId));
   const dated = kept.filter((t) => contractDatesOf({ ...t, summary: phases.has(t.id) }, t.id === key?.id).length > 0).map((t) => t.id);
   const apart = unlinkedAmong(dated, { tasks: kept }, leadingPlanOf({ tasks: kept, links: input.links }, plan.agile ? { ...plan.agile, items: plan.agile.items.filter((i) => !removed.has(i.id)) } : undefined));

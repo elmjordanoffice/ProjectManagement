@@ -3,12 +3,11 @@
  * is open, and what waits to be recorded or came from it. Nothing here asks or keeps who has read, who is there or who is
  * writing.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { listen } from '../lib/stream';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
-import { useSession } from '../state/session';
+import { useTalk } from '../state/Live';
 import { everyMessage, joinNews, joinPage, joinReplies, undrawn, type Held } from './hold';
 import { forgetRemoved } from './turned';
 
@@ -33,7 +32,6 @@ export function useChannel(projectId: string, around: string | null) {
   const trpc = useTRPC();
   const client = useTRPCClient();
   const qc = useQueryClient();
-  const { org } = useSession();
   // It is joined to from then on, so nothing but coming here reads it anew: that would take away what was read further back.
   const options = trpc.conversation.page.queryOptions({ projectId, ...(around ? { around } : {}) }, { staleTime: Infinity, refetchOnMount: 'always', refetchOnWindowFocus: false, refetchOnReconnect: false });
   const page = useQuery(options);
@@ -84,23 +82,14 @@ export function useChannel(projectId: string, around: string | null) {
   }, [client, trpc, qc, key, change]);
 
   const heldProposals = useCallback(() => void qc.invalidateQueries(trpc.conversationRecords.pathFilter()), [qc, trpc]);
-  useEffect(
-    () =>
-      listen(`/api/projects/${projectId}/conversation/events?org=${org.id}`, {
-        again: () => {
-          void news();
-          heldProposals();
-        },
-        on: {
-          talk: () => {
-            void news();
-            heldProposals();
-          },
-          proposal: heldProposals,
-        },
-      }),
-    [projectId, org.id, news, heldProposals],
-  );
+  const talk = useMemo(() => {
+    const said = () => {
+      void news();
+      heldProposals();
+    };
+    return { again: said, talk: said, proposal: heldProposals };
+  }, [news, heldProposals]);
+  useTalk(projectId, talk);
 
   /** What more is being read, or couldn't be: the page's two ends, and the replies under a message by its id. */
   const [more, setMore] = useState<Readonly<Record<string, More | undefined>>>({});

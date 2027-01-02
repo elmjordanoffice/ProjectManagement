@@ -333,3 +333,24 @@ it('reads a contract in a project whose facts were typed first', async () => {
   expect(fees).toEqual([expect.objectContaining({ amount: '1200000.00', currency: 'SAR', quote: expect.stringContaining('SAR 1,200,000.00') })]);
   expect((await items(later)).map((i) => (i.fields as { title: string }).title)).toEqual(['Lab results app']);
 });
+
+it('takes the days to pay from the sentence that gives them, before anybody confirms a payment term', async () => {
+  const api = h.api('layla');
+  await h.owner.query("delete from contract_item where project_id = $1 and kind = 'payment_term'", [P]);
+  const found = await api.contract.propose.query({ projectId: P });
+  expect(found.paymentPeriods).toEqual([]);
+  const says = 'The Client shall pay each valid invoice within forty-five (45) days of receipt.';
+  expect(found.paymentWords).toEqual([expect.objectContaining({ clause: '8.3', days: 45, unit: 'calendar_days', quote: says })]);
+  const [fee, words] = [found.fees[0]!, found.paymentWords[0]!];
+  const four = { projectId: P, clientPartyId: found.clientParties[0]!.id, fee: { passageId: fee.passageId, quote: fee.quote, amount: fee.amount, currency: fee.currency }, vat: { basis: 'not_stated' as const }, payFactId: null };
+  // Words that give no days, and words that the contract doesn't have.
+  expect(await refusal(api.contract.confirm.mutate({ ...four, payWords: { passageId: fee.passageId, quote: fee.quote } }))).toEqual({ code: 'BAD_REQUEST', message: 'invalid' });
+  expect((await refusal(api.contract.confirm.mutate({ ...four, payWords: { passageId: words.passageId, quote: says.replace('forty-five (45)', 'sixty (60)') } }))).message).toBe('quoteNotFound');
+  const { version } = await api.contract.confirm.mutate({ ...four, payWords: { passageId: words.passageId, quote: words.quote } });
+  const payment = async () => (await api.contract.setup.query({ projectId: P })).setup!.payment;
+  expect(await payment()).toMatchObject({ daysToPay: 45, unit: 'calendar_days', clause: '8.3', state: 'current', quote: { quote: says } });
+  // It is a term now, offered once. Written over by hand, it stands on no clause.
+  expect(await api.contract.propose.query({ projectId: P })).toMatchObject({ paymentPeriods: [{ daysToPay: 45, clause: '8.3' }], paymentWords: [] });
+  await api.contract.confirm.mutate({ ...four, version, payDays: 60, payUnit: 'working_days' });
+  expect(await payment()).toMatchObject({ daysToPay: 60, unit: 'working_days', clause: null, quote: null });
+});

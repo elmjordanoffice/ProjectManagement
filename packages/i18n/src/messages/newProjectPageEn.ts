@@ -25,8 +25,8 @@ export const newProjectPageEn = {
   first: {
     says: 'Choose your contract, and see its dates on one line before you fill in anything.',
     goOn: 'Go on with your project',
-    waits: 'You have started a project here. Its contract is kept, and only you see it.',
-    waitsBare: 'You have started a project here, and it is as you left it.',
+    waits: 'Its contract is kept, and only you see it.',
+    waitsBare: 'It is as you left it.',
   },
   contract: {
     choose: 'Choose the contract',
@@ -67,6 +67,8 @@ export const newProjectPageEn = {
       which: { one: 'Which one is the client?', other: 'Which one is the client?' } as Plural,
       from: 'Pick from the contract',
       dates: 'Dates in the contract',
+      /** At a day that stays empty, because the contract's words leave it open. */
+      open: 'The contract doesn’t say it plainly',
     },
     /** Beside a detail whose words stand in no clause. */
     within: 'In the contract',

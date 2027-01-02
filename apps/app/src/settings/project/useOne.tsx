@@ -20,10 +20,10 @@ interface Last {
 }
 
 /** The changes of a project's settings that are looked at before they are made. */
-export function useOne(): One {
+export function useOne(opens: string | null = null): One {
   const did = useDid();
   const land = useLanding();
-  const [at, setAt] = useState<string | null>(null);
+  const [at, setAt] = useState<string | null>(opens);
   const [last, setLast] = useState<Last | null>(null);
   return {
     at,

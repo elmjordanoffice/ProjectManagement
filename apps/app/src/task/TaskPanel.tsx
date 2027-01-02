@@ -26,7 +26,7 @@ import { AskLetters } from './Ask';
 import { Clauses } from './clause';
 import { CommentFoot } from './Comment';
 import { ConversationFold } from './Conversation';
-import { DatesFold } from './Dates';
+import { DatesFold, MovesTo } from './Dates';
 import { GonePanel } from './Deleted';
 import { DonePart } from './DonePart';
 import { Fills, Follows } from './Fills';
@@ -109,6 +109,13 @@ function Opened({ page }: { page: TaskPage }) {
     return (
       <Panel {...inside} title={w.order.add}>
         <AddLink />
+      </Panel>
+    );
+  // Work in a sprint has its sprint's days, and a phase its tasks': what the Schedule says of them is read below.
+  if (step.at === 'day' && canEdit && !task.summary && !task.sprintDated && !task.inSprints)
+    return (
+      <Panel {...inside} title={task.milestone ? w.dates.on : w.dates.finish}>
+        <MovesTo on={step.on} />
       </Panel>
     );
   if (step.at === 'who')

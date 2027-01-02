@@ -1,16 +1,17 @@
 /**
- * Starting the project that is filled in, and seeing it through (docs/delivery-and-agile.md section 4.2). It opens on its Contract,
- * where the dates that the person has just seen go on being the page. Once this page was left, it is said over whichever page the
- * person is on by then, and the project open there stays open: theirs is one press away.
+ * Starting the project that is filled in, and seeing it through (docs/delivery-and-agile.md section 4.2). It opens on its Today, which
+ * says once how long it runs (`began.ts`). Once this page was left, it is said over whichever page the person is on by then, and the
+ * project open there stays open: theirs is one press away.
  */
 import { useRouter, type Href } from 'expo-router';
 import { interpolate, isolate, joinList, personName, pluralise } from '@almodeer/i18n';
 import { useLook } from '../kit';
 import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, openOrg } from '../lib/trpc';
-import { NEW_PROJECT, PAGE_HREF } from '../shell/navOrder';
+import { LANDING, NEW_PROJECT, PAGE_HREF } from '../shell/navOrder';
 import { useSession } from '../state/session';
 import { useToast } from '../ui';
+import { beganOf, keepBegan, type Began } from './began';
 import { useStartProject } from './data';
 import { draftKey, draftOf, keepDraft } from './draft';
 import { createInput } from './form';
@@ -43,12 +44,18 @@ export function useBegin(manager: SoFarFacts['manager']): { busy: boolean; refus
   };
 
   /** `here`: the project's own page is opening. */
-  const sayStarted = (made: Made, here: boolean) => {
+  const sayStarted = (made: Made, here: boolean, began: Began | null) => {
     const { notInvited: names } = made;
     if (names.length) {
       const words = names.length > NAMED ? pluralise(locale, w.away.uninvitedMany, names.length, { project }) : interpolate(w.away.uninvited, { project, list: joinList(locale, names.map((name) => personName(locale, name))) });
       toast.error(words, { label: w.away.people, run: () => open(made, PAGE_HREF.team) });
-    } else toast.success(interpolate(made.already ? w.away.already : w.away.started, { project }), here || !made.joined ? undefined : { label: w.away.open, run: () => open(made, PAGE_HREF.contract) });
+    } else if (!here || !began) {
+      const run = () => {
+        keepBegan(began);
+        open(made, LANDING);
+      };
+      toast.success(interpolate(made.already ? w.away.already : w.away.started, { project }), here || !made.joined ? undefined : { label: w.away.open, run });
+    }
   };
 
   const run = async () => {
@@ -56,14 +63,16 @@ export function useBegin(manager: SoFarFacts['manager']): { busy: boolean; refus
     try {
       const made = await start(createInput(form, setup.templates, locale, kept?.files.map(({ id }) => id) ?? []));
       const seen = isWatched(key);
+      const began = beganOf(made, form, kept, setup.today);
       // The project is there, so there is no draft of it to start again.
       keepGoing(key, !seen ? null : made.joined ? { state: 'opens', draft, kept } : { state: 'theirs', started: { made, form, way, manager, contract: !!kept } });
       keepDraft(key, null);
       if (seen && made.joined) {
+        keepBegan(began);
         setProject(made.id, { stay: true });
-        router.replace(PAGE_HREF.contract as Href);
+        router.replace(LANDING as Href);
       }
-      if (!seen || made.joined) sayStarted(made, seen);
+      if (!seen || made.joined) sayStarted(made, seen, began);
     } catch (error) {
       const taken = errorCode(error) === 'codeTaken';
       const now = draftOf(key);

@@ -63,8 +63,8 @@ describe('sending the contract', () => {
     // The whole clause of every date comes with it.
     for (const { places } of says.days) for (const place of places) expect(says.clauses[place.passageId]).toContain(place.sentence);
     expect(Object.fromEntries(Object.entries(says.details).map(([key, d]) => [key, [d?.value, d?.clause]]))).toEqual({
-      // Its title is no label, so the name is offered and not filled in.
-      name: [undefined, undefined],
+      // What its title says the contract is for. The whole title is offered beside it.
+      name: ['Wadi Ghaim refill app', null],
       client: ['Wadi Ghaim Pharmacies', '1.1'],
       startsOn: ['2027-01-03', '2.1'],
       finishesOn: ['2027-07-29', '3.4'],

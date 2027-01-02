@@ -1,5 +1,5 @@
 /** What a charter hands over and when: its deliverables and its milestones are one list of days, since a delivery is often a milestone too. */
-import { isIsoDate, type DayOff, type PlanMark, type PlanRef, type TableRow } from '@almodeer/domain';
+import { isIsoDate, unnumbered, type DayOff, type PlanMark, type PlanRef, type TableRow } from '@almodeer/domain';
 
 export interface HandedRow {
   /** The entries of the plan it stands for. */
@@ -29,21 +29,18 @@ export interface Handed {
   undated: HandedRow[];
 }
 
-/** "M4 Release for user acceptance testing" is the deliverable of that name. */
-const nameOf = (what: string) => what.trim().replace(/^M\d+[\s:.–-]+/i, '').toLowerCase();
-
 export function handedOver(deliverables: readonly TableRow[], milestones: readonly TableRow[], marks: readonly PlanMark[]): Handed {
   const by = new Map<string, HandedRow & { days: string[]; when: string; late: number | null; off: DayOff | null }>();
   const add = (row: TableRow, what: string, when: string) => {
     if (!what.trim() && !when.trim()) return;
-    const has = by.get(nameOf(what));
+    const has = by.get(unnumbered(what));
     const said = marks.filter((m) => m.entryId === row.id);
     const two = said.find((m) => m.kind === 'two_dates');
     const late = said.find((m) => m.kind === 'late');
     const closed = said.find((m) => m.kind === 'day_off');
     const days = isIsoDate(when) ? [closed?.due ?? when, ...(two ? [two.due, two.other.date] : [])] : [];
     const refs = row.refs.filter((r) => !has?.refs.some((known) => known.id === r.id));
-    by.set(nameOf(what), {
+    by.set(unnumbered(what), {
       ids: [...(has?.ids ?? []), row.id],
       what: has?.what ?? what.trim(),
       refs: [...(has?.refs ?? []), ...refs],

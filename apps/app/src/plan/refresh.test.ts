@@ -5,7 +5,8 @@ import superjson from 'superjson';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import type { AppRouter } from '@almodeer/server/router';
 import { freshenFromPlan, refreshFromPlan } from './refresh';
-import { rereadAfterConflict, rereadMatters } from '../lib/reread';
+import { FileRefused } from '../lib/refusal';
+import { rereadAfterRefusal, rereadMatters } from '../lib/reread';
 
 const qc = new QueryClient();
 const client = createTRPCClient<AppRouter>({ links: [httpLink({ url: 'http://localhost/trpc', transformer: superjson })] });
@@ -26,7 +27,7 @@ const AGILE: QueryKey[] = [
   trpc.sprintMoments.today.queryKey({ projectId }),
 ];
 
-describe('a change on the server, announced on the plan’s channel', () => {
+describe('a change to the plan', () => {
   it('reads the pages of work in sprints again, with the plan', async () => {
     const keys: QueryKey[] = [...AGILE, trpc.plan.get.queryKey({ projectId })];
     for (const key of keys) qc.setQueryData(key, { kept: true });
@@ -34,14 +35,14 @@ describe('a change on the server, announced on the plan’s channel', () => {
     for (const key of keys) expect(qc.getQueryState(key)?.isInvalidated, JSON.stringify(key)).toBe(true);
   });
 
-  it('reads again how the work runs, so a conversion made by someone else changes the pages offered and How the work runs at once', async () => {
+  it('reads again how the work runs, so a conversion changes the pages offered and How the work runs at once', async () => {
     const keys: QueryKey[] = [trpc.projects.get.queryKey({ projectId }), trpc.approach.get.queryKey({ projectId })];
     for (const key of keys) qc.setQueryData(key, { kept: true });
     await refreshFromPlan(qc, trpc);
     for (const key of keys) expect(qc.getQueryState(key)?.isInvalidated, JSON.stringify(key)).toBe(true);
   });
 
-  it('reads again who is on the project and who was invited, so somebody added by a colleague can be given work at once', async () => {
+  it('reads again who is on the project and who was invited, so somebody added can be given work at once', async () => {
     const keys: QueryKey[] = [trpc.projects.people.queryKey({ projectId }), trpc.invitations.list.queryKey({ projectId })];
     for (const key of keys) qc.setQueryData(key, { kept: true });
     await refreshFromPlan(qc, trpc);
@@ -76,7 +77,7 @@ describe('two changes one after the other, as when Undo is pressed twice', () =>
 describe('what needs the person, whose number stands in the frame', () => {
   const matters = trpc.matters.list.queryKey({ projectId });
 
-  it('is read again when the plan’s channel says that the project changed', async () => {
+  it('is read again after a change to the plan', async () => {
     qc.setQueryData(matters as QueryKey, { kept: true });
     await refreshFromPlan(qc, trpc);
     expect(qc.getQueryState(matters)?.isInvalidated).toBe(true);
@@ -92,22 +93,29 @@ describe('what needs the person, whose number stands in the frame', () => {
   });
 });
 
-describe('a change refused because someone changed the record meanwhile', () => {
+describe('a change that the server refused', () => {
   const board = trpc.sprints.board.queryKey({ projectId }) as unknown as QueryKey;
   const refusal = (code: string, httpStatus: number) =>
     new TRPCClientError(code, { result: { error: { code: -32000, message: code, data: { code, httpStatus } } } } as never);
-
-  it('reads what is on screen again, so it shows what changed', async () => {
+  const readAgain = async (error: unknown, change?: string) => {
     const fresh = new QueryClient();
     fresh.setQueryData(board, { kept: true });
-    await rereadAfterConflict(fresh, refusal('changedElsewhere', 409));
-    expect(fresh.getQueryState(board)?.isInvalidated).toBe(true);
+    await rereadAfterRefusal(fresh, error, change);
+    return fresh.getQueryState(board)?.isInvalidated;
+  };
+
+  it.each([['changedElsewhere', 409], ['notAllowed', 403], ['notFound', 404], ['notWaiting', 400]])('reads what is on screen again, so it shows what is (%s)', async (code, status) => {
+    expect(await readAgain(refusal(code, status))).toBe(true);
   });
 
-  it('leaves the page as it is after any other refusal', async () => {
-    const fresh = new QueryClient();
-    fresh.setQueryData(board, { kept: true });
-    await rereadAfterConflict(fresh, refusal('notAllowed', 403));
-    expect(fresh.getQueryState(board)?.isInvalidated).toBe(false);
+  it('leaves the page as it is where the refusal is about what was sent, and where the fault is ours', async () => {
+    const tooLong = JSON.stringify([{ code: 'too_big', origin: 'string', maximum: 300, path: ['name'], message: 'Too big' }]);
+    for (const error of [refusal('signInRequired', 401), refusal('tooManyAtOnce', 429), new FileRefused('too_large', 413), refusal(tooLong, 400), refusal('internal', 500), new TypeError('Failed to fetch')]) {
+      expect(await readAgain(error)).toBe(false);
+    }
+  });
+
+  it('comes to rest where a page sends a change as it reads, and is refused it', async () => {
+    for (const change of ['dates.prepare', 'conversation.keepPlace']) expect(await readAgain(refusal('projectArchived', 403), change)).toBe(false);
   });
 });

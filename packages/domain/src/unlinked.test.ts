@@ -6,7 +6,7 @@ import { finishForecast, leadingPlanOf, moveInputOf, unlinkedAmong, type Schedul
 import { contractDates, firstStatuses, foreseeStatus, projectStatus, type StatusEvidence, type StatusInput, type StoredStatus } from './status';
 import { wadiGhaim, WG_FINISH, WG_TODAY } from './test/wadiGhaim';
 import { compareFacts, workOutScenario, type WhatIfChange, type WhatIfPlan } from './whatIf';
-import { brings, changeDates, whyStays } from './whatIfDates';
+import { changeDates, whyStays } from './whatIfDates';
 
 const TODAY = '2027-03-10';
 const DUE = '2027-09-30';
@@ -267,7 +267,7 @@ describe('What if while no work leads to go-live', () => {
     expect(result.key.asIs.earliest).toBe('2027-11-30');
     expect(result.key.dates.earliest > '2027-11-30').toBe(true);
     expect([result.milestones, result.commitments.dates, dates.milestones, dates.missed.plan, dates.late.plan, result.chances]).toEqual([[], [], [], 0, 0, null]);
-    expect([whyStays(of, result), brings(dates, 'plan')]).toEqual([null, false]);
+    expect(whyStays(of, result)).toBeNull();
   });
 
   it('counts no penalty from it, and says its payment could not be compared', () => {

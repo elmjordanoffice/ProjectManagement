@@ -30,6 +30,7 @@ export const allDayEn = {
     toRecord: 'Its review is still to record',
     over: 'Sprint {number} is over',
     toClose: 'It is still open',
+    toStart: 'It is planned, and hasn’t started',
   },
   act: {
     questions: 'Open the questions',
@@ -40,6 +41,7 @@ export const allDayEn = {
     facts: 'Check the first fact',
     recordReview: 'Record the review',
     planSprint: 'Plan the sprint',
+    startSprint: 'Start the sprint',
     closeSprint: 'Close the sprint',
     /** What a button is about, for whoever hears the list's buttons one after the other. */
     about: '{act}: {what}',

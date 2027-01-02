@@ -1,22 +1,19 @@
 /**
- * The conversation's files and its live stream (docs/conversation.md sections 5.1, 5.7 and 13.5), as plain
- * HTTP. A file is sent before its message and is seen by who sent it alone until then; it is read through a
- * link signed for one person, which is checked again as that person. The stream says which channel changed
- * and nothing else: no words, no names, nobody's presence.
+ * The conversation's files (docs/conversation.md sections 5.1 and 13.5), as plain HTTP. A file is sent before
+ * its message and is seen by who sent it alone until then; it is read through a link signed for one person,
+ * which is checked again as that person. Which channel changed is said by the one stream of live/route.ts.
  *
  * A failed query's text holds what it was given, a file's name among it, so an error here is caught and
  * logged by its name alone (section 10).
  */
 import { Hono, type Context as HonoContext } from 'hono';
-import { streamSSE } from 'hono/streaming';
 import { sql, withContext, type Db } from '@almodeer/db';
 import { ARCHIVE_MEDIA_TYPES, archiveFormat } from '@almodeer/documents';
-import { CONVERSATION_LIMITS, messageFileKind, type TalkEvent } from '@almodeer/domain';
+import { CONVERSATION_LIMITS, messageFileKind } from '@almodeer/domain';
 import { pinDay } from '../archive/routes';
 import type { Env } from '../env';
 import type { FileStore, Outgoing } from '../files';
 import { give } from '../given';
-import { holdOpen, type PlanEvents } from '../live';
 import { fault, log } from '../logger';
 import { receive } from '../received';
 import { verifyLink } from '../transfer/links';
@@ -33,9 +30,6 @@ interface Deps {
   files: FileStore;
   session: (headers: Headers) => Promise<{ userId: string } | null>;
   orgHeader: string;
-  events: PlanEvents;
-  /** How often an open stream beats, in milliseconds; tests make it short. */
-  liveBeatMs?: number;
 }
 
 const refuse = (c: HonoContext, status: 400 | 401 | 403 | 404 | 409 | 413 | 500, error: string) => c.json({ error }, status);
@@ -46,7 +40,7 @@ export function fileNameOf(name: string): string {
   return [...base].slice(0, 255).join('') || 'file';
 }
 
-export function conversationRoutes({ env, db, files, session, orgHeader, events, liveBeatMs }: Deps) {
+export function conversationRoutes({ env, db, files, session, orgHeader }: Deps) {
   const routes = new Hono();
   const allowedOrigins = new Set([env.APP_ORIGIN, env.BETTER_AUTH_URL]);
 
@@ -158,55 +152,6 @@ export function conversationRoutes({ env, db, files, session, orgHeader, events,
     if (found.refused) return found.refused;
     if (!found.file.thumbnail_key) return refuse(c, 404, 'not_found');
     return send(c, await files.get(found.file.thumbnail_key), 'image/png', null);
-  });
-
-  // Live updates while the conversation is open. A browser's EventSource sends no headers, so the organisation
-  // comes in the query string. The channels the person reads are kept for the stream and asked again about once
-  // a minute (holdOpen), so someone taken off the project stops hearing of it, and only those channels' ids are
-  // passed on. `ready` says that everything from here on will be heard, and a `channel` of null that something
-  // may have been missed: at either, the browser asks for what is newer.
-  routes.get('/api/projects/:projectId/conversation/events', async (c) => {
-    const who = await session(c.req.raw.headers);
-    if (!who) return refuse(c, 401, 'sign_in_required');
-    const projectId = c.req.param('projectId');
-    const orgId = c.req.query('org') ?? '';
-    if (!UUID.test(projectId) || !UUID.test(orgId)) return refuse(c, 400, 'invalid');
-
-    let channels = new Set<string>();
-    /** Reads which channels this person hears; false when they read none of the project's conversation. */
-    const reads = () =>
-      withContext(db, { userId: who.userId, orgId }, async (tx) => {
-        const r = (
-          await tx.execute<{ reads: boolean; ids: string[] }>(
-            sql`select app.reads_team_channel(${projectId}) as reads, array(select id from conversation_channel where project_id = ${projectId})::text[] as ids`,
-          )
-        ).rows[0]!;
-        channels = new Set(r.ids);
-        return r.reads || channels.size > 0;
-      });
-    if (!(await reads())) return refuse(c, 404, 'not_found');
-
-    return streamSSE(c, async (stream) => {
-      const pass = (channel: string | null, proposal: boolean) => void stream.writeSSE({ event: proposal ? 'proposal' : 'talk', data: JSON.stringify({ channel }) });
-      const hear = (e: TalkEvent | null) => {
-        if (!e) return pass(null, false);
-        if (channels.has(e.channel)) return pass(e.channel, e.proposal === true);
-        // A channel made since, by its first message. Whether this person reads it is the database's to say.
-        reads().then(
-          () => channels.has(e.channel) && pass(e.channel, e.proposal === true),
-          () => log('warn', 'conversation.stream_check_failed'),
-        );
-      };
-      try {
-        const unsubscribe = await events.subscribeTalk(orgId, projectId, hear);
-        stream.onAbort(unsubscribe);
-        await stream.writeSSE({ event: 'ready', data: '{}' });
-        await holdOpen(stream, reads, liveBeatMs, events.ended);
-        unsubscribe();
-      } catch (error) {
-        log('warn', 'conversation.stream_failed', { error: error instanceof Error ? error.name : 'unknown' });
-      }
-    });
   });
 
   return routes;

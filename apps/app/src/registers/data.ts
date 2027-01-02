@@ -251,7 +251,7 @@ export function useGaps() {
   return useQuery(trpc.gaps.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
 }
 
-export function useStartRegisters(onDone: (result: { deputy: boolean }) => void, onError: () => void) {
+export function useStartRegisters(onDone: (result: { deputy: boolean }) => void) {
   const trpc = useTRPC();
   const refresh = useRefreshRegisters();
   return useMutation(
@@ -260,12 +260,11 @@ export function useStartRegisters(onDone: (result: { deputy: boolean }) => void,
         void refresh();
         onDone(result);
       },
-      onError,
     }),
   );
 }
 
-export function useDismissGaps(onDone: (dismissed: number) => void, onError: () => void) {
+export function useDismissGaps(onDone: (dismissed: number) => void) {
   const trpc = useTRPC();
   const refresh = useRefreshRegisters();
   return useMutation(
@@ -274,21 +273,19 @@ export function useDismissGaps(onDone: (dismissed: number) => void, onError: () 
         void refresh();
         onDone(dismissed);
       },
-      onError,
     }),
   );
 }
 
-export function useReopenGap(onDone: () => void, onError: () => void) {
+export function useReopenGap(onDone?: () => void) {
   const trpc = useTRPC();
   const refresh = useRefreshRegisters();
   return useMutation(
     trpc.gaps.reopen.mutationOptions({
       onSuccess: () => {
         void refresh();
-        onDone();
+        onDone?.();
       },
-      onError,
     }),
   );
 }

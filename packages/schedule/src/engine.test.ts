@@ -513,6 +513,15 @@ describe('summary tasks', () => {
     const r = plan(tasks);
     expect(r.issues).toEqual([{ code: 'summary_constraint', taskId: 'S' }]);
     expect(span(r, 'A')).toEqual(['2027-01-03', '2027-01-05']);
+    tasks[0] = task('S', 0, { order: 1, constraint: { type: 'FNLT', date: '2027-01-12' } });
+    expect(plan(tasks).issues).toEqual([{ code: 'summary_constraint', taskId: 'S' }]);
+  });
+
+  it('says nothing of the day a task was put on before it became a summary, once that day has come or while its tasks start after it', () => {
+    const put = (date: string, statusDate?: string) => plan([task('S', 0, { order: 1, constraint: { type: 'SNET', date } }), ...tree().slice(1)], [], statusDate).issues;
+    expect(put('2027-01-12', '2027-01-12')).toEqual([]);
+    expect(put('2027-01-03')).toEqual([]);
+    expect(put('2027-01-12', '2027-01-11')).toEqual([{ code: 'summary_constraint', taskId: 'S' }]);
   });
 });
 

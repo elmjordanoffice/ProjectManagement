@@ -8,6 +8,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import type { WhatIfChange } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { Messages, WhatIfPageWords } from '@almodeer/i18n';
+import { whyRefused } from '../lib/readErrorText';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useManagesProject } from '../money/data';
 import { useSession } from '../state/session';
@@ -70,5 +71,5 @@ export function whatIfErrorText(m: Messages, w: Pick<WhatIfPageWords, 'gone'>, e
   const code = errorCode(error);
   const e = m.whatIf.errors;
   if (code === 'notFound') return w.gone;
-  return code && code in e ? e[code as keyof typeof e] : e.generic;
+  return code && code in e ? e[code as keyof typeof e] : (whyRefused(m, error) ?? e.generic);
 }

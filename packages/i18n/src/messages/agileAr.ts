@@ -254,6 +254,7 @@ export const agileAr: typeof agileEn = {
       chooseApproach: 'اختر طريقة العمل.',
       standup: 'وقفتك اليومية لهذا اليوم.',
       planSprint: 'خطّط للدورة {number}، التي تبدأ في {date}.',
+      startSprint: 'ابدأ الدورة {number}، المخطَّط لها من {date}.',
       reviewAndRetrospective: 'تنتهي الدورة {number} في {date}: سجّل مراجعتها ووقفة التحسين.',
       closeSprint: 'أغلق الدورة {number}.',
     },

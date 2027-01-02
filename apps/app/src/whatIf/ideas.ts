@@ -39,12 +39,17 @@ export function ideasOf(locale: Locale, w: WhatIfPageWords, plan: WhatIfPlan): {
   const base = workOutPlanAsIs(plan);
   const datesOf = (changes: readonly WhatIfChange[]) => changeDates(plan, changes, workOutScenario(plan, changes, 'plan', base, { chances: false }));
   const critical = new Set(base.critical);
-  const asked = ASKED.flatMap((kind) => {
+  const ideas: Idea[] = [];
+  for (const kind of ASKED) {
+    if (ideas.length === QUESTIONS) break;
     // A go-live that no work leads to has no day that anything could come after.
-    if (kind === 'defer' && base.unlinked) return [];
+    if (kind === 'defer' && base.unlinked) continue;
     const change = closest(newChange(kind, plan), plan, critical);
     const parts = change && partsOf(locale, w, change, plan);
-    if (!change || !parts) return [];
+    if (!change || !parts) continue;
+    const dates = datesOf([change]);
+    // Nor is a change worth asking about that would leave it so.
+    if (dates.key.unlinked && !base.unlinked) continue;
     const name = (part: 'entry' | 'task') => parts[part]?.words ?? '';
     const words = {
       dependency: () => w.named(w.start.dependency, name('entry')),
@@ -54,7 +59,7 @@ export function ideasOf(locale: Locale, w: WhatIfPageWords, plan: WhatIfPlan): {
       defer: () => w.named(w.start.defer, name('task')),
       daysOff: () => w.start.daysOff,
     }[kind]();
-    return [{ kind, change, words }];
-  }).slice(0, QUESTIONS);
-  return { asIs: datesOf([]), ideas: asked.map((idea) => ({ ...idea, dates: datesOf([idea.change]) })) };
+    ideas.push({ kind, change, words, dates });
+  }
+  return { asIs: datesOf([]), ideas };
 }

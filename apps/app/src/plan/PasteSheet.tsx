@@ -9,6 +9,7 @@ import { interpolate, pluralise } from '@almodeer/i18n';
 import { Go, Loading, Panel } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
+import { whyNotTaken } from '../lib/readErrorText';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { usePlanActions } from './actions';
@@ -18,7 +19,7 @@ import { CouldNot, PreviewBody } from './Transfer';
 import { MAX_IMPORT_TASKS, type ImportPlan, type ImportPreview } from './transferFiles';
 
 type PasteError = 'noTasks' | 'noTaskColumn' | 'tooMany' | 'failed';
-type Step = { at: 'reading' } | { at: 'failed'; error: PasteError } | { at: 'preview'; plan: ImportPlan; preview: ImportPreview };
+type Step = { at: 'reading' } | { at: 'failed'; error: PasteError; refused?: unknown } | { at: 'preview'; plan: ImportPlan; preview: ImportPreview };
 
 export function PasteSheet({ snapshot, text, afterTaskId, onClose }: { snapshot: PlanSnapshot; text: string; afterTaskId: string | null; onClose: () => void }) {
   const { locale, m } = useLook();
@@ -43,7 +44,7 @@ export function PasteSheet({ snapshot, text, afterTaskId, onClose }: { snapshot:
         if (result.ok) setStep({ at: 'preview', plan: result.plan, preview: result.preview });
         else setStep({ at: 'failed', error: result.error === 'noTasks' || result.error === 'noTaskColumn' || result.error === 'tooMany' ? result.error : 'failed' });
       })
-      .catch(() => current && setStep({ at: 'failed', error: 'failed' }));
+      .catch((refused: unknown) => current && setStep({ at: 'failed', error: 'failed', refused }));
     return () => {
       current = false;
     };
@@ -81,7 +82,7 @@ export function PasteSheet({ snapshot, text, afterTaskId, onClose }: { snapshot:
           <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 3 }]} />
         </>
       ) : step.at === 'failed' ? (
-        <CouldNot why={step.error === 'tooMany' ? interpolate(p.errors.tooMany, { max: String(MAX_IMPORT_TASKS) }) : p.errors[step.error]} how={step.error === 'noTaskColumn' ? m.transfer.excelColumns : undefined} />
+        <CouldNot why={step.error === 'tooMany' ? interpolate(p.errors.tooMany, { max: String(MAX_IMPORT_TASKS) }) : whyNotTaken(m, p.errors, step.error, step.refused)} how={step.error === 'noTaskColumn' ? m.transfer.excelColumns : undefined} />
       ) : (
         <PreviewBody heading={p.heading} where={anchor ? interpolate(p.whereAfter, { name: anchor.name }) : p.whereEnd} preview={step.preview} />
       )}

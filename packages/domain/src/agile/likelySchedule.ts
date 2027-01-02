@@ -205,7 +205,7 @@ export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence,
 
   const key = keyTaskOf(evidence, { after: earliestResult });
   const finishOf = (result: ScheduleResult) => (key ? result.tasks.find((t) => t.id === key.id)!.finish : result.projectFinish);
-  const contract = key ? { date: key.deadline!, source: key.deadlineSource } : evidence.finishesOn ? { date: evidence.finishesOn, source: null } : null;
+  const contract = key ? { date: key.deadline, source: key.deadlineSource } : evidence.finishesOn ? { date: evidence.finishesOn, source: null } : null;
   const earliest = finishOf(earliestResult);
   const remaining = Math.max(0, calendar.workdaysBetween(today, earliest));
   const sideOf = (date: string): FinishForecast['against'] => (contract ? againstContract(date, contract.date, calendar) : null);

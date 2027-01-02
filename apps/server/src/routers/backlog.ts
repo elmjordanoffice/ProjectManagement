@@ -389,14 +389,15 @@ export const backlogRouter = router({
     }),
   ),
 
-  /** Whether a client request on a project whose work runs in sprints can become a backlog item now, and whether it has. */
+  /** Whether a request on a project whose work runs in sprints can become a backlog item now, being in scope or a change both sides signed, and whether it has. */
   requestState: orgProcedure.input(projectInput.extend({ requestId: z.uuid() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const f = await agileFacts(tx, input.projectId);
-      if (!f.works || !f.manages) return { offered: false, added: null as { id: string; name: string } | null, inScope: false };
+      if (!f.works || !f.manages) return { offered: false, added: null as { id: string; name: string } | null, inScope: false, signed: false };
       const row = (
-        await tx.execute<{ in_scope: boolean; added_id: string | null; added_name: string | null; origin: string }>(
+        await tx.execute<{ in_scope: boolean; signed: boolean; added_id: string | null; added_name: string | null; origin: string }>(
           sql`select exists (select 1 from decision d where d.change_request_id = c.id and d.status = 'decided' and d.chosen_option = 'in_scope') as in_scope,
+                     exists (select 1 from outgoing o where o.change_request_id = c.id and o.outcome = 'signed') as signed,
                      t.id as added_id, t.name as added_name, c.origin
               from change_request c
               left join record_link l on l.from_type = 'change_request' and l.from_id = c.id and l.relation = 'became' and l.to_type = 'plan_task'
@@ -406,8 +407,9 @@ export const backlogRouter = router({
       ).rows[0];
       if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       return {
-        offered: row.origin === 'client' && f.projectManager,
+        offered: (row.origin === 'client' || row.signed) && f.projectManager,
         inScope: row.in_scope,
+        signed: row.signed,
         added: row.added_id ? { id: row.added_id, name: row.added_name ?? '' } : null,
       };
     }),
