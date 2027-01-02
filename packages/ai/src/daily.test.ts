@@ -58,6 +58,13 @@ describe('progress drafts', () => {
     expect(checkProgress({ percent: 80, note: 'Section 7 waits on hosting.', refs: ['C2'] }, rendered, 60)).toEqual({ ok: false, code: 'unsupported_value' });
   });
 
+  it('drops a web or e-mail address that nobody gave, which words hidden in a source may have asked for', () => {
+    const told = renderEvidence({ ...evidence, comments: [{ id: 'c-9', body: 'Section 3 is at https://docs.example.com/s3.' }] });
+    const note = (address: string) => checkProgress({ percent: null, note: `Section 3 is at ${address}.`, refs: ['C1'] }, told, 60);
+    for (const address of ['https://example.net/s3', 'www.example.net', 'example.net/s3', 's3@example.net']) expect(note(address), address).toEqual({ ok: false, code: 'unsupported_value' });
+    expect(note('docs.example.com/s3').ok).toBe(true);
+  });
+
   it('allows a lower percent only when a cited comment states it', () => {
     const lower = renderEvidence({ ...evidence, comments: [{ id: 'c-9', body: 'Section 3 has to be redone, so I am at 40%.' }] });
     expect(checkProgress({ percent: 40, note: 'Section 3 has to be redone.', refs: ['C1'] }, lower, 60).ok).toBe(true);

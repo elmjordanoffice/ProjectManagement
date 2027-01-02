@@ -24,7 +24,7 @@
  * Dates (verify by, needed by) are filled by code from the Schedule, never by Deputy.
  */
 import { z } from 'zod';
-import { asciiDigits, datesIn, numbersIn } from '@almodeer/documents';
+import { addressesMissing, asciiDigits, datesIn, numbersIn } from '@almodeer/documents';
 import {
   COMMUNICATION_KINDS,
   DEPENDENCY_DIRECTIONS,
@@ -436,10 +436,11 @@ const sentences = (s: string) => s.split(/(?<=[.!?؟])\s+/).filter((x) => x.trim
 const REFERENCE = /(?<![A-Za-z0-9_])[FAGTPKOENMDRQ][0-9٠-٩۰-۹]+(?![A-Za-z0-9_٠-٩۰-۹])/g;
 const withoutReferences = (text: string) => text.replace(REFERENCE, '');
 
-/** Numbers and dates in the written texts that the cited sources do not contain. */
+/** Whether the written texts hold a number, a date or an address that the cited sources do not. */
 export function unsupportedIn(texts: string[], sources: readonly Pick<Source, 'text'>[]): boolean {
   const written = withoutReferences(asciiDigits(texts.join('\n')));
   const pool = withoutReferences(asciiDigits(sources.map((s) => s.text).join('\n')));
+  if (addressesMissing(written, pool).length > 0) return true;
   const knownDates = datesIn(pool);
   const dates = datesIn(written);
   for (const d of dates) if (!knownDates.has(d)) return true;

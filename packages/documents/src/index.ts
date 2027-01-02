@@ -31,3 +31,4 @@ export {
   type JiraRead,
   type JiraRefusal,
 } from './jira';
+export * from './addresses';

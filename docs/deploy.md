@@ -71,6 +71,7 @@ From then on, in the same folder:
 
 - **See what it says:** `docker compose logs app`. A setting that is missing or wrong is named there in plain words. The warnings about `canvas`, `DOMMatrix` and `Path2D` mean nothing.
 - **Change a setting:** edit `.env`, then run step 7 again.
+- **Memory:** the app takes 2 GB at most, and the rest of the machine is the database's. On a larger machine, write `ALMODEER_MEMORY=4g` in `.env`, leave the database 2 GB, and run step 7 again.
 - **A new version:** back up, `git pull`, then run step 7 again.
 - **Back up:** `./backup.sh` writes the database and the files together into a new folder in `backups`, while people work. For every night at two, by the machine's clock, `crontab -e` and the line `0 2 * * * /root/almodeer/deploy/backup.sh`. Copy each one to another place, such as `scp -r backups/<which> <user>@<another machine>:`, and guard it: its database is not encrypted. Nothing removes old ones.
 - **Restore:** `./restore.sh backups/2027-03-10-020000` puts that one back. On a new machine, do steps 1 to 4, put your `.env` and the backup in the folder, and run `docker compose build` first.

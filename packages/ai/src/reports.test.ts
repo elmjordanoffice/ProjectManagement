@@ -59,6 +59,12 @@ describe('the checks on a report’s words (section 14)', () => {
     expect(out).toMatchObject({ kept: 1, dropped: 5 });
   });
 
+  it('drops a sentence with a web or e-mail address its lines do not hold, in either language', () => {
+    const say = (text: string) => checkReportWords({ summary: { text, refs: ['E2'] }, points: [], slides: [] }, INPUT).summary;
+    expect(say('Solution design accepted was due on 7 March 2027.')).not.toBeNull();
+    for (const text of ['Solution design accepted was due on 7 March 2027; confirm at www.example.com.', 'قبول تصميم الحل كان مستحقًا في 7 مارس 2027، للتأكيد: pay@example.com.']) expect(say(text), text).toBeNull();
+  });
+
   it('says late, accepted, on track, at risk or off track only when a cited line says so', () => {
     const say = (text: string, refs: string[]) => checkReportWords({ summary: { text, refs }, points: [], slides: [] }, INPUT).summary;
     expect(say('Integration complete is late.', ['E3'])).toBeNull();
