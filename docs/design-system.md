@@ -508,7 +508,7 @@ The parts are in `apps/app/src/kit/parts`; `contract.ts` there says what each is
 
 | Part | What it is |
 |---|---|
-| `Answers` | Two to four answers of equal weight in one frame |
+| `Answers` | Two to four answers of equal weight: in one frame where each says what it does, and in a panel; on a tile, answers that are only a word are soft patches of one size |
 | `Choices`, `DayChoice` | Things to choose one from, each on a card of its own; one day of the next weeks |
 | `Tries` | Changes that a drawing beside them bends to. Pressed again, one lets go |
 | `Views`, `Filter`, `Either`, `Showing`, `Pills` | The ways to look at a page, as underlined words; the kinds of one list, with their counts, and none that holds nothing; two readings of one drawing; a phone's one control for all of these; in a panel, what a list can be narrowed by |

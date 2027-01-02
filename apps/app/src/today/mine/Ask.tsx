@@ -177,7 +177,7 @@ export function AskAct({ of, by, children, more }: { of: readonly OwnPiece[]; by
       {error && !open ? <NotSaved error={error} /> : null}
       {children}
       {leave || more ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 }}>
           {leave ? <Third onPress={() => (busy ? undefined : leave())}>{words.notNow.act}</Third> : null}
           {more}
         </View>

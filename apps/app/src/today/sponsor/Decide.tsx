@@ -71,26 +71,32 @@ export function DecideTile({ matter, managerName }: { matter: DecideMatter; mana
           <When matter={matter} />
         </View>
       </HandSays>
-      {phone ? null : (
-        <View style={{ marginTop: 20, maxWidth: 520 }}>
-          <Deciding key={ask.id} matter={matter} managerName={managerName} />
-        </View>
-      )}
       <LeadFoot>
         {phone ? (
-          <Go arrow wide onPress={() => setAnswering(true)} said={say.about(say.decide, ask.question)} landing={matter.key}>
-            {say.decide}
-          </Go>
-        ) : null}
-        <Second wide={phone} onPress={() => open({ ask: ask.id })} said={say.about(say.ask, ask.question)}>
-          {say.ask}
-        </Second>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          <>
+            <Go arrow wide onPress={() => setAnswering(true)} said={say.about(say.decide, ask.question)} landing={matter.key}>
+              {say.decide}
+            </Go>
+            <Second wide onPress={() => open({ ask: ask.id })} said={say.about(say.ask, ask.question)}>
+              {say.ask}
+            </Second>
+          </>
+        ) : (
+          <View style={{ flexBasis: '100%', maxWidth: 520 }}>
+            <Deciding key={ask.id} matter={matter} managerName={managerName} />
+          </View>
+        )}
+        {/* The answers are the tile's own. What puts them off is quiet. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 }}>
           {phone ? (
             <Third {...page} said={about}>
               {words.matter.openDecision}
             </Third>
-          ) : null}
+          ) : (
+            <Third onPress={() => open({ ask: ask.id })} said={say.about(say.ask, ask.question)}>
+              {say.ask}
+            </Third>
+          )}
           {leave ? (
             <Third onPress={leave.press} landing={matter.key} said={say.about(leave.words, ask.question)}>
               {leave.words}
