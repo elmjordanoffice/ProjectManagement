@@ -22,6 +22,7 @@ export const sponsorEn = {
     label: 'A note beside the status',
     readers: 'The co-manager, the team, the sponsor and observers on this project can read this.',
     write: 'Add the note',
+    first: 'Write the note first.',
     added: 'Note added',
     tooLong: 'A note holds up to 500 characters.',
   },

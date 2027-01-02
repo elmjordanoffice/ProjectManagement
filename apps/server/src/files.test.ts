@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ObjectStandIn } from '../test/objectStandIn';
-import { copyFiles } from './fileStore';
+import { copyFiles, sealFilesAgain } from './fileStore';
 import { FileGone, LocalEncryptedStore, Sealer, sha256, StorageError, type ServerFileStore } from './files';
 import { ObjectStore } from './objectStore';
 import { credentialsFrom, S3, sign, type Credentials } from './s3';
@@ -34,8 +34,8 @@ afterAll(async () => {
 });
 
 interface Place {
-  /** A store on a place of its own, or on the same place with another encryption key. */
-  open: (key?: string, place?: string) => ServerFileStore;
+  /** A store on a place of its own, or on the same place with another encryption key, or with a second one beside it. */
+  open: (key?: string, place?: string, other?: string) => ServerFileStore;
   /** What is stored there, as it is stored. */
   raw: () => Promise<Buffer[]>;
   /** Puts what is stored under one key where another key's file would be. */
@@ -50,7 +50,7 @@ const disk = (): Place => {
   const at = path.join(dir, randomUUID());
   const file = (key: string) => path.join(at, `${key}.bin`);
   return {
-    open: (key = KEY, place = at) => new LocalEncryptedStore(place, key),
+    open: (key = KEY, place = at, other) => new LocalEncryptedStore(place, key, other),
     raw: async () => Promise.all((await readdir(at, { recursive: true })).filter((f) => f.endsWith('.bin')).map((f) => readFile(path.join(at, f)))),
     move: async (from, to) => writeFile(file(to), await readFile(file(from))),
     damage: async (key) => writeFile(file(key), damaged(await readFile(file(key)))),
@@ -65,7 +65,7 @@ const objects = (made: () => S3): (() => Place) => () => {
     return names;
   };
   return {
-    open: (key = KEY, place = prefix) => new ObjectStore(made(), key, place),
+    open: (key = KEY, place = prefix, other) => new ObjectStore(made(), key, place, other),
     raw: async () => Promise.all((await list(prefix)).map(async (n) => (await made().get(n))!)),
     move: async (from, to) => {
       const s = made();
@@ -274,6 +274,93 @@ describe.each(places)('files kept %s', (_where, place) => {
       // Nothing is taken from the first store.
       expect(await all(from)).toEqual([...keys].sort());
     }
+  });
+
+  it('is given a new key while people work, and then opens with that alone', async () => {
+    const NEW = randomBytes(32).toString('base64');
+    const at = place();
+    const before = at.open();
+    const small = text('small');
+    const large = new Uint8Array(randomBytes(MB + 7));
+    const keys = [(await before.put(ORG, small)).key, (await before.put(OTHER, large)).key];
+    const both = at.open(NEW, undefined, KEY);
+    const taken = async (store: ServerFileStore, key: string) => {
+      const { start, body } = await store.read(key);
+      const content = new Uint8Array(await new Response(body).arrayBuffer());
+      expect([...start]).toEqual([...content.subarray(0, start.length)]);
+      return content;
+    };
+    for (const [i, bytes] of [small, large].entries()) {
+      expect(await both.get(keys[i]!)).toEqual(bytes);
+      expect(await taken(both, keys[i]!)).toEqual(bytes);
+    }
+    // What comes in meanwhile has the new key, and nobody but the two of them opens a thing.
+    const fresh = await both.put(ORG, text('fresh'));
+    expect(await at.open(NEW).get(fresh.key)).toEqual(text('fresh'));
+    await expect(at.open(randomBytes(32).toString('base64'), undefined, randomBytes(32).toString('base64')).get(keys[0]!)).rejects.toThrow();
+
+    // Somebody is taking the large one while it is sealed again.
+    const reader = (await both.read(keys[1]!)).body.getReader();
+    const pieces = [(await reader.read()).value!];
+    expect(await sealFilesAgain(both)).toEqual({ sealed: 2, already: 1, unreadable: [] });
+    for (let next = await reader.read(); !next.done; next = await reader.read()) pieces.push(next.value);
+    expect(new Uint8Array(Buffer.concat(pieces))).toEqual(large);
+
+    const after = at.open(NEW);
+    for (const [i, bytes] of [small, large].entries()) expect(await taken(after, keys[i]!)).toEqual(bytes);
+    await expect(before.get(keys[0]!)).rejects.toThrow();
+    expect(await at.raw()).toHaveLength(3);
+    expect(await sealFilesAgain(both)).toEqual({ sealed: 0, already: 3, unreadable: [] });
+  });
+
+  it('keeps a file that neither key opens as it is, names it, and seals the others', async () => {
+    const NEW = randomBytes(32).toString('base64');
+    const at = place();
+    const good = await at.open().put(ORG, text('good'));
+    const bad = await at.open().put(ORG, text('bad'));
+    const foreign = await at.open(randomBytes(32).toString('base64')).put(ORG, text('a third key'));
+    await at.damage(bad.key);
+    const stored = (await at.raw()).map(sha256).sort();
+    const done = await sealFilesAgain(at.open(NEW, undefined, KEY));
+    expect(done).toMatchObject({ sealed: 1, already: 0 });
+    expect(done.unreadable.sort()).toEqual([bad.key, foreign.key].sort());
+    expect((await at.raw()).map(sha256).filter((hash) => stored.includes(hash))).toHaveLength(2);
+    expect(await at.open(NEW).get(good.key)).toEqual(text('good'));
+  });
+});
+
+describe('sealing files again', () => {
+  const NEW = randomBytes(32).toString('base64');
+
+  it('doesn’t bring back a file that was removed on the way', async () => {
+    for (const at of [disk(), objects(() => s3())()]) {
+      const { key } = await at.open().put(ORG, text('on its way out'));
+      const both = at.open(NEW, undefined, KEY);
+      const look = vi.spyOn(Sealer.prototype, 'look').mockImplementationOnce(async function (this: Sealer, ...given) {
+        const found = await this.look(...given);
+        await at.open().remove(key);
+        return found;
+      });
+      expect(await both.sealAgain(key)).toBe(false);
+      look.mockRestore();
+      expect(await at.raw()).toEqual([]);
+      await expect(both.sealAgain(key)).rejects.toBeInstanceOf(FileGone);
+    }
+  });
+
+  it('takes away the copy it had no time to delete when it was stopped', async () => {
+    const prefix = 'stopped/';
+    const before = new ObjectStore(s3(), KEY, prefix);
+    const { key } = await before.put(ORG, text('once'));
+    const both = new ObjectStore(s3(), NEW, prefix, KEY);
+    const stopped = vi.spyOn(S3.prototype, 'delete').mockRejectedValueOnce(new Error('stopped'));
+    await expect(sealFilesAgain(both)).rejects.toThrow('stopped');
+    stopped.mockRestore();
+    expect(await sealFilesAgain(both)).toEqual({ sealed: 0, already: 1, unreadable: [] });
+    expect(await new ObjectStore(s3(), NEW, prefix).get(key)).toEqual(text('once'));
+    const left = [];
+    for await (const one of s3().list(prefix)) left.push(one.name);
+    expect(left).toHaveLength(1);
   });
 });
 

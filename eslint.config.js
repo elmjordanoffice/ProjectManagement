@@ -48,6 +48,25 @@ export default tseslint.config(
     },
   },
   {
+    // A file of a few kilobytes can unpack to gigabytes. One part of the code opens what people send, and adds up what is in it first.
+    files: ['apps/server/src/**/*.ts', 'packages/*/src/**/*.ts'],
+    ignores: ['packages/documents/src/openPackage.ts', '**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'fflate',
+              allowImportNames: ['strFromU8', 'strToU8', 'zipSync'],
+              message: "Open a file with `openPackage` of '@almodeer/documents', which knows its size before it unpacks it.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // No contract text in logs: server code logs through the logger, which accepts ids and numbers only.
     files: ['apps/server/src/**/*.ts', 'packages/db/src/**/*.ts'],
     rules: { 'no-console': 'error' },

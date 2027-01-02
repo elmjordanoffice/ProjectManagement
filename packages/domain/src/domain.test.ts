@@ -4,6 +4,7 @@ import {
   canTakeOffProject,
   invitationExpiry,
   invitationInput,
+  isIsoDate,
   isUuid,
   monitoringActive,
   orgRoleForProjectInvite,
@@ -11,6 +12,13 @@ import {
   uuidv7,
   uuidv7Time,
 } from './index';
+
+describe('a day of a project', () => {
+  it('is one that a calendar has, in a year a project can lie in', () => {
+    for (const day of ['2027-02-28', '2028-02-29', '1900-01-01', '2199-12-31']) expect(isIsoDate(day), day).toBe(true);
+    for (const day of ['2027-02-30', '2027-2-3', '0000-01-01', '1448-06-15', '2200-01-01', '9999-12-31', '']) expect(isIsoDate(day), day).toBe(false);
+  });
+});
 
 describe('uuidv7', () => {
   it('is a valid version 7 UUID carrying its creation time', () => {

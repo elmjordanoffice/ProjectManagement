@@ -32,7 +32,7 @@ import { costOf, goLiveOf } from '../standing';
 import { useToCheckWay } from '../toCheck';
 import { AskFirst, DecideNext, DecideTile, useSponsorWords } from './Decide';
 import { DatesTile, NewsTile, RisksTile, useNews, useRisks } from './Rest';
-import { calmDates, dueOf, nextOf, otherDates, statusStands, valueDue } from './sponsor';
+import { calmDates, dueOf, nextOf, otherDates, quietly, statusStands, valueDue } from './sponsor';
 import { EndedTile, StatusTile, useStanding } from './Standing';
 
 /**
@@ -152,10 +152,11 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
   const archived = !!projects.find((p) => p.id === projectId)?.archivedOn;
   const { next, calm } = useAhead(home, archived);
   const n = waits.length;
-  // Once nothing waits and there is no line to draw, how the project stands is what the page says.
-  const leads = !read && !n && !calm && data !== undefined;
+  const calmly = quietly({ waits: n, line: calm !== null, loaded: data !== undefined });
+  // Once nothing waits and there is no line to draw, how the project stands is what the page says. The managers' view keeps its own name.
+  const leads = !read && !n && !calmly;
   const stands = useSponsorStands(home, { archived, leads, preview: read });
-  const quiet: Quiet | null = n || leads ? null : { id: 'calm', alone: true, tile: calm ? <Calm of={calm} /> : <CalmComes /> };
+  const quiet: Quiet | null = calmly && { id: 'calm', alone: true, tile: calm ? <Calm of={calm} /> : <CalmComes /> };
   const note = useNoteTile(projectId, { shown: read, canWrite: projectRole === 'manager' });
   const risks = useRisks(data);
   const news = useNews(read);
@@ -187,7 +188,7 @@ function TheDay({ home, preview }: { home: Home; /** What the managers' view of 
         waits={waits}
         done={done}
         quiet={quiet}
-        head={preview !== undefined ? <PageHead title={preview} line={n ? say.preview.inert : undefined} back={<BackTo {...back!} />} onAsk={ask} /> : leads ? <StandsHead home={data} on={today} below={<DoneLine first={line} done={done} />} onAsk={ask} /> : undefined}
+        head={preview !== undefined ? <PageHead title={preview} line={n ? say.preview.inert : undefined} back={<BackTo {...back!} />} onAsk={ask} /> : leads && data ? <StandsHead home={data} on={today} below={<DoneLine first={line} done={done} />} onAsk={ask} /> : undefined}
         shows={read ? (tile) => <Inert>{tile}</Inert> : undefined}
         line={line}
         height={HIGH}

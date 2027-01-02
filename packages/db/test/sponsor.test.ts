@@ -249,6 +249,8 @@ const WRITES = new Set([
   'expect_import', 'unheld_file_keys',
   // The days that others' work had until a manager moved it: written by the managers, and the sponsor is refused (since.test.ts, migration 0209).
   'keep_moves',
+  // What Deputy used is counted by the worker alone: it refuses anyone signed in (apps/server/test/deputy-limits.test.ts, migration 0218).
+  'deputy_uses',
 ]);
 
 /** How each reading function is called: with every project, task, entry, decision, person or document it takes. */
@@ -275,6 +277,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     delivered_milestones: one('select * from app.delivered_milestones($1)', [project]),
     // Whether Deputy is writing something: told to the managers alone (migration 0187).
     deputy_at_work: [...each("select app.deputy_at_work('draft_report', $1) as r", reports), ...one("select app.deputy_at_work('suggest_approach', $1) as r", [project])],
+    // How much Deputy has used today for the caller's organisation: one sum, and nobody's questions (migration 0218).
+    deputy_used: one('select app.deputy_used() as r'),
     document_access: each('select app.document_access($1) as r', docs),
     guest_party: one('select app.guest_party($1) as r', [project]),
     // Whether a person can answer for themselves: they have an account, and it is on the project (migration 0188).
@@ -445,6 +449,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
       ...wgTasks.map((id) => ['select * from app.task_history($1)', [id]] as [string, unknown[]]),
     ],
     // Phase 4a: What if's check of a scenario's changes, and the plan's fingerprint and versions, which name no one.
+    // How many of the caller's own questions Deputy has yet to answer (migration 0218).
+    questions_waiting: one('select app.questions_waiting() as r'),
     scenario_changes_ok: one("select app.scenario_changes_ok('[]') as r"),
     plan_fingerprint: one('select app.plan_fingerprint($1) as r', [project]),
     scenario_basis: one('select app.scenario_basis($1) as r', [project]),

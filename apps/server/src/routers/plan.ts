@@ -3,6 +3,7 @@
  * The manager and co-manager change it; the team and the sponsor see it. Row-level security
  * enforces both (migration 0004); these procedures check first so the refusal reads clearly.
  */
+import { isoDay as date } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { constraintForMove, wouldCreateCycle } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
@@ -20,7 +21,6 @@ import { sharesBeforeDone } from '../status/doneDays';
 import { calendarOf, computePlan, POSITION_GAP, readPlan, todayIn, type PlanSnapshot } from '../plan/snapshot';
 
 const projectInput = z.object({ projectId: z.uuid() });
-const date = z.iso.date();
 const CONSTRAINTS = ['ASAP', 'ALAP', 'SNET', 'SNLT', 'FNET', 'FNLT', 'MSO', 'MFO'] as const;
 const LINK_TYPES = ['FS', 'SS', 'FF', 'SF'] as const;
 

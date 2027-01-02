@@ -50,6 +50,7 @@ Files are encrypted before they are stored, wherever that is.
 |---|---|---|---|
 | `FILE_ENCRYPTION_KEY` | The key the files are encrypted with. `openssl rand -base64 32` | Yes, or the next one | The server does not start. **Lose it and every uploaded file is lost.** Keep a copy apart from the backups. |
 | `FILE_ENCRYPTION_SECRET` | At least 32 random characters the key is worked out from, for a host that makes secrets itself. | Instead of the key | |
+| `FILE_ENCRYPTION_OTHER_KEY` | The key the files had before, or are about to get, while it is being changed. It opens files and seals none. `docs/deploy.md`, *Keeping it safe*, has the steps. | While changing the key | Files that the other key sealed don't open |
 | `FILE_SIGNING_SECRET` | Signs the download links, which work for five minutes. `openssl rand -hex 32` | Yes | The server does not start. |
 | `FILE_STORAGE` | `disk`, a folder on a disk that lasts, or `s3`, storage that speaks the S3 interface. | With a bucket | `disk`. With `S3_BUCKET` set, the server does not start until this says which. |
 | `FILE_STORAGE_DIR` | The folder, for this copy alone. In the image it is `/var/data/files`: mount a disk that lasts at `/var/data`. | No | The image's own |

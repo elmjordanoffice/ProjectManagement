@@ -21,6 +21,7 @@ import {
   type BenefitValueKind,
   type ImportRowReading,
   type MeasureField,
+  isoDay as isoDate,
 } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -36,7 +37,6 @@ import { orgProcedure, router } from '../trpc';
 const projectInput = z.object({ projectId: z.uuid() });
 /** A value as typed: a decimal number of at most two decimals, below a million million. */
 const valueText = z.string().trim().regex(/^-?\d{1,12}(\.\d{1,2})?$/);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const words = (max: number) => z.string().trim().max(max).nullable().optional();
 
 /** The refusals the database and the domain name, passed on to the reader in their words. */

@@ -63,7 +63,8 @@ export interface MoveResult {
   today: string;
   /** The day moved work starts: today, or the next working day when today is not one. */
   from: string;
-  /** Unfinished tasks the plan has before today now: what the plan assumes catches up by itself. */
+  /** The unfinished tasks the plan has before today now, and how many: what the plan assumes catches up by itself. */
+  behind: ReadonlySet<string>;
   plannedBeforeToday: number;
   /** The plan as it is, scheduled at today, or as it was given. */
   before: ScheduleResult;
@@ -172,7 +173,7 @@ export function moveUnfinishedWork(input: MoveInput): MoveResult {
   // Unfinished work the plan still has before `from`: not started but due to start, or under way but due to finish.
   const late = (t: ScheduledTask) =>
     !kept.has(t.id) && !keep.has(t.id) && !t.summary && original.get(t.id)!.status !== 'done' && t.percentComplete < 100 && (underWay(t) ? t.finish < from : t.start < from);
-  const plannedBeforeToday = before.tasks.filter(late).length;
+  const behind = new Set(before.tasks.filter(late).map((t) => t.id));
 
   // What a finish date holds can't go on past it.
   for (const t of before.tasks) {
@@ -236,7 +237,8 @@ export function moveUnfinishedWork(input: MoveInput): MoveResult {
   return {
     today,
     from,
-    plannedBeforeToday,
+    behind,
+    plannedBeforeToday: behind.size,
     before,
     after,
     tasks: [...rows.values()],

@@ -506,4 +506,27 @@ describe('an observer', () => {
       expect(told.get('commitments.between')).toMatchObject({ youOwe: [], youAreOwed: [], terms: [] });
     });
   });
+
+  it('who comes from the client reads the reports given to it, and is named to the managers before one is', async () => {
+    const manager = api('layla');
+    const { id: report } = await manager.reports.create.mutate({ projectId: P, kind: 'client_progress', language: 'en', milestoneTaskId: null });
+    const { version: first } = await manager.reportDelivery.sendOptions.query({ id: report });
+    const { version: written } = await manager.reports.editWords.mutate({ id: report, version: first, language: 'en', summary: 'The design review is with the client.', points: [] });
+    const { version } = await manager.reports.approve.mutate({ id: report, version: written, includeOnPurpose: true });
+    const options = () => manager.reportDelivery.sendOptions.query({ id: report });
+    const named = async () => (await options()).readers;
+    const reads = (who: Who) => api(who).reports.get.query({ projectId: P, id: report, locale: 'en' }).then(() => true, () => false);
+    expect(await named()).toEqual([{ name: DEMO.users.salma.name, observes: false }]);
+    expect(await reads('salma')).toBe(false);
+    await manager.reportDelivery.markSent.mutate({ id: report, version, sentOn: TODAY, share: [], recipients: [(await options()).recipients.find((r) => r.name === DEMO.users.salma.name)!.pick] });
+    await looksOn('guest', async () => {
+      expect([await reads('salma'), await reads('faris')]).toEqual([true, true]);
+      expect(await named()).toEqual([{ name: DEMO.users.salma.name, observes: false }, { name: DEMO.users.faris.name, observes: true }]);
+    });
+    // One of our own who only looks on is not of the client, whatever party they stand under: they read what is shared with observers.
+    await looksOn('member', async () => {
+      expect(await named()).toEqual([{ name: DEMO.users.salma.name, observes: false }]);
+      expect(await reads('faris')).toBe(false);
+    });
+  });
 });

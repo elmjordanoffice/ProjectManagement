@@ -61,7 +61,7 @@ export function PartyLists({ w, t, data, asked, said, onSay, onExport, exportFai
     const lines = needed.length ? (
       <Rows label={t.side.owed}>
         {needed.map((c) => (
-          <Line key={c.taskId} name={partyDayWords(locale, today).needs(c.needs)} note={<Words record>{c.name}</Words>} />
+          <Line key={c.taskId} name={partyDayWords(locale, today).needs(c.needs)} note={partyDayWords(locale, today).neededFor(c.name)} />
         ))}
       </Rows>
     ) : others.length + under.length > 0 ? (
