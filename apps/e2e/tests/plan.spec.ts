@@ -1351,7 +1351,9 @@ test('the project manager imports a Microsoft Project file from a preview, and o
   await expect(told(page, 'Imported 9 tasks.')).toBeVisible();
   await expect.poll(imported).toBe(true);
 
-  // One Undo takes every imported task back out.
+  // One Undo takes every imported task back out, also after the page is loaded again.
+  await page.reload();
+  await expect(heading(page, 'Schedule')).toBeVisible();
   await undoOf(page).click();
   await expect.poll(imported).toBe(false);
 });
