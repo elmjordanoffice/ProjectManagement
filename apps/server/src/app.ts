@@ -106,6 +106,13 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.use('/api/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER], exposeHeaders: ['content-disposition'] }));
   app.use('/trpc/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER, NOBODY_WAITS] }));
 
+  // What the server answers is somebody's own: no browser writes it to its disk, where it would still lie after they signed out. The app keeps its own copy, and clears it then.
+  for (const answers of ['/api/*', '/trpc/*'])
+    app.use(answers, async (c, next) => {
+      await next();
+      if (!c.res.headers.has('cache-control')) c.header('cache-control', 'private, no-store');
+    });
+
   // What a request queues, a file to read above all, is taken up at once and not at the worker's next look.
   app.use('*', async (c, next) => {
     await next();
@@ -119,7 +126,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.use('/api/live', async (c, next) => {
     await next();
     if (!c.res.headers.get('content-type')?.startsWith('text/event-stream')) return;
-    c.header('cache-control', 'no-cache, no-transform');
+    c.header('cache-control', 'no-store, no-transform');
     c.header('x-accel-buffering', 'no');
   });
 

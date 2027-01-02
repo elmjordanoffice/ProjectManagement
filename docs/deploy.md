@@ -184,6 +184,10 @@ App Runner, which older guides name, [takes no new customers](https://docs.aws.a
 3. *Organisation*, then *Projects*, *New project*, with its contract.
 4. In the project, *Team and roles*, *Add someone*: say that they will sign in, then copy the link and send it yourself. It works for 14 days, for that email address alone.
 
+## Keeping it safe
+
+- **On a shared computer,** open Almodeer in a private window. Signing out clears what the app keeps, but a browser can leave traces of it in its own files for a while.
+
 ## Moving
 
 - **Files from a disk to object storage.** Add the bucket's settings from B, with `FILE_STORAGE=disk` for now. Run the image once with the command `copy-files disk s3` and the disk still mounted, while people work: on one machine, `docker compose run --rm app copy-files disk s3`. Then set `FILE_STORAGE=s3`, start the server again, and run the copy once more for what came in between. `copy-files s3 disk` goes the other way.
