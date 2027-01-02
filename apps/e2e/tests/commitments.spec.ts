@@ -247,8 +247,7 @@ test('on Run whoever the app reaches is asked with one press and whoever it canâ
   try {
     // Dana has no account: the letter that Commitments has for her opens at once, and says why it is one.
     await write.click();
-    const letter = page.getByRole('dialog', { name: 'Message' });
-    await expect(letter.getByText('Dana Yassin', { exact: true })).toBeVisible();
+    const letter = page.getByRole('dialog', { name: 'Write to Dana Yassin' });
     await expect(letter.getByRole('textbox', { name: 'Subject' })).toHaveValue(new RegExp(UX));
     await expect(letter.getByText('Dana canâ€™t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
     await letter.getByRole('button', { name: 'Close', exact: true }).click();

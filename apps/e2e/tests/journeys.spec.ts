@@ -49,7 +49,7 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await expect(main.getByRole('button', { name: /^Ask .* for a date$/ })).toHaveCount(0);
   const write = main.getByRole('button', { name: 'Write to Dana', exact: true });
   await write.click();
-  const letter = page.getByRole('dialog', { name: 'Message' });
+  const letter = page.getByRole('dialog', { name: 'Write to Dana Yassin' });
   await expect(letter.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
   await letter.getByRole('button', { name: 'I’ve asked in person', exact: true }).click();
   await expect(letter).toHaveCount(0);

@@ -167,7 +167,7 @@ test('T1: late work of somebody the app can’t reach is written about over the 
   const first = rows.first();
   const write = first.getByRole('button', { name: /^Write to Dana/ });
   await write.click();
-  const letter = page.getByRole('dialog', { name: 'Message' });
+  const letter = page.getByRole('dialog', { name: 'Write to Dana Yassin' });
   await expect(letter.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
   await expect(letter.getByRole('textbox', { name: 'Subject' })).toHaveValue(/UX design and clickable prototype/);
   await letter.getByRole('button', { name: 'I’ve asked in person', exact: true }).click();
@@ -221,7 +221,7 @@ test('T1: on QPP’s own Today the two who are late are asked for a date, Yousef
   await expect(main.getByText('Asked Yousef today', { exact: true })).toBeVisible();
   await expect(ask).toHaveCount(0);
   await write.click();
-  const letter = page.getByRole('dialog', { name: 'Message' });
+  const letter = page.getByRole('dialog', { name: 'Write to Dana Yassin' });
   await expect(letter.getByText('Dana can’t be reached in the app, so ask in person.', { exact: true })).toBeVisible();
   await expect(letter.getByRole('textbox', { name: 'Subject' })).toHaveValue(/UX design and clickable prototype/);
   // The app sends nothing, so she was written to once Layla says that it went.
@@ -472,7 +472,7 @@ test('T1: a whole morning on one project: each thing leaves as it is dealt with 
   /** The letter to her says that she can be asked in person too, and that is said there. */
   const inPerson = async () => {
     await write.click();
-    await page.getByRole('dialog', { name: 'Message' }).getByRole('button', { name: 'I’ve asked in person', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Write to Dana Yassin' }).getByRole('button', { name: 'I’ve asked in person', exact: true }).click();
   };
   await expect(write).toBeVisible();
   if (await ask.count()) await ask.click();

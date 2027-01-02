@@ -17,8 +17,7 @@ const words = {
     save: 'Save',
     send: { read: 'Read and send', drafted: 'The message is drafted. Read it and send it from your own email.', sent: 'Marked as sent today' },
     message: {
-      title: 'Message',
-      to: 'To',
+      to: 'Write to {name}',
       subject: 'Subject',
       body: 'The message',
       open: 'Open in your email',
@@ -80,8 +79,7 @@ const words = {
     save: 'حفظ',
     send: { read: 'قراءتها وإرسالها', drafted: 'صيغت الرسالة، بانتظار قراءتها وإرسالها من بريدك.', sent: 'أُكّد إرسالها اليوم' },
     message: {
-      title: 'رسالة',
-      to: 'إلى',
+      to: 'رسالة إلى {name}',
       subject: 'الموضوع',
       body: 'نص الرسالة',
       open: 'فتحها في بريدك',

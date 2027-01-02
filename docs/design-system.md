@@ -497,7 +497,7 @@ The parts are in `apps/app/src/kit/parts`; `contract.ts` there says what each is
 | `Act` | A plain action: ink words, 600, with a line under them. Links are the same: no words are blue because they can be pressed |
 | `Done` | What a press did, in the place of its button, with *Undo* |
 | `Menu`, `Tool`, `Drop` | Small ways out of a button; a button that is one shape, whose name is heard and shows under a pointer; words that open a menu |
-| `MessageButton`, `MessagePanel` | A drafted message, addressed, every word open to change. The button is named by what comes out of it. Almodeer sends nothing by itself |
+| `MessageButton`, `MessagePanel` | A drafted message: its title says whom it is written to, and every word is open to change. The button is named by what comes out of it. Almodeer sends nothing by itself |
 
 - An action is 44 high on a desktop and a tablet, 50 on a phone, 52 on a lead tile; a small one 36 with a mouse. On a phone's lead tile the actions are as wide as the tile, one under the other.
 - **Not possible yet** is `fill` with muted words, never a faded orange. It can still be reached, and says beside itself what is missing.
