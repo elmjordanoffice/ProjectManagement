@@ -62,10 +62,13 @@ export function clearOf(marks: readonly number[], from: number, to: number, by: 
 }
 
 /** The marks of an axis with their names beside them: every one while all of them have room, else every second or third, always evenly. `w` is a name's width. */
-export function evenly<T extends { x: number; w: number }>(all: readonly T[]): T[] {
-  const fits = (each: number) => all.every(({ x, w }, i) => i % each !== 0 || i + each >= all.length || x + 5 + w + 8 <= all[i + each]!.x);
-  const each = [1, 2, 3, 4].find(fits) ?? 6;
-  return all.filter((_, i) => i % each === 0);
+export const evenly = <T extends { x: number; w: number }>(all: readonly T[]): T[] => evenlyNamed(all, (one) => one);
+
+/** The same where a name goes by the one before it that is named, such as a month that says its year once a new one has begun. */
+export function evenlyNamed<A, T extends { x: number; w: number }>(all: readonly A[], name: (one: A, before: A | undefined) => T): T[] {
+  const every = (each: number) => all.filter((_, i) => i % each === 0).map((one, i, of) => name(one, of[i - 1]));
+  const fits = (named: readonly T[]) => named.every(({ x, w }, i) => i + 1 === named.length || x + 5 + w + 8 <= named[i + 1]!.x);
+  return [1, 2, 3, 4].map(every).find(fits) ?? every(6);
 }
 
 /** A box with round corners, as one path. */

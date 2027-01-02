@@ -78,6 +78,14 @@ describe('several projects on one calendar', () => {
     expect(keys).toEqual(['quarter:2026-04-01:year', 'quarter:2026-07-01:', 'quarter:2026-10-01:', 'quarter:2027-01-01:year', 'quarter:2027-04-01:', 'quarter:2027-07-01:']);
   });
 
+  it('says the year of the first quarter named in it where its January isn’t', () => {
+    // Names this wide leave room for every second one.
+    const wide = (key: string): Said => (key.startsWith('quarter:') ? [{ text: key.endsWith('year') ? 'September 2027' : 'September', size: 13, line: 18 }] : say(key));
+    const { laid } = settle(1064, 1, wide, (r) => layFinishes(r, { today: d('2027-03-10'), rows: [WADI, LAB], quarterName: () => 'September 2027' }));
+    const keys = laid.places.filter((p) => p.key.startsWith('quarter:')).map((p) => p.key);
+    expect(keys).toEqual(['quarter:2026-04-01:year', 'quarter:2026-10-01:', 'quarter:2027-04-01:year']);
+  });
+
   it('leaves the rest for the list past eight, and never one alone', () => {
     const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...WADI, id: `p${i}` }));
     expect(lay(1064, 1, many(9)).laid.left).toBe(0);
