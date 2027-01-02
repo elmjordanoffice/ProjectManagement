@@ -28,8 +28,8 @@ export function HealthView({ seen, acts }: { seen: HealthSeen; acts: HealthActs 
       {next ? <AreaTile {...each} area={next} size="beside" asks /> : null}
       {lead ? <GroupHeading end={<StonesKey atEnd of={marks} />}>{w.others}</GroupHeading> : null}
       {others.map((area) => (
-        // Two to a phone's row are too narrow for an area's name and the line under it.
-        <AreaTile key={area.domain} {...each} area={area} size={lead || layout === 'phone' ? 'third' : 'small'} />
+        // Two to a phone's row are too narrow for an area's name and the line under it. One that nothing is recorded of is as low as what it says.
+        <AreaTile key={area.domain} {...each} area={area} size={layout === 'phone' ? 'third' : !lead ? 'small' : area.checks.every(({ state }) => state === 'no_data') ? 'half' : 'third'} />
       ))}
     </TilePage>
   );
