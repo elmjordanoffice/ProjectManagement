@@ -133,9 +133,9 @@ export function Timeline(p: TimelineProps) {
   const head = Math.round(HEAD * k);
 
   const nameOfDay = useCallback(
-    (day: number) => {
+    (day: number, year: boolean) => {
       const iso = isoOf(day);
-      return zoom === 'weeks' ? (opensMonth(day) ? w.day(iso) : String(Number(iso.slice(8)))) : w.month(iso);
+      return zoom === 'weeks' ? (opensMonth(day) ? w.day(iso) : String(Number(iso.slice(8)))) : w.month(iso, year);
     },
     [zoom, w],
   );
@@ -153,7 +153,7 @@ export function Timeline(p: TimelineProps) {
   );
   const days = Math.max(320, Math.floor(room - pane));
   const [from, to] = rangeOf([first, last], dayNumber(today), contract, days, zoom, told);
-  const ground = useMemo(() => groundOf([from, to], dayNumber(today), contract, days, zoom, (day) => faces.wide(nameOfDay(day), 'small', '400')), [from, to, today, contract, days, zoom, faces, nameOfDay]);
+  const ground = useMemo(() => groundOf([from, to], dayNumber(today), contract, days, zoom, (day, year) => faces.wide(nameOfDay(day, year), 'small', '400')), [from, to, today, contract, days, zoom, faces, nameOfDay]);
 
   const lane = p.lane ? Math.round(44 * k) : 0;
   const { links } = p;
@@ -334,10 +334,10 @@ export function Timeline(p: TimelineProps) {
       {said && ground.contractX !== null ? (
         <AxisWord x={ground.contractX} width={ground.width} wide={faces.wide(said, 'small', '600')} top={7 * k} words={said} tone="ink" />
       ) : null}
-      {ground.axis.names.map(({ x, day, room: wide }) => (
+      {ground.axis.names.map(({ x, day, year, room: wide }) => (
         <View key={day} aria-hidden {...mark({ lies: String(x) })} style={{ position: 'absolute', bottom: k, start: x, width: wide + 8 }}>
           <Words as="small" tone="mute" piece>
-            {nameOfDay(day)}
+            {nameOfDay(day, year)}
           </Words>
         </View>
       ))}

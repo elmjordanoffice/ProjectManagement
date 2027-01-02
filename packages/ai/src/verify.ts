@@ -2,10 +2,11 @@
  * Checks every citation the model gives against the passage it names (docs/architecture.md
  * section 5.2). A citation whose quote is not in its passage word for word is dropped and
  * recorded; an item left with no verified citation is rejected and never shown as a fact. Numbers
- * and dates must appear in a verified quote, or the item is marked as needing confirmation.
+ * and dates must appear in a verified quote, or the item is marked as needing confirmation. What
+ * names a web or e-mail address that the documents don't hold is rejected.
  */
 import { createHash } from 'node:crypto';
-import { dateAppears, datesIn, findQuote, foldPlain, numberAppears, numbersGiven } from '@almodeer/documents';
+import { addressesMissing, dateAppears, datesIn, findQuote, foldPlain, numberAppears, numbersGiven } from '@almodeer/documents';
 import {
   fieldsAreValid,
   offsetsIn,
@@ -63,6 +64,9 @@ const QUOTE_REASON: Record<'not_found' | 'too_short' | 'elided', RejectionReason
   too_short: 'quote_too_short',
   elided: 'quote_elided',
 };
+
+/** Whether what was written names an address that stands nowhere in the documents. */
+const sendsElsewhere = (written: unknown, rendered: RenderedDocuments): boolean => addressesMissing(Object.values(written as object).join('\n'), rendered.text).length > 0;
 
 /** Keeps the citations whose quote is word for word in the passage they name; records why each other one was dropped. */
 export function verifyCitations(raw: RawCitation[], rendered: RenderedDocuments, rejected: Rejection[]): VerifiedCitation[] {
@@ -173,7 +177,7 @@ export function verifyItems(raw: (AnyItem & { citations: RawCitation[] })[], ren
   const texts = new Map([...rendered.passages.values()].map((p) => [p.id, p.text]));
   for (const entry of raw) {
     const { citations: rawCitations, ...item } = entry;
-    if (!fieldsAreValid(item as AnyItem)) {
+    if (!fieldsAreValid(item as AnyItem) || sendsElsewhere(item.fields, rendered)) {
       rejected.push({ subject: item.kind, reason: 'invalid_value', raw: entry });
       continue;
     }
@@ -210,6 +214,10 @@ export function verifyFindings(
   const rejected: Rejection[] = [];
   const findings: VerifiedFinding[] = [];
   for (const f of raw) {
+    if (sendsElsewhere([f.title, f.explanation], rendered)) {
+      rejected.push({ subject: 'finding', reason: 'invalid_value', raw: f });
+      continue;
+    }
     const citations = verifyCitations(f.citations, rendered, rejected);
     const passages = new Set(citations.map((c) => c.passageId));
     const needed = f.kind === 'contradiction' ? 2 : 1;
@@ -226,6 +234,10 @@ export function verifyQuestions(raw: { question: string; why: string; citations:
   const rejected: Rejection[] = [];
   const questions: VerifiedQuestion[] = [];
   for (const q of raw) {
+    if (sendsElsewhere([q.question, q.why], rendered)) {
+      rejected.push({ subject: 'question', reason: 'invalid_value', raw: q });
+      continue;
+    }
     const citations = verifyCitations(q.citations, rendered, rejected);
     // A question may arise from what the documents leave out, but if it cites, a citation must hold.
     if (q.citations.length > 0 && citations.length === 0) {

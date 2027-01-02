@@ -13,7 +13,7 @@ const approval = { key: 'dependency_soon', facts: { number: 'D1', title: 'The cl
 
 describe('when a way to fail bites', () => {
   it('is now for a date that has passed, and in so many days for one ahead', () => {
-    expect(both((w) => w.whenOf(design))).toEqual(['Now. Solution design accepted was due on 7 March and lands on 4 April, 28 days late, if the rest goes to plan.', 'الآن، فقد كان موعد «Solution design accepted» 7 مارس، والمتوقّع 4 أبريل، متأخر 28 يومًا إن سار الباقي حسب الخطة.']);
+    expect(both((w) => w.whenOf(design))).toEqual(['Now. Solution design accepted was due on 7 March and lands on 4 April, 28 days late, if the rest goes to plan.', 'الآن، فقد كان موعد «Solution design accepted» 7 مارس، وأقرب موعد لإنجازه 4 أبريل، متأخر 28 يومًا إن سار الباقي حسب الخطة.']);
     expect(both((w) => w.whenOf({ ...design, facts: { ...design.facts, date: '2027-04-30', finish: '2027-05-30' } }))[0]).toBe('Solution design accepted is due on 30 April and lands on 30 May, 30 days late, if the rest goes to plan.');
     expect(both((w) => w.whenOf(approval))).toEqual(['In 5 days. Dependency D1 is needed by 15 March.', 'بعد 5 أيام، فالاعتمادية D1 مطلوبة بحلول 15 مارس.']);
     expect(both((w) => w.wholeWhen(approval).before)).toEqual(['In 5 days. Needed by 15 March: The client’s written approval of the hosting company', 'بعد 5 أيام. مطلوب بحلول 15 مارس: The client’s written approval of the hosting company']);
@@ -22,8 +22,8 @@ describe('when a way to fail bites', () => {
   });
 
   it('leaves the work out where the name over it has said which', () => {
-    expect(both((w) => w.whenOf(design, true))).toEqual(['Now. It was due on 7 March and lands on 4 April, 28 days late, if the rest goes to plan.', 'الآن، فقد كان الموعد 7 مارس، والمتوقّع 4 أبريل، متأخر 28 يومًا إن سار الباقي حسب الخطة.']);
-    expect(both((w) => w.whenOf({ ...design, facts: { ...design.facts, date: '2027-04-30', finish: '2027-05-30' } }, true))).toEqual(['Due on 30 April. It lands on 30 May, 30 days late, if the rest goes to plan.', 'الموعد 30 أبريل، والمتوقّع 30 مايو، متأخر 30 يومًا إن سار الباقي حسب الخطة.']);
+    expect(both((w) => w.whenOf(design, true))).toEqual(['Now. It was due on 7 March and lands on 4 April, 28 days late, if the rest goes to plan.', 'الآن، فقد كان الموعد 7 مارس، وأقرب موعد لإنجازه 4 أبريل، متأخر 28 يومًا إن سار الباقي حسب الخطة.']);
+    expect(both((w) => w.whenOf({ ...design, facts: { ...design.facts, date: '2027-04-30', finish: '2027-05-30' } }, true))).toEqual(['Due on 30 April. It lands on 30 May, 30 days late, if the rest goes to plan.', 'الموعد 30 أبريل، وأقرب موعد لإنجازه 30 مايو، متأخر 30 يومًا إن سار الباقي حسب الخطة.']);
     expect(bare(en.wholeWhen(approval, true).before)).toBe('In 5 days. Dependency D1 is needed by 15 March');
   });
 
@@ -36,7 +36,7 @@ describe('when a way to fail bites', () => {
 
   it('says both dates of what the contract gives two, and how late against each', () => {
     const release = { ...design, facts: { task: 'Release', date: '2027-06-15', altDate: '2027-06-22', finish: '2027-07-11', side: 'after' as const } };
-    expect(both((w) => w.whenOf(release, true))).toEqual(['Due on 15 or 22 June. It lands on 11 July, 19 or 26 days late, if the rest goes to plan.', 'الموعد 15 أو 22 يونيو، والمتوقّع 11 يوليو، متأخر 19 أو 26 يومًا إن سار الباقي حسب الخطة.']);
+    expect(both((w) => w.whenOf(release, true))).toEqual(['Due on 15 or 22 June. It lands on 11 July, 19 or 26 days late, if the rest goes to plan.', 'الموعد 15 أو 22 يونيو، وأقرب موعد لإنجازه 11 يوليو، متأخر 19 أو 26 يومًا إن سار الباقي حسب الخطة.']);
   });
 
   it('gives both of two dates, the month once where they share it', () => {

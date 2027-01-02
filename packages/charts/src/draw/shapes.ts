@@ -1,5 +1,6 @@
 import type { Role } from '@almodeer/tokens';
 import { round } from '../geometry';
+import { yearsSaid } from '../time';
 
 /**
  * What a drawing of the house style is made of (docs/ui/house-style.md section 6). Every place is counted from the
@@ -61,14 +62,35 @@ export function clearOf(marks: readonly number[], from: number, to: number, by: 
   return out.filter(([a, b]) => b - a >= least);
 }
 
-/** The marks of an axis with their names beside them: every one while all of them have room, else every second or third, always evenly. `w` is a name's width. */
-export const evenly = <T extends { x: number; w: number }>(all: readonly T[]): T[] => evenlyNamed(all, (one) => one);
+/**
+ * The marks of an axis with their names beside them: every one while all of them have room, else every second or third,
+ * always evenly. `w` is a name's width, and `from` is one that is always among them.
+ */
+export function evenly<T extends { x: number; w: number }>(all: readonly T[], from = 0): T[] {
+  return thinned((each) => all.filter((_, i) => i % each === from % each));
+}
 
-/** The same where a name goes by the one before it that is named, such as a month that says its year once a new one has begun. */
-export function evenlyNamed<A, T extends { x: number; w: number }>(all: readonly A[], name: (one: A, before: A | undefined) => T): T[] {
-  const every = (each: number) => all.filter((_, i) => i % each === 0).map((one, i, of) => name(one, of[i - 1]));
-  const fits = (named: readonly T[]) => named.every(({ x, w }, i) => i + 1 === named.length || x + 5 + w + 8 <= named[i + 1]!.x);
+/** The first of them, from every one to every fourth, whose names stand clear of each other. */
+function thinned<T extends { x: number; w: number }>(every: (each: number) => T[]): T[] {
+  const fits = (kept: T[]) => kept.every(({ x, w }, i) => i + 1 >= kept.length || x + 5 + w + 8 <= kept[i + 1]!.x);
   return [1, 2, 3, 4].map(every).find(fits) ?? every(6);
+}
+
+/** A month named on an axis: its first day, where that stands, how wide its name is there, and whether that says its year. */
+export interface NamedMonth {
+  on: number;
+  x: number;
+  w: number;
+  year: boolean;
+}
+
+/** The months of an axis as `evenly` names them, each new year said where a name would come again. `wide` is how wide a name is, with its year or without, and `said` another rule for the years. */
+export function namedMonths(days: readonly number[], at: (day: number) => number, wide: (day: number, year: boolean) => number, said = yearsSaid): NamedMonth[] {
+  return thinned((each) => {
+    const kept = days.filter((_, i) => i % each === 0);
+    const years = said(kept);
+    return kept.map((on, i) => ({ on, x: at(on), w: wide(on, years[i]!), year: years[i]! }));
+  });
 }
 
 /** A box with round corners, as one path. */

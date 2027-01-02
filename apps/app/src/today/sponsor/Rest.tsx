@@ -1,13 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import type { TileSize } from '@almodeer/tokens';
-import { landsWords, ownDay, unlinkedItsWords } from '@almodeer/i18n';
+import { landsWords, ownDay, sinceLineText, unlinkedItsWords } from '@almodeer/i18n';
 import { Face, useSlipList } from '../../drawings';
 import { DatedRow, DayCards, Facts, Lines, ListPanel, Row, Rows, Tile, useLook, Words, type DayCardsProps } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { personOf } from '../../registers/log/who';
 import { registerHref } from '../../registers/registerHref';
 import { usePeople } from '../../screens/hooks';
-import { lineWords } from '../../since/lines';
 import type { SponsorHome } from '../../status/data';
 import { topRisks } from '../../status/words';
 import { useDayPage } from '../day';
@@ -120,7 +119,7 @@ export function NewsTile({ of, size }: { of: ReturnType<typeof useNews>; size: T
     <Tile size={size} name={say.since.title} open={{ words: say.since.all, onPress: () => page.open('since') }}>
       <Rows>
         {of.slice(0, NEWS).map((line) => (
-          <DatedRow key={line.id} when={{ on: line.overdueOn ?? line.day }} today={page.today} name={<Words weight="500">{lineWords(locale, line).text}</Words>} note={line.who} open={{ onPress: () => follow(line) }} />
+          <DatedRow key={line.id} when={{ on: line.overdueOn ?? line.day }} today={page.today} name={<Words weight="500">{sinceLineText(locale, line)}</Words>} note={line.who} open={{ onPress: () => follow(line) }} />
         ))}
       </Rows>
     </Tile>

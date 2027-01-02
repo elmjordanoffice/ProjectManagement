@@ -164,7 +164,7 @@ export function ContractDates({ page }: { page: WhatIf }) {
   const axis = { from: dayNumber(`${first}01`), to: Math.max(today + 28, ...all) + 14 };
   const month = monthOf(locale);
   const place = Math.max(0, under ? width : width - NAMES);
-  const names = place ? landingAxis(place, axis, (d) => faces.wide(month(d), 'small', '500') + 8).names : [];
+  const names = place ? landingAxis(place, axis, (d, year) => faces.wide(month(d, year), 'small', '500') + 8).names : [];
   return (
     <>
       <Measured onSize={(size) => setWidth(Math.floor(size.width))} style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: c.control }}>
@@ -176,10 +176,10 @@ export function ContractDates({ page }: { page: WhatIf }) {
           </View>
         )}
         <View aria-hidden style={{ flex: 1, minHeight: styleOf('small', locale, layout).line * scale + 4 }}>
-          {names.map(({ x, day: d }) => (
+          {names.map(({ x, day: d, year }) => (
             <View key={d} style={{ position: 'absolute', start: x + 4 }}>
               <Words as="small" tone="mute" piece>
-                {month(d)}
+                {month(d, year)}
               </Words>
             </View>
           ))}

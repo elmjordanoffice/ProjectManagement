@@ -9,7 +9,7 @@ import { newProjectPageWords } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { usePathname } from '../lib/here';
 import { ArchivedBanner, useArchivedLine } from '../archive/ArchivedBanner';
-import { Ground, NotLoaded, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop, useUnderBar } from '../kit';
+import { Ground, letTold, NotLoaded, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop, useUnderBar } from '../kit';
 import { InvitationLines, useInvitationsHere } from '../invited/Lines';
 import { inKnowledge, KNOWLEDGE_HOME } from '../knowledge/place';
 import { ORGANISATION_HOME, orgPageOf } from '../organisation/pages';
@@ -90,6 +90,8 @@ export function PageHost({ scroller, beside, children }: {
   const lines = archived || invited.length > 0;
   const host = useRef<ComponentRef<typeof ScrollView>>(null);
   useTitle(told?.name ?? null, told?.back?.href);
+  // What this page told goes with it.
+  useEffect(() => letTold, [pathname]);
   usePagePlace(scroller, project?.id);
   // A page of the new look scrolls itself; the rest are scrolled here.
   useEffect(() => {

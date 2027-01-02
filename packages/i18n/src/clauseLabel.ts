@@ -68,7 +68,7 @@ function agreedOn(text: string): Date | null {
 export function clauseLabel(locale: Locale, ref: string): string {
   const text = clauseNumber(ref);
   const w = WORDS[locale];
-  if (NUMBER.test(text)) return interpolate(w.clause, { ref: text });
+  if (NUMBER.test(text) || ANNEXED.test(text)) return interpolate(w.clause, { ref: own(locale, text) });
   for (const pattern of CLAUSE) {
     const number = pattern.exec(text)?.[1]?.trim();
     if (number && (NUMBER.test(number) || ANNEXED.test(number))) return interpolate(w.clause, { ref: own(locale, number) });

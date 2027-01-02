@@ -75,12 +75,12 @@ export function day(locale: Locale, iso: string, style: 'short' | 'medium' | 'da
 }
 
 /**
- * "10 Mar, 14:05": a comment or a change dated on the project's own day, with its time on the person's own
- * clock, so a project whose day is set apart from the calendar dates its changes as its other days.
+ * "10 Mar, 14:05": a comment or a change dated on the project's own day and by its own clock, as the conversation dates its
+ * messages, so that wherever a person reads it from it tells one time.
  */
-export function dayAndTime(locale: Locale, on: string, at: Date | string): string {
+export function dayAndTime(locale: Locale, on: string, at: Date | string, timeZone: string): string {
   const day = shortMonths(locale, new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${on}T00:00:00Z`)));
-  return `${day}${locale === 'ar' ? '، ' : ', '}${formatTime(locale, at)}`;
+  return `${day}${locale === 'ar' ? '، ' : ', '}${formatTime(locale, at, timeZone)}`;
 }
 
 /** The weekday's name; 0 is Sunday. */

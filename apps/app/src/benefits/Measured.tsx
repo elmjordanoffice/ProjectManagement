@@ -1,6 +1,6 @@
 import { View } from 'react-native';
-import { SHARINGS, type MeasureField } from '@almodeer/domain';
-import { benefitName, benefitOften, benefitPlain, benefitPageWords, formatNumber, interpolate, isolateName, slipDay, type SlipReader } from '@almodeer/i18n';
+import { measureBegun, SHARINGS, type MeasureField } from '@almodeer/domain';
+import { benefitName, benefitOften, benefitPlain, benefitPageWords, benefitStarts, formatNumber, interpolate, isolateName, slipDay, type SlipReader } from '@almodeer/i18n';
 import type { ReactNode } from 'react';
 import { Lines, Row, Rows, Second, Tile, TileActs, Words } from '../kit';
 import { useStacked } from '../kit/parts/Rows';
@@ -10,7 +10,7 @@ import { settingsOf } from './compose';
 import type { BenefitSeen } from './contract';
 
 /** How a benefit is measured, and who said so. */
-export function Measured({ seen: { benefit, measureSet, archivedOn }, at, asked, onChange }: { seen: BenefitSeen; at: SlipReader; /** The page asks for it already. */ asked: boolean; onChange: (() => void) | undefined }) {
+export function Measured({ seen: { benefit, measureSet, archivedOn }, at, drawn, asked, onChange }: { seen: BenefitSeen; at: SlipReader; /** Its values are drawn, against their target. */ drawn: boolean; /** The page asks for it already. */ asked: boolean; onChange: (() => void) | undefined }) {
   const { locale } = at;
   const { measure: w, written } = benefitPageWords(locale);
   const stacked = useStacked();
@@ -18,13 +18,14 @@ export function Measured({ seen: { benefit, measureSet, archivedOn }, at, asked,
   const { usual, apart } = settingsOf(measureSet);
   const setAt = ({ on, by }: { on: string; by: string | null }, says = w.setOn) => [interpolate(says, { date: slipDay(at, on) }), by && isolateName(locale, by)].filter(Boolean).join(' · ');
   const again = (field: MeasureField) => apart.find((one) => one.field === field);
-  // The target and the decimals are read on the drawing; they stand here too once someone set them again.
+  // The target and the decimals are read on the drawing; they stand here too once someone set them again, and the target while nothing is drawn yet.
   const facts: { name: string; field: MeasureField; says: string | null | undefined }[] = [
     { name: w.counted, field: 'unit', says: measure.unit },
     { name: w.better, field: 'better', says: measure.better && w.ways[measure.better] },
     { name: w.from, field: 'valuesFrom', says: measure.valuesFrom },
-    { name: w.every, field: again('measureFrom') ? 'measureFrom' : 'every', says: benefitOften(at, measure.every, start, startedOn) },
-    { name: written.target, field: 'targetValue', says: again('targetValue') && measure.targetValue !== undefined ? benefitPlain(locale, measure.targetValue, measure) : null },
+    // How often is said with when it starts; before how often is set, when it starts stands alone.
+    measure.every === undefined ? { name: w.form.starts, field: 'measureFrom', says: measure.measureFrom && start && benefitStarts(at, start) } : { name: w.every, field: again('measureFrom') ? 'measureFrom' : 'every', says: benefitOften(at, measure.every, start, startedOn) },
+    { name: written.target, field: 'targetValue', says: (!drawn || again('targetValue')) && measure.targetValue !== undefined ? benefitPlain(locale, measure.targetValue, measure) : null },
     { name: w.form.decimals, field: 'decimals', says: again('decimals') && measure.decimals !== undefined ? formatNumber(locale, measure.decimals) : null },
   ];
   const told = facts.filter(({ says }) => says);
@@ -40,7 +41,7 @@ export function Measured({ seen: { benefit, measureSet, archivedOn }, at, asked,
             })}
           </Rows>
         ) : null}
-        {benefit.measureReady || asked ? null : <Words tone="mute">{w.notSet}</Words>}
+        {benefit.measureReady || asked ? null : <Words tone="mute">{measureBegun(measure) ? w.notOften : w.notSet}</Words>}
         {usual ? (
           <Words as="note" tone="mute">
             {setAt(usual, apart.length ? w.restSet : w.setOn)}

@@ -578,9 +578,9 @@ export type ChangeOrigin = (typeof CHANGE_ORIGINS)[number];
  */
 export const asksAsClient = (side: PartyKind | null): boolean => side === 'client';
 
-/** How a change request's number reads: CR1, CR2 … */
+/** How a change request's number reads wherever it is named: CR-1, CR-2 … */
 export function changeLabel(number: number): string {
-  return `CR${number}`;
+  return `CR-${number}`;
 }
 
 // What the server returns for the registers: the shapes the screens and exports read.

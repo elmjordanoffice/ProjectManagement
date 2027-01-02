@@ -2,6 +2,7 @@ import { createTRPCClient, httpBatchLink, splitLink, TRPCClientError } from '@tr
 import { createTRPCContext } from '@trpc/tanstack-react-query';
 import superjson from 'superjson';
 import type { AppRouter } from '@almodeer/server/router';
+import { CALLS_AT_ONCE } from '@almodeer/domain/callsAtOnce';
 import { felt } from './felt';
 import { heard } from './heard';
 import { FileRefused, refusals } from './refusal';
@@ -44,6 +45,7 @@ export function createClient(org?: string) {
   const together = (more?: Record<string, string>) =>
     httpBatchLink({
       url: '/trpc',
+      maxItems: CALLS_AT_ONCE.person,
       transformer: superjson,
       headers: () => ({ ...orgHeaders(org), ...more }),
       fetch: (path, init) => request(String(path), init as RequestInit),

@@ -9,7 +9,7 @@ import { interpolate, intlTag, pluralise, type Locale } from './format';
 import { headlines, type HeadlineAt, type HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { isolateName } from './names';
+import { isolateName, joinList } from './names';
 import { slipDay, slipDue, type SlipReader } from './slipWords';
 
 export const benefitPageWords = (locale: Locale): typeof en.benefitPage => (locale === 'ar' ? ar : en).benefitPage;
@@ -106,9 +106,9 @@ export function benefitNothing(at: SlipReader, of: { state: BenefitStateForWords
 }
 
 /** How a benefit stands, in a few words beside its stone. */
-export function benefitStands(locale: Locale, of: { state: BenefitStateForWords; values: number; needed: number; ready: boolean; aimed: boolean; /** The month or the quarter whose value is waited for. */ awaits?: string | null }): string {
+export function benefitStands(locale: Locale, of: { state: BenefitStateForWords; values: number; needed: number; ready: boolean; /** Part of how it is measured is set, and how often isn't. */ begun?: boolean; aimed: boolean; /** The month or the quarter whose value is waited for. */ awaits?: string | null }): string {
   const w = benefitPageWords(locale).stands;
-  if (of.state === 'not_started' && !of.ready) return w.unset;
+  if (of.state === 'not_started' && !of.ready) return of.begun ? w.often : w.unset;
   if (of.state === 'too_early') return pluralise(locale, w.early, of.values, { of: locale === 'ar' ? secondCount(locale, of.needed, 'feminine') : String(of.needed) });
   if (of.state === 'awaited' && of.awaits) return interpolate(w.awaited, { period: of.awaits });
   if (of.state === 'short' && !of.aimed) return w.noTarget;
@@ -155,7 +155,7 @@ export type BenefitStanding =
   | { is: 'short'; still: number; by: string | null }
   | { is: 'early'; more: 1 | 2 | 3 }
   | { is: 'live'; /** The day go-live is due or planned, while that is to come. */ by: LiveBy | null }
-  | { is: 'noTarget' | 'empty' | 'after' | 'undated' | 'unset' };
+  | { is: 'noTarget' | 'empty' | 'after' | 'undated' | 'unset' | 'often' };
 
 export function benefitHeadline(at: HeadlineAt, of: BenefitStanding, m: Measure): HeadlineSaid {
   const { benefit } = headlines;
@@ -272,6 +272,22 @@ export function benefitOften(at: SlipReader, every: Every, start: StartForWords 
     : start.kind === 'milestone' ? (startedOn ? interpolate(w.since, { date: slipDay(at, startedOn) }) : interpolate(w.after, { milestone: isolateName(at.locale, start.name) }))
     : interpolate(startedOn ? w.since : w.start, { date: slipDay(at, start.date) });
   return `${w[every]}${every === 'recorded' ? (at.locale === 'ar' ? '، ' : ', ') : ' '}${from}`;
+}
+
+/** When measuring starts, where how often isn't said yet: "When go-live is done", "1 May". */
+export function benefitStarts(at: SlipReader, start: StartForWords): string {
+  const w = benefitPageWords(at.locale).measure.form;
+  return start.kind === 'go_live' ? w.onLive : start.kind === 'milestone' ? interpolate(w.on, { milestone: isolateName(at.locale, start.name) }) : slipDay(at, start.date);
+}
+
+/** In the order the page has them. */
+const PARTS = ['unit', 'better', 'valuesFrom', 'measureFrom', 'targetValue'] as const;
+
+/** What is set of how a benefit is measured while how often is asked for: "Set so far: what is counted and the target."; null where nothing worth a name is. */
+export function benefitSoFar(locale: Locale, measure: Partial<Record<(typeof PARTS)[number], unknown>>): string | null {
+  const w = benefitPageWords(locale).measure;
+  const what = joinList(locale, PARTS.filter((part) => measure[part] !== undefined).map((part) => w.parts[part]));
+  return what ? interpolate(w.soFar, { what }) : null;
 }
 
 /** "3 benefits", where their names don't fit. */

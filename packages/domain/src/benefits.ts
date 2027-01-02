@@ -112,6 +112,11 @@ export function measureReady(m: BenefitMeasure): boolean {
   return m.every !== undefined;
 }
 
+/** Whether part of how it is measured is set, and how often is still to be said. */
+export function measureBegun(m: BenefitMeasure): boolean {
+  return !measureReady(m) && MEASURE_FIELDS.some((field) => m[field] !== undefined);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Days and periods. Dates are calendar dates (YYYY-MM-DD), worked in UTC.
 

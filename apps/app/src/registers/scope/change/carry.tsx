@@ -13,7 +13,7 @@ import { changeHref } from './hrefs';
 
 export interface SignedChange {
   id: string;
-  /** "Request CR2, signed 10 March". */
+  /** "Request CR-2, signed 10 March". */
   says: string;
   /** What the change request says of this part of it. */
   words: string;

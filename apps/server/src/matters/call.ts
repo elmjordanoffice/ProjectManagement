@@ -5,7 +5,7 @@
  * through the routes the pages read, called as the person, as `composeMatters` is. A meeting brief's
  * sheet is read the same way (`composeMeeting`), so both say the same of what is owed.
  */
-import { type AskedDelivery, callOwed, callQuestion, callTopics, contractDatesOf, isLateOrAtRisk, meetingSheet, type CallAnswer, type CallBrief, type CallOwed, type CallQuestion, type CallTopics, type RegisterEntryView, type BriefObligation } from '@almodeer/domain';
+import { type AskedDelivery, callOwed, callQuestion, callTopics, contractDatesOf, isLateOrAtRisk, meetingSheet, withOff, type CallAnswer, type CallBrief, type CallOwed, type CallQuestion, type CallTopics, type RegisterEntryView, type BriefObligation } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import type { BriefTopic, ComposedBrief } from '../commitments/brief';
 import { loadNotHeard } from '../foresight/notHeard';
@@ -142,7 +142,7 @@ export function composeTopics(ctx: DigestContext, projectId: string): Promise<Ca
         return [{ days: f.item.fields.noticeDays, clause: clauseOf(f) }];
       }),
       sponsorAsks: decisions.filter((d) => d.status === 'open' && d.askedOfSponsor).map((d) => ({ decisionId: d.id, question: d.question, decideBy: d.decideBy })),
-      keyDate: result.key.taskId ? { name: result.key.name, contract: result.key.contract, source: result.key.source, dates: result.key.dates, ...(delivered ? { delivered } : {}) } : null,
+      keyDate: result.key.taskId ? { name: result.key.name, contract: result.key.contract, ...withOff({ off: plan.off?.[result.key.taskId] }), source: result.key.source, dates: result.key.dates, ...(delivered ? { delivered } : {}) } : null,
       kept: kept.map((k) => ({ id: k.id, name: k.name, dates: k.dates.key.dates })),
     });
   });

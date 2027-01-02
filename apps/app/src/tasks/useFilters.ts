@@ -17,6 +17,9 @@ export interface SavedView {
   filters: Filters;
 }
 
+/** An entry of the history that is stayed on this long, in milliseconds, is where the person meant to be. */
+const SETTLES = 300;
+
 /** At most this many saved views on one list: past that the row of views stops being a shortcut. */
 export const MAX_SAVED = 8;
 
@@ -56,10 +59,13 @@ export function useFilters(page: FilterPage, fallback: Filters = NO_FILTERS) {
   const [saved, setSaved] = useState<SavedView[]>(read);
   useEffect(() => setSaved(read()), [read]);
 
-  // The last filter came back from the device: put it in the address too, so the page says what it shows.
+  // The last filter came back from the device: put it in the address too, so the page says what it shows. Not at once:
+  // Forward pressed straight after Back has left this entry by then, and the address would be written over the next one's.
   const restore = !fromAddress && !!remembered && !sameFilters(remembered, NO_FILTERS);
   useEffect(() => {
-    if (restore && remembered) router.setParams(paramsOf(remembered));
+    if (!restore || !remembered) return;
+    const wait = setTimeout(() => router.setParams(paramsOf(remembered)), SETTLES);
+    return () => clearTimeout(wait);
   }, [restore, remembered, router]);
 
   const set = useCallback(

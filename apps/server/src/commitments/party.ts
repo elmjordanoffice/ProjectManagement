@@ -5,9 +5,9 @@
  * work stands before theirs, whose it is, or that something of ours is late.
  */
 import { sql, withContext, type Db, type SQL, type Tx } from '@almodeer/db';
-import { addCalendarDays, betweenSides, deliveredOf, lowNote, type Confidence, type DayOff, type PartyDelivery, type SidesRow, type YouAreOwed, type YouOwe } from '@almodeer/domain';
+import { betweenSides, dayOffOf, deliveredOf, lowNote, withOff, type Confidence, type DayOff, type PartyDelivery, type SidesRow, type YouAreOwed, type YouOwe } from '@almodeer/domain';
 import { createCalendar } from '@almodeer/schedule';
-import { clausesRead, daysOff } from '../living/daysOff';
+import { clausesRead, daysOff, nearDayOff } from '../living/daysOff';
 import { fault, log } from '../logger';
 import { actingManager } from '../status/pipeline';
 import { myPerson } from './load';
@@ -144,29 +144,43 @@ async function readInContract(reader: Reader, projectId: string, dates: SQL): Pr
 /** The rows whose date is said to be the contract's: those whose clause the reader can read. */
 export const inContract = (reader: Reader, projectId: string, rows: readonly PartyRow[]): Promise<Set<string>> => readInContract(reader, projectId, theseTasks(rows));
 
+/** The project's go-live milestone, as `app.benefit_key_milestone` picks it. */
+const goLiveOf = (projectId: string) => sql`t.id = (select k.id from plan_task k join project p on p.id = k.project_id
+  where p.id = ${projectId} and k.kind = 'task' and k.duration = 0 and (k.id = p.go_live_task_id or k.deadline = p.finishes_on)
+  order by (k.id is not distinct from p.go_live_task_id) desc, k.position desc, k.id desc limit 1)`;
+
 /**
- * Whether the project's own date is, which is the one its go-live milestone was entered with, as `app.benefit_key_milestone` picks
- * it. Whoever reads no forecast has that date alone, so where the clause gives a day off, the working day held in its place isn't the contract's.
+ * The project's own date as somebody who reads no forecast is told it: whether it may be said to be the contract's, because they can
+ * read its clause there, and the contract's own day where that is a day off ("28 August, a Saturday, so by 26 August"). Whoever can't
+ * read the clause is told the date the project holds, and that alone.
  */
-export async function goLiveInContract(reader: Reader, projectId: string, due: string): Promise<boolean> {
-  const goLive = sql`t.id = (select k.id from plan_task k join project p on p.id = k.project_id
-    where p.id = ${projectId} and k.kind = 'task' and k.duration = 0 and (k.id = p.go_live_task_id or k.deadline = p.finishes_on)
-    order by (k.id is not distinct from p.go_live_task_id) desc, k.position desc, k.id desc limit 1)`;
-  const [taskId] = await readInContract(reader, projectId, goLive);
-  if (!taskId) return false;
+export async function goLiveSaid(reader: Reader, projectId: string, due: string): Promise<{ inContract: boolean; off?: DayOff }> {
+  const [taskId] = await readInContract(reader, projectId, goLiveOf(projectId));
+  if (!taskId) return { inContract: false };
   const [read] = await withDaysOff(reader, projectId, { rows: [{ taskId, due, agreed: false, otherDue: null }], calendar: await reader.run((tx) => workingDays(tx, projectId)) });
-  return !read!.off;
+  return { inContract: true, ...withOff(read!) };
+}
+
+/**
+ * That day off alone. The organisation's leaders (`leads`) are told the date as the contract's and read no clause of it, so where a
+ * clause gives the very day the project holds, and that is a day off, the calendar says its working day. Nothing is asked of a date
+ * with no day off beside it.
+ */
+export async function goLiveDayOff(reader: Reader, projectId: string, due: string, leads: boolean): Promise<DayOff | null> {
+  const cal = createCalendar(await reader.run((tx) => workingDays(tx, projectId)));
+  if (!nearDayOff(due, cal)) return null;
+  if (!leads) return (await goLiveSaid(reader, projectId, due)).off ?? null;
+  return (await clausesOf(reader, projectId, goLiveOf(projectId))).size ? dayOffOf(due, cal) : null;
 }
 
 /**
  * The rows with the contract's own day where that is a day off, for whoever can read the clause that gives it: "15 May (a
  * Saturday, so by 13 May)" (docs/living-plans.md 4.4). One that isn't shared with their side, isn't found or can't be read gives
- * nothing, and the row is then like any other: the working day it holds is told alone.
+ * nothing, and the row is then like any other: the day it holds is told alone.
  */
 export async function withDaysOff<R extends Pick<PartyRow, 'taskId' | 'due' | 'agreed' | 'otherDue'>>(reader: Reader, projectId: string, { rows, calendar }: { rows: readonly R[]; calendar: { workingWeekdays: number[]; holidays: string[] } }): Promise<(R & { off?: DayOff })[]> {
   const cal = createCalendar(calendar);
-  // Only a day with a day off after it can stand for one.
-  const asked = rows.filter((r) => r.due !== null && !r.agreed && r.otherDue === null && !cal.isWorkday(addCalendarDays(r.due, 1)));
+  const asked = rows.filter((r) => r.due !== null && !r.agreed && r.otherDue === null && nearDayOff(r.due, cal));
   if (!asked.length) return [...rows];
   try {
     const clauseOf = await clausesOf(reader, projectId, theseTasks(asked));

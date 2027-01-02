@@ -133,54 +133,56 @@ describe('go-live in the frame', () => {
   const running = { done: false, on: null };
 
   it('is the contract’s date with what the rest of the plan and the pace so far give', () => {
-    expect(goLiveOf(finish, null, project, true)).toEqual({ today: '2027-03-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: { plan: '2027-10-05', pace: '2027-12-08' }, metOn: null });
+    expect(goLiveOf(finish, null, project, { inContract: true })).toEqual({ today: '2027-03-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: { plan: '2027-10-05', pace: '2027-12-08' }, metOn: null });
   });
 
   it('keeps the contract’s own day beside it where that is a day off', () => {
     const off = { on: '2027-05-15', by: '2027-05-13', holiday: false };
     const contract = { date: '2027-05-13', source: 'Annex B, B.5', off };
-    expect(goLiveOf({ ...finish, contract }, null, project, true)!.due).toEqual({ on: '2027-05-13', off });
-    expect(goLiveOf(null, running, { ...project, finishesOn: '2027-05-13' }, false)!.due).toEqual({ on: '2027-05-13' });
+    expect(goLiveOf({ ...finish, contract }, null, project, { inContract: true })!.due).toEqual({ on: '2027-05-13', off });
+    expect(goLiveOf(null, running, { ...project, finishesOn: '2027-05-13' }, { inContract: false })!.due).toEqual({ on: '2027-05-13' });
+    // Whoever reads no forecast is told of it beside the date, where they may be.
+    expect(goLiveOf(null, running, { ...project, finishesOn: '2027-05-13' }, { inContract: true, off })!.due).toEqual({ on: '2027-05-13', off });
   });
 
   it('ends on the day it went live, and forecasts nothing after it', () => {
     const live = { today: '2027-03-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: null, metOn: '2027-08-20' };
-    expect(goLiveOf({ ...finish, finished: { on: '2027-08-20', days: -11 }, restToPlan: null, atPace: null }, null, project, true)).toEqual(live);
+    expect(goLiveOf({ ...finish, finished: { on: '2027-08-20', days: -11 }, restToPlan: null, atPace: null }, null, project, { inContract: true })).toEqual(live);
     // The same day for whoever reads no forecast: the project is over for them too.
-    expect(goLiveOf(null, { done: true, on: '2027-08-20' }, project, true)).toEqual(live);
+    expect(goLiveOf(null, { done: true, on: '2027-08-20' }, project, { inContract: true })).toEqual(live);
   });
 
   it('is the contract’s date alone for whoever reads no forecast, and where no milestone carries it', () => {
     const alone = { today: '2027-03-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: null, metOn: null };
-    expect(goLiveOf(null, running, project, true)).toEqual(alone);
-    expect(goLiveOf({ ...finish, key: null, contract: null }, null, project, true)).toEqual(alone);
+    expect(goLiveOf(null, running, project, { inContract: true })).toEqual(alone);
+    expect(goLiveOf({ ...finish, key: null, contract: null }, null, project, { inContract: true })).toEqual(alone);
   });
 
   it('is go-live’s day, and not the contract’s, to a client or a vendor who can’t read the clause that gives it', () => {
     const alone = { today: '2027-03-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: null, metOn: null, unread: true };
-    expect(goLiveOf(null, running, project, false)).toEqual(alone);
-    expect(goLiveOf(null, null, project, false)).toEqual({ ...alone, untold: true });
-    expect(goLiveOf(null, { done: true, on: '2027-08-20' }, project, false)).toEqual({ ...alone, metOn: '2027-08-20' });
+    expect(goLiveOf(null, running, project, { inContract: false })).toEqual(alone);
+    expect(goLiveOf(null, null, project, { inContract: false })).toEqual({ ...alone, untold: true });
+    expect(goLiveOf(null, { done: true, on: '2027-08-20' }, project, { inContract: false })).toEqual({ ...alone, metOn: '2027-08-20' });
     // Whoever reads the forecast reads in it that the date is the contract's.
-    expect(goLiveOf(finish, null, project, false)).toEqual(goLiveOf(finish, null, project, true));
+    expect(goLiveOf(finish, null, project, { inContract: false })).toEqual(goLiveOf(finish, null, project, { inContract: true }));
   });
 
   it('says nothing past the contract’s date to a reader who isn’t told whether it is live, or where nobody gave the day', () => {
     const untold = { today: '2027-03-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: null, metOn: null, untold: true };
-    expect(goLiveOf(null, null, project, true)).toEqual(untold);
-    expect(goLiveOf(null, { done: true, on: null }, project, true)).toEqual(untold);
-    expect(goLiveOf({ ...finish, finished: { on: null, days: null }, restToPlan: null, atPace: null }, null, project, true)).toEqual(untold);
+    expect(goLiveOf(null, null, project, { inContract: true })).toEqual(untold);
+    expect(goLiveOf(null, { done: true, on: null }, project, { inContract: true })).toEqual(untold);
+    expect(goLiveOf({ ...finish, finished: { on: null, days: null }, restToPlan: null, atPace: null }, null, project, { inContract: true })).toEqual(untold);
   });
 
   it('counts no days past the contract’s date while its milestone is delivered and waits for its party, and lands it nowhere', () => {
     const waits = { today: '2027-09-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: null, metOn: null, untold: true };
-    expect(goLiveOf({ ...finish, today: '2027-09-10', delivered: { on: '2027-08-30', daysAfter: 0, to: 'client' }, restToPlan: null, atPace: null }, null, project, true)).toEqual(waits);
-    expect(goLiveOf(null, { done: false, on: null, deliveredOn: '2027-08-30' }, { ...project, today: '2027-09-10' }, true)).toEqual(waits);
+    expect(goLiveOf({ ...finish, today: '2027-09-10', delivered: { on: '2027-08-30', daysAfter: 0, to: 'client' }, restToPlan: null, atPace: null }, null, project, { inContract: true })).toEqual(waits);
+    expect(goLiveOf(null, { done: false, on: null, deliveredOn: '2027-08-30' }, { ...project, today: '2027-09-10' }, { inContract: true })).toEqual(waits);
   });
 
   it('is nothing without a contract date, and keeps the date where only the first day is missing', () => {
-    expect(goLiveOf(null, running, { ...project, finishesOn: null }, true)).toBeNull();
-    expect(goLiveOf(finish, null, { ...project, startsOn: null }, true)).toMatchObject({ start: null, due: { on: '2027-08-31' }, lands: { plan: '2027-10-05', pace: '2027-12-08' } });
+    expect(goLiveOf(null, running, { ...project, finishesOn: null }, { inContract: true })).toBeNull();
+    expect(goLiveOf(finish, null, { ...project, startsOn: null }, { inContract: true })).toMatchObject({ start: null, due: { on: '2027-08-31' }, lands: { plan: '2027-10-05', pace: '2027-12-08' } });
   });
 });
 

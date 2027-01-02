@@ -31,13 +31,16 @@ import { computePlan, readPlan, type TaskStatus } from '../plan/snapshot';
 import { acceptedMilestones, deliveredMilestones } from '../status/doneDays';
 import type { Reader } from './reader';
 
+/** The papers that go out: those a manager writes here, a request for word and a closure pack. */
+type SentKind = OutgoingKind | 'word_request' | 'closure_pack';
+
 export type OpenRecord =
   | { open: true; type: 'plan_task'; id: string; name: string; milestone: boolean; summary: boolean; owners: string[]; due: string | null; overdue: boolean; status: TaskStatus; delivered?: Delivered }
   /** A slip's question is its task's name, worded in the reader's language (`decisionQuestion`), so its kind goes with it. */
   | { open: true; type: 'decision'; id: string; question: string; decisionKind: DecisionKind; decided: boolean; decideBy: string | null }
   | { open: true; type: 'register_entry'; id: string; entryKind: RegisterKind; label: string | null; title: string; owner: string | null; status: string; state: RegisterState }
   | { open: true; type: 'source_document'; id: string; title: string; documentKind: DocumentKind; fileKind: ArchiveFileKind | null; archived: boolean; thumbnail: string | null }
-  | { open: true; type: 'outgoing'; id: string; title: string; outgoingKind: OutgoingKind; reportKind: ReportKind | null; sentOn: string | null };
+  | { open: true; type: 'outgoing'; id: string; title: string; outgoingKind: SentKind; reportKind: ReportKind | null; sentOn: string | null; /** For the managers, whose change it asks for. */ changeRequestId: string | null };
 
 export type RecordCard = OpenRecord | { open: false };
 
@@ -160,14 +163,14 @@ async function documentCards(tx: Tx, who: Reader, ids: readonly string[] | null)
 /** Letters and reports already sent: every one for the managers, those shared with the team for a team member. */
 async function sentCards(tx: Tx, who: Reader, ids: readonly string[] | null): Promise<OpenRecord[]> {
   const only = ids === null ? sql`` : sql`and o.id = any(${uuids(ids)})`;
-  const rows = await tx.execute<{ id: string; title: string; kind: OutgoingKind; report_kind: ReportKind | null; sent_on: string | null }>(
-    sql`select o.id, o.title, o.kind, r.kind as report_kind, o.sent_on::text from outgoing o left join report r on r.outgoing_id = o.id
+  const rows = await tx.execute<{ id: string; title: string; kind: SentKind; report_kind: ReportKind | null; sent_on: string | null; change_request_id: string | null }>(
+    sql`select o.id, o.title, o.kind, r.kind as report_kind, o.sent_on::text, o.change_request_id from outgoing o left join report r on r.outgoing_id = o.id
         where o.project_id = ${who.projectId} and o.status = 'sent' ${only}
         union
-        select o.id, o.title, o.kind, o.report_kind, o.sent_on::text from app.shared_outgoing(${who.projectId}) o where true ${only}
+        select o.id, o.title, o.kind, o.report_kind, o.sent_on::text, null::uuid from app.shared_outgoing(${who.projectId}) o where true ${only}
         order by sent_on desc nulls last, id desc`,
   );
-  return rows.rows.map((r) => ({ open: true, type: 'outgoing', id: r.id, title: r.title, outgoingKind: r.kind, reportKind: r.report_kind, sentOn: r.sent_on }));
+  return rows.rows.map((r) => ({ open: true, type: 'outgoing', id: r.id, title: r.title, outgoingKind: r.kind, reportKind: r.report_kind, sentOn: r.sent_on, changeRequestId: r.change_request_id }));
 }
 
 /** The cards of these records, for this reader. A record missing from the answer is one they cannot open. */

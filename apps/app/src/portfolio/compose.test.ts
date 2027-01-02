@@ -56,6 +56,11 @@ describe('when it goes live, on the project’s own pages', () => {
     expect(goLiveHere(onTrack)).toMatchObject({ on: '2027-07-15', days: -14 });
   });
 
+  it('has the contract’s own day where that is a day off, as the portfolio says it', () => {
+    const off = { on: '2027-08-31', by: '2027-08-30', holiday: true };
+    expect(goLiveHere(row({ contract: off.by, off }))).toMatchObject({ contract: off.by, off, days: 100 });
+  });
+
   it('is left to the contract’s date where the portfolio gave none, and once it is over', () => {
     expect([unplanned, row({ unlinked: true }), row({ likely: null }), live].map(goLiveHere)).toEqual([null, null, null, null]);
   });
@@ -168,6 +173,8 @@ describe('one project', () => {
     expect(read([insteadOf(at, row())!])).toBe('8 December instead of 31 August');
     expect(read([insteadOf(at, row({ likely: '2028-01-12' }))!])).toBe('12 January 2028 instead of 31 August');
     expect(read([insteadOf({ ...at, locale: 'ar' }, row())!])).toBe('8 ديسمبر بدلًا من 31 أغسطس');
+    const off = { on: '2027-08-31', by: '2027-08-30', holiday: true };
+    expect(read([insteadOf(at, row({ off }))!])).toBe('8 December instead of 31 August (a holiday, so by 30 August)');
     expect([onTrack, live, row({ likely: null }), row({ contract: null })].map((one) => insteadOf(at, one))).toEqual([null, null, null, null]);
   });
 

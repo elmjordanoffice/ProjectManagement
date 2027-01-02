@@ -19,7 +19,7 @@ const FACTS: TermFacts = {
 };
 /** The letters in the longest word of what releases each share. */
 const LONGEST = [9, 10, 10, 7, 8];
-const room = (width: number, scale = 1): TermRoom => ({ width, scale, line: 20 * scale, space: 4 * scale, day: () => 48 * scale, name: (i) => [NAMES[i]!.split(' ').map((word) => word.length * 7 * scale)], foot: () => 40 * scale, word: (i) => LONGEST[i]! * 7 * scale, month: 26 * scale });
+const room = (width: number, scale = 1): TermRoom => ({ width, scale, line: 20 * scale, space: 4 * scale, day: () => 48 * scale, name: (i) => [NAMES[i]!.split(' ').map((word) => word.length * 7 * scale)], foot: () => 40 * scale, word: (i) => LONGEST[i]! * 7 * scale, month: (_, year) => (year ? 60 : 26) * scale });
 
 describe('the terms of a contract', () => {
   for (const [width, scale] of [[1088, 1], [TERMS_WIDE, 1], [1088, 1.3]] as const) {
@@ -40,6 +40,19 @@ describe('the terms of a contract', () => {
       drawn.feet.slice(1).forEach((f, i) => expect(f.s - f.w / 2).toBeGreaterThanOrEqual(drawn.feet[i]!.s + drawn.feet[i]!.w / 2));
     });
   }
+
+  it('keeps a gap between its months as wide as each is written, and says the year where a name comes again', () => {
+    const long = { ...FACTS, dates: [...FACTS.dates.slice(0, 6), { on: day('2028-09-10'), or: null, met: false }] };
+    // August and September are the widest names in Arabic.
+    const wide = (on: number, year: boolean) => [26, 30, 28, 26, 26, 30, 30, 48, 42, 40, 38, 40][new Date(on * 86_400_000).getUTCMonth()]! + (year ? 34 : 0);
+    for (const width of [1088, 900, TERMS_WIDE]) {
+      const { months } = terms(long, { ...room(width), month: wide });
+      months.slice(1).forEach((m, i) => expect(months[i]!.s + wide(months[i]!.on, months[i]!.year) + 8).toBeLessThanOrEqual(m.s));
+      expect(months.filter((m) => m.year).map((m) => new Date(m.on * 86_400_000).getUTCFullYear())).toEqual([2028]);
+      expect(months.every((m, i) => i === 0 || m.year === (m.on >= day('2028-01-01') && months[i - 1]!.on < day('2028-01-01')))).toBe(true);
+    }
+    expect(terms(FACTS, { ...room(1088), month: wide }).months.some((m) => m.year)).toBe(false);
+  });
 
   it('takes the room a small share needs for its name from the shares beside it', () => {
     const small = { ...FACTS, shares: [{ part: 5, date: null }, { part: 45, date: 1 }, { part: 45, date: 6 }, { part: 5, date: null }] };

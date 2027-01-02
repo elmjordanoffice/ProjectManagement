@@ -30,7 +30,7 @@ export function projectEnd(locale: Locale, today: string, { id, name, startsOn }
     status: read?.status ? { stone: stateStone(read.status), words: met ? landsWords(locale, today).wentLive : projectStatusWord(locale, read.status) } : none ? { stone: null, words: headlines.project.none({ locale, today }).lines[0]! } : null,
     note: more.note ?? null,
     start: startsOn,
-    due: contract ? { on: contract, ...withOff(finish?.contract ?? {}) } : null,
+    due: contract ? { on: contract, ...withOff(read ?? {}) } : null,
     delivered,
     lands: finish && !finish.finished && !delivered ? goLiveLands(finish) : null,
     met,

@@ -143,7 +143,7 @@ export const plansEn = {
     release_late: 'A release is planned after its milestone’s due date.',
     stakeholder_without_engagement: 'No way set out to engage them.',
     communication_without_owner: 'No one prepares it.',
-    number_not_in_sources: 'A number or date here isn’t in the sources it cites.',
+    number_not_in_sources: 'A number, date or web address here isn’t in the sources it cites.',
   },
   /** The four Phase 1b plans drawn from the registers (docs/spaces-and-registers.md section 13). */
   registerPlans: {
@@ -327,6 +327,7 @@ export const plansEn = {
       needs_charter: 'The charter was no longer approved when Deputy started. Approve it and draft again.',
       email_sent: 'The email was marked as sent before Deputy finished, so it wasn’t changed.',
       not_configured: 'Deputy isn’t set up here. What was there is unchanged, and it can be written by hand.',
+      day_done: 'Deputy has done all it may do for your organisation today. What was there is unchanged. Ask it again tomorrow, or write it by hand.',
       unavailable: 'Deputy couldn’t be reached for too long. What was there is unchanged. Try again in a few minutes.',
       refused: 'Deputy declined to write this. What was there is unchanged. Try again, or write it by hand.',
       truncated: 'Deputy’s answer was too long and was cut off, so nothing was kept. Try again.',
@@ -349,7 +350,7 @@ export const plansEn = {
       release_late: plural({ one: '1 release is planned after its milestone’s due date', other: '{count} releases are planned after their milestones’ due dates' }),
       stakeholder_without_engagement: plural({ one: '1 person has no way set out to engage them', other: '{count} people have no way set out to engage them' }),
       communication_without_owner: plural({ one: '1 message has no one preparing it', other: '{count} messages have no one preparing them' }),
-      number_not_in_sources: plural({ one: '1 entry has a number or date not in its sources', other: '{count} entries have a number or date not in their sources' }),
+      number_not_in_sources: plural({ one: '1 entry has a number, date or web address not in its sources', other: '{count} entries have a number, date or web address not in their sources' }),
     },
   },
   /** The reading's open issues and open questions, counted apart: a question often asks about an issue, and nothing yet says which. */

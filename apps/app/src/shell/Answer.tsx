@@ -9,6 +9,7 @@ import { askKeptDropped, askSource, finishedText, frameWords, interpolate, plura
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { RegisterKind } from '@almodeer/domain';
 import { AnswerActs, SearchAnswer, useLook, type Press, type SearchAnswerProps } from '../kit';
+import { whyRefused } from '../lib/readErrorText';
 import { useTRPC } from '../lib/trpc';
 import { useFinish } from '../plan/finish';
 import { day } from '../plan/format';
@@ -101,11 +102,11 @@ function useActsOf(q: Question | undefined, onRemoved: () => void): Omit<SearchA
   };
 }
 
-export function Answer({ id, lost, lines, everywhere, open, onAgain, onRemoved }: {
+export function Answer({ id, unsent, lines, everywhere, open, onAgain, onRemoved }: {
   /** Absent until the question is kept. */
   id: string | undefined;
-  /** It couldn't be sent. */
-  lost: boolean;
+  /** Why it couldn't be sent, where it couldn't. */
+  unsent: unknown;
   /** What stands beneath a question that Deputy didn't answer. */
   lines: Lines;
   everywhere: boolean;
@@ -120,7 +121,7 @@ export function Answer({ id, lost, lines, everywhere, open, onAgain, onRemoved }
   const none = useNone(onAgain, lines, q?.projectId ?? null, open);
   const where = useWhere(everywhere);
   const unanswered = { sentences: [], language: locale, sources: [], judged: null } as const;
-  if (lost) return <SearchAnswer {...unanswered} none={{ words: w.unsent, way: { onPress: onAgain, words: m.common.retry } }} />;
+  if (unsent) return <SearchAnswer {...unanswered} none={{ words: whyRefused(m, unsent) ?? w.unsent, way: { onPress: onAgain, words: m.common.retry } }} />;
   if (!q && unread) return <SearchAnswer {...unanswered} none={{ words: w.unread, way: { onPress: () => void refetch(), words: m.common.retry } }} />;
   if (!q || q.state === 'waiting' || (q.state === 'not_found' && lines === 'looking')) return <SearchAnswer {...unanswered} reading={w.reading} />;
   const why = none(q);

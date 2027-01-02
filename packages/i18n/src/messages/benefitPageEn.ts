@@ -29,6 +29,7 @@ export const benefitPageEn = {
   stands: {
     early: plural({ one: 'Too early to say, 1 value of {of}', other: 'Too early to say, {count} values of {of}' }),
     unset: 'How it is measured isn’t set yet',
+    often: 'How often it is measured isn’t set yet',
     awaited: 'Waiting for {period}’s value',
     noTarget: 'It has no target to reach',
   },
@@ -53,6 +54,8 @@ export const benefitPageEn = {
   add: 'Add a benefit',
   /** Over the benefits, for whoever sets it: how many wait for that. */
   unset: plural({ one: 'How it is measured isn’t set yet', other: 'How {count} benefits are measured isn’t set yet' }),
+  /** The same where the rest is set, and only how often is missing. */
+  often: plural({ one: 'How often is it measured?', other: 'How often {count} benefits are measured isn’t set yet' }),
   none: 'What the project is for goes here: what gets better, by how much and by when. It is measured after go-live.',
   noneRead: 'A benefit appears here once a manager adds or confirms one.',
   next: {
@@ -110,6 +113,7 @@ export const benefitPageEn = {
     recordBefore: 'Record the value from before',
     setDay: 'Set the day measuring starts',
     setMeasure: 'Set how it is measured',
+    setOften: 'Set how often',
     correct: 'Correct a value',
     change: 'Change its words',
     setAside: 'Set aside',
@@ -199,6 +203,10 @@ export const benefitPageEn = {
       after: 'after {milestone}',
     },
     notSet: 'It isn’t set yet, so no value can be recorded.',
+    notOften: 'How often isn’t set yet, so no value can be recorded.',
+    /** What is set while how often is asked for, by name. */
+    soFar: 'Set so far: {what}.',
+    parts: { unit: 'what is counted', measureFrom: 'when measuring starts', better: 'which way is better', targetValue: 'the target', valuesFrom: 'where the figures come from' },
     frozen: 'The project is archived, so this stays as it was.',
     setOn: 'Set on {date}',
     restSet: 'The rest set on {date}',
@@ -220,6 +228,7 @@ export const benefitPageEn = {
       fromHelp: 'Such as the client’s monthly report.',
       save: 'Save',
       done: 'How it is measured is saved',
+      donePart: 'What you set is saved',
       badTarget: 'Type it as a figure, with two decimals at most.',
       badDay: 'Say the day measuring starts.',
       moved: 'Someone changed this benefit after you opened it. Close this and open it again.',

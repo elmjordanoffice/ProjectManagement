@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withoutNoteWords } from './registers';
+import { unsupportedIn, withoutNoteWords } from './registers';
 
 /**
  * The check-in scrub (docs/spaces-and-registers.md section 6.4; docs/architecture.md section 4.1):
@@ -36,5 +36,13 @@ describe('removing a check-in note’s words from an issue drafted from it', () 
     const note = 'The booking flow needs another round with the clinicians before we can sign it off.';
     expect(withoutNoteWords('The booking flow needs a further design round with the clinicians.', note)).toBe('The booking flow needs a further design round with the clinicians.');
     expect(withoutNoteWords('The booking flow needs another round with the clinicians, so the design is at risk.', note)).toBe('so the design is.');
+  });
+});
+
+describe('an entry for a register', () => {
+  it('is dropped for a web or e-mail address that its sources don’t hold', () => {
+    const sources = [{ text: 'The hospital’s form is at https://forms.example.com/hosting.' }];
+    expect(unsupportedIn(['Hosting is asked for at forms.example.com/hosting.'], sources)).toBe(false);
+    for (const address of ['https://example.net/hosting', 'www.example.net', 'hosting@example.net']) expect(unsupportedIn([`Hosting is asked for at ${address}.`], sources), address).toBe(true);
   });
 });

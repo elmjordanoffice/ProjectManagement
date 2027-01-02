@@ -64,3 +64,8 @@ export async function readerOf(tx: Tx, ask: Asking, projectId: string): Promise<
 export async function readerAt(tx: Tx, ask: Asking, table: 'message' | 'message_file', id: string): Promise<Reader> {
   return asReader(ask, (await tx.execute<ReaderRow>(sql`select r.* from ${sql.identifier(table)} x, app.channel_reader(x.channel_id) r where x.id = ${id}`)).rows[0]);
 }
+
+/** Every channel the person reads, in all their projects: whoever tells them of a change asks this first. */
+export async function channelsRead(tx: Tx): Promise<string[]> {
+  return (await tx.execute<{ id: string }>(sql`select id from conversation_channel`)).rows.map((c) => c.id);
+}

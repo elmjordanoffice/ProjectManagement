@@ -3,7 +3,7 @@
  * server's own answers: how each stands, what comes next, and where each of one benefit's values came from.
  */
 import { trackShare, type StoneState } from '@almodeer/charts';
-import { benefitTimeline, dueSince, stillToGo, VALUES_NEEDED, withOff, type BenefitStateKey, type BenefitTimeline, type DayOff, type MeasureField } from '@almodeer/domain';
+import { benefitTimeline, dueSince, measureBegun, stillToGo, VALUES_NEEDED, withOff, type BenefitStateKey, type BenefitTimeline, type DayOff, type MeasureField } from '@almodeer/domain';
 import type { BenefitStanding, LiveBy } from '@almodeer/i18n';
 import type { BenefitHistory, BenefitItem, ImportRow } from './data';
 import { nextUp } from './recording';
@@ -55,7 +55,7 @@ export function standingOf(b: Pick<BenefitItem, 'state' | 'reading' | 'measure' 
       const { start } = b;
       // Before go-live that is what its measuring waits for, set or not.
       if (start?.kind === 'go_live' && !start.on && !start.undated) return { is: 'live', by: liveBy };
-      if (!b.measureReady || !start) return { is: 'unset' };
+      if (!b.measureReady || !start) return { is: measureBegun(b.measure) ? 'often' : 'unset' };
       if (start.kind === 'date') return { is: 'starts', on: start.date };
       return { is: start.undated ? 'undated' : 'after' };
     }
@@ -111,7 +111,7 @@ export function composeNext(benefits: readonly BenefitItem[], today: string): Ne
 }
 
 /** What needs the reader first: benefits nobody has confirmed, then a value that waits for them, then what a benefit still lacks, then how those are measured that nobody has said it of. */
-export type LeadIs = { is: 'drafts' } | { is: 'due'; next: Extract<NextUp, { is: 'due' }> } | { is: 'gap'; key: string } | { is: 'unset'; first: BenefitItem; count: number } | { is: 'begin' } | null;
+export type LeadIs = { is: 'drafts' } | { is: 'due'; next: Extract<NextUp, { is: 'due' }> } | { is: 'gap'; key: string } | { is: /** Only how often is missing. */ 'often' | 'unset'; first: BenefitItem; count: number } | { is: 'begin' } | null;
 
 export function leadOf(of: { benefits: readonly BenefitItem[]; drafts: number; gaps: readonly { key: string }[]; changes: boolean; today: string }): LeadIs {
   if (of.drafts) return { is: 'drafts' };
@@ -119,7 +119,11 @@ export function leadOf(of: { benefits: readonly BenefitItem[]; drafts: number; g
   if (next?.is === 'due') return { is: 'due', next };
   if (of.gaps[0]) return { is: 'gap', key: of.gaps[0].key };
   const unset = of.changes ? of.benefits.filter((b) => !b.measureReady && !closed(b)) : [];
-  if (unset[0]) return { is: 'unset', first: unset[0], count: unset.length };
+  // What is asked of the first is counted for those it is asked of too: nothing set yet, or only how often missing.
+  if (unset[0]) {
+    const begun = measureBegun(unset[0].measure);
+    return { is: begun ? 'often' : 'unset', first: unset[0], count: unset.filter(({ measure }) => measureBegun(measure) === begun).length };
+  }
   return of.changes && !of.benefits.length ? { is: 'begin' } : null;
 }
 

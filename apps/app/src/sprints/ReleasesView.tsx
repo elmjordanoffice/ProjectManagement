@@ -5,7 +5,7 @@ import { dayNumber, layDues } from '@almodeer/charts';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { releasesSentenceText, slipLateness, type SprintPageWords } from '@almodeer/i18n';
 import { Drawing } from '../drawings/Drawing';
-import { monthOf, placed, useWorkRoom } from '../drawings/chain/shared';
+import { monthOf, monthSaid, placed, useWorkRoom } from '../drawings/chain/shared';
 import { Shapes } from '../drawings/Shapes';
 import { useLook } from '../kit/look';
 import { Empty } from '../kit/parts';
@@ -97,7 +97,7 @@ function Dues({ releases, today, w }: { releases: readonly Release[]; today: str
     if (kind === 'month')
       return (
         <Words as="small" tone="mute" piece>
-          {month(Number(id))}
+          {monthSaid(locale, key)}
         </Words>
       );
     const release = byId.get(id)!;
@@ -148,7 +148,7 @@ function Dues({ releases, today, w }: { releases: readonly Release[]; today: str
           const laid = layDues(roomOf(room), {
             today: dayNumber(today),
             rows: releases.map(({ id, forecast, milestone, deliveredOn }) => ({ id, due: milestone?.due ? dayNumber(milestone.due) : null, likely: forecast.case === 'forecast' && forecast.likely ? dayNumber(forecast.likely) : null, delivered: deliveredOn ? dayNumber(deliveredOn) : null })),
-            nameWidth: (day) => faces.wide(month(day), 'small', '500') + 8,
+            nameWidth: (day, year) => faces.wide(month(day, year), 'small', '500') + 8,
           });
           return {
             height: laid.height,

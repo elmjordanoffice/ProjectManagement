@@ -137,15 +137,24 @@ export function useTableKeys(area: RefObject<ComponentRef<typeof View> | null>, 
       pressedFrom.current = document.activeElement;
       shifted.current = e.shiftKey;
     };
+    // With Shift a stretch of rows is chosen, and the browser would choose every word between as well. Kept from that, it leaves the keyboard where it was too.
+    const hold = (e: MouseEvent) => {
+      const box = e.shiftKey ? (e.target as HTMLElement).closest<HTMLElement>('[role="checkbox"]') : null;
+      if (!box) return;
+      e.preventDefault();
+      box.focus({ preventScroll: true });
+    };
     table.addEventListener('focusin', came);
     table.addEventListener('focusout', went);
     table.addEventListener('keydown', down, true);
     table.addEventListener('pointerdown', press, true);
+    table.addEventListener('mousedown', hold);
     return () => {
       table.removeEventListener('focusin', came);
       table.removeEventListener('focusout', went);
       table.removeEventListener('keydown', down, true);
       table.removeEventListener('pointerdown', press, true);
+      table.removeEventListener('mousedown', hold);
     };
   }, [node, go, pick]);
 

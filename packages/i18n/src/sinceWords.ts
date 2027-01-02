@@ -5,7 +5,7 @@
  * parts of a line the words read. In an Arabic sentence, names, titles and the people's own words
  * keep their own direction.
  */
-import { detailLine, formatDate, interpolate, isolate, pluralise, type Locale } from './format';
+import { asHeading, detailLine, formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { finishedText } from './finishWords';
@@ -111,7 +111,10 @@ function answerText(locale: Locale, line: Extract<SinceLineForWords, { kind: 'an
   return line.reason ? `${said} ${interpolate(l.why, { reason: own(locale, line.reason) })}` : said;
 }
 
-/** What a line says changed. A name that ends its own sentence, as a decision's or a risk's often does, ends the line's too. */
+/**
+ * What a line says changed, ended once. A risk or a decision is often written as a sentence: named inside a line, it has the line's
+ * full stop and not its own. Whatever else ends its own sentence, as a question or a note, ends the line's too.
+ */
 export const sinceLineText = (locale: Locale, line: SinceLineForWords): string => textOf(locale, line).replace(/([.!?؟…][\u2069”»]*)\.$/u, '$1');
 
 function textOf(locale: Locale, line: SinceLineForWords): string {
@@ -121,7 +124,7 @@ function textOf(locale: Locale, line: SinceLineForWords): string {
       return interpolate(l.taskComment, { task: line.task });
     case 'comment': {
       const forms = line.reply ? l.reply : l.comment;
-      return line.on === 'status' ? forms.status : interpolate(forms[line.on], { name: line.name });
+      return line.on === 'status' ? forms.status : interpolate(forms[line.on], { name: asHeading(line.name) });
     }
     case 'checkin':
       return interpolate(l.checkin[line.said], { task: line.task });
@@ -140,7 +143,7 @@ function textOf(locale: Locale, line: SinceLineForWords): string {
     case 'note':
       return interpolate(l.note, { body: own(locale, line.body) });
     case 'risk':
-      return interpolate(l.risk[line.change], { risk: line.risk });
+      return interpolate(l.risk[line.change], { risk: asHeading(line.risk) });
     case 'question':
       return interpolate(l.question[line.asks], { question: own(locale, line.question) });
     case 'answer':

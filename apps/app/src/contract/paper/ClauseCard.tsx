@@ -11,6 +11,7 @@ import {
   answeredBy,
   byHandWords,
   clauseLine,
+  clauseNumber,
   contractPaperWords,
   factLine,
   feeLine,
@@ -113,7 +114,7 @@ function Head({ of, children, title }: { of: CardOf; children: ReactNode; title:
       {of.as === 'card' && of.passage.clauseRef ? (
         <View style={{ width: NUMBER * scale }}>
           <Words as="note" weight="500" tone="mute" piece figures>
-            {of.passage.clauseRef}
+            {clauseNumber(of.passage.clauseRef)}
           </Words>
         </View>
       ) : null}
@@ -580,7 +581,7 @@ export function BesideLine({ of, open, onOpen }: { of: Pick<CardOf, 'passage' | 
       {of.passage.clauseRef ? (
         <View style={{ width: NUMBER * scale }}>
           <Words as="note" weight="500" tone="mute" piece figures>
-            {of.passage.clauseRef}
+            {clauseNumber(of.passage.clauseRef)}
           </Words>
         </View>
       ) : null}

@@ -1,8 +1,8 @@
 import { marks, most } from '@almodeer/tokens';
 import { estimateTextWidth } from '../../geometry';
-import { isoOfDay, monthStarts } from '../../time';
+import { isoOfDay, monthStarts, opensYear } from '../../time';
 import { contractDay, diamond, spanBar, touching } from '../marks';
-import { across, dashes, dayScale, down, evenlyNamed, type Shape } from '../shapes';
+import { across, dashes, dayScale, down, namedMonths, type Shape } from '../shapes';
 import { sizeIn, todayMark, type WorkPlace, type WorkRoom } from './room';
 
 /**
@@ -155,17 +155,11 @@ export function layFinishes(room: WorkRoom, { today, rows: all, alone = false, q
 
   const edge = form === 0 ? width : width - endW;
   const quarters = monthStarts(first - 1, last - 1).filter((day) => new Date(day * 86_400_000).getUTCMonth() % 3 === 0);
-  const yearOf = (day: number) => new Date(day * 86_400_000).getUTCFullYear();
-  const named = (day: number, before: number | undefined) => {
-    const year = before === undefined || yearOf(day) !== yearOf(before);
-    const key = quarterKey(day, year);
-    return { day, key, x: days.at(day), w: room.sizeOf(key)?.width ?? estimateTextWidth(quarterName(day, year), 13 * k) };
-  };
-  const shown = evenlyNamed(quarters, named).filter((q) => q.x + 5 + q.w <= edge);
+  const shown = namedMonths(quarters, days.at, (day, year) => room.sizeOf(quarterKey(day, year))?.width ?? estimateTextWidth(quarterName(day, year), 13 * k), opensYear).filter((q) => q.x + 5 + q.w <= edge);
   for (const q of shown) {
     under.push({ d: down(q.x, base + 3, base + 15 * k), line: 'planned', width: 1 });
     if (form > 0) under.push({ d: down(q.x, top - 6, base + 3), line: 'hair', width: marks.line.hair });
-    places.push({ key: q.key, s: q.x + 5, y: base, w: 130 * k, silent: true });
+    places.push({ key: quarterKey(q.on, q.year), s: q.x + 5, y: base, w: 130 * k, silent: true });
   }
   if (form === 0) {
     over.push(...middles.map((m) => todayMark(room, now, m - 11, m + 11).shape));

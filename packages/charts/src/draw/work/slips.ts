@@ -23,7 +23,7 @@ export interface SlipsRow {
 export interface SlipsData {
   today: number;
   rows: readonly SlipsRow[];
-  monthName: (day: number) => string;
+  monthName: (day: number, year: boolean) => string;
 }
 
 export interface SlipsLaid {

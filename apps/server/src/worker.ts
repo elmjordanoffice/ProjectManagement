@@ -4,6 +4,7 @@
  */
 import { sql, type Db } from '@almodeer/db';
 import type { AiSetup } from '@almodeer/ai';
+import { withinTheDay } from './deputyDay';
 import type { FileStore } from './files';
 import { fault, log } from './logger';
 import { MAX_ATTEMPTS, backoff, failRun, markParseFailed, runParse, runReading, type ClaimedJob, type JobOutcome } from './pipeline';
@@ -74,6 +75,8 @@ export class Worker {
     private readonly pinned?: string | (() => string | undefined),
     /** Tests shorten the lease to see it renewed. */
     private readonly leaseSeconds = LEASE_SECONDS,
+    /** What Deputy may use for one organisation in a day, in millions of tokens (deputyDay.ts). */
+    private readonly deputyDay = Infinity,
   ) {}
 
   /**
@@ -138,43 +141,44 @@ export class Worker {
       log('info', 'job.archived_project', { kind: job.kind, job: job.id });
       return { outcome: 'done' };
     }
+    const ai = withinTheDay(this.db, this.ai(), job.org_id, this.deputyDay);
     switch (job.kind) {
       case 'parse_document':
-        return runParse(this.db, this.files, job, this.ai());
+        return runParse(this.db, this.files, job, ai);
       case 'read_documents': {
         // Once the contract is read, Deputy suggests how the work will run, while it is not chosen.
-        const outcome = await runReading(this.db, this.ai(), job, () => this.renew(job));
-        if (outcome.outcome === 'done') await queueSuggestion(this.db, this.ai(), job);
+        const outcome = await runReading(this.db, ai, job, () => this.renew(job));
+        if (outcome.outcome === 'done') await queueSuggestion(this.db, ai, job);
         return outcome;
       }
       case 'draft_plan':
       case 'challenge_plan':
       case 'draft_kickoff':
-        return runPlanJob(this.db, this.ai(), job, this.today);
+        return runPlanJob(this.db, ai, job, this.today);
       case 'draft_progress':
       case 'brief_topic':
-        return runDailyJob(this.db, this.ai(), job, this.today);
+        return runDailyJob(this.db, ai, job, this.today);
       case 'draft_registers':
-        return runRegistersJob(this.db, this.ai(), job, this.today);
+        return runRegistersJob(this.db, ai, job, this.today);
       case 'check_request':
       case 'decision_options':
-        return runDecisionJob(this.db, this.ai(), job, this.today);
+        return runDecisionJob(this.db, ai, job, this.today);
       case 'custom_report_query':
-        return runCustomReportJob(this.db, this.ai(), job, this.today);
+        return runCustomReportJob(this.db, ai, job, this.today);
       case 'prepare_report':
-        return runPrepareReport(this.db, this.ai(), job, this.today);
+        return runPrepareReport(this.db, ai, job, this.today);
       case 'draft_report':
-        return runDraftReport(this.db, this.ai(), job);
+        return runDraftReport(this.db, ai, job);
       case 'suggest_approach':
-        return runApproachJob(this.db, this.ai(), job);
+        return runApproachJob(this.db, ai, job);
       case 'answer_question':
-        return runAskJob(this.db, this.ai(), job);
+        return runAskJob(this.db, ai, job);
       case 'rehearse_failures':
-        return runRehearsalJob(this.db, this.ai(), job);
+        return runRehearsalJob(this.db, ai, job);
       case 'suggest_habit':
-        return runHabitJob(this.db, this.ai(), job);
+        return runHabitJob(this.db, ai, job);
       case 'propose_from_conversation':
-        return runConversationJob(this.db, this.ai(), job, this.today);
+        return runConversationJob(this.db, ai, job, this.today);
       case 'read_archive_text':
         return runArchiveText(this.db, this.files, job);
       case 'make_thumbnail':
@@ -187,7 +191,7 @@ export class Worker {
         if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
         return runArchiveExport(this.db, this.files, this.archive, job, this.today);
       case 'draft_handover_letter':
-        return runHandoverLetter(this.db, this.ai(), job);
+        return runHandoverLetter(this.db, ai, job);
       case 'export_closure_pack':
         if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
         return runPackExport(this.db, this.files, this.archive, job);

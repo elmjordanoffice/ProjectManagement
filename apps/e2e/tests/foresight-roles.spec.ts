@@ -1,7 +1,7 @@
 import { expect, test, type Browser } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { WHAT_IF_NAMES } from '../fixtures/what-if';
-import { DEMO, presetLook, signInAs, trpc, trpcRefusal, USERS } from './helpers';
+import { DEMO, managersOnly, notShared, presetLook, signInAs, trpc, trpcRefusal, USERS } from './helpers';
 import { openMore } from './plan-pages';
 
 /**
@@ -69,9 +69,11 @@ for (const who of ['yousef', 'omar', 'salma', 'rami'] as const) {
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     await expect(page.getByRole('main').getByTestId('loading')).toHaveCount(0);
     await expect(page.getByText('What if…')).toHaveCount(0);
-    // Its address sends them back.
+    // Its address says whom it is for, and the address of one scenario never whether there is one.
+    await page.goto('/plan/what-if');
+    await expect(managersOnly(page)).toBeVisible();
     await page.goto(`/plan/what-if/${scenario}`);
-    await expect(page).not.toHaveURL(/what-if/);
+    await expect(notShared(page)).toBeVisible();
     await expect(page.getByText(WHAT_IF_NAMES.holidays)).toHaveCount(0);
     // The Schedule's More menu, for those who read the Schedule, holds no way to it.
     if (who === 'yousef' || who === 'omar') {

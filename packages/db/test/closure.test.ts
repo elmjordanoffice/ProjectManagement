@@ -388,6 +388,34 @@ describe('who reads a pack, and who sends and answers it', () => {
     });
   });
 
+  it('has the task made of its exceptions again once that is put back, unless another was made of them since', () =>
+    app.as(U.layla.id, ORG, async (q) => {
+      const made = async () => (await q('select exceptions_task_id as id from closure_pack where outgoing_id = $1', [pack]))[0]!.id as string | null;
+      const create = async () =>
+        (
+          await q(
+            `insert into plan_task (id, org_id, project_id, position, name, duration, created_by)
+             select app.uuidv7(), $1, $2, max(position) + 1024, 'The Arabic user guide', 5, app.user_id() from plan_task where project_id = $2 returning id`,
+            [ORG, P],
+          )
+        )[0]!.id as string;
+      const gone = async (id: string) =>
+        (await q("select app.delete_tasks($1, (select jsonb_build_array(jsonb_build_object('id', id, 'version', version)) from plan_task where id = $2)) as trash", [P, id]))[0]!.trash as string;
+      const first = await create();
+      await q('select app.make_exceptions_a_task($1, $2)', [pack, first]);
+      const trash = await gone(first);
+      expect(await made()).toBeNull();
+      await q('select * from app.restore_tasks($1)', [trash]);
+      expect(await made()).toBe(first);
+      expect(await attempt(q, 'select app.make_exceptions_a_task($1, $2)', [pack, first])).toMatch(/noLongerValid/);
+
+      const again = await gone(first);
+      const second = await create();
+      await q('select app.make_exceptions_a_task($1, $2)', [pack, second]);
+      await q('select * from app.restore_tasks($1)', [again]);
+      expect(await made()).toBe(second);
+    }));
+
   it('serves the link with no session, opening only its own pack, until it is revoked; it outlives archiving', async () => {
     const open = (t: string) => app.commitAs(null, null, (q) => q('select available, org_name, project_name, party_name, jsonb_array_length(items) as items from app.pack_by_link($1)', [t]));
     expect(await open(token)).toEqual([{ available: true, org_name: 'Sarab Systems', project_name: 'Qamar patient portal', party_name: 'Qamar Health Cluster', items: 2 }]);

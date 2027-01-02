@@ -9,6 +9,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { deputyHasTime } from '../deputyDay';
 import { briefView, composeMeetingBrief, readBrief } from '../commitments/brief';
 import { projectToday } from '../commitments/load';
 import { composeCall, composeMeeting, composeTopics } from '../matters/call';
@@ -115,6 +116,7 @@ export const briefsRouter = router({
       if (!row) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       await requireManager(tx, row.project_id);
       if (!ctx.ai().available) throw new TRPCError({ code: 'BAD_REQUEST', message: 'deputyOff' });
+      await deputyHasTime(tx, ctx.config);
       const rows = (
         await tx.execute<{ version: number }>(
           sql`update meeting_brief set topic_status = 'queued', topic = null, topic_fingerprint = null, topic_error = null, topic_model = null,

@@ -54,7 +54,7 @@ describe('plan dates use the app’s locale tag: Western digits and the Gregoria
 
   it('for comment times, weekday names and lists of names', () => {
     const dates = vi.spyOn(Intl, 'DateTimeFormat');
-    dayAndTime('ar', '2027-03-10', '2027-03-10T10:00:00Z');
+    dayAndTime('ar', '2027-03-10', '2027-03-10T10:00:00Z', 'Asia/Riyadh');
     weekdayName('ar', 0);
     expect(dates).toHaveBeenCalled();
     expect(new Set(localesOf(dates))).toEqual(new Set([intlTag('ar')]));

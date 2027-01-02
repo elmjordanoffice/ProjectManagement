@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { contractDateText, unlinkedDates } from './finishWords';
 import { chancesSaid, releaseChancesSaid } from './foresightWords';
-import { forecastSentence, reasonLines, type ForecastForWords } from './reportingWords';
+import { conditionsSaid, forecastSentence, reasonLines, ruleWording, type ForecastForWords } from './reportingWords';
 import { goLiveDays, goLiveSaid, slipDue, slipSoBy, slipText, slipTwice } from './slipWords';
 
 const saturday = { on: '2027-05-15', by: '2027-05-13', holiday: false };
@@ -46,6 +46,17 @@ describe('go-live on a day off', () => {
     const reason = { key: 'likely_after_contract', firstOn: '2027-03-01', likely: lands.pace, contract: saturday.by, off: saturday, back: null } as const;
     expect(reasonLines('en', reason, 'manager', { money: { currency: 'SAR', digits: 2 } }).map(plain)).toEqual(['The likely finish at the pace so far, 1 June 2027, has been after the contract date, 15 May 2027 (a Saturday, so by 13 May), since 1 March 2027.']);
     expect(reasonLines('en', { ...reason, back: { since: '2027-03-08', clearsOn: '2027-03-15' } }, 'manager', { money: { currency: 'SAR', digits: 2 } })[0]).toContain('the contract date, 15 May 2027 (a Saturday, so by 13 May), from');
+  });
+
+  it('is said so where the page tells how the status is set, and in Today’s warning', () => {
+    const rule = (locale: 'en' | 'ar', key: { name: string; due: string; source: string | null; off?: typeof saturday }) => plain(ruleWording(locale, { key, timeZone: 'Asia/Riyadh', rule: { version: 2, since: '2027-01-01' } }).offTrack.lines[0]!);
+    const key = { name: 'Go-live', due: saturday.by, source: 'Annex B, B.5', off: saturday };
+    expect(rule('en', key)).toContain('(15 May 2027, a Saturday, so by 13 May, Annex B, B.5)');
+    expect(rule('en', { ...key, source: null })).toContain('(15 May 2027, a Saturday, so by 13 May)');
+    expect(rule('ar', { ...key, source: null })).toContain('(15 مايو 2027، يوم السبت، أي بحلول 13 مايو)');
+    expect(rule('en', { ...key, off: { on: '2028-01-01', by: '2027-12-30', holiday: false }, source: null })).toContain('(1 January 2028, a Saturday, so by 30 December 2027)');
+    const reason = { key: 'likely_after_contract', firstOn: '2027-03-01', likely: lands.pace, contract: saturday.by, off: saturday, back: null } as const;
+    expect(plain(conditionsSaid('en', [reason], { money: { currency: 'SAR', digits: 2 } }))).toBe('the likely finish comes back to 15 May 2027 (a Saturday, so by 13 May) or earlier');
   });
 
   it('is said so of its chances and a release’s', () => {
