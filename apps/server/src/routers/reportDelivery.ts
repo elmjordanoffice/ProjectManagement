@@ -170,8 +170,8 @@ export const reportDeliveryRouter = router({
   /**
    * What "Mark as sent" offers: each role that may be ticked to read the report in the app, with the
    * database's reasons for those it refuses; the people of the project and the groups of the
-   * stakeholder register it may have gone to, the party addressed first; and the days the form is
-   * bounded by.
+   * stakeholder register it may have gone to, the party addressed first; who at that party reads it here
+   * once it is given (app.guest_party), those who only observe too; and the days the form is bounded by.
    */
   sendOptions: orgProcedure.input(idInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -195,11 +195,25 @@ export const reportDeliveryRouter = router({
               order by pa.id = ${row.to_party_id} desc nulls last, pa.name, s.group_name`,
         )
       ).rows;
+      const readers = row.to_party_id
+        ? (
+            await tx.execute<{ name: string; observes: boolean }>(
+              sql`select u.name, pm.role = 'observer' as observes
+                  from project_member pm
+                  join membership ms on ms.org_id = pm.org_id and ms.user_id = pm.user_id
+                  join app_user u on u.id = pm.user_id
+                  where pm.project_id = ${row.project_id} and pm.party_id = ${row.to_party_id} and pm.access_ended_at is null
+                    and (ms.role = 'guest' or pm.role in ('client_rep', 'vendor_rep'))
+                  order by observes, u.name`,
+            )
+          ).rows
+        : [];
       return {
         title: row.title,
         titles: reportTitles(row),
         audience: row.audience,
         party: row.to_party_name,
+        readers,
         status: row.status,
         approved: reportApproved(row),
         version: row.version,
