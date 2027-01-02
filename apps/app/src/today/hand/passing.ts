@@ -1,14 +1,15 @@
 /**
  * What is seen between two states of the morning, in a browser. The page is what it is from the first frame: only how it is
  * seen comes after. A thing is one box with one ground on its whole way: it goes straight from where it stood to where it
- * stands, turns dark or light as a whole as it sets out, and its words are drawn only while they lie in it. One that would have
- * to cross another lies in its own place instead, and what goes from over it uncovers it.
+ * stands, or round the corner of what is in its way, turns dark or light as a whole as it sets out, and its words are drawn only
+ * while they lie in it. One that would still have to cross another lies in its own place instead, and what goes from over it
+ * uncovers it. What stood where another comes to is there until that covers it, so the place is never empty.
  */
 import { asItLooked } from '../../kit/parts/looked';
 import { BUTTON, GROUND, leavesOf, type At, type Item, type Kind, type Leaf } from './looks';
 import { lookOf, Stage, type Look } from './stage';
 import { twinsOf } from './twins';
-import { between, boxOf, common, crossing, framed, GOES, high, mid, shifted, startOf, wayAt, wide, type Box, type Goes, type Span, type Turn } from './ways';
+import { between, boxOf, common, framed, goneBy, GOES, high, mid, routes, shifted, startOf, wayOn, wide, type Bend, type Box, type Goes, type Span, type Turn, type Way } from './ways';
 
 /** From when to when: what leaves, what comes with a tile, a tile that is new, and what there is to do, the orange button last of all. */
 const LEAVES: Span = [0, 95];
@@ -155,24 +156,32 @@ export class Passing extends Stage {
     const from = hand && before(hand);
     const comes = held && hand?.kind === 'hand' && from && from.kind !== 'hand' ? from : null;
     const tiles = new Map<Item, Goes>(now.filter(({ kind }) => kind === 'tile').map((one) => [one, [before(one)?.kind === 'tile' ? before(one)!.box : one.box, one.box]]));
-    const crosses = crossing(tiles, held && hand ? [held.box, hand.box] : null);
-    const stays = (one: Item) => !!before(one) && before(one)!.kind === one.kind && !crosses.has(one);
+    /** What was in hand has a place of its own again. It goes there from over the next thing, which lies in its own place by then. */
+    const back = comes ? null : (now.find((one) => one !== hand && before(one)?.kind === 'hand') ?? null);
+    const past: Goes[] = held && hand ? (back ? [[hand.box, hand.box], [held.box, back.box]] : [[held.box, hand.box]]) : [];
+    const ways = routes(tiles, past);
+    const stays = (one: Item) => !!before(one) && before(one)!.kind === one.kind && (one.kind !== 'tile' || ways.has(one));
     // What goes from over the place of another uncovers it: the next thing, the one that was in hand, or a tile that moves on.
     const over = [comes, held, ...now.filter((one) => one.kind === 'tile' && stays(one)).map(before)].flatMap((one) => one?.box ?? []);
     const drawn = new Set<Was>();
+    /** The tiles that aren't there any more, or that come up in another place: what comes where one of them stood takes its ground. */
+    const gone = [...was.items.values()].filter((old) => old.kind === 'tile' && old !== comes && !now.some((one) => one.id === old.id && stays(one)));
+    /** What goes by on its way. What leaves where it stood has gone before that. */
+    const goes = now.flatMap((one): Goes[] => (one === hand ? (comes ? [[comes.box, one.box]] : []) : one.kind === 'tile' && stays(one) ? [ways.get(one)!] : one === back && one.kind === 'tile' ? [[held!.box, one.box]] : []));
     for (const one of now) {
       const old = before(one);
       if (one === hand) this.takes(one, old, held, comes);
       else if (old?.kind === 'hand') {
-        if (comes || !hand) this.comesUp(one, over);
+        if (comes || !hand) drawn.add(this.comesUp(one, over, gone, goes) ?? old);
         else this.lets(one, old);
       } else if (old && stays(one)) {
-        this.travels(one, old);
+        this.travels(one, old, ways.get(one)?.[2], now.some((other) => other !== hand && other.kind === 'tile' && !stays(other) && meets(old.box, other.box)));
         drawn.add(old);
-      } else this.comesUp(one, over);
+      } else {
+        const instead = this.comesUp(one, over, gone, goes);
+        if (instead) drawn.add(instead);
+      }
     }
-    // What goes by on its way, and what leaves where it stood has gone before that.
-    const goes = now.flatMap((one): Goes[] => (one === hand ? (comes ? [[comes.box, one.box]] : []) : one.kind === 'tile' && (stays(one) || (before(one)?.kind === 'hand' && !comes)) ? [[before(one)!.box, one.box]] : []));
     for (const old of was.items.values()) if (old !== held && old !== comes && !drawn.has(old) && old.kind !== 'plain') this.goesOut(old, goes);
     if (held && !hand) this.goesOut(held, goes);
     const said = this.root.ownerDocument.querySelector<HTMLElement>('[data-said]');
@@ -183,22 +192,22 @@ export class Passing extends Stage {
 
   /** What is in hand now. It comes from a tile or a line, is the same with its next part, lies where it was answered, or takes the place of what isn't there any more. */
   private takes(one: Item, old: Was | null, held: Was | null, comes: Was | null): void {
-    if (!held) return this.comesUp(one, []);
+    if (!held) return void this.comesUp(one, []);
     if (comes) {
       this.answered(held, one.box, [comes.box, one.box]);
       this.raise(one.outer, 4);
-      this.turns(one, comes.box, comes, twinsOf(one, comes, this.rtl, true));
+      this.turns(one, [comes.box, one.box], comes, twinsOf(one, comes, this.rtl, true));
       return this.standsOff(one);
     }
     if (old?.kind === one.kind) {
       // The thing in hand has several parts, and the next of them comes into its place: the heading and the rest stay.
       const rest = <T extends Item>(of: T): T => ({ ...of, leaves: of.leaves.filter((leaf) => !leaf.scope) });
-      return this.turns(one, old.box, old, twinsOf(rest(old), rest(one), this.rtl), SWAPS);
+      return this.turns(one, [old.box, one.box], old, twinsOf(rest(old), rest(one), this.rtl), SWAPS);
     }
-    if (this.root.querySelector(`[data-kept="${CSS.escape(held.id)}"]`)) return this.comesUp(one, [held.box]);
+    if (this.root.querySelector(`[data-kept="${CSS.escape(held.id)}"]`)) return void this.comesUp(one, [held.box]);
     // The last thing is answered and the calm day comes, or that is undone: it is the same box.
     this.raise(one.outer, 4);
-    this.turns(one, held.box, held, new Map(), SWAPS);
+    this.turns(one, [held.box, one.box], held, new Map(), SWAPS);
   }
 
   /** What was answered lies under the next thing. It leaves as that comes over it, and what the place has no more room for leaves first. */
@@ -213,11 +222,11 @@ export class Passing extends Stage {
     this.unground(held.copy);
     for (const leaf of held.leaves) {
       if (held.leaves.some((box) => box.kind === 'box' && isIn(leaf, box))) continue;
-      const covered = this.first((way) => {
-        const on = common(between(...next, way), leaf.box);
+      const covered = this.first((ms) => {
+        const on = common(goneBy(next, ms), leaf.box);
         return wide(on) > -4 && high(on) > 0;
       });
-      const until = Math.min(this.within(() => leaf.box, held.box, to).until, Math.min(ANSWERED[1], Math.max(ANSWERED[0], covered - BEFORE)));
+      const until = Math.min(this.within(() => leaf.box, [held.box, to]).until, Math.min(ANSWERED[1], Math.max(ANSWERED[0], covered - BEFORE)));
       this.plays(this.behind(held.copy, leaf.path), [{ opacity: 1 }, { opacity: 0 }], [0, Math.max(until, 24)], 'cubic-bezier(.4,0,.8,.6)');
     }
   }
@@ -226,7 +235,7 @@ export class Passing extends Stage {
   private lets(one: Item, old: Was): void {
     if (one.kind !== 'line') {
       this.raise(one.outer, 4);
-      this.turns(one, old.box, old, twinsOf(old, one, this.rtl, true));
+      this.turns(one, [old.box, one.box], old, twinsOf(old, one, this.rtl, true));
       return this.standsOff(one);
     }
     // Until it lies in its list it is a card of its own.
@@ -238,44 +247,60 @@ export class Passing extends Stage {
     Object.assign(ground.style, { position: 'absolute', margin: '0', borderRadius: '20px', backgroundColor: getComputedStyle(this.seen(one.outer.closest(GROUND)!)).backgroundColor });
     outer.append(ground);
     const card = { ...one, outer, ground, leaves: leavesOf(ground, true) };
-    this.turns(card, old.box, old, twinsOf(old, card, this.rtl, true));
+    this.turns(card, [old.box, card.box], old, twinsOf(old, card, this.rtl, true));
     this.standsOff(card);
     this.plays(one.outer, [{ opacity: 0 }, { opacity: 0 }]);
   }
 
-  /** It stays: as it is where only its place is another, and part by part where its shape is. */
-  private travels(one: Item, old: Was): void {
+  /** It stays: as it is where only its place is another, and part by part where its shape is. What goes from `over` another has an edge to be told by. */
+  private travels(one: Item, old: Was, bend: Bend | null = null, over = false): void {
     const [dx, dy] = [this.start(old.box) - this.start(one.box), old.box.t - one.box.t];
     const same = Math.abs(wide(one.box) - wide(old.box)) < 1 && Math.abs(high(one.box) - high(old.box)) < 1;
     this.raise(one.outer, 1);
-    if (one.kind === 'tile' && !same) this.turns(one, old.box, old, twinsOf(old, one, this.rtl));
-    else if (Math.hypot(dx, dy) > 0.5) this.plays(one.outer, this.slide(dx, dy));
-    if (one.kind === 'tile' && Math.abs(dx) > 40) this.standsOff(one, OFF);
+    if (one.kind === 'tile' && !same) this.turns(one, [old.box, one.box, bend], old, twinsOf(old, one, this.rtl));
+    else if (Math.hypot(dx, dy) > 0.5) this.plays(one.outer, this.slide(dx, dy, bend));
+    if (one.kind === 'tile' && (over || Math.abs(dx) > 40)) this.standsOff(one, OFF);
   }
 
   /**
-   * It comes in its own place, whole. Under what goes from `over` it, it lies there from the first moment and is uncovered;
-   * where nothing did it comes up.
+   * It comes in its own place, whole. Under what goes from `over` it, it lies there from the first moment and is uncovered.
+   * Where one of the `gone` stood it is that one's tile with other words on it, and gives that one back, for the two are drawn as
+   * one. Where nothing was it comes up.
    */
-  private comesUp(one: Item, over: readonly Box[]): void {
-    if (one.kind === 'line' || one.kind === 'plain') return void this.plays(one.outer, [{ opacity: 0 }, { opacity: 1 }], COMES);
+  private comesUp(one: Item, over: readonly Box[], gone: readonly Was[] = [], by: readonly Goes[] = []): Was | null {
+    if (one.kind === 'line' || one.kind === 'plain') {
+      this.plays(one.outer, [{ opacity: 0 }, { opacity: 1 }], COMES);
+      return null;
+    }
     const [under] = over
       .map((box) => common(one.box, box))
       .filter((part) => wide(part) >= wide(one.box) / 2 && high(part) >= high(one.box) / 2)
       .sort((a, b) => wide(b) * high(b) - wide(a) * high(a));
-    if (!under)
-      return void this.plays(one.outer, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], COMES, 'cubic-bezier(.2,.7,.2,1)');
-    if (wide(under) < wide(one.box) - 1 || high(under) < high(one.box) - 1) this.turns(one, under, null, new Map(), [0, 0]);
+    if (under) {
+      if (wide(under) < wide(one.box) - 1 || high(under) < high(one.box) - 1) this.turns(one, [under, one.box], null, new Map(), [0, 0]);
+      return null;
+    }
+    const size = (box: Box) => Math.max(0, wide(box)) * Math.max(0, high(box));
+    const stood = gone.find(({ box }) => size(common(one.box, box)) >= Math.max(size(one.box), size(box)) / 2) ?? null;
+    if (stood) this.turns(one, [stood.box, one.box], stood, new Map(), SWAPS, by);
+    else this.plays(one.outer, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], COMES, 'cubic-bezier(.2,.7,.2,1)');
+    return stood;
   }
 
-  /** One that isn't there any more goes where it stood, whole, and so does the old place of one that comes up in another. No word of it is half under what goes by. */
+  /**
+   * One that isn't there any more goes where it stood, whole, and so does the old place of one that comes up in another. Where
+   * another tile comes to lie over all of it, its ground is there until then, and each of its words until that one reaches it. No
+   * word of it is half under what goes by.
+   */
   private goesOut(old: Was, by: readonly Goes[]): void {
     this.lay(old.copy, old.box, this.root.parentElement!);
     this.flight(this.root, null, old.copy);
-    this.plays(old.copy, [{ opacity: 1 }, { opacity: 0 }], LEAVES);
+    const waits = old.kind !== 'line' && by.some(([, to]) => wide(common(to, old.box)) > wide(old.box) - 2 && high(common(to, old.box)) > high(old.box) - 2);
+    if (!waits) this.plays(old.copy, [{ opacity: 1 }, { opacity: 0 }], LEAVES);
     for (const leaf of old.leaves) {
-      const until = this.first((way) => by.some((goes) => meets(between(...goes, way), leaf.box)));
-      if (until < LEAVES[1]) this.plays(this.behind(old.copy, leaf.path), [{ opacity: 1 }, { opacity: 0 }], [0, Math.max(until - BEFORE, 24)]);
+      if (waits && old.leaves.some((box) => box.kind === 'box' && isIn(leaf, box))) continue;
+      const until = this.first((ms) => by.some((goes) => meets(goneBy(goes, ms), leaf.box))) - BEFORE;
+      if (waits || until < LEAVES[1] - BEFORE) this.plays(this.behind(old.copy, leaf.path), [{ opacity: 1 }, { opacity: 0 }], [0, Math.max(until, 24)]);
     }
   }
 
@@ -288,20 +313,22 @@ export class Passing extends Stage {
   /* ---- one box, from its one look to its other ---- */
 
   /**
-   * It goes from where it was seen (`from`) to where it stands, as one box: one ground that fills it at every size, and on it
+   * It goes from where it was seen to where it stands, as one box: one ground that fills it at every size, and on it
    * the words that both looks have, those of the old look as long as they are said, and those of the new one as soon as they lie
-   * in the box. `joins`: when these come. From the first moment on nothing of it fades.
+   * in the box. `joins`: when these come. `past`: what goes over it on its own way, before which its old words have gone. From the
+   * first moment on nothing of its ground fades.
    */
-  private turns(one: Item, from: Box, old: Was | null, pairs: Map<Leaf, At>, joins: Span = JOINS): void {
-    const { box: to, ground, outer } = one;
+  private turns(one: Item, goes: Goes, old: Was | null, pairs: Map<Leaf, At>, joins: Span = JOINS, past: readonly Goes[] = []): void {
+    const { ground, outer } = one;
+    const [from, to, bend] = goes;
     const look = lookOf(ground);
-    const now = this.shade(outer, ground, from, to, look, { of: ground });
+    const now = this.shade(outer, ground, from, to, look, { of: ground, bend });
     const turned = !!old && (old.look.backgroundColor !== look.backgroundColor || old.look.backgroundImage !== look.backgroundImage);
     // While the old ground is whole the new one isn't there yet, or its edge would be seen round the old one's corners.
     if (turned) this.plays(now, [{ opacity: 0 }, { opacity: 1 }], [0, 1]);
-    if (turned) this.plays(this.shade(outer, ground, from, to, { ...old.look, boxShadow: 'none', borderColor: 'transparent' }), [{ opacity: 1 }, { opacity: 0 }], TURNS);
+    if (turned) this.plays(this.shade(outer, ground, from, to, { ...old.look, boxShadow: 'none', borderColor: 'transparent' }, { bend }), [{ opacity: 1 }, { opacity: 0 }], TURNS);
     this.bare(ground);
-    this.clips(ground, to, from, to);
+    this.clips(ground, to, goes);
     const by = { x: this.start(from) - this.start(to), y: from.t - to.t };
     const ink = turned ? INK[one.kind === 'hand' ? 'dark' : 'light'] : null;
 
@@ -312,18 +339,30 @@ export class Passing extends Stage {
       const at = pairs.get(leaf);
       if (!at) continue;
       const turn = at.twin ? this.turn(at.twin.box, leaf.box, from, to) : null;
-      const lies = this.within((way, ms) => this.on(leaf, at, null, way, ms, turn), from, to).since;
+      const lies = this.within((way) => this.on(leaf, at, null, way, turn), goes).since;
       since.set(leaf, lies);
       // Words that are as wide as the new box wait for it, and are read as they stood until then.
       if (!lies || (at.twin && leaf.kind === 'text')) continue;
-      pairs.delete(leaf);
-      if (at.twin) pairs.delete(at.twin);
+      // A button goes with the words on it, or neither does.
+      for (const part of [leaf, ...drawn.filter((other) => isIn(other, leaf))]) {
+        const twin = pairs.get(part)?.twin;
+        pairs.delete(part);
+        if (twin) pairs.delete(twin);
+      }
     }
     const said = [...pairs].filter(([leaf, { says }]) => says === 'more' && one.leaves.includes(leaf)).map(([leaf]) => leaf);
     // Until when each part is seen that only the old look has. Two are never read through each other: what comes to its place waits until then.
     const there = (leaf: Leaf) => shifted(leaf.box, by.x, by.y);
     const heads = drawn.filter((leaf) => leaf.heading && !pairs.has(leaf));
-    const goes = new Map((old?.leaves ?? []).filter((leaf) => !pairs.has(leaf)).map((leaf) => [leaf, joins !== SWAPS ? (ink ? UNSAID : LEAVES[1]) : heads.some((head) => meets(there(head), leaf.box)) ? UNSAID : STILL]));
+    const until = new Map(
+      (old?.leaves ?? [])
+        .filter((leaf) => !pairs.has(leaf))
+        .map((leaf) => {
+          const { box } = old!.leaves.find((other) => other.kind === 'box' && isIn(leaf, other)) ?? leaf;
+          const covered = this.first((ms) => past.some((goes) => meets(goneBy(goes, ms), box))) - BEFORE;
+          return [leaf, Math.min(covered, joins !== SWAPS ? (ink ? UNSAID : LEAVES[1]) : heads.some((head) => meets(there(head), leaf.box)) ? UNSAID : STILL)];
+        }),
+    );
 
     const boxes = new Map<Leaf, number>();
     for (const leaf of drawn) {
@@ -332,11 +371,11 @@ export class Passing extends Stage {
       const { node } = leaf;
       if (at) {
         if (leaf.kind === 'box') {
-          this.shade(node, node.firstElementChild, this.boxAt(leaf, at), leaf.box, lookOf(node), { of: node, turn });
+          this.shade(node, node.firstElementChild, this.boxAt(leaf, at), leaf.box, lookOf(node), { of: node, turn, bend });
           this.bare(node);
           continue;
         }
-        this.path(leaf, at, null, turn);
+        this.path(leaf, at, null, turn, bend);
         if (ink) this.inks(node, at.twin?.ink ?? old!.leaves.find((other) => pairs.get(other)?.says === 'less')?.ink ?? null, null, ink);
         // The number of a line that had none comes with it.
         if (!at.twin && !at.says) this.plays(node, [{ opacity: 0 }, { opacity: 1 }], [70, 160]);
@@ -346,22 +385,22 @@ export class Passing extends Stage {
       const first: At = { x: this.start(leaf.box) + by.x, y: leaf.box.t + by.y, kx: 1, ky: 1 };
       const when = !joins[1] ? joins : leaf.act === 'go' ? GO : leaf.act ? ACTS : joins;
       const held = [...boxes].filter(([box]) => isIn(leaf, box)).map(([, ms]) => ms);
-      const lies = this.within((way, ms) => this.on(leaf, first, null, way, ms), from, to).since;
-      const free = [...goes].filter(([other]) => meets(there(leaf), other.box)).map(([, ms]) => ms);
-      const starts = Math.min(LAST - 60, Math.max(when[0], lies, ...held, ...free, joins[1] ? this.passes(leaf, one, from, pairs) : 0));
+      const lies = this.within((way) => this.on(leaf, first, null, way), goes).since;
+      const free = [...until].filter(([other]) => meets(there(leaf), other.box)).map(([, ms]) => ms);
+      const starts = Math.min(LAST - 60, Math.max(when[0], lies, ...held, ...free, joins[1] ? this.passes(leaf, one, goes, pairs) : 0));
       const span: Span = [starts, Math.min(LAST, Math.max(when[1], starts + 90))];
-      const seen = leaf.kind === 'box' ? this.shade(node, node.firstElementChild, this.boxAt(leaf, first), leaf.box, lookOf(node), { of: node }) : node;
+      const seen = leaf.kind === 'box' ? this.shade(node, node.firstElementChild, this.boxAt(leaf, first), leaf.box, lookOf(node), { of: node, bend }) : node;
       if (leaf.kind === 'box') {
         boxes.set(leaf, starts);
         this.bare(node);
-      } else if (Math.hypot(by.x, by.y) > 0.5) this.plays(node, this.slide(by.x, by.y));
+      } else if (Math.hypot(by.x, by.y) > 0.5) this.plays(node, this.slide(by.x, by.y, bend));
       if (starts) this.plays(seen, [{ opacity: 0 }, { opacity: 1 }], span);
     }
-    if (old) this.stood(old, one, pairs, since, said, ink, goes);
+    if (old) this.stood(old, one, bend, pairs, since, said, ink, until);
   }
 
   /** As it stood, on its way to where it stands: the words that the new look has no room for yet, and those that aren't said any more. */
-  private stood(old: Was, { box: to, ground, outer, leaves }: Item, pairs: Map<Leaf, At>, since: Map<Leaf, number>, said: Leaf[], ink: number | null, until: Map<Leaf, number>): void {
+  private stood(old: Was, { box: to, ground, outer, leaves }: Item, bend: Bend | null | undefined, pairs: Map<Leaf, At>, since: Map<Leaf, number>, said: Leaf[], ink: number | null, until: Map<Leaf, number>): void {
     const { copy, box: from } = old;
     this.lay(copy, from, outer);
     this.flight(outer, ground, copy);
@@ -376,11 +415,14 @@ export class Passing extends Stage {
       const at = pairs.get(leaf);
       // A number that a line has nothing of goes like the rest.
       if (at?.twin || at?.says) {
-        const seen = at.says === 'less' ? Math.max(0, ...said.map((other) => since.get(other) ?? 0)) : at.twin && leaf.kind !== 'box' ? (since.get(at.twin) ?? 0) : 0;
+        const turn = at.twin ? this.turn(leaf.box, at.twin.box, from, to) : null;
+        const comes = at.says === 'less' ? Math.max(0, ...said.map((other) => since.get(other) ?? 0)) : at.twin && leaf.kind !== 'box' ? (since.get(at.twin) ?? 0) : 0;
+        // It is read until then as long as it lies in the box.
+        const seen = comes && Math.min(comes, Math.max(8, this.within((way) => this.on(leaf, null, at, way, turn), [from, to, bend]).until));
         if (leaf.kind === 'box') this.bare(node);
         else if (!seen) node.style.visibility = 'hidden';
         else {
-          this.path({ ...leaf, node }, null, at, at.twin ? this.turn(leaf.box, at.twin.box, from, to) : null);
+          this.path({ ...leaf, node }, null, at, turn, bend);
           if (ink && ink < seen) this.inks(node, null, at.twin?.ink ?? said[0]!.ink, ink);
           this.shows(node, 0, seen);
         }
@@ -393,11 +435,11 @@ export class Passing extends Stage {
         continue;
       }
       const there: At = { x: this.start(leaf.box) + by.x, y: leaf.box.t + by.y, kx: 1, ky: 1 };
-      const gone = Math.max(24, Math.min(until.get(leaf) ?? UNSAID, this.within((way, ms) => this.on(leaf, null, there, way, ms), from, to).until));
+      const gone = Math.max(24, Math.min(until.get(leaf) ?? UNSAID, this.within((way) => this.on(leaf, null, there, way), [from, to, bend]).until));
       if (ink && ink < gone && leaf.kind === 'text') this.inks(node, null, turned, ink);
-      const seen = leaf.kind === 'box' ? this.shade(node, node.firstElementChild, leaf.box, this.boxAt(leaf, there), lookOf(node)) : node;
+      const seen = leaf.kind === 'box' ? this.shade(node, node.firstElementChild, leaf.box, this.boxAt(leaf, there), lookOf(node), { bend }) : node;
       if (leaf.kind === 'box') this.bare(node);
-      else this.plays(node, this.slide(by.x, by.y, true));
+      else this.plays(node, this.slide(by.x, by.y, bend, true));
       this.plays(seen, [{ opacity: 1 }, { opacity: 0 }], [0, gone]);
     }
   }
@@ -416,10 +458,10 @@ export class Passing extends Stage {
   }
 
   /** From when on a part lies in the box it goes with until both have arrived, and until when it does as they set out. */
-  private within(part: (way: number, ms: number) => Box, from: Box, to: Box): { since: number; until: number } {
+  private within(part: (way: Way) => Box, [from, to, bend]: Goes): { since: number; until: number } {
     const room = (ms: number) => {
-      const way = wayAt(ms);
-      const [it, box] = [part(way, ms), between(from, to, way)];
+      const way = wayOn(ms, bend);
+      const [it, box] = [part(way), between(from, to, way)];
       return [it.l - box.l, it.t - box.t, box.r - it.r, box.b - it.b];
     };
     const [starts, ends] = [room(0), room(GOES)];
@@ -432,19 +474,19 @@ export class Passing extends Stage {
     return { since, until: Math.min(until, GOES) };
   }
   /** The first moment that something is so on the way. */
-  private first(so: (way: number) => boolean): number {
-    for (let ms = 0; ms < GOES; ms += 8) if (so(wayAt(ms))) return ms;
+  private first(so: (ms: number) => boolean): number {
+    for (let ms = 0; ms < GOES; ms += 8) if (so(ms)) return ms;
     return GOES;
   }
 
   /** Until when words on their way to their own place go through the place of this one, which wasn't there before. */
-  private passes(leaf: Leaf, { leaves, box }: Item, from: Box, pairs: Map<Leaf, At>): number {
+  private passes(leaf: Leaf, { leaves, box }: Item, [from, , bend]: Goes, pairs: Map<Leaf, At>): number {
     let last = 0;
     for (const other of leaves) {
       const at = pairs.get(other);
       if (!at || other.kind === 'box' || other.box.l > leaf.box.r || leaf.box.l > other.box.r) continue;
       for (let ms = last; ms < GOES; ms += 8) {
-        const way = wayAt(ms);
+        const way = wayOn(ms, bend).y;
         const [here, there] = [leaf.box.t + (from.t - box.t) * (1 - way), at.y + (other.box.t - at.y) * way];
         if (there < here + high(leaf.box) - 3 && here < there + high(other.box) * (at.ky + (1 - at.ky) * way) - 3) last = ms + 8;
       }
@@ -485,22 +527,21 @@ export class Passing extends Stage {
   }
 
   /** What it takes of the other look. */
-  private placed = (leaf: Leaf, at: At): Box => this.on(leaf, at, at, 0, 0);
+  private placed = (leaf: Leaf, at: At): Box => this.on(leaf, at, at, wayOn(0));
 
   /** Where a part is on its way from its place in the other look, or to it. */
-  private on({ box }: Leaf, from: At | null, to: At | null, way: number, ms: number, turn: Turn | null = null): Box {
+  private on({ box, kind }: Leaf, from: At | null, to: At | null, way: Way, turn: Turn | null = null): Box {
     const its: At = { x: this.start(box), y: box.t, kx: 1, ky: 1 };
     const [a, b] = [from ?? its, to ?? its];
-    const [x, y] = [mid(a.x, b.x, 'x', way, ms, turn), mid(a.y, b.y, 'y', way, ms, turn)];
-    const across = wide(box) * (a.kx + (b.kx - a.kx) * way);
-    return { l: this.rtl ? x - across : x, r: this.rtl ? x : x + across, t: y, b: y + high(box) * (a.ky + (b.ky - a.ky) * way) };
+    const [x, y] = [mid(a.x, b.x, 'x', way, turn), mid(a.y, b.y, 'y', way, turn)];
+    const across = wide(box) * (a.kx + (b.kx - a.kx) * way.x);
+    // Letters are as wide as they are high at every size.
+    const down = kind === 'text' ? way.x : way.y;
+    return { l: this.rtl ? x - across : x, r: this.rtl ? x : x + across, t: y, b: y + high(box) * (a.ky + (b.ky - a.ky) * down) };
   }
 
-  private slide = (dx: number, dy: number, away = false): Keyframe[] =>
-    framed((way) => {
-      const part = away ? way : 1 - way;
-      return { transform: `translate(${(dx * part).toFixed(2)}px, ${(dy * part).toFixed(2)}px)` };
-    });
+  private slide = (dx: number, dy: number, bend: Bend | null = null, away = false): Keyframe[] =>
+    framed(({ x, y }) => ({ transform: `translate(${(dx * (away ? x : 1 - x)).toFixed(2)}px, ${(dy * (away ? y : 1 - y)).toFixed(2)}px)` }), bend);
 
   private turn(from: Box, to: Box, tileFrom: Box, tileTo: Box): Turn | null {
     const by = { x: this.start(tileFrom) - this.start(tileTo), y: tileFrom.t - tileTo.t };
@@ -511,15 +552,15 @@ export class Passing extends Stage {
   }
 
   /** A part on its way from its place in the other look, or to it. */
-  private path(leaf: Leaf, from: At | null, to: At | null, turn: Turn | null = null): void {
+  private path(leaf: Leaf, from: At | null, to: At | null, turn: Turn | null, bend: Bend | null = null): void {
     const { node, box, held } = leaf;
     this.keeps(node, 'transformOrigin', `${(this.start(box) - held.l).toFixed(2)}px ${(box.t - held.t).toFixed(2)}px`);
     this.plays(
       node,
-      framed((way, ms) => {
-        const at = this.on(leaf, from, to, way, ms, turn);
+      framed((way) => {
+        const at = this.on(leaf, from, to, way, turn);
         return { transform: `translate(${(this.start(at) - this.start(box)).toFixed(2)}px, ${(at.t - box.t).toFixed(2)}px) scale(${(wide(at) / wide(box)).toFixed(4)}, ${(high(at) / high(box)).toFixed(4)})` };
-      }),
+      }, bend),
     );
   }
 }

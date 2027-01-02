@@ -6,6 +6,7 @@
 import { movement } from '@almodeer/tokens';
 import { asItLooked } from '../parts/looked';
 import { Unfolding } from '../parts/unfolding';
+import { inStep } from './inStep';
 import { LEAVING } from './smooth';
 
 const COMES = { from: 8, takes: 200 };
@@ -77,13 +78,18 @@ export class AnswerComing {
       this.lays(box, first);
       this.plays(first, [{ opacity: 1 }, { opacity: 0 }], { duration: GOES, easing: 'linear', fill: 'forwards' });
     }
-    if (!answered) return this.last();
+    if (!answered) {
+      inStep(this.playing);
+      return this.last();
+    }
     const answers = [...box.querySelectorAll<HTMLElement>('[data-answers]')];
     const lines = linesIn(box, answers);
     this.parts = answers.map((node) => ({ node, size: node.style.backgroundSize }));
     for (const { node } of this.parts) node.style.backgroundSize = '0 0';
     this.lays(box, lines);
     for (const node of [...words, lines]) this.plays(node, [{ opacity: 0, transform: `translateY(${COMES.from}px)` }, { opacity: 1, transform: 'none' }], { delay: first ? NEARLY : 0, duration: COMES.takes, easing: 'ease-out', fill: 'backwards' });
+    // The words come as the room for them does. The lines under them are drawn by themselves.
+    inStep(this.playing);
     let at = AFTER;
     for (const line of lines.children as HTMLCollectionOf<HTMLElement>) {
       const takes = parseFloat(line.style.width) * PACE;

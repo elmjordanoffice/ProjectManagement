@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Line, Rect } from 'react-native-svg';
-import { layMoveBars, layPins, moveBarsHeight } from '@almodeer/charts';
+import { layMoveBars, layMoveHead, layPins, moveBarsHeight } from '@almodeer/charts';
 import { formatDate, tileWords } from '@almodeer/i18n';
 import { corner, recordLines, toneGround } from '@almodeer/tokens';
 import { Drawing, type Label } from '../../drawings/Drawing';
-import { Measured } from '../../ui/Measured';
+import { Measured, type Size } from '../../ui/Measured';
 import { edge, OWN_INKS } from '../edge';
 import { Ground } from '../Ground';
 import { useLook } from '../look';
@@ -88,67 +88,80 @@ export function PinGrid({ today, pins, late = null, said }: PinGridProps) {
 export function MoveBars({ today, rows, said }: MoveBarsProps) {
   const { c, letters, locale } = useLook();
   const { timeInk, track } = useTiled();
-  const [room, setRoom] = useState(0);
+  const [room, setRoom] = useState<Size>({ width: 0, height: 0 });
+  const [wide, setWide] = useState({ today: 0, planned: 0, moved: 0 });
+  const tells = (key: keyof typeof wide) => ({ width }: Size) => setWide((was) => (was[key] === width ? was : { ...was, [key]: width }));
   const w = tileWords(locale);
-  // Today's word stands over its line, and the bars under it.
+  // Today's word stands over its line, with the names of the bars beside it, and the bars under both.
   const head = letters('small').lineHeight + 4;
+  const laid = layMoveBars(rows, today, room.width, room.height - head);
+  const at = layMoveHead({ width: room.width, today: laid.today, word: wide.today, names: wide.planned + BETWEEN + wide.moved });
+  const under = at.names === 'under';
   return (
-    <>
+    <View style={{ flexGrow: 1, alignSelf: 'stretch' }}>
       {/* What is drawn lies over the room it was measured for, so it can never make that room larger. */}
-      <Measured onSize={({ height }) => setRoom(Math.floor(height))} style={{ flexGrow: 1, alignSelf: 'stretch', minHeight: head + moveBarsHeight(rows.length) }}>
+      <Measured
+        onSize={({ width, height }) => setRoom((was) => (was.width === width && was.height === height ? was : { width, height }))}
+        style={{ flexGrow: 1, alignSelf: 'stretch', minHeight: head + moveBarsHeight(rows.length) }}
+      >
         <View style={{ position: 'absolute', top: 0, start: 0, end: 0 }}>
           <Drawing
             said={said}
-            draw={({ width, sizeOf }) => {
-              const laid = layMoveBars(rows, today, width, room - head);
-              const word = sizeOf('today')?.width ?? 0;
-              return {
-                height: head + laid.height,
-                labels: [
-                  {
-                    key: 'today',
-                    s: Math.max(0, Math.min(width - word, laid.today - word / 2)),
-                    y: 0,
-                    w: width,
-                    bare: true,
-                    silent: true,
-                    words: (
+            draw={({ width }) => ({
+              height: head + laid.height,
+              labels: [
+                {
+                  key: 'today',
+                  s: at.word,
+                  y: 0,
+                  w: width,
+                  bare: true,
+                  silent: true,
+                  words: (
+                    <Measured onSize={tells('today')}>
                       <Words as="small" weight="600" piece style={{ color: timeInk }}>
                         {w.today}
                       </Words>
-                    ),
-                  },
-                ],
-                under: (
-                  <>
-                    {laid.rows.map(({ id, y, was, now }) => (
-                      <Bars key={id} y={head + y} thick={laid.bar} was={was} now={now} from={track} to={c.ink} />
-                    ))}
-                    <Line x1={laid.today} x2={laid.today} y1={head} y2={head + laid.height} stroke={c.today} strokeWidth={2} />
-                  </>
-                ),
-              };
-            }}
+                    </Measured>
+                  ),
+                },
+              ],
+              under: (
+                <>
+                  {laid.rows.map(({ id, y, was, now }) => (
+                    <Bars key={id} y={head + y} thick={laid.bar} was={was} now={now} from={track} to={c.ink} />
+                  ))}
+                  <Line x1={laid.today} x2={laid.today} y1={head} y2={head + laid.height} stroke={c.today} strokeWidth={2} />
+                </>
+              ),
+            })}
           />
         </View>
       </Measured>
-      <View aria-hidden style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 2, marginTop: 12 }}>
-        <BarMeans colour={track}>{w.planned}</BarMeans>
-        <BarMeans colour={c.ink}>{w.moved}</BarMeans>
+      <View aria-hidden style={{ flexDirection: 'row', columnGap: BETWEEN, ...(under ? { flexWrap: 'wrap', rowGap: 2, marginTop: 12 } : { position: 'absolute', top: 0, [at.names]: 0 }) }}>
+        <BarMeans colour={track} onSize={tells('planned')}>
+          {w.planned}
+        </BarMeans>
+        <BarMeans colour={c.ink} onSize={tells('moved')}>
+          {w.moved}
+        </BarMeans>
       </View>
-    </>
+    </View>
   );
 }
 
+/** Between the names of the two bars. */
+const BETWEEN = 16;
+
 /** What a bar of this colour is, before its words. */
-function BarMeans({ colour, children }: { colour: string; children: string }) {
+function BarMeans({ colour, onSize, children }: { colour: string; onSize: (size: Size) => void; children: string }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+    <Measured onSize={onSize} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <View style={[OWN_INKS, { width: 18, height: 8, borderRadius: 4, backgroundColor: colour }]} />
       <Words as="small" tone="mute">
         {children}
       </Words>
-    </View>
+    </Measured>
   );
 }
 
