@@ -176,6 +176,14 @@ export const ar: Messages = {
       many: '{count} منها فات موعدها ولم تُنجَز بعد. أقدمها «{name}»، {when}.',
       other: '{count} منها فات موعدها ولم تُنجَز بعد. أقدمها «{name}»، {when}.',
     },
+    planGuestHeld: {
+      zero: 'لا شيء منها ينتظر {team}.',
+      one: '«{name}» {when}، وينتظر ما يلزم من {team} أولًا.',
+      two: 'اثنان منها ينتظران ما يلزم من {team} أولًا. أقدمهما «{name}»، {when}.',
+      few: '{count} منها تنتظر ما يلزم من {team} أولًا. أقدمها «{name}»، {when}.',
+      many: '{count} منها تنتظر ما يلزم من {team} أولًا. أقدمها «{name}»، {when}.',
+      other: '{count} منها تنتظر ما يلزم من {team} أولًا. أقدمها «{name}»، {when}.',
+    },
     planGuestWasDue: 'كان استحقاقه {date}',
     planGuestWasAgreed: 'كان موعده المتفق عليه أولًا {date}',
     planOwed: {

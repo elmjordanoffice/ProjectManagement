@@ -134,6 +134,15 @@ describe('Plan’s sentence for those who read no Schedule', () => {
     // While the contract gives two dates for the next one, both are said.
     const release = { ...late, commitments: late.commitments.map((c) => (c.name === 'Go-live' ? { ...c, due: '2027-06-15', otherDue: '2027-06-22' } : c)) } as PartyData;
     expect(guestPlanSentence(en, 'en', release)).toContain('The next, Go-live, is due 15 or 22 June 2027.');
+    // What is theirs, past its date and held up by our part is said to wait, as their Today says it, and is passed over by nobody.
+    const held = { ...late, commitments: late.commitments.map((c, i) => (i === 0 ? { ...c, relation: 'owes', needs: 2 } : c)) } as PartyData;
+    expect(guestPlanSentence(en, 'en', held)).toBe(
+      '3 of 4 commitments between Qamar Health Cluster and Sarab Systems are still open. Provide the test data was due 28 February 2027 and waits for Sarab Systems first. The next, Go-live, is due 31 August 2027.',
+    );
+    expect(plain(guestPlanSentence(ar, 'ar', held)!)).toContain('«Provide the test data» كان استحقاقه 28 فبراير 2027، وينتظر ما يلزم من Sarab Systems أولًا.');
+    // A day that is a day off is said with the day it has to be there by, as on every other page.
+    const off = { ...late, commitments: late.commitments.map((c) => (c.name === 'Go-live' ? { ...c, due: '2027-05-13', off: { on: '2027-05-15', by: '2027-05-13' } } : c)) } as PartyData;
+    expect(guestPlanSentence(en, 'en', off)).toContain('The next, Go-live, is due 15 May 2027 (a Saturday, so by 13 May).');
   });
 
   it('gives an observer the contract’s date and the team', () => {

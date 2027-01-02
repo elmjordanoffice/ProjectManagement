@@ -161,6 +161,8 @@ export const en = {
     planGuestNextAgreed: 'The next, {name}, was first agreed for {date}.',
     /** Before the next one: what has passed its date and is not done, the earliest named. `when` is one of the two below. */
     planGuestPassed: plural({ one: '{name} {when} and is not done.', other: '{count} are past their dates and not done. The earliest, {name}, {when}.' }),
+    /** What is theirs to do, past its date, and can't be done until the other side's part is there. */
+    planGuestHeld: plural({ one: '{name} {when} and waits for {team} first.', other: '{count} wait for {team} first. The earliest, {name}, {when}.' }),
     planGuestWasDue: 'was due {date}',
     planGuestWasAgreed: 'was first agreed for {date}',
     /** For those who read the Schedule: the commitments owed to the client, then the key date. */
