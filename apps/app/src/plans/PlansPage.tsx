@@ -366,26 +366,30 @@ function ForKickoff({ of, today, rows }: { of: Kickoff; today: string; rows: boo
           {note}
         </Words>
       ) : null}
-      <View role="list" style={{ flexDirection: rows ? 'column' : 'row', columnGap: 32, marginTop: 12 }}>
-        {drafts.map((d, i) => {
-          const cover = kickoffCover(d);
-          return (
-            <View key={d.kind} role="listitem" style={{ ...across, borderTopWidth: rows && !i ? 0 : 1, borderTopColor: c.hair }}>
-              <FiledRow
-                cover={(on) => (cover ? <Cover of={cover} width={56} /> : <NoCover width={56} strong={on} />)}
-                name={d.kind === 'kickoff_outline' ? w.outline : w.email}
-                notes={[kickoffStands(at, { kind: d.kind, charterApproved: of.charterApproved || off, run: d.run?.status ?? null, written: !!d.draft, sentOn: d.draft?.sentOn ?? null, held: !!held })]}
-                to={{ href: `${PAGE_HREF.plans}/kickoff${d.kind === 'client_email' ? '?draft=email' : ''}` }}
-              />
-            </View>
-          );
-        })}
-        {drafts.length ? null : (
-          <View role="listitem" style={{ ...across, borderTopWidth: rows ? 0 : 1, borderTopColor: c.hair }}>
-            <FiledRow cover={(on) => <NoCover width={56} strong={on} />} name={w.record.both} notes={[w.record.none]} to={{ href: `${PAGE_HREF.plans}/kickoff` }} />
-          </View>
-        )}
-      </View>
+      {drafts.length ? (
+        <View role="list" style={{ flexDirection: rows ? 'column' : 'row', columnGap: 32, marginTop: 12 }}>
+          {drafts.map((d, i) => {
+            const cover = kickoffCover(d);
+            return (
+              <View key={d.kind} role="listitem" style={{ ...across, borderTopWidth: rows && !i ? 0 : 1, borderTopColor: c.hair }}>
+                <FiledRow
+                  cover={(on) => (cover ? <Cover of={cover} width={56} /> : <NoCover width={56} strong={on} />)}
+                  name={d.kind === 'kickoff_outline' ? w.outline : w.email}
+                  notes={[kickoffStands(at, { kind: d.kind, charterApproved: of.charterApproved || off, run: d.run?.status ?? null, written: !!d.draft, sentOn: d.draft?.sentOn ?? null, held: !!held })]}
+                  to={{ href: `${PAGE_HREF.plans}/kickoff${d.kind === 'client_email' ? '?draft=email' : ''}` }}
+                />
+              </View>
+            );
+          })}
+        </View>
+      ) : (
+        // Nothing asks for them any more, so no empty sheet stands for them.
+        <View style={{ marginTop: 8 }}>
+          <Rows label={title}>
+            <Row name={w.record.both} note={w.record.none} open={{ href: `${PAGE_HREF.plans}/kickoff` }} caret />
+          </Rows>
+        </View>
+      )}
     </View>
   );
 }
