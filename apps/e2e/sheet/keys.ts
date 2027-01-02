@@ -602,7 +602,8 @@ const checks: Check[] = [
         }),
     }),
   ),
-  ...([[1440, 760, 100], [1240, 800, 130], [1440, 900, 150]] as const).map(
+  // 660 is what a browser leaves of a laptop's screen of 768.
+  ...([[1440, 660, 100], [1240, 800, 130], [1440, 900, 150]] as const).map(
     ([width, height, text]): Check => ({
       name: `sidebar: in a window ${height} high at ${text} per cent every place stands while Plan is open, and only its pages scroll`,
       story: 'frame/long-plan',
