@@ -26,11 +26,12 @@ import { taskDates } from '../lib/instant/kinds/taskDates';
 import { taskName } from '../lib/instant/kinds/taskName';
 import { useChanges } from '../lib/instant/Provider';
 import { lastingOf } from '../lib/instant/lasting';
+import { goingOn, UndoRefused } from '../lib/instant/turn';
 import type { Ref, Rows, UndoStep } from '../lib/instant/undo';
 import { vibrate } from '../kit/vibrate';
 import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
-import { UndoRefused, useCanUndo, useInstant, useSteps } from '../state/history';
+import { useCanUndo, useInstant, useSteps } from '../state/history';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { calendarOf, recordedProgress, refreshFromPlan, type PlanLink, type PlanSnapshot, type PlanTask } from './data';
@@ -433,21 +434,9 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       if (failed !== null) toast.error(whyNot(t.m, failed));
       await (failed === null ? refresh() : readAgain());
       if (done.length > 0) {
-        const id = keep(
-          manyStep(
-            done,
-            async (now) => {
-              const back: Versioned[] = [];
-              for (const v of [...now].reverse()) back.unshift(await behind(v));
-              return back;
-            },
-            async (now) => {
-              const again: (Versioned & Took)[] = [];
-              for (const v of now) again.push(await ahead(v.taskId, v.version));
-              return again;
-            },
-          ),
-        );
+        const allBack = goingOn(behind);
+        const allAgain = goingOn((at: Versioned) => ahead(at.taskId, at.version));
+        const id = keep(manyStep(done, async (now) => (await allBack([...now].reverse())).reverse(), allAgain));
         const removed = done.reduce((n, v) => n + v.links.length, 0);
         if (removed > 0) say(pluralise(t.locale, t.m.plan.removedLinks, removed), id);
       }
@@ -479,19 +468,23 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
           const one = await client.plan.addTask.mutate({ projectId, ...input });
           // Undoing keeps the task aside for a day, so a redo brings back the same task with what was added to it since.
           let trashId = '';
+          let back: Versioned | null = null;
           const ofChange = async (as: 'done' | null) => input.changeId && (await client.changes.carry.mutate({ projectId, id: input.changeId, part: 'work', as }));
           keep({
             before: null,
             after: { id: one.id, version: one.version },
+            // Pressed again after the second request got no answer, neither sends the first once more.
             revert: async (expected) => {
-              trashId = (await client.plan.deleteTasks.mutate({ projectId, tasks: [{ taskId: expected!.id, version: expected!.version }] })).trashId;
+              trashId ||= (await client.plan.deleteTasks.mutate({ projectId, tasks: [{ taskId: expected!.id, version: expected!.version }] })).trashId;
               await ofChange(null);
               return null;
             },
             reapply: async () => {
-              const back = (await client.plan.restoreTasks.mutate({ trashId })).tasks[0]!;
+              back ??= (await client.plan.restoreTasks.mutate({ trashId })).tasks[0]!;
               await ofChange('done');
-              return { id: back.taskId, version: back.version };
+              const now = { id: back.taskId, version: back.version };
+              [trashId, back] = ['', null];
+              return now;
             },
           });
           added?.(one.id);
