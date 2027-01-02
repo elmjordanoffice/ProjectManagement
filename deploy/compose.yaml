@@ -40,6 +40,8 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     tmpfs: [/tmp]
+    # The app measures its work by this: files it reads, pages it prints. Without it, it would take what the database beside it needs.
+    mem_limit: ${ALMODEER_MEMORY:-2g}
     volumes:
       - files:/var/data
     # Requests and work under way are given 20 seconds to finish.

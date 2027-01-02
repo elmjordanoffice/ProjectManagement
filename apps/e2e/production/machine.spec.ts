@@ -93,6 +93,8 @@ test.describe('one machine', () => {
     const project = await person.newProject('Clinic portal', 'CP');
     Object.assign(made, { person, project, document: await person.addContract(project) });
     expect(sha256(await person.original(made.document))).toBe(contract);
+    // The app has its own part of the machine's memory and knows it, and leaves the rest to the database.
+    expect(await must('docker', 'compose', 'exec', '--no-TTY', 'app', 'node', '--print', 'process.constrainedMemory() / 2 ** 30')).toBe('2');
     // The database is reached by the app alone, and the app by Caddy alone.
     expect((await must('docker', 'compose', 'ps', '--format', '{{.Service}} {{.Publishers}}')).split('\n').filter((line) => /127\.0\.0\.1|0\.0\.0\.0/.test(line)).map((line) => line.split(' ')[0])).toEqual(['front']);
   });
