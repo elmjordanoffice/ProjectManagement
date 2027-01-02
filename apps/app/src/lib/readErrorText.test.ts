@@ -17,13 +17,14 @@ describe('readErrorText', () => {
       notFound: refusal('NOT_FOUND', 'notFound'),
       notAllowed: refusal('FORBIDDEN', 'notAllowed'),
       unreachable: new TypeError('Failed to fetch'),
+      busy: refusal('SERVICE_UNAVAILABLE', 'busy'),
       ours: refusal('INTERNAL_SERVER_ERROR', 'internal'),
     };
     const said = Object.fromEntries(Object.entries(reasons).map(([k, e]) => [k, readErrorText(t, e)]));
-    expect(new Set(Object.values(said).map((s) => `${s!.title} ${s!.body}`)).size).toBe(4);
+    expect(new Set(Object.values(said).map((s) => `${s!.title} ${s!.body}`)).size).toBe(5);
     for (const [k, s] of Object.entries(said)) expect(connection[locale].test(`${s!.title} ${s!.body}`), k).toBe(k === 'unreachable');
     // Asking again cannot change that a record is not there, or not theirs.
-    expect(Object.entries(said).filter(([, s]) => s!.again).map(([k]) => k)).toEqual(['unreachable', 'ours']);
+    expect(Object.entries(said).filter(([, s]) => s!.again).map(([k]) => k)).toEqual(['unreachable', 'busy', 'ours']);
   });
 
   it('reads the code a page passes as its detail just as it reads the error', () => {
@@ -57,6 +58,12 @@ it('takes no blame for a refusal the server names, and gives no reason of its ow
 });
 
 describe('saveErrorText', () => {
+  it.each(LOCALES)('says that the server is busy, of a change and of a file (%s)', (locale) => {
+    const t = { m: messages(locale) };
+    for (const e of [refusal('SERVICE_UNAVAILABLE', 'busy'), new Error('download failed with status 503')]) expect(saveErrorText(t, e)).toBe(t.m.common.errorBusy);
+    expect(saveErrorText(t, new Error('download failed with status 500'))).not.toBe(t.m.common.errorBusy);
+  });
+
   it('says nothing was saved when the device was offline, and does not say so when an answer was lost on the way', () => {
     const t = { m: messages('en') };
     const lost = new TypeError('Failed to fetch');

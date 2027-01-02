@@ -8,16 +8,17 @@
  * logged by its name alone (section 10).
  */
 import { Hono, type Context as HonoContext } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
 import { sql, withContext, type Db } from '@almodeer/db';
 import { ARCHIVE_MEDIA_TYPES, archiveFormat } from '@almodeer/documents';
 import { CONVERSATION_LIMITS, messageFileKind, type TalkEvent } from '@almodeer/domain';
 import { pinDay } from '../archive/routes';
 import type { Env } from '../env';
-import type { FileStore } from '../files';
+import type { FileStore, Outgoing } from '../files';
+import { give } from '../given';
 import { holdOpen, type PlanEvents } from '../live';
 import { fault, log } from '../logger';
+import { receive } from '../received';
 import { verifyLink } from '../transfer/links';
 import { fromDatabase } from '../trpc';
 import { conversationPaths } from './paths';
@@ -62,7 +63,6 @@ export function conversationRoutes({ env, db, files, session, orgHeader, events,
       if (origin && !allowedOrigins.has(origin)) return refuse(c, 403, 'not_allowed');
       await next();
     },
-    bodyLimit({ maxSize: CONVERSATION_LIMITS.fileBytes + 1024 * 1024, onError: (c) => refuse(c, 413, 'too_large') }),
     async (c) => {
       const who = await session(c.req.raw.headers);
       if (!who) return refuse(c, 401, 'sign_in_required');
@@ -78,17 +78,16 @@ export function conversationRoutes({ env, db, files, session, orgHeader, events,
       if (!may?.reads) return refuse(c, 404, 'not_found');
       if (may.archived) return refuse(c, 403, 'project_archived');
 
-      const body = await c.req.parseBody();
-      const file = body.file;
+      const { said: body, file } = await receive(c, who.userId, CONVERSATION_LIMITS.fileBytes);
       const channelId = body.channel === undefined || body.channel === '' ? null : String(body.channel);
       if (channelId !== null && !UUID.test(channelId)) return refuse(c, 400, 'invalid');
-      if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
+      if (!file || file.size === 0) return refuse(c, 400, 'no_file');
       if (file.size > CONVERSATION_LIMITS.fileBytes) return refuse(c, 413, 'too_large');
       if (channelId !== null) {
         const there = await withContext(db, ctx, async (tx) => (await tx.execute(sql`select 1 from conversation_channel where id = ${channelId} and project_id = ${projectId}`)).rows.length > 0);
         if (!there) return refuse(c, 404, 'not_found');
       }
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = file.bytes;
       // Its kind is what its bytes are, never what its name or the browser says.
       const format = archiveFormat(bytes);
       const contentType = format ? ARCHIVE_MEDIA_TYPES[format] : 'application/octet-stream';
@@ -136,8 +135,8 @@ export function conversationRoutes({ env, db, files, session, orgHeader, events,
     );
     return file ? { file, params: link.params } : { refused: refuse(c, 404, 'not_found') };
   };
-  const send = (c: HonoContext, bytes: Uint8Array, type: string, name: string | null) =>
-    c.body(Buffer.from(bytes), 200, {
+  const send = (c: HonoContext, file: Uint8Array | Outgoing, type: string, name: string | null) =>
+    give(c, file, {
       'content-type': type,
       'content-disposition': name ? `attachment; filename="file"; filename*=UTF-8''${encodeURIComponent(name)}` : 'inline',
       'x-content-type-options': 'nosniff',
@@ -150,7 +149,7 @@ export function conversationRoutes({ env, db, files, session, orgHeader, events,
     const found = await read(c, id, conversationPaths.file(id), ['save']);
     if (found.refused) return found.refused;
     const shown = found.file.kind === 'photo' && found.params.save === undefined;
-    return send(c, await files.get(found.file.file_key), shown ? found.file.content_type : 'application/octet-stream', shown ? null : found.file.file_name);
+    return send(c, await files.read(found.file.file_key), shown ? found.file.content_type : 'application/octet-stream', shown ? null : found.file.file_name);
   });
 
   routes.get('/api/conversation/files/:fileId/thumbnail', async (c) => {

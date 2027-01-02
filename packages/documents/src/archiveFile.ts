@@ -57,7 +57,7 @@ export function archiveFormat(bytes: Uint8Array): ArchiveFormat | null {
 }
 
 /** Classifies a file for the archive; a PDF is opened to see whether its pages hold words. */
-export async function classifyArchiveFile(bytes: Uint8Array): Promise<ArchiveFile> {
+export async function classifyArchiveFile(bytes: Uint8Array, { given = false } = {}): Promise<ArchiveFile> {
   if (bytes.byteLength > MAX_BYTES) return { ok: false, refused: 'too_large' };
   const format = archiveFormat(bytes);
   if (!format) return { ok: false, refused: 'unsupported' };
@@ -65,7 +65,7 @@ export async function classifyArchiveFile(bytes: Uint8Array): Promise<ArchiveFil
   if (format === 'png' || format === 'jpeg' || format === 'heic') return { ok: true, format, contentType, textState: 'image' };
   if (format === 'xlsx' || format === 'pptx') return { ok: true, format, contentType, textState: 'none' };
   if (format === 'docx') return { ok: true, format, contentType, textState: 'text' };
-  const read = await readPdf(bytes);
+  const read = await readPdf(bytes, { given });
   if ('refused' in read) {
     if (read.refused === 'scanned') return { ok: true, format, contentType, textState: 'scan' };
     if (read.refused === 'password') return { ok: false, refused: 'password' };

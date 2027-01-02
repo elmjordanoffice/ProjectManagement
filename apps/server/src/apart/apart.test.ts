@@ -6,6 +6,7 @@ import { deflateSync } from 'node:zlib';
 import { strToU8, zipSync } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseDocument } from '@almodeer/documents';
+import { Busy } from '../line';
 import { lookThrough, READING, readApart } from './index';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -92,14 +93,25 @@ describe('a file read apart', () => {
 
   it('is ended alone when it takes more time or memory than any true file, and the next one is read', async () => {
     const said = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-    for (const less of [{ ms: 200 }, { growsMb: 40 }, { mostMb: 60 }]) {
-      Object.assign(READING, usual, less);
+    const full = () => ({ takesMb: 20, mostMb: process.memoryUsage.rss() / (1024 * 1024) + 60 });
+    for (const less of [() => ({ ms: 200 }), () => ({ growsMb: 40 }), full]) {
+      Object.assign(READING, usual, less());
       expect(await readApart('document', empty(18))).toEqual({ ok: false, refused: 'unreadable' });
       Object.assign(READING, usual);
       expect(await readApart('document', contract)).toMatchObject({ ok: true });
     }
     const told = said.mock.calls.map(([line]) => String(line)).filter((line) => line.includes('file.not_read'));
     expect(told.map((line) => (JSON.parse(line) as { code: string }).code)).toEqual(['time', 'memory', 'memory']);
+  }, 60_000);
+
+  it('is not called unreadable where other work had filled the server, and it took no more than its turn has room for', async () => {
+    vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+    for (const mostMb of [60, process.memoryUsage.rss() / (1024 * 1024) + 60]) {
+      Object.assign(READING, { mostMb, takesMb: 1000 });
+      await expect(readApart('document', empty(18))).rejects.toBeInstanceOf(Busy);
+      Object.assign(READING, usual);
+    }
+    expect(await readApart('document', contract)).toMatchObject({ ok: true });
   }, 60_000);
 
   // A limit given to the whole process stands above a thread's own, and the watch on what the server grows by is what ends it then.

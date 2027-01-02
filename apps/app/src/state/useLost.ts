@@ -20,7 +20,7 @@ export function lostWords({ m, locale }: Pick<ReturnType<typeof useLook>, 'm' | 
   if (saved === 'unknown') return m.common.saveUnanswered;
   if (httpStatus(error) === 409) return w.lost.changed;
   const fault = faultOf(error);
-  return fault === 'unreachable' ? m.common.saveOffline : fault === 'notFound' || fault === 'notAllowed' ? saveErrorText({ m }, error) : w.notSaved;
+  return fault === 'unreachable' ? m.common.saveOffline : fault === 'notFound' || fault === 'notAllowed' || fault === 'busy' ? saveErrorText({ m }, error) : w.notSaved;
 }
 
 /**

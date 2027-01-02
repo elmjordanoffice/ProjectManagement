@@ -1,7 +1,10 @@
 import { onlineManager } from '@tanstack/react-query';
 import { goes, lostAnswer, wasKept } from './heard';
 import { postForm } from './postForm';
+import { BUSY } from './readErrorText';
+import { NO_ROOM, onceThereIsRoom } from './room';
 import { orgHeaders } from './trpc';
+import { tellUnanswered } from './unanswered';
 
 /**
  * Sends a form, a file with what is said of it, and reads the answer. Until that is here it counts as a change on its way, so the
@@ -12,8 +15,12 @@ export async function sendForm<Answer>(path: string, form: FormData, { org, sign
   const landed = goes();
   const online = onlineManager.isOnline();
   try {
-    const { ok, body } = await postForm(path, form, { headers: orgHeaders(org), signal, onSent });
+    const { ok, status, body } = await onceThereIsRoom(
+      () => postForm(path, form, { headers: orgHeaders(org), signal, onSent }),
+      (answer) => answer.status,
+    );
     if (ok) wasKept();
+    if (status === NO_ROOM) tellUnanswered(new Error(BUSY));
     // It was taken, but the line broke within the answer.
     if (ok && !body) throw new TypeError('Failed to fetch');
     return { ok, body: (body ?? {}) as Partial<Answer> & { error?: string } };
