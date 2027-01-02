@@ -60,6 +60,10 @@ function devSignIn(): BetterAuthPlugin {
  */
 const PHONE_APP = 'almodeer://';
 
+/** As long as an account's name may be (`app_user_name_length`), and as an address of its picture may be. */
+const MAX_NAME = 200;
+const MAX_PICTURE = 2048;
+
 export function createAuth(env: Env, authPool: pg.Pool) {
   const db = createAuthDb(authPool);
 
@@ -80,6 +84,14 @@ export function createAuth(env: Env, authPool: pg.Pool) {
   const register = async (user: { id: string; email: string; name: string; emailVerified: boolean }) => {
     await authPool.query('select app.register_app_user($1, $2, $3, $4)', [user.id, user.email, user.name || user.email, user.emailVerified]);
   };
+
+  /** A provider, or a request of the person's own, may send a name or a picture of any length. The name ends where the product's own does, and no picture is longer than an address. */
+  const sensible = (user: Record<string, unknown>) => ({
+    data: {
+      ...(typeof user.name === 'string' ? { name: [...user.name.trim()].slice(0, MAX_NAME).join('') } : {}),
+      ...(typeof user.image === 'string' && user.image.length > MAX_PICTURE ? { image: null } : {}),
+    },
+  });
 
   const invited = async (email: string) => (await authPool.query('select app.has_open_invitation($1) as yes', [email])).rows[0]?.yes === true;
 
@@ -146,8 +158,8 @@ export function createAuth(env: Env, authPool: pg.Pool) {
     },
     databaseHooks: {
       user: {
-        create: { after: async (user) => register(user) },
-        update: { after: async (user) => register(user) },
+        create: { before: async (user) => sensible(user), after: async (user) => register(user) },
+        update: { before: async (user) => sensible(user), after: async (user) => register(user) },
       },
       session: {
         create: {

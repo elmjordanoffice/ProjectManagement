@@ -4,11 +4,12 @@ import { managesOrganisation } from '@almodeer/domain';
 import type { TeamPageWords } from '@almodeer/i18n';
 import { Face } from '../drawings';
 import { Act, AtEnd, Band, Facts, Lines, NotLoaded, Row, Rows, useLook, usePage, Words } from '../kit';
+import { mailTo } from '../lib/mailTo';
 import { ORG_PAGE_HREF } from '../organisation/pages';
 import { rolesOf } from '../people/roleLine';
 import { useSession } from '../state/session';
 import { weeksOf } from '../tasks/weeks';
-import { faceOf, mailTo, peopleOn, sideWords, type TeamMissed, type TeamRead } from './useTeam';
+import { faceOf, peopleOn, sideWords, type TeamMissed, type TeamRead } from './useTeam';
 import { inOrder, invitationOf, stillOn, strangers, type Invitation, type Member, type Party } from './view';
 import { NothingPlanned, Weeks, WeeksHead } from './Weeks';
 

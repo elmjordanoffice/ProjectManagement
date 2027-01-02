@@ -2,6 +2,7 @@ import { Linking, View } from 'react-native';
 import type { TileSize } from '@almodeer/tokens';
 import { Face } from '../../drawings';
 import { Act, Loading, NotLoaded, Row, Rows, Tile, useLook, Words } from '../../kit';
+import { mailTo } from '../../lib/mailTo';
 import { useDayPage } from '../day';
 import { faceOf } from '../faces';
 import { Kept } from '../hand/Passes';
@@ -11,7 +12,7 @@ import { usePartyWords, type PartyReads } from './usePartyDay';
 const FEW = 4;
 
 /** A message of their own to one of them, in the reader's mail. */
-export const writeTo = ({ email }: Person): void => void Linking.openURL(`mailto:${email}`);
+export const writeTo = ({ email }: Person): void => void (email && Linking.openURL(mailTo(email)));
 
 type Reads = Pick<PartyReads, 'papers' | 'people'>;
 

@@ -4,7 +4,7 @@
  * co-manager; Deputy's authority is read, never set; a person changes the name on their own account.
  */
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createPool, DEMO } from '@almodeer/db';
 import { OTHER, prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -235,6 +235,24 @@ describe('a change of the contract’s date both sides agreed to', () => {
     await api('layla').plan.updateTask.mutate({ taskId: was.taskId, version: again.version, deadline: was.deadline, deadlineSource: was.source, altDeadline: null, correction: true });
     expect(await details('layla')).toMatchObject({ finishesOn: SEEDED.finishesOn });
   });
+});
+
+it('a question to the database that never ends is given up, and nothing of the change is kept', async () => {
+  const quick = createApp(loadEnv({ ...baseEnv, ALMODEER_TODAY: '2027-03-10' }), pools, { longestQuestionMs: 300 });
+  const here = clientFor(quick.app, cookies.yousef, DEMO.org);
+  // Somebody else's change holds the person's row and doesn't end.
+  await owner.query('begin');
+  await owner.query('select 1 from app_user where id = $1 for update', [DEMO.users.yousef.id]);
+  const logged = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  try {
+    expect(await refusal(here.me.updateProfile.mutate({ name: 'Somebody' }))).toEqual({ code: 'INTERNAL_SERVER_ERROR', message: 'internal' });
+    expect(logged.mock.calls.map(([line]) => String(line)).find((line) => line.includes('api.error'))).toContain('57014');
+  } finally {
+    logged.mockRestore();
+    await owner.query('rollback');
+    await quick.events.stop();
+  }
+  expect((await here.me.get.query())!.user.name).toBe(DEMO.users.yousef.name);
 });
 
 describe('where else a person is signed in', () => {

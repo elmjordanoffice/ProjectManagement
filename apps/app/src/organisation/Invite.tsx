@@ -3,6 +3,7 @@ import { Linking, View } from 'react-native';
 import { formatDate, interpolate, isolate, isolateName, organisationPageWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Act, Acts, Choices, Facts, Field, Go, NotSaved, Panel, Second, useCopy, useLook, Words } from '../kit';
+import { mailTo } from '../lib/mailTo';
 import { useTRPCClient } from '../lib/trpc';
 import { useSaving } from '../lib/useSaving';
 import { useSaid } from '../plan/said';
@@ -86,7 +87,7 @@ export function InvitationPanel({ invitation: { id, email, role, link, worksUnti
     void put(link).then((ok) => {
       if (ok) say.success(w.copied);
     });
-  const mail = () => void Linking.openURL(`mailto:${email}?subject=${encodeURIComponent(interpolate(w.subject, named))}&body=${encodeURIComponent(interpolate(w.body, named).replaceAll('\n', '\r\n'))}`).catch(() => undefined);
+  const mail = () => void Linking.openURL(mailTo(email, { subject: interpolate(w.subject, named), body: interpolate(w.body, named).replaceAll('\n', '\r\n') })).catch(() => undefined);
   const withdraw = () =>
     save(async () => {
       await client.invitations.revoke.mutate({ id });
