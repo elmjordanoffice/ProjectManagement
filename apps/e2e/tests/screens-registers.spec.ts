@@ -183,6 +183,8 @@ test.beforeAll(async ({ browser }) => {
 
 /** Signs out whoever is signed in, then signs someone else in, reading in English. */
 async function switchTo(page: Page, who: keyof typeof USERS, path: string | null) {
+  // Off the app first: an open page loads itself again once somebody else is signed in, which would break off the way to the next one.
+  if (path !== null) await page.goto('about:blank');
   await page.context().clearCookies();
   await signInAs(page, USERS[who].email, null);
   await setLanguage(page.request, 'en');

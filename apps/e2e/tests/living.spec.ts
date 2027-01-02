@@ -106,6 +106,8 @@ test.beforeAll(async ({ browser }) => {
 
 /** Signs out whoever is signed in on this page, then signs someone else in. */
 async function switchTo(page: Page, who: keyof typeof USERS, path: string | null) {
+  // Off the app first: an open page loads itself again once somebody else is signed in, which would break off the way to the next one.
+  if (path !== null) await page.goto('about:blank');
   await page.context().clearCookies();
   await signInAs(page, USERS[who].email, null);
   // The app keeps the language on the account, and an earlier look in Arabic may have left it there.
@@ -606,19 +608,24 @@ test('a date of the contract opens its milestone, which takes the place of the d
   await expect(page.getByRole('dialog', { name: 'Dates in the contract' })).toBeVisible();
 });
 
-test('a rule that somebody else changed while it is being changed here is shown as it stands, and is written over only after that', async ({ page }) => {
-  type Rule = { id: string; label: string; remindDays: number; owedBy: string; fact: { id: string } };
+type Rule = { id: string; label: string; remindDays: number; owedBy: string; fact: { id: string } };
+/** The report's rule as it stands in the project, for whoever has the page. */
+async function reportRule(page: Page) {
   type View = { groups: Record<string, { rule: Rule | null }[]>; versions: Record<string, number> };
+  const view = await trpc<View>(page.request, 'dates.view', { projectId: DEMO.project }, 'query');
+  const rule = Object.values(view.groups).flat().find((r) => r.rule?.label === REPORT)!.rule!;
+  return { rule, version: view.versions[rule.id]! };
+}
+/** Saves it with a change, or as it is, from outside any page. */
+async function saveReportRule(page: Page, change: Partial<Rule> = {}) {
+  const { rule, version } = await reportRule(page);
+  await trpc(page.request, 'dates.save', { projectId: DEMO.project, id: rule.id, version, rule: { ...rule, factId: rule.fact.id, silenceFactId: null, ...change } }, 'mutation');
+}
+
+test('a rule that somebody else changed while it is being changed here is shown as it stands, and is written over only after that', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-  const stands = async () => {
-    const view = await trpc<View>(page.request, 'dates.view', { projectId: DEMO.project }, 'query');
-    const rule = Object.values(view.groups).flat().find((r) => r.rule?.label === REPORT)!.rule!;
-    return { rule, version: view.versions[rule.id]! };
-  };
-  const elsewhere = async (change: Partial<Rule>) => {
-    const { rule, version } = await stands();
-    await trpc(page.request, 'dates.save', { projectId: DEMO.project, id: rule.id, version, rule: { ...rule, factId: rule.fact.id, silenceFactId: null, ...change } }, 'mutation');
-  };
+  const stands = () => reportRule(page);
+  const elsewhere = (change: Partial<Rule>) => saveReportRule(page, change);
   const { remindDays, owedBy } = (await stands()).rule;
   const [theirs, mine] = [remindDays + 4, remindDays + 1];
   await (await openDate(page, 'Coming up', REPORT)).getByRole('button', { name: 'Change the rule' }).click();
@@ -1038,7 +1045,7 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
   expect(await trpcRefusal(page.request, 'outgoing.markSent', { id: eventRequestId, version: row.version, sentOn: '2027-03-10', share: [] }, 'mutation')).toEqual(REFUSED);
 });
 
-test('a delivery made again by mistake is undone: the first stands with its day and what the client asked for, and each step before it can be taken back', async ({ page }) => {
+test('a delivery made again by mistake is undone: the first stands with its day and what the client asked for, and each step before it can be taken back', async ({ page, browser }) => {
   test.setTimeout(240_000);
   const CHANGES = 'Name who signs for the hospital.';
   const taken = taskPanelWords('en', '2027-03-10').path.back;
@@ -1054,17 +1061,25 @@ test('a delivery made again by mistake is undone: the first stands with its day 
   };
   await recordFirst();
 
-  // Its Undo goes through and the answer is slow, so the project's news has the page read again first and no delivery is left on it.
-  // What went is said all the same, and nothing says that it wasn't saved.
+  // Its Undo goes through and the answer is slow. Meanwhile the co-manager changes something else, so the page is read again first
+  // and no delivery is left on it. What went is said all the same, and nothing says that it wasn't saved.
   let answers = () => {};
   const held = new Promise<void>((resolve) => (answers = resolve));
+  let went = () => {};
+  const gone = new Promise<void>((resolve) => (went = resolve));
   const removal = (url: URL) => url.pathname.includes('acceptance.remove');
   await page.route(removal, async (route) => {
     const response = await route.fetch();
+    went();
     await held;
     await route.fulfill({ response });
   });
+  const hana = await (await browser.newContext()).newPage();
+  await signInAs(hana, USERS.hana.email, null);
   await way(panel, 'Delivered').getByRole('button', { name: 'Undo', exact: true }).click();
+  await gone;
+  await saveReportRule(hana);
+  await hana.context().close();
   await expect(way(panel, 'Delivered')).toContainText('Not yet');
   answers();
   await expect(page.getByRole('status').filter({ hasText: taken.remove.told })).toBeAttached();

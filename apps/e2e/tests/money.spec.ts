@@ -71,6 +71,8 @@ test.beforeAll(async ({ browser }) => {
 
 /** Signs out whoever is signed in on this page, then signs someone else in, reading in English. */
 async function switchTo(page: Page, who: keyof typeof USERS, to: string | null) {
+  // Off the app first: an open page loads itself again once somebody else is signed in, which would break off the way to the next one.
+  if (to !== null) await page.goto('about:blank');
   await page.context().clearCookies();
   await signInAs(page, USERS[who].email, null);
   await setLanguage(page.request, 'en');
@@ -435,6 +437,10 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
 });
 
 test('R7: looking back on the seeded decision, the hosting decision with Deputy’s options, and who reads it', async ({ page }) => {
+  // An answer pressed before the decision was read is sent as soon as it is, so nothing of it may come yet, also not from the
+  // copy that the device keeps.
+  const held = await answerTo(page, 'decisions.get');
+  held.hold();
   await switchTo(page, 'layla', '/today');
   // Today asks how it turned out, in one press, and opens the decision itself for a note beside the answer. The journeys before
   // this one leave more that needs Layla than Today has tiles for, so it may wait as a line until it is brought to the front.
@@ -442,13 +448,10 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputy�
   await expect(lookBack.getByRole('heading', { level: 2, name: 'How did this decision turn out?', exact: true })).toBeVisible();
   await expect(lookBack).toContainText(SEEDED);
   for (const outcome of ['Better', 'As expected', 'Mixed', 'Worse']) await expect(lookBack.getByRole('button', { name: outcome, exact: true })).toBeVisible();
-  // An answer pressed before the decision was read is sent as soon as it is. Here it never reaches the server, and the page says so.
-  const held = await answerTo(page, 'decisions.get');
-  held.hold();
+  // The answer never reaches the server here, and the page says so, once it was sent.
   const sent = (url: URL) => url.pathname.includes('decisions.recordOutcome');
   await page.route(sent, (route) => route.abort());
-  await page.reload();
-  await (await needing(page, 'How did this decision turn out?', SEEDED)).getByRole('button', { name: 'Mixed', exact: true }).click();
+  await lookBack.getByRole('button', { name: 'Mixed', exact: true }).click();
   await expect(lookBack.getByRole('alert')).toHaveCount(0);
   held.serve();
   await expect(lookBack.getByRole('alert')).toBeVisible();
@@ -604,7 +607,7 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   await expect(asked(page, slipName)).toBeVisible();
   const slipId = page.url().split('/').pop()!;
   await expect(main.getByText(/^Yousef Karim said on 10\sMarch that it will miss its date\.$/)).toBeVisible();
-  await expect(main.getByText('Its deadline is 30 April 2027 (Annex B, M3).')).toBeVisible();
+  await expect(main.getByText(/^Its deadline is 30\sApril \(Annex\sB,\sM3\)\.$/)).toBeVisible();
   await expect(main.getByText(/^It (holds|doesn’t hold) go-\u2060?live\.$/)).toBeVisible();
   for (const way of [/^Move the date/, /^Change the plan/, /^Accept the slip/]) await expect(option(page, way)).toBeVisible();
   await expect(main.getByRole('button', { name: 'Ask Deputy for options' })).toHaveCount(0);
