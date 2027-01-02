@@ -134,7 +134,7 @@ export default {
   inviting: page({ params: { invite: '1' }, over: administrator }),
   invitingMissing: page({ params: { invite: '1' }, press: [/^Make the invitation$|^إنشاء الدعوة$/], over: administrator }),
   invitingDana: page({ press: [/^Invite \u2068?Dana\sYassin\u2069?$|^دعوة \u2068?Dana\sYassin\u2069?$/] }),
-  link: page({ over: made, press: [/^Invitation for \u2068?Dana\sYassin\u2069?$|^رابط دعوة \u2068?Dana\sYassin\u2069?$/] }),
+  link: page({ over: made, press: [/^Invitation for \u2068?Dana\sYassin\u2069?$|^الدعوة: \u2068?Dana\sYassin\u2069?$/] }),
 
   duties: duties(),
   dutiesOpen: duties({ press: [training] }),
