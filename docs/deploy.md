@@ -12,7 +12,7 @@ In the examples, `pm.example.com` stands for your address and `you@example.com` 
 | **A way to sign in**: Google, Microsoft, or any provider that speaks OpenID Connect | Almodeer keeps no passwords |
 | **A database**, PostgreSQL 16 | Everything but the uploaded files. Way A brings its own |
 | **A place for files**: a disk that lasts, or object storage that speaks the S3 interface, such as Amazon S3 | The uploaded files, encrypted before they are stored |
-| About 2 GB of memory for each copy of the server | An estimate |
+| About 2 GB of memory for each copy of the server | Measured with 512 MB: everything works, a few files at a time. But an archive of more than 80 MB can't be exported, and a PDF of more than 7 MB has no preview. Worked out from that, 2 GB are enough for an archive of up to 690 MB and for a preview of every PDF |
 | *If you want Deputy*, the AI assistant that reads contracts and drafts plans: a key from Anthropic | Everything else works without it |
 | *If your people are to have the phone app*, once there is one for others: an app that was built with your address written into it | Only then does the way back from signing in belong to the app alone. See *The phone app* below |
 

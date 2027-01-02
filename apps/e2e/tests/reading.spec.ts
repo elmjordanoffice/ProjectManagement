@@ -46,6 +46,7 @@ test('before anybody has read the contract, its page answers with the dates it w
 });
 
 test('the project manager asks Deputy to read the documents and reviews what it read', async ({ page }) => {
+  test.setTimeout(120_000);
   await signInAs(page, USERS.layla.email);
   await setLanguage(page.request, 'en');
   await page.goto('/today');

@@ -3,7 +3,6 @@
  * travel well through tRPC. Every database step runs under row-level security as the person asking.
  */
 import { Hono, type Context as HonoContext } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import { sql, withContext, type Db } from '@almodeer/db';
 import { detectFormat, MAX_BYTES } from '@almodeer/documents';
 import { DOCUMENT_KINDS, type DocumentKind } from '@almodeer/domain';
@@ -12,6 +11,8 @@ import { verifyFileLink, type FileStore } from './files';
 import { log } from './logger';
 import { verifyLink } from './transfer/links';
 import { oneUploadOf, pinDay } from './archive/routes';
+import { give } from './given';
+import { receive } from './received';
 
 /** What a person can upload; answers are written by the app when the PM answers a question. */
 export const UPLOAD_KINDS = DOCUMENT_KINDS.filter((k): k is Exclude<DocumentKind, 'answer'> => k !== 'answer');
@@ -54,7 +55,6 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
       if (origin && !allowedOrigins.has(origin)) return refuse(c, 403, 'not_allowed');
       await next();
     },
-    bodyLimit({ maxSize: MAX_BYTES + 1024 * 1024, onError: (c) => refuse(c, 413, 'too_large') }),
     async (c) => {
       const who = await session(c.req.raw.headers);
       if (!who) return refuse(c, 401, 'sign_in_required');
@@ -69,13 +69,12 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
       );
       if (!allowed) return refuse(c, 403, 'not_allowed');
 
-      const body = await c.req.parseBody();
-      const file = body.file;
+      const { said: body, file } = await receive(c, who.userId, MAX_BYTES);
       const kind = String(body.kind ?? 'contract');
-      if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
+      if (!file || file.size === 0) return refuse(c, 400, 'no_file');
       if (!(UPLOAD_KINDS as readonly string[]).includes(kind)) return refuse(c, 400, 'invalid');
       if (file.size > MAX_BYTES) return refuse(c, 413, 'too_large');
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = file.bytes;
       const format = detectFormat(bytes);
       if (format === 'doc' || format === 'unknown') return refuse(c, 415, 'unsupported', { format });
 
@@ -129,7 +128,6 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
       if (origin && !allowedOrigins.has(origin)) return refuse(c, 403, 'not_allowed');
       await next();
     },
-    bodyLimit({ maxSize: MAX_ATTACHMENT_BYTES + 1024 * 1024, onError: (c) => refuse(c, 413, 'too_large') }),
     async (c) => {
       const who = await session(c.req.raw.headers);
       if (!who) return refuse(c, 401, 'sign_in_required');
@@ -142,11 +140,10 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
         (await tx.execute<{ project_id: string }>(sql`select t.project_id from plan_task t where t.id = ${taskId} and not app.project_archived(t.project_id)`)).rows[0]?.project_id,
       );
       if (!projectId) return refuse(c, 403, 'not_allowed');
-      const body = await c.req.parseBody();
-      const file = body.file;
-      if (!(file instanceof File) || file.size === 0) return refuse(c, 400, 'no_file');
+      const { file } = await receive(c, who.userId, MAX_ATTACHMENT_BYTES);
+      if (!file || file.size === 0) return refuse(c, 400, 'no_file');
       if (file.size > MAX_ATTACHMENT_BYTES) return refuse(c, 413, 'too_large');
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      const bytes = file.bytes;
       const fileName = (file.name || 'file').split(/[\\/]/).pop()!.slice(0, 255) || 'file';
       const stored = await files.put(orgId, bytes);
       const id = await withContext(db, ctx, async (tx) => {
@@ -174,9 +171,8 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
       return rows.rows[0];
     });
     if (!found) return refuse(c, 404, 'not_found');
-    const bytes = await files.get(found.file_key);
     // Any kind of file, so it is only ever downloaded, never shown in the page.
-    return c.body(Buffer.from(bytes), 200, {
+    return give(c, await files.read(found.file_key), {
       'content-type': 'application/octet-stream',
       'content-disposition': `attachment; filename="file"; filename*=UTF-8''${encodeURIComponent(found.file_name)}`,
       'x-content-type-options': 'nosniff',
@@ -197,13 +193,14 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
       return rows.rows[0];
     });
     if (!doc || doc.access !== 'content' || !doc.file_key) return refuse(c, 404, 'not_found');
-    const bytes = await files.get(doc.file_key);
-    const format = detectFormat(bytes);
+    const file = await files.read(doc.file_key);
+    const format = detectFormat(file.start);
     const type = format === 'pdf' || format === 'docx' ? MEDIA_TYPES[format] : 'application/octet-stream';
     const name = doc.file_name ?? `${doc.title}.${format === 'docx' ? 'docx' : 'pdf'}`;
-    return c.body(Buffer.from(bytes), 200, {
+    return give(c, file, {
       'content-type': type,
       'content-disposition': `attachment; filename="document.${format === 'docx' ? 'docx' : 'pdf'}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      'x-content-type-options': 'nosniff',
       'cache-control': 'private, no-store',
     });
   });

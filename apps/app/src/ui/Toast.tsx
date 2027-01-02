@@ -8,7 +8,7 @@ import { Grown } from '../kit/frame/Grown';
 import { useStack } from '../kit/frame/useStack';
 import type { TargetNode } from '../kit/Target';
 import { spoke } from '../lib/fromPanel';
-import { onSaveUnanswered } from '../lib/query';
+import { onSaveUnanswered } from '../lib/unanswered';
 import { saveErrorText } from '../lib/readErrorText';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon } from './Icon';

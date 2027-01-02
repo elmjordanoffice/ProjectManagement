@@ -19,7 +19,7 @@ export const feelEn = {
   },
   notRedone: {
     offline: 'You’re offline, so it wasn’t redone. Redo it once you’re connected.',
-    unanswered: 'No answer came back, so it may not be redone. Check your connection, then redo it again.',
+    unanswered: 'No answer came back. Check your connection, and look whether it was redone before you redo it again.',
     already: 'It was redone already, or has changed since.',
   },
   /** Ctrl+Z on a page where the last change wasn't made, with the button that undoes it from there. */

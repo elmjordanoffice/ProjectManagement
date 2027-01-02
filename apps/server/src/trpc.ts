@@ -5,6 +5,7 @@ import { CONVERSATION_RECORD_REFUSALS, CONVERSATION_REFUSALS, type OrgRole } fro
 import type { AiSetup } from '@almodeer/ai';
 import type { Env } from './env';
 import type { FileStore } from './files';
+import { Busy } from './line';
 import { fault, log } from './logger';
 import { afterChange, projectsTouched } from './status/afterChange';
 import { runAs, sharedLoad } from './today/shared';
@@ -212,6 +213,7 @@ const errors = t.middleware(async ({ next, path }) => {
   if (!result.ok) {
     const mapped = fromDatabase(result.error.cause);
     if (mapped) return { ...result, error: mapped };
+    if (result.error.cause instanceof Busy) return { ...result, error: new TRPCError({ code: 'SERVICE_UNAVAILABLE', message: 'busy' }) };
     if (result.error.code === 'INTERNAL_SERVER_ERROR') log('error', 'api.error', { path, ...fault(result.error.cause) });
   }
   return result;

@@ -414,7 +414,21 @@ test('J1: the project manager confirms About the contract and every date the con
   sheet = await setDate(page, REPORT);
   await sheet.getByRole('textbox', { name: 'First date' }).fill('2027-03-11');
   for (const day of ['Thursday, 11 March 2027', 'Thursday, 25 March 2027', 'Thursday, 8 April 2027']) await expect(sheet.getByRole('region', { name: 'Next dates' })).toContainText(day);
-  await confirmRule(sheet);
+  // What was written stands in its fields while the page is read again after it, however slow the connection.
+  let answer = () => {};
+  const slow = new Promise<void>((resolve) => (answer = resolve));
+  const again = page.waitForRequest(/\/trpc\/[^?]*dates\.view/);
+  await page.route(/\/trpc\/[^?]*dates\.view/, async (route) => {
+    await slow;
+    await route.continue();
+  });
+  const saved = page.waitForResponse(/\/trpc\/[^?]*dates\.save/);
+  await sheet.getByRole('button', { name: 'Confirm the rule' }).click();
+  await Promise.all([saved, again]);
+  expect(await sheet.getByRole('textbox', { name: 'First date' }).inputValue()).toMatch(/^11\sMarch\s2027$/);
+  answer();
+  await expect(sheet).toBeHidden();
+  await page.unroute(/\/trpc\/[^?]*dates\.view/);
   await expect((await openPromise(page, STEERING)).getByText('Waits for the rhythm above')).toBeVisible();
   await page.keyboard.press('Escape');
   sheet = await setDate(page, STEERING);

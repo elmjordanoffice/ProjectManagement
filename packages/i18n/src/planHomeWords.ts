@@ -81,7 +81,7 @@ const words = {
       missed: { less: plural({ one: '1 fewer contract date is missed', other: '{count} fewer contract dates are missed' }), more: plural({ one: '1 more contract date is missed', other: '{count} more contract dates are missed' }) },
       back: plural({ one: '1 commitment is back on its date', other: '{count} commitments are back on their dates' }),
       moved: plural({ one: '1 task gets other dates', other: '{count} tasks get other dates' }),
-      deferred: '{names} needs a change request',
+      deferred: 'Moving {names} to after go-live needs a change request',
     },
     rests: {
       title: 'What the plan rests on',
@@ -210,7 +210,7 @@ const words = {
       },
       back: plural({ one: 'يعود التزام واحد إلى موعده', two: 'يعود التزامان إلى موعديهما', few: 'تعود {count} التزامات إلى مواعيدها', many: 'يعود {count} التزامًا إلى مواعيدها', other: 'يعود {count} التزام إلى مواعيدها' }),
       moved: plural({ one: 'تتغيّر مواعيد مهمة واحدة', two: 'تتغيّر مواعيد مهمتين', few: 'تتغيّر مواعيد {count} مهام', many: 'تتغيّر مواعيد {count} مهمة', other: 'تتغيّر مواعيد {count} مهمة' }),
-      deferred: 'يحتاج {names} إلى طلب تغيير',
+      deferred: 'نقل {names} إلى ما بعد التشغيل يحتاج إلى طلب تغيير',
     },
     rests: {
       title: 'ما تقوم عليه الخطة',

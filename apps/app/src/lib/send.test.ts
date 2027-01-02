@@ -5,6 +5,7 @@ import { uploadArchiveFile } from '../archive/data';
 import { uploadOrganisationFile } from '../reports/delivery/data';
 import { uploadDocument, type PickedFile } from './files';
 import { saveErrorText } from './readErrorText';
+import { onSaveUnanswered } from './unanswered';
 
 vi.mock('react-native', () => ({ Platform: { OS: 'web' } }));
 vi.mock('expo-document-picker', () => ({}));
@@ -20,6 +21,7 @@ const WAYS = {
 };
 
 afterEach(() => {
+  vi.useRealTimers();
   onlineManager.setOnline(true);
   vi.unstubAllGlobals();
 });
@@ -52,5 +54,23 @@ describe.each(Object.entries(WAYS))('a %s that is sent up', (_, send) => {
     // Nothing left, so the connection coming back doesn't make it doubtful.
     onlineManager.setOnline(true);
     expect(saveErrorText({ m }, error)).toBe(saveStayed);
+  });
+
+  it('is sent again once there is room for it, and the toasts say so where there is none for long', async () => {
+    vi.useFakeTimers();
+    const told: string[] = [];
+    const stop = onSaveUnanswered((error) => told.push(saveErrorText({ m }, error)));
+    const busy = () => new Response('{"error":"busy"}', { status: 503 });
+    const answers = [busy(), new Response('{"id":"d","name":"plan.docx"}')];
+    vi.stubGlobal('fetch', async () => answers.shift() ?? busy());
+    const taken = send();
+    await vi.runAllTimersAsync();
+    expect(await taken).toMatchObject({ ok: true });
+    expect(told).toEqual([]);
+    const left = send();
+    await vi.runAllTimersAsync();
+    expect(await left).toMatchObject({ ok: false, error: 'failed' });
+    expect(told).toEqual([m.common.errorBusy]);
+    stop();
   });
 });

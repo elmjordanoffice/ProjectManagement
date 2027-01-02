@@ -1,8 +1,11 @@
 import { onlineManager } from '@tanstack/react-query';
 import { goes, lostAnswer, neverLeft, wasKept } from './heard';
 import { postForm } from './postForm';
+import { BUSY } from './readErrorText';
 import { FileRefused, refusedWith } from './refusal';
+import { NO_ROOM, onceThereIsRoom } from './room';
 import { orgHeaders } from './trpc';
+import { tellUnanswered } from './unanswered';
 
 /** What came of it. */
 interface Sent<Answer> {
@@ -21,9 +24,13 @@ export async function sendForm<Answer>(path: string, form: FormData, { org, sign
   const landed = goes();
   const online = onlineManager.isOnline();
   try {
-    const { ok, status, body } = await postForm(path, form, { headers: orgHeaders(org), signal, onSent });
+    const { ok, status, body } = await onceThereIsRoom(
+      () => postForm(path, form, { headers: orgHeaders(org), signal, onSent }),
+      (answer) => answer.status,
+    );
     refusedWith(status);
     if (ok) wasKept();
+    if (status === NO_ROOM) tellUnanswered(new Error(BUSY));
     // It was taken, but the line broke within the answer.
     if (ok && !body) throw new TypeError('Failed to fetch');
     const answer = (body ?? {}) as Sent<Answer>['body'];
