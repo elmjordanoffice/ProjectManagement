@@ -91,7 +91,7 @@ export default function ContractPage() {
       {adding.panel}
       {/* It stands over either page: the first date that is kept already turns one into the other. */}
       {through && days.length ? <KeepDates days={days} today={data.dates.today} onClose={() => turn(false)} /> : null}
-      {signed && data.setup.canConfirm ? <SetupPanel setup={data.setup} noFile={!data.contractId} change={signed} onClose={() => setSigned(null)} /> : null}
+      {signed && data.setup.canConfirm ? <SetupPanel key={signed} setup={data.setup} noFile={!data.contractId} change={signed} onClose={() => setSigned(null)} /> : null}
     </ClauseSources>
   );
 }
