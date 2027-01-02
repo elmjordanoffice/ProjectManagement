@@ -76,7 +76,7 @@ function partsOf({ files, pages }: Built, address: string, signedIn: boolean): {
 /** What stands in the page after the place where the app is drawn. Without `built`, which a tree that was never built hasn't got, there is no logo. */
 export function first(address: string, { built, signedIn }: { built: Built | null; signedIn: boolean }): string {
   const paper = opensPaper(address);
-  const has = built ? { logos: built.logos, starts: built.starts, inter: built.letters.every, arabic: built.letters.arabic, ...partsOf(built, address.replace(/^\/|\/$/g, ''), signedIn) } : {};
+  const has: Record<string, readonly string[]> = built ? { logos: built.logos, starts: built.starts, inter: built.letters.every, arabic: built.letters.arabic, ...partsOf(built, address.replace(/^\/|\/$/g, ''), signedIn) } : {};
   const says = Object.entries(has).map(([name, files]) => ` data-${name}="${files.join(' ')}"`).join('');
   const stands = paper ? outline() : `<div class="ground">${built ? '<img alt="" fetchpriority="high">' : ''}</div>`;
   return `<div id="first" aria-hidden="true"${says}><style>${GROUND}${paper ? OUTLINE : ''}</style>${stands}</div><script>${LOOKS}</script>`;
