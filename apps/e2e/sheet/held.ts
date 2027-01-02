@@ -55,7 +55,8 @@ export const hold = (page: Page) =>
             one.finish();
           }
         }
-        return new Promise((then) => setTimeout(then, 0));
+        // What goes by one clock (`kit/frame/inStep.ts`) is set to it in the page's next frame.
+        return new Promise((then) => requestAnimationFrame(() => setTimeout(then, 0)));
       },
     });
   });

@@ -2,6 +2,7 @@
  * What the morning's movement works with (`passing.ts`): the browser's own movements, and what is laid over the page and taken
  * off again. The page itself is what it is from the first frame, so when all of it `ends` nothing is left but the page.
  */
+import { inStep } from '../../kit/frame/inStep';
 import { LEAVING } from '../../kit/frame/smooth';
 import { ALL, between, boxOf, framed, high, wide, type Box, type Span, type Turn } from './ways';
 
@@ -91,12 +92,11 @@ export class Stage {
   protected plays(node: Element, frames: Keyframe[], [from, to]: Span = ALL, easing = from ? 'ease-out' : 'linear'): void {
     const one = node.animate(frames, { duration: to - from, delay: from, easing, fill: 'both' });
     this.playing.push(one);
-    if (this.playing.length === 1) queueMicrotask(() => void Promise.all(this.playing.map(({ finished }) => finished)).then(() => this.ends(one), () => undefined));
+    if (this.playing.length === 1) queueMicrotask(() => one === this.playing[0] && inStep(this.playing, () => this.ends()));
   }
 
-  /** What is only seen on the way is taken off, and everything is as it is. `first`: only where these are still the ones it began with. */
-  ends(first?: Animation): void {
-    if (first && first !== this.playing[0]) return;
+  /** What is only seen on the way is taken off, and everything is as it is. */
+  ends(): void {
     for (const one of this.playing) one.cancel();
     for (const back of this.undo.reverse()) back();
     [this.playing, this.undo] = [[], []];
