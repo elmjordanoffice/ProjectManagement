@@ -13,6 +13,7 @@ export const handAr: typeof handEn = {
   kind: {
     decision: 'قرار',
     request: 'طلب تغيير',
+    carry: 'تغيير موقَّع، بانتظار التنفيذ',
     will_miss: 'لن تنتهي في موعدها',
     delivery: 'تسليم ما زال بلا رد',
     sponsor: 'بانتظار رد الراعي',

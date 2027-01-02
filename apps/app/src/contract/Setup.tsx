@@ -19,6 +19,7 @@ import { presetClientParty } from '../living/contract';
 import type { ContractProposal, ContractSetup } from '../living/data';
 import { moneyWords } from '../living/words';
 import { typedMinor, typedOf } from '../money/budget/typed';
+import { FromChange, useSignedChange, type SignedChange } from '../registers/scope/change/carry';
 import { useWrittenOver } from '../registers/Stands';
 import { useSession } from '../state/session';
 import { citedAt, Clause, type ClauseAt } from './clauses';
@@ -228,12 +229,13 @@ const once = <T,>(all: readonly T[], idOf: (one: T) => string): T[] => all.filte
 const titleOf = (locale: Locale, { setup }: ContractSetup): string => contractPageWords(locale).before[setup ? 'titleOnce' : 'title'];
 
 /** Each of the four chosen from every candidate the contract gives, with its own sentence. */
-export function SetupPanel({ setup, noFile, onClose }: { setup: ContractSetup; noFile: boolean; onClose: () => void }) {
+export function SetupPanel({ setup, noFile, change, onClose }: { setup: ContractSetup; noFile: boolean; /** The signed change that gives another fee, where it was opened from one. */ change: string | null; onClose: () => void }) {
   const { m, locale } = useLook();
   const trpc = useTRPC();
   const { project } = useSession();
   const proposal = useQuery(trpc.contract.propose.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
-  if (proposal.data) return <Choosing setup={setup} proposal={proposal.data} noFile={noFile} onClose={onClose} />;
+  const signed = useSignedChange(change, 'fee');
+  if (proposal.data && !signed.coming) return <Choosing setup={setup} proposal={proposal.data} noFile={noFile} change={signed.change} onClose={onClose} />;
   return (
     <Panel open fills onClose={onClose} title={titleOf(locale, setup)}>
       {proposal.isError ? <NotLoaded error={proposal.error} onRetry={() => void proposal.refetch()} /> : <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 4 }]} />}
@@ -242,7 +244,7 @@ export function SetupPanel({ setup, noFile, onClose }: { setup: ContractSetup; n
   );
 }
 
-function Choosing({ setup, proposal, noFile, onClose }: { setup: ContractSetup; proposal: ContractProposal; noFile: boolean; onClose: () => void }) {
+function Choosing({ setup, proposal, noFile, change, onClose }: { setup: ContractSetup; proposal: ContractProposal; noFile: boolean; change: SignedChange | null; onClose: () => void }) {
   const { m, locale } = useLook();
   const c = m.contractSetup;
   const w = contractPageWords(locale).before;
@@ -351,6 +353,7 @@ function Choosing({ setup, proposal, noFile, onClose }: { setup: ContractSetup; 
       ...(term?.send ?? { payFactId: null }),
       ...(pay === OWN ? { payDays: typedDays } : {}),
       ...(asksCount && counted ? { payUnit: counted } : {}),
+      ...(change ? { changeId: change.id } : {}),
     }, form.failed, form.done);
   };
   return (
@@ -369,6 +372,7 @@ function Choosing({ setup, proposal, noFile, onClose }: { setup: ContractSetup; 
       }
     >
       <View style={{ gap: 28 }}>
+        <FromChange change={change} />
         <Brought of={form} changed={form.clashes.length > 0} />
         {part('party', w.client, proposal.clientParties.length ? null : c.noClient, { choices: proposal.clientParties.map((p) => ({ id: p.id, words: p.name })) })}
         {part('fee', w.fee, proposal.fees.length || noFile ? null : c.noFee, {

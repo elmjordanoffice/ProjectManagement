@@ -15,6 +15,7 @@ export const dayAr = {
     delivery: { one: 'تسليم ما زال', two: 'بلا رد' },
     sponsor: { one: 'قرار الراعي', two: 'فات موعده' },
     request: { one: 'طلب تغيير', two: 'بانتظار الدراسة' },
+    carry: { one: 'تغيير موقَّع', two: 'بانتظار التنفيذ' },
     decision: { one: 'قرار', two: 'بانتظار الحسم' },
     entry: {
       dependency: { one: 'اعتمادية', two: 'فات موعدها' },
@@ -109,6 +110,9 @@ export const dayAr = {
     decideBy: 'القرار مطلوب حتى {date}',
     askedFor: 'كان الرد مطلوبًا حتى {date}',
     assessBy: 'الدراسة مطلوبة حتى {date}',
+    signed: 'وُقّع في {date}',
+    left: 'لم يتم بعد: {list}',
+    leftParts: { dates: 'موعد العقد', fee: 'الأتعاب', work: 'العمل' },
     was: 'كان الموعد {date}',
     accepted: 'قُبل في {date}',
     deemed: 'عُدّ مقبولًا في {date}',

@@ -20,6 +20,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import {
+  type Carried,
   CHALLENGE_RESPONSES,
   CONFIDENCE_LEVELS,
   CONTRACT_ITEM_KINDS,
@@ -1291,6 +1292,7 @@ export const changeRequest = pgTable('change_request', {
   fromPersonId: uuid('from_person_id'),
   assessBy: date('assess_by', { mode: 'string' }),
   assessRuleId: uuid('assess_rule_id'),
+  carried: jsonb('carried').$type<Carried>(),
   createdBy: uuid('created_by').notNull(),
   ...versioned,
 });

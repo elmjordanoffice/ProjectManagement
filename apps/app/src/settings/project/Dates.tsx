@@ -6,13 +6,13 @@ import { parseDay } from '../../lib/dates';
 import type { PlanSnapshot } from '../../plan/data';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { Held, Section } from '../Section';
-import { AgreedChange } from './AgreedChange';
+import { AgreedChange, type AskedFor } from './AgreedChange';
 import { Changing } from './Changing';
 import { useProjectChanges, type Project } from './data';
 import type { One } from './useOne';
 
 /** The project's start, and the date in its contract. Neither moves the plan before the person has seen what it moves. */
-export function Dates({ project, snapshot, one, asked }: { project: Project; snapshot: PlanSnapshot | undefined; one: One; /** The day an agreed change was asked for elsewhere. */ asked: string | null }) {
+export function Dates({ project, snapshot, one, asked }: { project: Project; snapshot: PlanSnapshot | undefined; one: One; asked: AskedFor }) {
   const { locale, c } = useLook();
   const { dates: w } = settingsPageWords(locale);
   const { startsOn, keyDate, can } = project;

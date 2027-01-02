@@ -11,6 +11,7 @@
  */
 import { blockedChains, canBeAsked, lateOrder, mergeChains, type Commitment, type Confidence, type MeetingWith } from './commitments';
 import type { DayOff } from './dayOff';
+import type { ChangePart } from './decisions';
 import { calendarDaysBetween } from './workCalendar';
 import type { DecisionOption, RaidKind } from './registers';
 import type { Stage } from './path';
@@ -36,7 +37,7 @@ export const MATTER_KINDS = [
   'own', 'asked', 'decide', 'answer',
   'chain', 'late', 'will_miss', 'unassigned',
   'questions', 'delivery', 'sponsor',
-  'facts', 'request', 'decision', 'entry', 'past_contract', 'unlinked', 'replan', 'sprint', 'value', 'accepted',
+  'facts', 'request', 'carry', 'decision', 'entry', 'past_contract', 'unlinked', 'replan', 'sprint', 'value', 'accepted',
   'look_back',
 ] as const;
 export type MatterKind = (typeof MATTER_KINDS)[number];
@@ -146,6 +147,8 @@ export type Matter =
   | (MatterBase<'sponsor'> & { decision: DecisionToMake })
   | (MatterBase<'facts'> & { count: number })
   | (MatterBase<'request'> & { request: RequestToCheck })
+  /** A change that both sides signed, with what the project hasn't taken from it yet. */
+  | (MatterBase<'carry'> & { change: ChangeToCarry })
   | (MatterBase<'decision'> & { decision: DecisionToMake })
   /** A risk, an issue or a dependency past its day. */
   | (MatterBase<'entry'> & { entry: EntryPastItsDay })
@@ -172,6 +175,8 @@ export type Matter =
 export interface UnansweredDelivery { id: string; taskId: string; taskName: string; round: number; deliveredOn: string; reviewDue: string | null }
 export interface DecisionToMake { decisionId: string; question: string; decideBy: string | null }
 export interface RequestToCheck { changeId: string; title: string; assessBy: string | null }
+/** A signed change, and the parts of it that are neither done nor set aside. */
+export interface ChangeToCarry { changeId: string; title: string; signedOn: string | null; parts: ChangePart[] }
 export interface EntryPastItsDay { entryId: string; kind: 'dependency' | 'risk' | 'issue'; label: string | null; title: string; dueOn: string }
 /** What the contract says of a milestone that nothing leads to: its date, and the second while two are open, or its own day where that is a day off. */
 export interface MilestoneWithoutWork { taskId: string; name: string; due: string; otherDue: string | null; off?: DayOff; source: string | null; goLive: boolean }
@@ -203,7 +208,7 @@ export interface DecisionToLookBackOn { decisionId: string; question: string; lo
 export interface Replan extends TodayMoveUnfinished { week: string }
 
 export interface ManagerSources {
-  /** The project manager; a co-manager is not given what is theirs alone: unanswered deliveries and decisions to make. */
+  /** The project manager; a co-manager is not given what is theirs alone: unanswered deliveries, signed changes to carry out and decisions to make. */
   pm: boolean;
   today: string;
   /** Facts of the reading that nobody has checked, and which reading they are from. */
@@ -220,6 +225,8 @@ export interface ManagerSources {
   deliveries: readonly UnansweredDelivery[];
   sponsorAsks: readonly DecisionToMake[];
   requests: readonly RequestToCheck[];
+  /** The signed changes that have something left. */
+  toCarry: readonly ChangeToCarry[];
   decisions: readonly DecisionToMake[];
   entries: readonly EntryPastItsDay[];
   /** `withNobody` of the plan. */
@@ -394,6 +401,8 @@ export function managerMatters(s: ManagerSources): Matter[] {
   // What our side has to check, decide or plan again.
   if (s.factsToCheck > 0) out.push({ kind: 'facts', key: 'facts', state: 'open', on: null, parts: [part(`facts:${s.reading ?? ''}`)], count: s.factsToCheck });
   for (const r of s.requests) out.push({ kind: 'request', ...oneOf(`request:${r.changeId}`, stateOn(r.assessBy, s.today)), on: r.assessBy, request: r });
+  // The dates and the fee of the contract, and what a change adds to the work, are the project manager's own to change.
+  if (s.pm) for (const c of s.toCarry) out.push({ kind: 'carry', key: `carry:${c.changeId}`, state: 'open', on: null, parts: c.parts.map((p) => part(`carry:${c.changeId}:${p}`)), change: c });
   const held = new Set(asks.flatMap((q) => [...q.entries.map((e) => e.id), ...(q.decisionId ? [q.decisionId] : [])]));
   if (s.pm) {
     for (const d of s.decisions) if (!held.has(d.decisionId)) out.push({ kind: 'decision', ...oneOf(`decision:${d.decisionId}`, stateOn(d.decideBy, s.today)), on: d.decideBy, decision: d });

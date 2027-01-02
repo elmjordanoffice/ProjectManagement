@@ -8,6 +8,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { formatDate, interpolate, settingsPageWords, type Locale } from '@almodeer/i18n';
 import { TRPCError } from '@trpc/server';
 import { requireProjectManager } from '../access';
+import { carryChange } from '../decisions/changes';
 import { optionsOf } from '../decisions/load';
 import { decide, type Acting } from '../decisions/record';
 import { todayOf } from '../living/load';
@@ -44,6 +45,8 @@ export interface AgreeingFinish {
   agreedBy: { personId: string } | { name: string };
   /** What was agreed, and where. */
   said: string;
+  /** The signed change that it carries out. */
+  changeId?: string | undefined;
   language: Locale;
 }
 
@@ -100,5 +103,6 @@ export async function agreeFinish(tx: Tx, who: Acting, input: AgreeingFinish): P
     )
   ).rows[0]!;
   if (key) await tx.execute(sql`update plan_task set deadline_source = ${interpolate(w.source, { date: formatDate(input.language, `${today}T00:00:00Z`) })}, version = version + 1, updated_at = now() where id = ${key.id}`);
+  if (input.changeId) await carryChange(tx, input.projectId, input.changeId, 'dates', { as: 'done', on: today });
   return { version, decisionId: made.id };
 }

@@ -18,6 +18,7 @@ export const handEn = {
   kind: {
     decision: 'Decision',
     request: 'Change request',
+    carry: 'Signed change, to carry out',
     will_miss: 'Will miss its date',
     delivery: 'Delivery, still unanswered',
     sponsor: 'Waits for the sponsor’s answer',

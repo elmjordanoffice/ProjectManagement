@@ -10,21 +10,27 @@ import {
   addOffset,
   calendarDaysBetween,
   changeLabel,
+  changeLeft,
   ChangeRequestContent,
   changeStatus,
   latestOf,
   REQUEST_OPTIONS,
+  type Carried,
+  type ChangeLeft,
   type ChangeOrigin,
+  type ChangePart,
   type ChangeStatus,
   type DecisionOption,
   type DueUnit,
   type OutgoingOutcome,
   type OutgoingStatus,
+  type PartCarried,
   type PersonRef,
 } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { formatDate, interpolate, isolate, messages, type Locale } from '@almodeer/i18n';
 import { TRPCError } from '@trpc/server';
+import { requireProjectManager } from '../access';
 import type { ExportBlock, ExportDoc } from '../exports/render';
 import type { QuoteView } from '../living/export';
 import { projectCalendar } from '../living/load';
@@ -45,6 +51,8 @@ export type ChangeRow = {
   assess_rule_id: string | null;
   assess_rule_label: string | null;
   assess_rule_clause: string | null;
+  /** What became of each part of it in the project since it was signed; null where it isn't, or was before this was kept. */
+  carried: Carried | null;
   version: number;
 };
 
@@ -53,7 +61,7 @@ export async function readChanges(tx: Tx, projectId: string, id?: string): Promi
     await tx.execute<ChangeRow>(
       sql`select c.id, c.project_id, c.number, c.origin, c.request, c.received_on::text, c.from_person_id, c.assess_by::text, c.assess_rule_id,
                  r.label as assess_rule_label, (select p.clause_ref from citation ci join passage p on p.id = ci.passage_id where ci.id = r.citation_id) as assess_rule_clause,
-                 c.version
+                 c.carried, c.version
           from change_request c left join due_rule r on r.id = c.assess_rule_id
           where c.project_id = ${projectId} ${id ? sql`and c.id = ${id}` : sql``}
           order by c.number`,
@@ -131,6 +139,8 @@ export interface ChangeLogItem {
   status: ChangeStatus;
   decision: { id: string; status: 'open' | 'decided'; chosen: string | null; reason: string | null; decidedOn: string | null; version: number } | null;
   document: { id: string; status: OutgoingStatus; outcome: OutgoingOutcome | null; sentOn: string | null; outcomeOn: string | null; effects: ChangeRequestContent['effects'] } | null;
+  /** What it leaves to do in the project once it is signed, and what became of each. */
+  parts: ChangeLeft[] | null;
   version: number;
 }
 
@@ -153,8 +163,19 @@ export function changeItem(row: ChangeRow, decisions: readonly DecisionRow[], do
       ? { id: decision.id, status: decision.status, chosen: decision.chosen_option, reason: decision.reason, decidedOn: decision.decided_on, version: decision.version }
       : null,
     document: doc ? { id: doc.id, status: doc.status, outcome: doc.outcome, sentOn: doc.sent_on, outcomeOn: doc.outcome_on, effects: doc.content.effects } : null,
+    parts: doc?.outcome === 'signed' ? changeLeft(doc.content.effects, row.carried) : null,
     version: row.version,
   };
+}
+
+/** Says of a part of a signed change that the project has it now, that it was set aside, or, with null, that it waits again. The project manager's alone. */
+export async function carryChange(tx: Tx, projectId: string, id: string, part: ChangePart, carried: PartCarried | null): Promise<ChangeRow> {
+  await requireProjectManager(tx, projectId);
+  const row = await mustReadChange(tx, id);
+  if (row.project_id !== projectId) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+  if (!row.carried) throw new TRPCError({ code: 'BAD_REQUEST', message: 'notSigned' });
+  await tx.execute(sql`update change_request set carried = ${carried ? sql`carried || ${JSON.stringify({ [part]: carried })}::jsonb` : sql`carried - ${part}::text`} where id = ${id}`);
+  return mustReadChange(tx, id);
 }
 
 /**

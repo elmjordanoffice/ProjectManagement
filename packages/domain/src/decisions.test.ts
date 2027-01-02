@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   askOptions,
   changeParts,
+  changeLeft,
   changeRequestGaps,
   changesSince,
   changeStatus,
@@ -51,6 +52,26 @@ describe('the change log', () => {
   it('a change request needs the change and its effect on scope, dates and fee before approval', () => {
     expect(changeRequestGaps({ change: 'Train 60.', effects: { scope: ' ', dates: 'None', fee: '' } })).toEqual(['scope', 'fee']);
     expect(changeRequestGaps({ change: 'Train 60.', effects: { scope: 'Twenty more trainers.', dates: 'None.', fee: 'SAR 40,000.00' } })).toEqual([]);
+  });
+
+  it('a signed change leaves each effect it has to be carried out, and none that it says it has not', () => {
+    const effects = { scope: 'One new page. ', dates: 'Go-live moves to 14 September 2027.', fee: 'None.' };
+    expect(changeLeft(effects, {})).toEqual([
+      { part: 'dates', words: 'Go-live moves to 14 September 2027.', carried: null },
+      { part: 'work', words: 'One new page.', carried: null },
+    ]);
+    const done = { as: 'done', on: '2027-03-10' } as const;
+    expect(changeLeft(effects, { dates: done })?.map((one) => one.carried)).toEqual([done, null]);
+    // Signed before this was kept: nobody can say what was done for it.
+    expect(changeLeft(effects, null)).toBeNull();
+  });
+
+  it.each(['None', 'No change.', 'None: the training fits before go-live.', 'no effect on the fee', 'Unchanged', 'N/A', 'لا يوجد.', 'لا تغيير في المواعيد', 'بلا أثر'])('"%s" asks for nothing', (words) => {
+    expect(changeLeft({ scope: words, dates: words, fee: words }, {})).toEqual([]);
+  });
+
+  it.each(['No change on go-live, and testing takes a week more', 'None of the training falls in Ramadan', 'لا تغيير في الإطلاق، ويتأخر الاختبار أسبوعًا'])('"%s" may ask for something', (words) => {
+    expect(changeLeft({ scope: '', dates: words, fee: '' }, {})).toHaveLength(1);
   });
 });
 

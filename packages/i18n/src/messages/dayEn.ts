@@ -16,6 +16,7 @@ export const dayEn = {
     delivery: { one: 'A delivery', two: 'is still unanswered' },
     sponsor: { one: 'The sponsor’s answer', two: 'is past its date' },
     request: { one: 'A change request', two: 'to check' },
+    carry: { one: 'A signed change', two: 'to carry out' },
     decision: { one: 'A decision', two: 'to make' },
     entry: {
       dependency: { one: 'A dependency', two: 'is past its date' },
@@ -113,6 +114,10 @@ export const dayEn = {
     decideBy: 'Decide by {date}',
     askedFor: 'Its answer was needed by {date}',
     assessBy: 'Check by {date}',
+    signed: 'Signed {date}',
+    /** What a signed change still has to change in the project. */
+    left: 'Still to do: {list}',
+    leftParts: { dates: 'the contract’s date', fee: 'the fee', work: 'the work' },
     was: 'Its date was {date}',
     accepted: 'Accepted {date}',
     deemed: 'Counted as accepted on {date}',

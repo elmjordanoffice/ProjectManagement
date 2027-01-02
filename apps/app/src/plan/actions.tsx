@@ -101,6 +101,8 @@ export interface PlanActions {
       start?: string;
       deadline?: string;
       assignees?: Assignee[];
+      /** The signed change whose work it is: it is done with the task, and waits again once the task is taken back. */
+      changeId?: string;
     },
     refused?: (error: unknown) => void,
     added?: (id: string) => void,
@@ -458,15 +460,18 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
           const one = await client.plan.addTask.mutate({ projectId, ...input });
           // Undoing keeps the task aside for a day, so a redo brings back the same task with what was added to it since.
           let trashId = '';
+          const ofChange = async (as: 'done' | null) => input.changeId && (await client.changes.carry.mutate({ projectId, id: input.changeId, part: 'work', as }));
           keep({
             before: null,
             after: { id: one.id, version: one.version },
             revert: async (expected) => {
               trashId = (await client.plan.deleteTasks.mutate({ projectId, tasks: [{ taskId: expected!.id, version: expected!.version }] })).trashId;
+              await ofChange(null);
               return null;
             },
             reapply: async () => {
               const back = (await client.plan.restoreTasks.mutate({ trashId })).tasks[0]!;
+              await ofChange('done');
               return { id: back.taskId, version: back.version };
             },
           });

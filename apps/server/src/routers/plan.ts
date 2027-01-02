@@ -9,6 +9,8 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager, requireProjectManager } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { carryChange } from '../decisions/changes';
+import { todayOf } from '../living/load';
 import { afterChange } from '../status/afterChange';
 import { addTask, addTaskLink, dropLinksToAncestors, linkGraph, putBackLinks, requireOwedParty, slotAfter, taskFacts, type TaskFacts } from '../plan/addTask';
 import { busyDuring } from '../plan/workload';
@@ -294,10 +296,16 @@ export const planRouter = router({
         start: date.optional(),
         deadline: date.optional(),
         assignees: assigneeList.optional(),
+        /** The signed change whose work it is, which is then done. */
+        changeId: z.uuid().optional(),
       }),
     )
-    .mutation(({ ctx, input }) =>
-      ctx.run((tx) => addTask(tx, ctx, input)),
+    .mutation(({ ctx, input: { changeId, ...input } }) =>
+      ctx.run(async (tx) => {
+        const added = await addTask(tx, ctx, input);
+        if (changeId) await carryChange(tx, input.projectId, changeId, 'work', { as: 'done', on: await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY) });
+        return added;
+      }),
     ),
 
   /**

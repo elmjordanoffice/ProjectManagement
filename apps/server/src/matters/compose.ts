@@ -154,6 +154,10 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
       .map((d) => ({ id: d.id, taskId: d.task.id, taskName: d.task.name, round: d.round, deliveredOn: d.deliveredOn, reviewDue: d.reviewDue })),
     sponsorAsks: open.filter((d) => d.askedOfSponsor).map(toMake),
     requests: changes.log.filter((c) => c.status === 'assessing').map((c) => ({ changeId: c.id, title: c.request, assessBy: c.assessBy })),
+    toCarry: changes.log.flatMap((c) => {
+      const parts = (c.parts ?? []).flatMap((one) => (one.carried ? [] : [one.part]));
+      return parts.length ? [{ changeId: c.id, title: c.request, signedOn: c.document?.outcomeOn ?? null, parts }] : [];
+    }),
     decisions: open.filter((d) => d.kind === 'general' && !d.askedOfSponsor).map(toMake),
     entries: raid.flatMap((e) => (e.pastItsDate && e.dueOn && (e.kind === 'risk' || e.kind === 'issue' || e.kind === 'dependency') ? [{ entryId: e.id, kind: e.kind, label: e.label, title: e.title, dueOn: e.dueOn }] : [])),
     unassigned: withNobody(plan.tasks, today),

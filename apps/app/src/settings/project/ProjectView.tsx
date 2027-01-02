@@ -27,10 +27,11 @@ import { Week } from './Week';
 export function ProjectView() {
   const project = useProject();
   const plan = usePlan();
-  const { agreed } = useLocalSearchParams<{ agreed?: string }>();
-  const asked = agreed ? parseDay(agreed) : null;
+  const { agreed, change = null } = useLocalSearchParams<{ agreed?: string; change?: string }>();
+  const day = agreed ? parseDay(agreed) : null;
+  const asked = day ?? change;
   const one = useOne(asked && 'agreed');
-  // Asked for again from a task that was opened over this page.
+  // Asked for again from a task or a request that was opened over this page.
   const [last, setLast] = useState(asked);
   if (asked !== last) {
     setLast(asked);
@@ -47,7 +48,7 @@ export function ProjectView() {
   return (
     <Sections>
       <Details project={p} />
-      <Dates project={p} snapshot={plan.data ?? undefined} one={one} asked={asked} />
+      <Dates project={p} snapshot={plan.data ?? undefined} one={one} asked={{ day, change }} />
       {plan.data ? <Week snapshot={plan.data} one={one} /> : plan.isLoading || plan.isError ? <Section name={settingsPageWords(locale).week.title}>{untilHere(plan, 3)}</Section> : null}
       <WayOfWorking />
       <DeputyMay project={p} />

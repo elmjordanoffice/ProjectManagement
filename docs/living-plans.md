@@ -471,6 +471,8 @@ Deputy's reading marks one option "Deputy reads it this way". The project manage
 
 Lifecycle: draft → approved → sent → signed, declined or withdrawn. Updating the plan after signature is the project manager's own edit.
 
+**What a signed change leaves to do** (migration 0222). Signing changes nothing in the project by itself, so the request's page then lists what is left, from the paper's own three effects and in its words: the contract's date, the fee and the work. An effect that says in so many words that there is none ("None.", "No change") isn't asked for (`changeLeft`, `packages/domain/src/decisions.ts`). Each has one press, which opens the form where the project keeps that fact, with the change's words over it: the date with the project's dates (an agreed change, section 12 of `docs/ui/pages/sheets-states.md`, with the day filled in where the words name one whole date; who agreed for the client isn't on the paper, and is asked), the fee with the contract's terms, and the work as a task in the Schedule, or an item of the backlog where the work runs in sprints. What is saved there marks the part done in the same transaction. Each can also be marked done, or set aside, and taken back. Until then Today has it as a matter of the project manager's. A change that was signed before this was kept asks for nothing: nobody can say any more what was done for it.
+
 ### 8.4 The demo
 
 | Request | Deputy's fixture reads it as | Clauses quoted |

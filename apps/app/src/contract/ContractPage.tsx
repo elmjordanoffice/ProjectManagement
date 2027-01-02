@@ -2,8 +2,9 @@
  * Contract (docs/ui/pages/roles.md section 17): the points it leaves open, each settled in its place; its dates and the fee
  * they release; and the promises that still need a date. A brief, for the project manager and the co-manager.
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import type { DueRule } from '@almodeer/domain';
 import { contractPageWords, factsPageWords, firstName, formatDate, headlines, interpolate, isolateName, partsWords, penaltyWords, pluralise, questionLetter, questionWords, slipDue } from '@almodeer/i18n';
@@ -64,6 +65,15 @@ export default function ContractPage() {
   const turn = useTurn(through, setThrough);
   const written = useWritten(!!data?.contractId);
   const adding = useAddByHand(data?.deliverables ?? []);
+  // A signed change that gives another fee opens the terms on it, whether the contract was read or not.
+  const router = useRouter();
+  const { change } = useLocalSearchParams<{ change?: string }>();
+  const [signed, setSigned] = useState<string | null>(null);
+  useEffect(() => {
+    if (!change) return;
+    router.setParams({ change: undefined });
+    setSigned(change);
+  }, [change, router]);
   if (!manages) return <Brief name={name} waiting top={<NotShared back={{ words: m.nav.spaces.plan, href: '/plan' }} />} />;
   const views = <ContractViews shown="terms" />;
   if (failed) return <Brief name={name} views={views} waiting top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
@@ -81,6 +91,7 @@ export default function ContractPage() {
       {adding.panel}
       {/* It stands over either page: the first date that is kept already turns one into the other. */}
       {through && days.length ? <KeepDates days={days} today={data.dates.today} onClose={() => turn(false)} /> : null}
+      {signed && data.setup.canConfirm ? <SetupPanel setup={data.setup} noFile={!data.contractId} change={signed} onClose={() => setSigned(null)} /> : null}
     </ClauseSources>
   );
 }
@@ -602,7 +613,7 @@ function ReadContract({ name, data, clauses, checked, written, adding, onThrough
       ) : null}
       {open?.is === 'rule' ? <FactRulePanel key={open.ruleId ?? open.factId} factId={open.factId} label={open.label} ruleId={open.ruleId} version={open.version} {...(open.ruleId ? ruleNow(open.ruleId) : {})} onClose={shut} /> : null}
       {open?.is === 'edit' ? <EditRulePanel key={open.rule.id} rule={ruleNow(open.rule.id).existing ?? open.rule} version={ruleNow(open.rule.id).version ?? open.version} onClose={shut} /> : null}
-      {open?.is === 'setup' ? <SetupPanel setup={setup} noFile={!contractId} onClose={shut} /> : null}
+      {open?.is === 'setup' ? <SetupPanel setup={setup} noFile={!contractId} change={null} onClose={shut} /> : null}
       {open?.is === 'clause' ? <FromClausePanel onClose={shut} /> : null}
     </Brief>
   );

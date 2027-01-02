@@ -10,10 +10,11 @@ import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { requireManager, requireProjectManager } from '../access';
+import { carryChange } from '../decisions/changes';
 import { projectClock } from '../plan/clock';
 import { orgProcedure, router } from '../trpc';
 import { citationsFor, latestRun } from '../reading/shared';
-import { clauseOf, currentFacts, factById, linkFrom } from '../living/load';
+import { clauseOf, currentFacts, factById, linkFrom, todayOf } from '../living/load';
 import { dueUnitOf, readSetup } from '../living/payments';
 import { addPayTerm } from '../reading/byHand';
 import { exactQuote, passageOf, sentenceAround, storeQuote } from '../living/quotes';
@@ -176,6 +177,8 @@ export const contractRouter = router({
         payDays: z.number().int().min(1).max(3650).optional(),
         /** How they are counted, where the term's own words don't say it. */
         payUnit: z.enum(['calendar_days', 'working_days']).optional(),
+        /** The signed change whose fee this is, where it is confirmed from one. */
+        changeId: z.uuid().optional(),
       }),
     )
     .mutation(({ ctx, input }) =>
@@ -268,6 +271,7 @@ export const contractRouter = router({
                   ${pay?.hash ?? null}, ${pay?.label ?? null}, ${payUnit}, ${values.feeByHand}, ${values.vatByHand}, app.user_id())
                 returning version`)
             ).rows;
+        if (input.changeId) await carryChange(tx, input.projectId, input.changeId, 'fee', { as: 'done', on: await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY) });
         return { id, version: rows[0]!.version };
       }),
     ),
