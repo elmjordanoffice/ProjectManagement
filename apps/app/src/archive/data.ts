@@ -47,7 +47,8 @@ export function useArchiveFile(id: string) {
   );
 }
 
-export function useArchiveCheck(enabled = true) {
+/** Only the managers may ask it: the server refuses everybody else, so each page says whether its reader is one. */
+export function useArchiveCheck(enabled: boolean) {
   const trpc = useTRPC();
   const { project } = useSession();
   return useQuery(trpc.archive.check.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && enabled }));
