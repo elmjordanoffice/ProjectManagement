@@ -549,7 +549,7 @@ function saidBy(matters: readonly Matter[]): { tasks: Set<string>; records: Set<
     if (m.kind === 'questions') for (const q of m.questions) for (const e of q.entries) records.add(e.id);
     if (m.kind === 'decision' || m.kind === 'sponsor' || m.kind === 'look_back') records.add(m.decision.decisionId);
     if (m.kind === 'delivery') records.add(m.delivery.id);
-    if (m.kind === 'sprint' && m.card.kind === 'plan_sprint') records.add(`start:${m.card.number}`);
+    if (m.kind === 'sprint' && (m.card.kind === 'plan_sprint' || m.card.kind === 'start_sprint')) records.add(`start:${m.card.number}`);
     if (m.kind === 'sprint' && m.card.kind === 'review_and_retrospective') records.add(`review:${m.card.number}`);
   }
   return { tasks, records };

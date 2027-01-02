@@ -26,6 +26,7 @@ export const dayAr = {
       standup: { one: 'وقفتك اليومية', two: 'لهذا اليوم' },
       standup_summary: { one: 'الوقفة اليومية', two: 'حتى الآن' },
       plan_sprint: { one: 'دورة', two: 'بانتظار التخطيط' },
+      start_sprint: { one: 'دورة', two: 'بانتظار البدء' },
       review_and_retrospective: { one: 'مراجعة دورة', two: 'بانتظار التسجيل' },
       close_sprint: { one: 'دورة', two: 'بانتظار الإغلاق' },
       items_to_accept: { one: 'عمل منتهٍ', two: 'بانتظار القبول' },

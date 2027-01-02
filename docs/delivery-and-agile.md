@@ -693,7 +693,8 @@ The rhythm engine of `docs/second-additions.md` section 2 is not built (see the 
 | Choose the approach | Project manager, until chosen | Choose how the work will run. | اختر طريقة العمل. |
 | Stand-up | Each person with an item in the active sprint, until answered | Your stand-up for today. | وقفتك اليومية لهذا اليوم. |
 | Stand-up summary | Team lead | {a} of {n} answers are in; {s} items are stuck. | وصلت {a} من أصل {n إجابة}، ومتعثّر: {s بند}. |
-| Plan the sprint | Team lead, managers, from the planning reminder | Plan Sprint {n}, which starts on {date}. | خطّط للدورة {n}، التي تبدأ في {date}. |
+| Plan the sprint | Team lead, managers, from the planning reminder until the sprint has its goal and work in it | Plan Sprint {n}, which starts on {date}. | خطّط للدورة {n}، التي تبدأ في {date}. |
+| Start the sprint | Team lead, managers, from a planned sprint's first day, once no other runs | Start Sprint {n}, planned from {date}. | ابدأ الدورة {n}، المخطَّط لها من {date}. |
 | Review and retrospective | Team lead, managers, from the reminder | Sprint {n} ends on {date}: record its review and retrospective. | تنتهي الدورة {n} في {date}: سجّل مراجعتها ووقفة التحسين. |
 | Close the sprint | Team lead, managers | Close Sprint {n}. | أغلق الدورة {n}. |
 | Items to accept | Product owner, ours or the client's | {n} items wait for your acceptance. | بانتظار قبولك: {n بند}. |

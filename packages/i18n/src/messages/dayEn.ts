@@ -27,6 +27,7 @@ export const dayEn = {
       standup: { one: 'Your stand-up', two: 'for today' },
       standup_summary: { one: 'The stand-up', two: 'so far' },
       plan_sprint: { one: 'A sprint', two: 'to plan' },
+      start_sprint: { one: 'A sprint', two: 'to start' },
       review_and_retrospective: { one: 'A sprint review', two: 'to record' },
       close_sprint: { one: 'A sprint', two: 'to close' },
       items_to_accept: { one: 'Finished work', two: 'to accept' },
