@@ -1,6 +1,6 @@
 import { View } from 'react-native';
-import { SHARINGS, type MeasureField } from '@almodeer/domain';
-import { benefitName, benefitOften, benefitPlain, benefitPageWords, formatNumber, interpolate, isolateName, slipDay, type SlipReader } from '@almodeer/i18n';
+import { measureBegun, SHARINGS, type MeasureField } from '@almodeer/domain';
+import { benefitName, benefitOften, benefitPlain, benefitPageWords, benefitStarts, formatNumber, interpolate, isolateName, slipDay, type SlipReader } from '@almodeer/i18n';
 import type { ReactNode } from 'react';
 import { Lines, Row, Rows, Second, Tile, TileActs, Words } from '../kit';
 import { useStacked } from '../kit/parts/Rows';
@@ -23,7 +23,8 @@ export function Measured({ seen: { benefit, measureSet, archivedOn }, at, drawn,
     { name: w.counted, field: 'unit', says: measure.unit },
     { name: w.better, field: 'better', says: measure.better && w.ways[measure.better] },
     { name: w.from, field: 'valuesFrom', says: measure.valuesFrom },
-    { name: w.every, field: again('measureFrom') ? 'measureFrom' : 'every', says: benefitOften(at, measure.every, start, startedOn) },
+    // How often is said with when it starts; before how often is set, when it starts stands alone.
+    measure.every === undefined ? { name: w.form.starts, field: 'measureFrom', says: measure.measureFrom && start && benefitStarts(at, start) } : { name: w.every, field: again('measureFrom') ? 'measureFrom' : 'every', says: benefitOften(at, measure.every, start, startedOn) },
     { name: written.target, field: 'targetValue', says: (!drawn || again('targetValue')) && measure.targetValue !== undefined ? benefitPlain(locale, measure.targetValue, measure) : null },
     { name: w.form.decimals, field: 'decimals', says: again('decimals') && measure.decimals !== undefined ? formatNumber(locale, measure.decimals) : null },
   ];
@@ -40,7 +41,7 @@ export function Measured({ seen: { benefit, measureSet, archivedOn }, at, drawn,
             })}
           </Rows>
         ) : null}
-        {benefit.measureReady || asked ? null : <Words tone="mute">{w.notSet}</Words>}
+        {benefit.measureReady || asked ? null : <Words tone="mute">{measureBegun(measure) ? w.notOften : w.notSet}</Words>}
         {usual ? (
           <Words as="note" tone="mute">
             {setAt(usual, apart.length ? w.restSet : w.setOn)}

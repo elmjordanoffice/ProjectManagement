@@ -13,7 +13,9 @@ import {
   benefitPlaceName,
   benefitPlaceNote,
   benefitsHeadline,
+  benefitSoFar,
   benefitStands,
+  benefitStarts,
   benefitValuesSaid,
   benefitWhen,
   unitAlone,
@@ -140,6 +142,7 @@ describe('the large things', () => {
     expect(benefitStands('en', { state: 'too_early', values: 1, needed: 3, ready: true, aimed: true })).toBe('Too early to say, 1 value of 3');
     expect(benefitStands('ar', { state: 'too_early', values: 2, needed: 3, ready: true, aimed: true })).toBe('من المبكر الحكم، قيمتان من ثلاث');
     expect(benefitStands('en', { state: 'not_started', values: 0, needed: 3, ready: false, aimed: true })).toBe('How it is measured isn’t set yet');
+    expect(benefitStands('en', { state: 'not_started', values: 0, needed: 3, ready: false, begun: true, aimed: true })).toBe('How often it is measured isn’t set yet');
     expect(benefitStands('en', { state: 'short', values: 4, needed: 3, ready: true, aimed: false })).toBe('It has no target to reach');
   });
 });
@@ -168,6 +171,15 @@ describe('the drawing’s names', () => {
   it('says the whole drawing in one line', () => {
     const places = [{ ...at('before', '2026-09-30'), value: '4200' }, at('empty', '2026-10-31'), { ...at('value', '2027-02-28'), value: '2350' }];
     expect(plain(benefitValuesSaid(en, places, { target: 1500, targetDate: '2027-04-30' }, calls))).toBe('September 2026, before: 4,200 calls; February: 2,350 calls; Target 1,500 calls by 30 April');
+  });
+
+  it('names what is set while how often is asked for, and when measuring starts', () => {
+    const set = { unit: '% of bookings', better: 'up', targetValue: 60, decimals: 0, measureFrom: { milestone: 'm6' } };
+    expect(benefitSoFar('en', set)).toBe('Set so far: what is counted, which way is better, when measuring starts and the target.');
+    expect(benefitSoFar('ar', { unit: set.unit, targetValue: 60 })).toBe('حُدّد حتى الآن: ما يُحسب والمستهدف.');
+    expect(benefitSoFar('en', { decimals: 0 } as never)).toBeNull();
+    expect(benefitStarts(en, { kind: 'go_live' })).toBe('When go-live is done');
+    expect(plain(benefitStarts(en, { kind: 'date', date: '2027-05-01' }))).toBe('1 May');
   });
 
   it('says how often and since when', () => {

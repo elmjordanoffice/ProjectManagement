@@ -1091,6 +1091,8 @@ export const headlines = {
     undated: fixed(['It needs a day', 'to measure from'], ['يلزمها يوم', 'يبدأ منه القياس']),
     /** How it is measured isn't set. */
     unset: fixed(['How it is measured', 'isn’t set yet'], ['لم تُحدَّد بعد', 'طريقة القياس']),
+    /** The rest is set, and how often isn't. */
+    often: fixed(['How often to measure', 'isn’t set yet'], ['لم يُحدَّد بعد', 'تكرار القياس']),
   },
   knowledge: {
     /** Lessons that fit what is open now. */
