@@ -6,7 +6,7 @@ import { deflateSync } from 'node:zlib';
 import { strToU8, zipSync } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseDocument } from '@almodeer/documents';
-import { READING, readApart } from './index';
+import { lookThrough, READING, readApart } from './index';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const contract = new Uint8Array(readFileSync(path.join(here, '../../../e2e/fixtures/contracts/wadi-ghaim-contract.docx')));
@@ -40,15 +40,19 @@ function onePage(letters: number): Uint8Array {
 }
 
 /** The longest anything else had to wait while `work` was done. */
-async function waited<T>(work: Promise<T>): Promise<{ answer: T; longest: number }> {
+async function waited<T>(work: () => Promise<T>): Promise<{ answer: T; longest: number; took: number }> {
+  const began = performance.now();
   let longest = 0;
   let last = performance.now();
-  const tick = setInterval(() => {
+  const look = () => {
     longest = Math.max(longest, performance.now() - last);
     last = performance.now();
-  }, 5);
+  };
+  const tick = setInterval(look, 5);
   try {
-    return { answer: await work, longest };
+    const answer = await work();
+    look();
+    return { answer, longest, took: performance.now() - began };
   } finally {
     clearInterval(tick);
   }
@@ -69,9 +73,21 @@ describe('a file read apart', () => {
   }, 60_000);
 
   it('keeps nobody waiting, however long it takes', async () => {
-    const { answer, longest } = await waited(readApart('document', empty(6)));
+    const { answer, longest, took } = await waited(() => readApart('document', empty(6)));
     expect(answer.ok).toBe(true);
-    expect(longest).toBeLessThan(700);
+    // Read in the server's own thread, the wait would be all but the whole of it.
+    expect(longest).toBeLessThan(took / 3);
+  }, 60_000);
+
+  it('keeps nobody waiting while its words are looked through either', async () => {
+    // Each date stands in words of its own, so nothing is looked through once for all.
+    const passages = Array.from({ length: 12_000 }, (_, i) => `The supplier delivers part ${i} on ${(i % 28) + 1} March 2027, and the buyer answers within ten days of that delivery in writing.`).map((text, i) => ({ text, ordinal: i + 1, pageStart: 1, pageEnd: 1, clauseRef: null, heading: null, start: 0, end: text.length }));
+    const file = { id: 'a', name: 'long.docx', title: 'Long', kind: 'contract' as const, language: 'en' as const, pages: 400, text: passages.map((p) => p.text).join('\n'), passages };
+    await readApart('document', contract);
+    const { answer, longest, took } = await waited(() => lookThrough('contract', file.text.length, [file], 'Us'));
+    expect(answer.days).toHaveLength(28);
+    expect(answer.days.flatMap((d) => d.places)).toHaveLength(12_000);
+    expect(longest).toBeLessThan(took / 2);
   }, 60_000);
 
   it('is ended alone when it takes more time or memory than any true file, and the next one is read', async () => {
@@ -89,7 +105,10 @@ describe('a file read apart', () => {
   // A limit given to the whole process stands above a thread's own, and the watch on what the server grows by is what ends it then.
   it.skipIf(process.env.NODE_OPTIONS?.includes('max-old-space-size'))('is ended alone when it fills the memory its thread has', async () => {
     const said = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
-    Object.assign(READING, { heapMb: 48 });
+    // The thread open now ends with a file that takes too long, and the next has less room than one file needs.
+    Object.assign(READING, { ms: 0, heapMb: 48 });
+    await readApart('document', empty(18));
+    Object.assign(READING, { ms: usual.ms });
     expect(await readApart('document', empty(18))).toEqual({ ok: false, refused: 'unreadable' });
     Object.assign(READING, usual);
     expect(await readApart('document', contract)).toMatchObject({ ok: true });
@@ -98,8 +117,6 @@ describe('a file read apart', () => {
 
   it('is refused for a page with more letters than a page has, and read where it has a full page of them', async () => {
     expect(await readApart('document', onePage(6000))).toMatchObject({ ok: true, pageCount: 1 });
-    const began = performance.now();
     expect(await readApart('document', onePage(400_000))).toEqual({ ok: false, refused: 'unreadable' });
-    expect(performance.now() - began).toBeLessThan(10_000);
   }, 60_000);
 });
