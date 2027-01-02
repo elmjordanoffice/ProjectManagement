@@ -42,7 +42,7 @@ export type DigestContext = Pick<Context, 'db' | 'config' | 'ai' | 'files'> & { 
  */
 export async function callerFor(ctx: DigestContext): Promise<Caller> {
   const { appRouter } = await import('../router');
-  return appRouter.createCaller({ db: ctx.db, config: ctx.config, userId: ctx.userId, orgId: ctx.orgId, ai: ctx.ai, files: ctx.files });
+  return appRouter.createCaller({ db: ctx.db, config: ctx.config, userId: ctx.userId, orgId: ctx.orgId, ai: ctx.ai, files: ctx.files, devices: null });
 }
 
 /** Runs `fn` as the person, in the organisation open, with the pinned day where tests pin it. */

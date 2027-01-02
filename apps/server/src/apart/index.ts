@@ -19,6 +19,8 @@ import { readers, UNREAD, type Answer, type Readers } from './readers';
 export const READING = {
   /** 600 pages take some ten seconds, and a small server may give the thread a tenth of a processor. */
   ms: 3 * 60_000,
+  /** And how much of a processor's time the longest true file needs. A thread that came to less in all that while was kept from its work by others. */
+  worksMs: 10_000,
   /** What the thread may hold of its own, and what the server may grow by meanwhile, which counts the files unpacked too. */
   heapMb: between(160, ROOM / 3, 768),
   growsMb: between(256, ROOM / 2, 1536),
@@ -45,7 +47,7 @@ function thread(): Worker {
     resourceLimits: { maxOldGenerationSizeMb: READING.heapMb, maxYoungGenerationSizeMb: 24 },
     ...(source ? { execArgv: ['--import', pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href] } : {}),
   });
-  const given = keptFor('reading', async () => void (reading || (await made.terminate())));
+  const given = keptFor('reading', async () => void (reading || (await end(made))));
   made.once('exit', () => {
     given();
     if (kept === made) kept = null;
@@ -53,16 +55,31 @@ function thread(): Worker {
   return (kept = made);
 }
 
+/** Ends a thread. It takes a moment to be gone, and the next file gets one of its own from now on. */
+function end(at: Worker): Promise<number> {
+  if (kept === at) kept = null;
+  return at.terminate();
+}
+
+/** What a thread has had of a processor so far, in milliseconds. Null where it doesn't say at once. */
+async function workedMs(at: Worker): Promise<number | null> {
+  try {
+    const used = await Promise.race([at.cpuUsage(), new Promise<null>((resolve) => setTimeout(() => resolve(null), 500).unref())]);
+    return used && (used.user + used.system) / 1000;
+  } catch {
+    return null;
+  }
+}
+
 /** Keeps a thread for the next file without keeping the server up for it, or ends it. */
 async function leave(at: Worker, light: boolean): Promise<void> {
   if (light && kept === at) {
     at.unref();
-    idle = setTimeout(() => void at.terminate(), IDLE_MS);
+    idle = setTimeout(() => void end(at), IDLE_MS);
     idle.unref();
     return;
   }
-  if (kept === at) kept = null;
-  await at.terminate();
+  await end(at);
 }
 
 type Said<K extends keyof Readers> = { answer: Answer<K>; grew: number } | { failed: { error: string; code?: string } };
@@ -71,7 +88,7 @@ const oneAtATime = inTurns(1);
 let reading = false;
 const WAIT_MS = 2 * 60_000;
 
-/** Reads a file with one of the readers. One that had to be stopped is answered as one that can't be read. Throws Busy where the server had no room for it. */
+/** Reads a file with one of the readers. One that had to be stopped for what it took is answered as one that can't be read. Throws Busy where the server had no room or no time for it. */
 export function readApart<K extends keyof Readers>(reader: K, ...given: Parameters<Readers[K]>): Promise<Answer<K> | (typeof UNREAD)[K]> {
   const [file] = given;
   const takes = READING.takesMb + (file instanceof Uint8Array ? file.byteLength / MB : 0);
@@ -104,9 +121,12 @@ async function readNow<K extends keyof Readers>(reader: K, given: Parameters<Rea
   at.ref();
   let look: NodeJS.Timeout | undefined;
   let done: (said: Said<K>) => void = () => undefined;
-  const broke = (error: Error & { code?: string }) => done({ failed: { error: error.name, code: error.code } });
-  const left = () => done({ failed: { error: 'Ended' } });
+  // What a file does to a thread comes as an error. One that never began, or is gone without a word, is the server's own doing.
+  const broke = (error: Error & { code?: string }) => done({ failed: { error: error.name, code: error.code === 'ERR_WORKER_INIT_FAILED' ? 'busy' : error.code } });
+  const left = () => done({ failed: { error: 'Ended', code: 'busy' } });
+  const workedBefore = workedMs(at);
   let light = false;
+  let late = false;
   try {
     const said = await new Promise<Said<K>>((resolve) => {
       done = resolve;
@@ -117,8 +137,12 @@ async function readNow<K extends keyof Readers>(reader: K, given: Parameters<Rea
         const holds = process.memoryUsage.rss();
         const grew = (holds - held) / MB;
         const full = holds > READING.mostMb * MB;
-        const over = performance.now() - began > READING.ms ? 'time' : grew > READING.growsMb || (full && grew > takes) ? 'memory' : full ? 'busy' : null;
+        const over = grew > READING.growsMb || (full && grew > takes) ? 'memory' : full ? 'busy' : null;
         if (over) done({ failed: { error: 'Stopped', code: over } });
+        else if (!late && performance.now() - began > READING.ms) {
+          late = true;
+          void Promise.all([workedMs(at), workedBefore]).then(([now, before]) => done({ failed: { error: 'Stopped', code: now !== null && now - (before ?? 0) < READING.worksMs ? 'busy' : 'time' } }));
+        }
       }, LOOK_MS);
       // The thread's own copy of a file, which it gives to whoever reads it.
       const own = given.map((one) => (one instanceof Uint8Array ? new Uint8Array(one) : one));
@@ -129,7 +153,7 @@ async function readNow<K extends keyof Readers>(reader: K, given: Parameters<Rea
       return said.answer;
     }
     log('warn', 'file.not_read', { reader, size: given[0] instanceof Uint8Array ? given[0].byteLength : undefined, ms: Math.round(performance.now() - began), ...said.failed });
-    // A file that took no more than its turn has room for isn't to blame for a full server: whoever sent it may try again.
+    // A file isn't to blame for a full server when it took no more than its turn has room for, nor for a thread that had no time to read it: whoever sent it may try again.
     if (said.failed.code === 'busy') throw new Busy();
     return UNREAD[reader];
   } finally {

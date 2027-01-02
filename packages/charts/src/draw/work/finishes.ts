@@ -33,7 +33,7 @@ export interface FinishesData {
   rows: readonly FinishesRow[];
   /** One project whose name stands over the drawing: it has the name's place as well. */
   alone?: boolean;
-  /** A quarter's name as the axis writes it, with its year where one begins or the drawing does. */
+  /** A quarter's name as the axis writes it, with its year where the drawing begins and at the first one named in each year after. */
   quarterName: (day: number, year: boolean) => string;
 }
 
