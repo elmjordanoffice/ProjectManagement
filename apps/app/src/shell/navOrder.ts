@@ -206,25 +206,21 @@ function offered(section: Section, role: ProjectRole | null, facts: NavFacts): b
   return facts.readsDocuments;
 }
 
-/** The roles whose Report opens on its home (docs/reports-and-sponsor.md sections 3 and 4.2). */
-const REPORT_HOME_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'observer', 'client_rep', 'vendor_rep'];
-
 /**
  * Whether a space opens on a home of its own, which says its sentence, shows its visual and lists
  * its sub-pages (docs/spaces-and-registers.md sections 3.1 and 3.2). Plan always does: every role has
  * a Plan sentence it may read. Run does for those who read the Schedule and the commitments, whose
  * work bar and sentence are its answer; a client's or vendor's Run holds their Commitments alone and
  * opens there, as their party's list carries no start dates to count what has started. Today is a
- * page itself. Report does for the managers, team members and observers, who read the status, and
- * for client and vendor representatives, who read how many reports their party has been sent
- * (docs/reports-and-sponsor.md section 4); the sponsor's Report holds Stages alone until a report is
- * sent to them, and opens on its home once it holds Reports too; the organisation's leaders without a
- * project role read no report, so theirs opens on Stages.
+ * page itself. Report does for everybody on the project, whether or not a report was given to them yet:
+ * the managers, the sponsor, team members and observers read the status there, and client and vendor
+ * representatives how many reports their party has been sent (docs/reports-and-sponsor.md section 4).
+ * The organisation's leaders without a project role read no report, so theirs opens on Stages.
  */
-function opensOnHome(space: Space, role: ProjectRole | null, pages: readonly Section[]): boolean {
+function opensOnHome(space: Space, role: ProjectRole | null): boolean {
   if (space === 'plan') return true;
   if (space === 'run') return !!role && PLAN_ROLES.includes(role);
-  if (space === 'report') return (!!role && REPORT_HOME_ROLES.includes(role)) || pages.length > 1;
+  if (space === 'report') return role !== null;
   return false;
 }
 
@@ -248,7 +244,7 @@ export function spacesFor(role: ProjectRole | null, facts: NavFacts): SpaceNav[]
   return SPACES.flatMap((key) => {
     const pages = IN_SPACE[key].filter((s) => offered(s, role, facts));
     if (pages.length === 0) return [];
-    const home = opensOnHome(key, role, pages);
+    const home = opensOnHome(key, role);
     const under = key === 'today' ? [] : pages;
     return [{ key, href: home ? SPACE_HOME[key]! : PAGE_HREF[pages[0]!], home, pages: under, lines: under.filter((page) => !heldIn(page, under)) }];
   });

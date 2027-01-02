@@ -48,9 +48,9 @@ const LEADS_TO: Record<NavRole, Partial<Record<Space, string>>> = {
   manager: { today: '/today', plan: '/plan', run: '/run', report: '/report' },
   co_manager: { today: '/today', plan: '/plan', run: '/run', report: '/report' },
   team: { today: '/today', plan: '/plan', run: '/run', report: '/report' },
-  // Run's home answers with the work bar, which the sponsor reads, counted from dated reasons only. The
-  // sponsor's Today is their own home, and their Report holds Stages alone until a report is sent to them.
-  sponsor: { today: '/sponsor', plan: '/plan', run: '/run', report: '/report/stages' },
+  // Run's home answers with the work bar, which the sponsor reads, counted from dated reasons only. The sponsor's Today is their
+  // own home. Their Report opens on the same page before a report is given to them as after.
+  sponsor: { today: '/sponsor', plan: '/plan', run: '/run', report: '/report' },
   // A guest's Run holds their Commitments alone, and their party's list cannot say what has started. Their
   // Report's home says how many reports their party has been sent.
   client_rep: { today: '/today', plan: '/plan', run: '/run/commitments', report: '/report' },
@@ -322,7 +322,7 @@ describe('on a phone', () => {
     expect(phoneParent('/report', manager)).toBeNull();
     expect(phoneParent('/report/stages', manager)).toEqual({ kind: 'space', space: 'report', href: '/report' });
     expect(phoneParent('/report/health', manager)).toEqual({ kind: 'space', space: 'report', href: '/report' });
-    expect(phoneParent('/report/stages', spacesFor('sponsor', reads))).toBeNull();
+    expect(phoneParent('/report/stages', spacesFor('sponsor', reads))).toEqual({ kind: 'space', space: 'report', href: '/report' });
     expect(phoneParent('/sponsor', spacesFor('sponsor', reads))).toBeNull();
     expect(phoneParent('/plan/schedule', manager)).toEqual({ kind: 'space', space: 'plan', href: '/plan' });
     expect(phoneParent('/plan/contract', manager)).toEqual({ kind: 'space', space: 'plan', href: '/plan' });
