@@ -6,6 +6,7 @@
  *   serve                   runs a server, and leaves the database as it is
  *   worker                  runs the background worker alone
  *   copy-files <from> <to>  copies the uploaded files between `disk` and `s3`, and ends (fileStore.ts)
+ *   seal-again              seals the uploaded files that FILE_ENCRYPTION_OTHER_KEY opens with FILE_ENCRYPTION_KEY, and ends (fileStore.ts)
  *   unused-files [remove]   says how many stored files nothing in the database names, and removes them only with that word (unusedFiles.ts)
  *
  * The build puts this file next to the server bundle, with the migrations beside it. NODE_ENV is decided
@@ -17,7 +18,7 @@ import { createDb, createPool } from '@almodeer/db';
 import { connectionFor, migrationsFolder, missingMigrations, reach } from './database';
 import { COMMANDS, DeployError, prepareDatabase, startPlan, type Command } from './deploy';
 import { loadEnv, requireSignIn } from './env';
-import { copyFiles, diskStore, fileStoreFrom, objectStore } from './fileStore';
+import { copyFiles, diskStore, fileStoreFrom, objectStore, sealFilesAgain } from './fileStore';
 import { demoSamples } from './demoSamples';
 import { handOver } from './handOver';
 import { log } from './logger';
@@ -68,6 +69,24 @@ async function copy(from: string | undefined, to: string | undefined): Promise<v
   }
 }
 
+/** Seals every uploaded file with the key in use. Safe to stop and to run again, also while people work. */
+async function sealAgain(): Promise<void> {
+  const env = loadEnv();
+  if (!env.FILE_ENCRYPTION_OTHER_KEY) {
+    throw new DeployError('FILE_ENCRYPTION_OTHER_KEY is not set. Set FILE_ENCRYPTION_KEY to the new key and FILE_ENCRYPTION_OTHER_KEY to the one the files were kept with until now, as docs/deploy.md says.');
+  }
+  const files = fileStoreFrom(env);
+  await files.check();
+  const done = await sealFilesAgain(files, ({ sealed, already }) => {
+    if ((sealed + already) % 500 === 0) say(`Files sealed with the new key so far: ${sealed}. Already: ${already}.`);
+  });
+  say(`Files sealed with the new key: ${done.sealed}. Already: ${done.already}.`);
+  if (done.unreadable.length > 0) {
+    throw new DeployError(`${done.unreadable.length} files open with neither key, and were left as they are. They are damaged, or were kept with a third one:\n${done.unreadable.join('\n')}`);
+  }
+  say('Every file opens with FILE_ENCRYPTION_KEY alone. Take FILE_ENCRYPTION_OTHER_KEY out of the settings and start the server again.');
+}
+
 /** Says how many stored files nothing in this database names. It takes them out only when it is told to in so many words. */
 async function unused(order: string | undefined): Promise<void> {
   if (order !== undefined && order !== 'remove') throw new DeployError('Say unused-files to be told of the stored files that nothing here names, or unused-files remove to take them out.');
@@ -95,7 +114,7 @@ await orSayWhy(async () => {
   // The server's own checks of its settings, such as its refusals in production, before the database is touched.
   if (command !== 'prepare') {
     const env = loadEnv({ ...process.env, ...plan.serverEnv });
-    if (command !== 'copy-files' && command !== 'unused-files' && env.NODE_ENV === 'production') requireSignIn(env);
+    if (!['copy-files', 'seal-again', 'unused-files'].includes(command) && env.NODE_ENV === 'production') requireSignIn(env);
   }
   if (plan.ownerUrl) await prepareDatabase({ ...plan, ownerUrl: plan.ownerUrl }, migrationsFolder);
   if (command === 'prepare') {
@@ -109,6 +128,10 @@ await orSayWhy(async () => {
   becomeServiceUser(process.env.ALMODEER_SERVICE_USER, env.FILE_STORAGE === 'disk' || command === 'copy-files' ? env.FILE_STORAGE_DIR : undefined);
   if (command === 'copy-files') {
     await copy(rest[0], rest[1]);
+    process.exit(0);
+  }
+  if (command === 'seal-again') {
+    await sealAgain();
     process.exit(0);
   }
   if (command === 'unused-files') {

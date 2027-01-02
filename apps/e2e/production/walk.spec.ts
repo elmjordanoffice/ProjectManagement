@@ -295,6 +295,15 @@ for (const { name, managed } of [
         const copied = await runOnce({ settings, command: ['copy-files', 's3', 'disk'], ...options(), volume });
         expect(copied.code, copied.text).toBe(0);
         expect(copied.text).toContain(`Files copied: ${store.objects.size}. There already: 0.`);
+        // They are sealed with a new key, and then with the first again, which the running servers have.
+        const first = settings.FILE_ENCRYPTION_KEY!;
+        const second = randomBytes(32).toString('base64');
+        for (const [key, other] of [[second, first], [first, second]] as const) {
+          const sealed = await runOnce({ settings: { ...settings, FILE_ENCRYPTION_KEY: key, FILE_ENCRYPTION_OTHER_KEY: other }, command: ['seal-again'], ...options() });
+          expect(sealed.code, sealed.text).toBe(0);
+          expect(sealed.text).toContain(`Files sealed with the new key: ${store.objects.size}. Already: 0.`);
+        }
+        expect(sha256(await made.second.original(made.document))).toBe(sha256(contract));
         // The stored files that nothing here names are asked about with the server's own settings, and one of another copy's is seen.
         const unused = (...words: string[]) => runOnce({ settings, command: ['unused-files', ...words], ...options() });
         const stored = store.objects.size === 1 ? '1 file' : `${store.objects.size} files`;
